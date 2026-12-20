@@ -665,7 +665,7 @@ local function UpdateSession(s)
             parts.perHourFor, parts.perHourAt, parts.perHour, parts.fishHour = s, now, perHour, fishHour
         end
         -- the bar: what the session is worth and how long it has been fishing
-        parts.sessionTime:SetText(fm.ShortMoney(value, true) .. "  " .. GREY .. Clock(fm.FishingTime(s)) .. "|r"
+        parts.sessionTime:SetText(fm.ShortMoney(value, true) .. "  " .. LF("%s %sfishing|r", Clock(fm.FishingTime(s)), GREY)
             .. (s.realSince and "" or ("  |cffff9933" .. L("paused") .. "|r")))
         local cost = fm.worth and fm.worth.Spent(s) or 0
         parts.statValue1:SetText(s.catches)
@@ -673,7 +673,7 @@ local function UpdateSession(s)
         -- the share of the fishing time with a line in the water
         local fishing = fm.FishingTime(s)
         parts.statValue3:SetText(fishing >= 60 and (math.floor(fm.CastSeconds(s) / fishing * 100 + 0.5) .. "%") or "-")
-        parts.sessionFoot:SetText(LF("%s per hour", fm.ShortMoney(parts.perHour, true)) .. GREY .. "   " .. LF("Total %s", Clock(fm.RealSeconds(s)))
+        parts.sessionFoot:SetText(LF("%s per hour", fm.ShortMoney(parts.perHour, true)) .. GREY .. "   " .. LF("Total %s", "|cffffffff" .. Clock(fm.RealSeconds(s)) .. "|r" .. GREY)
             .. (cost > 0 and ("   " .. LF("used up %s", fm.ShortMoney(cost, true))) or "") .. "|r") -- costs of lures, food, potions
     end
     GreyOut(parts.reset, s and true or false)
