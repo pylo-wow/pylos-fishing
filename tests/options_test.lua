@@ -74,7 +74,7 @@ reset[3]()
 assert(fm.db.cardReveal == true and fm.db.windowScale == 100 and fm.db.catchSort == "count", "options back to the standard")
 assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
 assert(fm.db.castTimer == true, "the cast timer is back on")
-assert(runs == 2, "the shared follow-up runs once (plus the box one): " .. runs)
+assert(runs == 1, "the shared follow-up runs once: " .. runs)
 assert(calls.place >= 1 and calls.redraw >= 1, "the changed functions ran")
 
 -- reset places: the saved places are gone and the windows are put again

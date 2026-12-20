@@ -30,12 +30,14 @@ function boxes.Is(id)
     return boxes.known[id] or (saved ~= nil and saved[id] ~= nil) or false
 end
 
--- a box with a lock line in its tooltip needs a key, so the button cannot open it
+-- a box with a lock line in its tooltip needs a key, so the button cannot open it; nil while the tooltip cannot be
+-- read yet (a box just caught has no item data for a moment): such a box is not listed, so a locked chest never
+-- shows up for a moment and then drops out
 local function lockedByKey(id, bag, slot)
     if needsKey[id] ~= nil then return needsKey[id] end
     if not (C_TooltipInfo and C_TooltipInfo.GetBagItem) then return false end
     local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
-    if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return false end
+    if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
     local found = false
     for _, line in ipairs(data.lines) do
         local text = line.leftText
@@ -56,7 +58,7 @@ function boxes.Find()
         if not hasLoot then return end
         boxes.known[id] = true
         if locked then return end -- being looted right now
-        if not fm.db.showLocked and lockedByKey(id, bag, slot) then return end
+        if lockedByKey(id, bag, slot) ~= false then return end
         found[#found + 1] = { id = id, bag = bag, slot = slot }
     end)
     return found

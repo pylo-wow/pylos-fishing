@@ -161,15 +161,15 @@ set({ id = 7000, t = 1000 }); record(); now = 1005; set({ id = 7000, t = 1005 })
 assert(ns.session.openedN[7000] == 2 and ns.session.opened[7000][4000] == 6, "caught once, opened twice: both count")
 ns.session = { items = Caught() }
 
--- locked containers (tooltip says "Locked") stay out of the lists unless showLocked is on
+-- locked containers (tooltip says "Locked") stay out of the lists
 locked, slotItem = nil, 8000
 local tip = { lines = { { leftText = "Large Battered Chest" }, { leftText = "|cffff2020Locked|r" } } }
 C_TooltipInfo = { GetBagItem = function() return tip end }
 assert(#ns.boxes.Find() == 0, "locked chest: not listed")
 assert(ns.boxes.Next() == nil, "locked chest: not offered to the key")
-db.showLocked = true; ns.boxes.Update()
-assert(#ns.boxes.Find() == 1 and ns.boxes.Next().id == 8000, "option on: listed")
-db.showLocked = nil; ns.boxes.Update()
+slotItem = 8003; C_TooltipInfo = { GetBagItem = function() return nil end }
+assert(#ns.boxes.Find() == 0, "tooltip not readable yet: not listed")
+C_TooltipInfo = { GetBagItem = function() return tip end }
 slotItem = 8001; tip = { lines = { { leftText = "Giant Clam" } } }
 assert(#ns.boxes.Find() == 1, "no Locked line: listed")
 C_TooltipInfo = nil; slotItem = 8002

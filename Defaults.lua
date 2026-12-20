@@ -27,7 +27,6 @@ fm.DEFAULTS.account = {
     autoFood = true,
     quickBar = true,           -- the quick buttons (draught, mount) on the cast bar
     autoWalk = false,          -- the cast key drinks the water walking draught when it is due (icon in the fish window)
-    showLocked = false,        -- list containers that need a key too (Open button, one key)
     autoOpen = true,           -- the key also opens chests and clams from the bags
     equipMode = false,         -- equipping a pole turns fishing mode on
     autoGear = true,           -- fishing gear from the bags goes on with the pole, the usual pieces return afterwards

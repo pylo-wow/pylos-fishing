@@ -92,8 +92,6 @@ local function fishing()
               tip = "Drinks it when under a minute is left. Costs a draught each time." },
             { kind = "check", field = "autoOpen", label = "Open containers", dep = "keyPrepares", changed = remacro,
               tip = "Opens chests, crates and clams from your bags, one per press." },
-            { kind = "check", field = "showLocked", label = "Include locked boxes", changed = function() fm.boxes.Update(); fm.keys.Refresh() end,
-              tip = "Also tries boxes marked Locked, for the key and the Open button. Needs lockpicking or a key." },
         } },
         { name = "Fishing mode", options = {
             { kind = "check", field = "equipMode", label = "Pole in hand starts it",

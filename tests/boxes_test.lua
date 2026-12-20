@@ -17,7 +17,7 @@ C_TooltipInfo = { GetBagItem = function(bag, slot)
     tooltipCalls = tooltipCalls + 1
     local lines = tooltips[bags[bag][slot].itemID]
     if lines == "error" then error("no tooltip") end
-    return lines and { lines = lines }
+    return { lines = lines or { { leftText = "Item" } } }
 end }
 function fm.EachBagItem(fn)
     for bag = 0, 1 do
@@ -68,18 +68,14 @@ H.eq(#boxes.All(), 2, "read again")
 local first, count = boxes.Next()
 H.eq(first.id .. "/" .. count, "100/2", "Next")
 
--- showLocked skips the tooltip; the answer is kept per item id; a broken tooltip is not kept
-fm.db.showLocked = true
-boxes.Stale()
-H.eq(#boxes.All(), 3, "showLocked")
-fm.db.showLocked = false
+-- the answer is kept per item id; a tooltip that cannot be read is not kept, and its box is not listed meanwhile
 tooltipCalls = 0
 boxes.Stale(); boxes.All(); boxes.Stale(); boxes.All()
 H.eq(tooltipCalls, 0, "answers kept per item id")
 bags[0][4] = { itemID = 105, hasLoot = true }
 tooltips[105] = "error"
 tooltipCalls = 0
-boxes.Stale(); H.eq(#boxes.All(), 2, "unreadable counts as not locked")
+boxes.Stale(); H.eq(#boxes.All(), 1, "unreadable: not listed yet")
 boxes.Stale(); boxes.All()
 H.eq(tooltipCalls, 2, "unreadable asked again")
 tooltips[105] = { { leftText = H.SECRET }, { leftText = "Locked" } }
