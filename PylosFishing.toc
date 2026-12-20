@@ -44,6 +44,7 @@ BuffIcons.lua
 Panel.lua
 Flyout.lua
 ExtraWindow.lua
+Camping.lua
 Journal.lua
 Flight.lua
 Cooking.lua

@@ -55,6 +55,7 @@ fm.DEFAULTS.account = {
     mapButtonAngle = nil,      -- where the minimap button was dragged to
     windowScale = 100,         -- size of the fish window and the cast timer in percent, 60 to 150
     extraFolded = false,       -- the extra window shows only the label and the clock
+    campOpen = false,          -- the camping window under the fish window is open (Camping.lua)
     sessionCollapsed = false,
     zoneCollapsed = false,
     itemsCollapsed = false,

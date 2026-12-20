@@ -118,6 +118,16 @@ local function MakeTab(f, def, onTab)
     return tab
 end
 
+flyout.MakeTab = MakeTab -- the camping tab on the fish window itself (Camping.lua)
+
+-- is the journal or the settings window open?
+function flyout.AnyShown()
+    for _, f in ipairs(all) do
+        if f:IsShown() then return true end
+    end
+    return false
+end
+
 function flyout.Create(spec)
     local panel = spec.panel
     local f = CreateFrame("Frame", spec.name, panel or UIParent, "PortraitFrameTemplate")
