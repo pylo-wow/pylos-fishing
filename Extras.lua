@@ -1,4 +1,4 @@
--- Extras.lua: tabs hanging from the lower edge of the fish window, for the small things that go with fishing. One tab
+-- Extras.lua: side tabs (the game's look) hanging from the lower edge of the fish window, for the small things that go with fishing. One tab
 -- with an icon per module; a click on a tab opens that module's page in a small window under the tabs, a second click
 -- closes it, and with no tab chosen only the tabs are there. Modules (Camping.lua, ExtraWindow.lua) add themselves:
 --   fm.extras.Add{ key, name, icon, visible = function() return bool end, attention = function() return bool end (optional: a
@@ -15,11 +15,10 @@ fm.extras = extras
 
 local OUTSET = 6 -- the bronze frame of fm.ApplyWindowStyle sits this far outside the page window
 local LEFT, RIGHT = 0, 4 -- how far the art of the fish window reaches past its frame; read off screenshots so the page lines up with the heading bars
-local TAB_W, TAB_H, TAB_GAP, TAB_X, OVERLAP = 40, 36, 4, 24, 5 -- a tab reaches OVERLAP px behind the fish window art
+local TAB_GAP, TAB_X, OVERLAP = 0, 24, 2 -- a tab reaches OVERLAP px into the window it docks to (as the side tabs)
+local ART_W, ART_H = 43, 50 -- the side tab art when the game does not say (it sets the size of the template)
 local ICON = 24
 local PAGE_PAD = 10 -- under the top edge of the page window
-local EDGE = { 0.54, 0.42, 0.18 } -- the bronze of the frames
-local FILL, FILL_ON = { 0.13, 0.09, 0.06 }, { 0.2, 0.14, 0.09 }
 local mods = {}
 local holder, page, below, pending, layout
 
@@ -56,48 +55,87 @@ function extras.Dress(b, size)
     b.rim:Hide()
 end
 
-local function Line(b)
-    local t = b:CreateTexture(nil, "BORDER")
-    t:SetColorTexture(EDGE[1], EDGE[2], EDGE[3], 1)
+-- The docking edge of the side tab art is on its left (the art is made for a right edge). Turned by DOCK_UP it points
+-- up, by -DOCK_UP down. Read off no screenshot yet: if the tabs stand the wrong way round, flip the sign.
+local DOCK_UP = -math.pi / 2
+
+-- one piece of the side tab art on `parent`, centred on the tab and turned
+local function Art(b, parent, atlas, layer, turn)
+    local t = parent:CreateTexture(nil, layer)
+    t:SetAtlas(atlas, true)
+    t:SetPoint("CENTER", b, "CENTER")
+    t:SetRotation(turn)
     return t
 end
 
--- a tab: dark fill, bronze edges on the sides and at the far end (the end away from the fish window; the open tab has none
--- there, it runs into the page), the icon, the dot
-local function MakeTab(module)
-    local b = CreateFrame("Button", nil, holder)
-    b:SetSize(TAB_W, TAB_H)
-    b.fill = b:CreateTexture(nil, "BACKGROUND")
-    b.fill:SetAllPoints()
-    b.left, b.right, b.far = Line(b), Line(b), Line(b)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
+-- A tab in the look of the game's side tabs (LargeSideTabButtonTemplate, as on the journal and the options window),
+-- turned to hang from the edge of the fish window. Closed: the art with its docking edge at the fish window. Open: two
+-- halves of the open art, the upper with its docking edge up, the lower with it down, so the tab docks to the fish
+-- window and to the page at once. Child frames draw over their parent's art, so icon and dot sit on a frame on top.
+local function MakeTab(module, level)
+    local b = CreateFrame("Frame", nil, holder, "LargeSideTabButtonTemplate")
+    b:SetFrameLevel(level)
+    local w, h = b:GetWidth(), b:GetHeight()
+    w, h = (w and w > 0) and w or ART_W, (h and h > 0) and h or ART_H
+    b:SetSize(h, w) -- lies across: the long side along the edge
+    b.reach, b.wide = w, h -- how far it stands out from the edge, how much of the edge it takes
+    b.Icon:Hide()
+    b.TabGlow:Hide()
+    b.SelectedTexture:Hide()
+    b.halves = {}
+    for i = 1, 2 do
+        local clip = CreateFrame("Frame", nil, b)
+        clip:SetClipsChildren(true)
+        clip:SetPoint(i == 1 and "TOPLEFT" or "BOTTOMLEFT")
+        clip:SetPoint(i == 1 and "TOPRIGHT" or "BOTTOMRIGHT")
+        clip:SetHeight(w / 2)
+        local art = CreateFrame("Frame", nil, clip)
+        art:SetAllPoints(b)
+        local turn = i == 1 and DOCK_UP or -DOCK_UP
+        Art(b, art, "common-sidetab", "BACKGROUND", turn)
+        Art(b, art, "common-sidetab-selected", "OVERLAY", turn)
+        clip:Hide()
+        b.halves[i] = clip
+    end
+    local top = CreateFrame("Frame", nil, b)
+    top:SetAllPoints()
+    top:SetFrameLevel(level + 4)
+    b.icon = top:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(ICON, ICON)
-    b.icon:SetPoint("CENTER")
     b.icon:SetTexture(module.icon)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.dot = b:CreateTexture(nil, "OVERLAY", nil, 3)
+    b.dot = top:CreateTexture(nil, "OVERLAY")
     b.dot:SetSize(9, 9)
-    b.dot:SetPoint("TOPRIGHT", -3, -3)
+    b.dot:SetPoint("TOPRIGHT", -6, -6)
     b.dot:SetColorTexture(0.9, 0.2, 0.15, 1)
-    b:SetHighlightTexture("Interface/Buttons/ButtonHilight-Square", "ADD")
-    b:SetScript("OnClick", function() Select(module) end)
+    b:SetCustomOnMouseUpHandler(function(_, _, upInside) if upInside ~= false then Select(module) end end)
     b:SetScript("OnEnter", function(self) fm.ShowTip(self, below and "ANCHOR_BOTTOM" or "ANCHOR_TOP", { L(module.name) }) end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
     return b
 end
 
--- the lines of a tab on the side of the screen it hangs to
-local function DressTab(b, isBelow)
-    for _, t in ipairs({ b.left, b.right, b.far }) do t:ClearAllPoints() end
-    b.left:SetPoint("TOPLEFT"); b.left:SetPoint("BOTTOMLEFT"); b.left:SetWidth(2)
-    b.right:SetPoint("TOPRIGHT"); b.right:SetPoint("BOTTOMRIGHT"); b.right:SetWidth(2)
-    if isBelow then b.far:SetPoint("BOTTOMLEFT"); b.far:SetPoint("BOTTOMRIGHT") else b.far:SetPoint("TOPLEFT"); b.far:SetPoint("TOPRIGHT") end
-    b.far:SetHeight(2)
+-- closed: the art turned to the fish window above (isBelow) or below it; open: the two halves
+local function DressTab(b, isBelow, on)
+    local turn = isBelow and DOCK_UP or -DOCK_UP
+    b.Background:SetRotation(turn)
+    b.HighlightTexture:SetRotation(turn)
+    b.Background:SetShown(not on)
+    for _, half in ipairs(b.halves) do half:SetShown(on) end
+    b.icon:ClearAllPoints()
+    -- closed, the visible art sits toward the docking edge (as the template moves its icon 3 px)
+    b.icon:SetPoint("CENTER", 0, on and 0 or (isBelow and 3 or -3))
+end
+
+-- height of the holder: the tabs reach out by `reach`, OVERLAP of it inside the fish window; an open page starts
+-- OVERLAP inside the end of the tab
+local function Shift(reach) return reach - 2 * OVERLAP + OUTSET end
+local function Height(reach, chosen, pageH)
+    return chosen and Shift(reach) + pageH + OUTSET or reach - OVERLAP
 end
 
 local function Build(panel)
     holder = CreateFrame("Frame", "PylosFishingExtraWindow", fm.Root())
-    -- one level under the fish window, so that its art covers the top of the tabs
+    -- under the fish window; the tabs have their own level over both windows
     holder:SetFrameStrata(panel:GetFrameStrata())
     holder:SetFrameLevel(math.max(panel:GetFrameLevel() - 3, 0))
     -- the page: stone and bronze (the look of the cast timer)
@@ -105,8 +143,7 @@ local function Build(panel)
     fm.ApplyWindowStyle(page, OUTSET)
     page:Hide()
     for _, module in ipairs(mods) do
-        module.button = MakeTab(module)
-        module.button:SetFrameLevel(page:GetFrameLevel() + 3) -- the open tab covers the edge of the page
+        module.button = MakeTab(module, panel:GetFrameLevel() + 2) -- over the edges of both windows
         module.frame = CreateFrame("Frame", nil, page)
         module.frame:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -PAGE_PAD)
         module.frame:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -PAGE_PAD)
@@ -122,20 +159,19 @@ local function Place(panel, isBelow, list, chosen, pageH)
     local key = table.concat({ tostring(isBelow), #list, chosen and chosen.key or "-", pageH }, ",")
     if key == layout then return end
     layout = key
-    local tabs = TAB_H - OVERLAP
+    local reach = list[1].button.reach
     holder:ClearAllPoints()
     holder:SetPoint(isBelow and "TOPLEFT" or "BOTTOMLEFT", panel, isBelow and "BOTTOMLEFT" or "TOPLEFT", -LEFT, 0)
     holder:SetPoint(isBelow and "TOPRIGHT" or "BOTTOMRIGHT", panel, isBelow and "BOTTOMRIGHT" or "TOPRIGHT", RIGHT, 0)
-    holder:SetHeight(tabs + (chosen and pageH + 2 * OUTSET - 2 or 0))
+    holder:SetHeight(Height(reach, chosen, pageH))
     local corner, y = isBelow and "TOPLEFT" or "BOTTOMLEFT", isBelow and OVERLAP or -OVERLAP
     for i, module in ipairs(list) do
         local b = module.button
         b:ClearAllPoints()
-        b:SetPoint(corner, holder, corner, TAB_X + (i - 1) * (TAB_W + TAB_GAP), y)
-        DressTab(b, isBelow)
+        b:SetPoint(corner, holder, corner, TAB_X + (i - 1) * (b.wide + TAB_GAP), y)
     end
     page:ClearAllPoints()
-    local shift = tabs + OUTSET - 2 -- the box of the page reaches OUTSET past its window and 2 px under the tabs
+    local shift = Shift(reach) -- the box of the page reaches OUTSET past its window
     page:SetPoint(corner, holder, corner, OUTSET, isBelow and -shift or shift)
     page:SetPoint(isBelow and "TOPRIGHT" or "BOTTOMRIGHT", holder, isBelow and "TOPRIGHT" or "BOTTOMRIGHT", -OUTSET, isBelow and -shift or shift)
     page:SetHeight(pageH)
@@ -176,16 +212,14 @@ function extras.Refresh()
     end
     -- room for the tabs and the page under the fish window, else above it
     local room = panel:GetBottom()
-    local need = TAB_H - OVERLAP + (chosen and pageH + 2 * OUTSET or 0)
+    local need = Height(list[1].button.reach, chosen, pageH)
     below = not room or room >= need
     Place(panel, below, list, chosen, pageH)
     for _, module in ipairs(list) do
         local b = module.button
         local on = module == chosen
-        local fill = on and FILL_ON or FILL
-        b.fill:SetColorTexture(fill[1], fill[2], fill[3], 1)
-        b.far:SetShown(not on)
-        b.icon:SetAlpha(on and 1 or 0.75)
+        DressTab(b, below, on)
+        b.icon:SetAlpha(on and 1 or 0.8)
         b.dot:SetShown(not on and module.attention and module.attention() and true or false)
         b:Show()
     end
