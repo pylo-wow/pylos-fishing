@@ -297,11 +297,8 @@ local function BuildWindow()
     parts.sessionTime = Text(178, "LEFT", nil, parts.sessionHead)
     parts.sessionTime:SetPoint("LEFT", parts.sessionHead.Name, "RIGHT", 8, 0)
     parts.sessionTime:SetWordWrap(false) -- one line, the bar is not higher
-    -- the figures of the session sit on a dark plate: caught, casts, gold per fishing hour, and under them the total
+    -- the figures of the session: caught, casts, share of the line in the water, and under them gold per hour, total
     -- time and what the supplies cost
-    parts.sessionBox = panel:CreateTexture(nil, "BACKGROUND")
-    parts.sessionBox:SetSize(BODY, SESSION_H)
-    parts.sessionBox:SetColorTexture(0, 0, 0, 0.28)
     for i, label in ipairs({ "Caught", "Casts", "Line in water" }) do
         parts["statLabel" .. i] = Text(STAT_W[i])
         parts["statLabel" .. i]:SetText(GREY .. L(label) .. "|r")
@@ -386,9 +383,6 @@ local function BuildWindow()
     parts.sortLabel:SetWordWrap(false)
     parts.sortLabel:SetHeight(CHIP_H)
     parts.sortLabel:SetJustifyV("MIDDLE")
-    parts.strip = panel:CreateTexture(nil, "BACKGROUND") -- one dark strip behind the three order chips
-    parts.strip:SetSize(3 * SORT_W + 2, CHIP_H)
-    parts.strip:SetColorTexture(0, 0, 0, 0.4)
     parts.rule = panel:CreateTexture(nil, "ARTWORK") -- a hairline between the chips and the list
     parts.rule:SetSize(BODY, 1)
     parts.rule:SetColorTexture(1, 0.82, 0, 0.18)
@@ -561,7 +555,6 @@ local function Layout(session, zoneInfo, zoneHasBar)
     Arrow(parts.sessionHead, folded and session ~= nil)
     Place(parts.sessionHead, y, PAD)
     Place(parts.reset, y + 4, PAD + INNER + parts.reset.x - 44) -- left of the bar's +/-
-    parts.sessionBox:SetShown(not folded)
     parts.sessionFoot:SetShown(not folded)
     for i = 1, 3 do
         parts["statLabel" .. i]:SetShown(not folded)
@@ -569,7 +562,6 @@ local function Layout(session, zoneInfo, zoneHasBar)
     end
     local lines, top, bottom = folded and 0 or (parts.rows or 0), y + HEAD_H + 4, y + HEAD_H
     if not folded then
-        Place(parts.sessionBox, top, PAD + INSET)
         for i = 1, 3 do
             Place(parts["statLabel" .. i], top + 5, PAD + INSET + STAT_X[i])
             Place(parts["statValue" .. i], top + 17, PAD + INSET + STAT_X[i])
@@ -591,11 +583,9 @@ local function Layout(session, zoneInfo, zoneHasBar)
         if chips then Place(chip, top, PAD + INSET + (chip.toggle and BODY - TOGGLE_W or SORT_X + (i - 1) * (SORT_W + 1))) end
     end
     parts.sortLabel:SetShown(chips)
-    parts.strip:SetShown(chips)
     parts.rule:SetShown(chips)
     if chips then
         Place(parts.sortLabel, top)
-        Place(parts.strip, top, PAD + INSET + SORT_X)
         Place(parts.rule, top + CHIP_H + 3)
         bottom = top + CHIP_H + 4
         top = top + CHIP_H + 8
