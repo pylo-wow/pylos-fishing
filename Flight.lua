@@ -3,6 +3,7 @@
 -- again every frame, so the windows can sit anywhere and be moved while it runs.
 
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 
 local ICON_SIZE = 22
 local CARD_H, CARD_GAP = 24, 5    -- one line per kind, as wide as its texts, centred
@@ -259,9 +260,9 @@ local function Describe(c)
     f.count:SetText(c.qty > 1 and ("x" .. c.qty) or "")
     local detail = ""
     if c.container then
-        detail = "open it"
+        detail = L("open it")
     elseif c.price <= 0 then
-        detail = "no price"
+        detail = L("no price")
     elseif c.qty > 1 then
         detail = ("%d x %s"):format(c.qty, fm.ShortMoney(c.price)) -- short: it shares the line with the value
     end
@@ -381,8 +382,8 @@ local function StepSum(now)
     local x, y = Base()
     PlaceAt(sum, x, y + 8 + SUM_H / 2)
     b.shown = Counted(b.countFrom, b.total, b.countAt, now)
-    local more = b.more > 0 and ("   +%d more"):format(b.more) or ""
-    sum.text:SetText(b.total > 0 and ("Total  " .. fm.Money(b.shown) .. more) or ("Total  -" .. more))
+    local more = b.more > 0 and LF("   +%d more", b.more) or ""
+    sum.text:SetText(b.total > 0 and (L("Total") .. "  " .. fm.Money(b.shown) .. more) or (L("Total") .. "  -" .. more))
     sum:SetAlpha(Clamp((now - b.born) / POP))
     sum:Show()
 end
@@ -784,13 +785,13 @@ local function DressReveal(r)
     for _, t in ipairs({ c.glow, c.rays, c.rays2, c.burst, c.backIcon }) do t:SetVertexColor(col[1], col[2], col[3]) end
     c.mark:SetTextColor(col[1], col[2], col[3])
     c.icon:SetTexture(IconOf(r.id))
-    c.tierText:SetText(r.tier.name .. " card")
+    c.tierText:SetText(LF("%s card", L(r.tier.name)))
     c.tierText:SetTextColor(col[1], col[2], col[3])
     local name = fm.ItemName(r.id)
-    c.name:SetText(name or "A new fish")
+    c.name:SetText(name or L("A new fish"))
     r.named = name ~= nil
-    c.count:SetText(r.n == 1 and "First catch!" or ("%d caught"):format(r.n))
-    c.banner:SetText(look.banner)
+    c.count:SetText(r.n == 1 and L("First catch!") or LF("%d caught", r.n))
+    c.banner:SetText(L(look.banner))
     c.banner:SetTextColor(col[1], col[2], col[3])
     c.flash:SetAlpha(0)
     c.burst:SetAlpha(0)

@@ -11,6 +11,7 @@
 -- REACH_YARDS in front of the player, catches of one entry within MERGE_YARDS are one spot, positions averaged.
 
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 local data = fm.data
 
 local REACH_YARDS = 15   -- the bobber lands about this far in front (the same guess GatherMate makes)
@@ -132,12 +133,17 @@ local HOVER_AGE, HOVER_YARDS, MAX_HOVERS = 90, 10, 20
 local LOOT_KNOWN = 5     -- items seen from a pool (answers the player confirmed) before its loot may rule it out
 local POOL_WORDS = { "school", "swarm", "wreckage", "debris", "oil spill", "elemental water", "pure water",
     "churning water", "flotsam", "pool of fire", "tastyfish" }
+-- shortcut: guessed from the German pool names, not seen in game; "lfleck" is Ölfleck (lower() leaves the umlaut)
+local POOL_WORDS_DE = { "schwarm", "wrack", "treibgut", "lfleck", "elementarwasser", "reines wasser", "aufgewühltes wasser" }
 local hovers = {} -- { name, time (last seen), first, n (times seen), map, x, y, facing, pool }, oldest first
 
 function PoolName(text)
     local low = text:lower()
     for _, word in ipairs(POOL_WORDS) do
         if low:find("%f[%a]" .. word .. "%f[%A]") then return true end
+    end
+    for _, word in ipairs(POOL_WORDS_DE) do -- German names are compounds: no word borders
+        if low:find(word, 1, true) then return true end
     end
     return false
 end
@@ -718,21 +724,21 @@ local function Ask(ctx)
     if #list >= 2 then
         local specs = {}
         for index = 1, math.min(#list, MAX_BUTTONS - 3) do specs[index] = { list[index].hv.name, "pick", list[index].hv.name } end
-        specs[#specs + 1] = { "Can't tell (in a pool)", "pick", "?" }
-        specs[#specs + 1] = { "No pool", "no" }
-        specs[#specs + 1] = { "Don't know", "none" } -- logged, counts for nothing
+        specs[#specs + 1] = { L("Can't tell (in a pool)"), "pick", "?" }
+        specs[#specs + 1] = { L("No pool"), "no" }
+        specs[#specs + 1] = { L("Don't know"), "none" } -- logged, counts for nothing
         local pad = fm.pad and fm.pad.Active()
-        Layout("Which pool did you fish?" .. (pad and ("\n" .. fm.keys.Label("PADDUP") .. " " .. fm.keys.Label("PADDDOWN") .. " choose, " .. fm.keys.Label("PADDRIGHT") .. " answer") or ""), specs, true)
+        Layout(L("Which pool did you fish?") .. (pad and ("\n" .. LF("%s %s choose, %s answer", fm.keys.Label("PADDUP"), fm.keys.Label("PADDDOWN"), fm.keys.Label("PADDRIGHT"))) or ""), specs, true)
         vertical = specs
     else
         local question
         if ctx.hoverPool then
-            question = Mismatch(ctx) and ("This catch is not what " .. ctx.hoverPool .. " usually gives. Were you fishing in it?")
-                or ("Were you fishing in " .. ctx.hoverPool .. "?")
+            question = Mismatch(ctx) and LF("This catch is not what %s usually gives. Were you fishing in it?", ctx.hoverPool)
+                or LF("Were you fishing in %s?", ctx.hoverPool)
         else
-            question = "The loot looks like " .. ctx.lootGuess .. ". Did you fish in it?"
+            question = LF("The loot looks like %s. Did you fish in it?", ctx.lootGuess)
         end
-        row = { { "Yes", "yes" }, { "No", "no" }, { "Don't know", "none" } }
+        row = { { L("Yes"), "yes" }, { L("No"), "no" }, { L("Don't know"), "none" } }
         Layout(question, row)
     end
     popup.token = (popup.token or 0) + 1
@@ -751,13 +757,13 @@ end)
 -- /pf pools
 function fm.PrintPools()
     local pool = fm.CurrentPool()
-    fm.Print(pool and ("in a pool (entry %s), catch %d."):format(pool.entry, pool.count)
-        or "not in a pool (the loot window has not named one).")
+    fm.Print(pool and LF("in a pool (entry %s), catch %d.", pool.entry, pool.count)
+        or L("not in a pool (the loot window has not named one)."))
     local near = fm.PoolsNear(8)
     local here = fm.db.poolSpots[fm.Whereabouts() or 0]
-    fm.Print(("%d saved pool spots, %d on this map."):format(SpotCount(), here and #here or 0))
+    fm.Print(LF("%d saved pool spots, %d on this map.", SpotCount(), here and #here or 0))
     for _, item in ipairs(near) do
-        fm.Print(("%s%s: %d yd, %d catches, %d visits"):format(item.spot.name or ("entry " .. item.spot.entry),
-            item.ahead and " (ahead)" or "", math.floor(item.dist + 0.5), item.spot.n, item.spot.visits or 0))
+        fm.Print(LF("%s%s: %d yd, %d catches, %d visits", item.spot.name or (L("entry") .. " " .. item.spot.entry),
+            item.ahead and (" " .. L("(ahead)")) or "", math.floor(item.dist + 0.5), item.spot.n, item.spot.visits or 0))
     end
 end

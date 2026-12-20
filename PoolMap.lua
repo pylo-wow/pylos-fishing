@@ -5,6 +5,7 @@
 -- sliders for the icon size and opacity.
 
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 
 local DEFAULT_SIZE, DEFAULT_OPACITY = 24, 100
 local MIN_SIZE, MAX_SIZE, MIN_OPACITY = 12, 48, 10
@@ -58,10 +59,10 @@ local function Pin()
         local c = self.cluster
         if not c then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Fishing pool", 1, 0.82, 0)
+        GameTooltip:SetText(L("Fishing pool"), 1, 0.82, 0)
         for _, name in ipairs(c.names) do
             local p = c.pools[name]
-            GameTooltip:AddLine(("%s: %d catches, fished %d times"):format(name, p.n, p.visits), 1, 1, 1)
+            GameTooltip:AddLine(LF("%s: %d catches, fished %d times", name, p.n, p.visits), 1, 1, 1)
         end
         GameTooltip:Show()
     end)
@@ -107,7 +108,7 @@ end
 local function Slider(parent, y, label, key, min, max, default, unit)
     local text = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     text:SetPoint("TOPLEFT", 12, y)
-    text:SetText(label)
+    text:SetText(L(label))
     local shown = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     shown:SetPoint("TOPRIGHT", -12, y)
     local slider = CreateFrame("Slider", nil, parent)
@@ -195,7 +196,7 @@ function BuildButton()
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Pylos Fishing", 1, 0.82, 0)
-        GameTooltip:AddLine("Pool icons: size and opacity", 1, 1, 1)
+        GameTooltip:AddLine(L("Pool icons: size and opacity"), 1, 1, 1)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)

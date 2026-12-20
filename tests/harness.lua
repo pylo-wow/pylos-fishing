@@ -32,6 +32,9 @@ end
 function H.newFm()
     local fm = { handlers = {}, listeners = {}, fired = {}, texts = {}, alerts = {}, pings = 0, inits = {},
         logins = {}, ticks = {}, db = {}, char = {}, MAIN_HAND = 16, OFF_HAND = 17, ready = true }
+    fm.Language = function() return "enUS" end
+    fm.L = function(text) return text end
+    fm.LF = function(text, ...) return string.format(text, ...) end
     local function add(into, event, fn)
         into[event] = into[event] or {}
         table.insert(into[event], fn)

@@ -17,6 +17,7 @@ local data = { LURES = { [1] = 25, [9] = 75 } }
 local stubs = ns.skill
 ns.data, ns.db = data, { pace = {} }
 ns.OnInit, ns.On, ns.Listen, ns.OnLogin, ns.Fire = function() end, function() end, function() end, function() end, function() end
+assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Skill.lua"))("PylosFishing", ns)
 for k, v in pairs(stubs) do ns.skill[k] = v end -- the real readers are replaced by the test stubs
 

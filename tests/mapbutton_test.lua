@@ -37,6 +37,7 @@ GetCursorPosition = function() return cursor[1], cursor[2] end
 local registered
 AddonCompartmentFrame = { RegisterAddon = function(_, info) registered = info end }
 
+assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", fm)
 assert(loadfile(dir .. "/MapButton.lua"))("PylosFishing", fm)
 local mapButton = fm.mapButton
 local function is(a, b, msg) assert(a == b, msg .. " (got " .. tostring(a) .. ", wanted " .. tostring(b) .. ")") end

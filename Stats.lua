@@ -2,6 +2,7 @@
 -- The counting itself is in Tally.lua.
 
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 local data = fm.data
 
 --------------------------------------------------------------------
@@ -362,8 +363,8 @@ fm.On("PLAYER_LOGOUT", function() FlushLog(true) end)
 -- /pf log: what is recorded, and what was caught while each buff was on.
 function fm.PrintLogSummary()
     local db = fm.db
-    fm.Print(("catch log: %d of %d items kept."):format(#(db.catchLog or {}), MAX_CATCH_LOG))
-    fm.Print(("cast log: %d of %d casts kept, %d skill-ups, %d zones with outcome counts. Read it from the saved variables file."):format(
+    fm.Print(LF("catch log: %d of %d items kept.", #(db.catchLog or {}), MAX_CATCH_LOG))
+    fm.Print(LF("cast log: %d of %d casts kept, %d skill-ups, %d zones with outcome counts. Read it from the saved variables file.",
         #db.castLog, MAX_LOG, #db.skillLog, (function() local n = 0 for _ in pairs(db.outcomes) do n = n + 1 end return n end)()))
     local list = {}
     for id, entry in pairs(db.auraCatches) do list[#list + 1] = { id = id, entry = entry } end
@@ -378,7 +379,7 @@ function fm.PrintLogSummary()
         table.sort(items, function(a, b) if a.amount ~= b.amount then return a.amount > b.amount end return a.id < b.id end)
         local top = {}
         for k = 1, math.min(3, #items) do top[k] = ("%s x%d"):format(fm.ItemName(items[k].id) or ("#" .. items[k].id), items[k].amount) end
-        fm.Print(("%s: %d casts, %d catches%s"):format(entry.name or ("#" .. list[i].id), entry.casts, entry.catches,
+        fm.Print(LF("%s: %d casts, %d catches%s", entry.name or ("#" .. list[i].id), entry.casts, entry.catches,
             #top > 0 and (" - " .. table.concat(top, ", ")) or ""))
     end
 end

@@ -38,6 +38,7 @@ C_Item = {
     end,
     GetItemStats = function(link) return stats[link] end,
 }
+assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", fm)
 assert(loadfile(dir .. "/Rod.lua"))("PylosFishing", fm)
 local rod = fm.rod
 

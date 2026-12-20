@@ -1,4 +1,5 @@
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 
 local pad = {}
 fm.pad = pad
@@ -40,19 +41,18 @@ function pad.Assign(slot, combo)
     if not PURPOSE[slot] or type(combo) ~= "string" or combo == "" then return false end
     for _, other in ipairs(SLOTS) do
         if other ~= slot and fm.db[other] == combo then
-            fm.Print(fm.keys.Label(combo) .. " is already used to " .. PURPOSE[other]:lower() .. ".")
+            fm.Print(LF("%s is already used for: %s.", fm.keys.Label(combo), L(PURPOSE[other])))
             return false
         end
     end
     fm.db[slot] = combo
     fm.keys.Bind()
     if fm.Redraw then fm.Redraw() end
-    fm.Print(PURPOSE[slot] .. ": " .. fm.keys.Label(combo))
+    fm.Print(L(PURPOSE[slot]) .. ": " .. fm.keys.Label(combo))
     local ok, action = false, nil
     if GetBindingAction then ok, action = pcall(GetBindingAction, combo) end
     if ok and type(action) == "string" and action ~= "" and not action:find("^PYLOSFISHING") then
-        fm.Print(fm.keys.Label(combo) .. " normally does " .. (_G["BINDING_NAME_" .. action] or action)
-            .. ". That is replaced while fishing and returns afterwards.")
+        fm.Print(LF("%s normally does %s. That is replaced while fishing and returns afterwards.", fm.keys.Label(combo), _G["BINDING_NAME_" .. action] or action))
     end
     return true
 end
@@ -145,7 +145,7 @@ function pad.Catch(onDone, slot)
     if catcher.SetPropagateKeyboardInput then catcher:SetPropagateKeyboardInput(false) end
     pad.catching = true
     catcher:Show()
-    fm.Print("Press a controller button for: " .. (PURPOSE[slot] or slot) .. ". Esc stops.")
+    fm.Print(LF("Press a controller button for: %s. Esc stops.", L(PURPOSE[slot] or slot)))
     return pad.catching
 end
 

@@ -13,6 +13,7 @@ local chat = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) chat[#chat + 1] = text end }
 
 local fm = {}
+loadfile(dir .. "/Locale.lua")("PylosFishing", fm)
 loadfile(dir .. "/Core.lua")("PylosFishing", fm)
 local function fire(event, ...) fm.frame.scripts.OnEvent(fm.frame, event, ...) end
 

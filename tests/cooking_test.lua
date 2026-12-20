@@ -29,6 +29,7 @@ local fm = {
     worth = { Auctionator = function() return false end, Of = function(id) if id == 9 then return 1000, "AH" elseif id == 8 then return 500, "vendor" end return 0 end },
     
 }
+assert(loadfile(repo .. "/Locale.lua"))("PylosFishing", fm)
 assert(loadfile(repo .. "/Cooking.lua"))("PylosFishing", fm)
 
 local price, source = fm.MatPrice(1); assert(price == 400 and source == "vendor", "vendor cheaper")

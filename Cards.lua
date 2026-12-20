@@ -3,6 +3,7 @@
 -- (db.zoneStats), so the catches from before the cards existed are on them too.
 
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 
 -- From the highest down; `color` for the card edge in the journal and the reveal (Flight.lua).
 fm.CARD_TIERS = {
@@ -55,8 +56,8 @@ local function Announce(drops)
         local after = fm.FishCaught(id)
         local tier = fm.CardTier(after)
         if tier and tier ~= fm.CardTier(after - qty) then
-            local name = fm.ItemName(id) or "a fish"
-            local text = tier.key == "bronze" and ("New card: %s"):format(name) or ("%s card: %s"):format(tier.name, name)
+            local name = fm.ItemName(id) or L("a fish")
+            local text = tier.key == "bronze" and LF("New card: %s", name) or LF("%s card: %s", L(tier.name), name)
             if fm.db.cardReveal and fm.RevealCard then
                 fm.Print(text)
                 fm.RevealCard(id, tier, after)

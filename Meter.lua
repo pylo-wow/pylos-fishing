@@ -47,7 +47,7 @@ local function ShowBuffTip(self)
     end
     buffTip:SetOwner(self, "ANCHOR_RIGHT")
     if type(self.tip) == "table" then -- a missing buff: the item the key will use
-        if self.tip.item then pcall(buffTip.SetItemByID, buffTip, self.tip.item) else buffTip:SetText(self.tip.name) end
+        if self.tip.item then pcall(buffTip.SetItemByID, buffTip, self.tip.item) else buffTip:SetText(fm.L(self.tip.name)) end
     elseif self.tip == "pole" then
         pcall(buffTip.SetInventoryItem, buffTip, "player", 16) -- the lure is an enchant on the pole
     else
@@ -149,7 +149,7 @@ local function BuildFrame()
     local tag = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     tag:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 9, "OUTLINE")
     tag:SetPoint("TOPRIGHT", small, "TOPRIGHT", -1, -2)
-    tag:SetText("Next")
+    tag:SetText(fm.L("Next"))
     tag:Hide()
     nextMark = { tag = tag, text = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall") }
     nextMark.text:SetText(">")
@@ -260,12 +260,12 @@ end
 
 -- One picture of the window: title, the value on the right, bar color and how full (0 to 1), the line below.
 local function Draw(name, right, color, part, text)
-    title:SetText(name)
+    title:SetText(fm.L(name))
     value:SetText(right)
     Paint(color)
     filled = math.max(1, part * BAR_WIDTH)
     if not drain then fill:SetWidth(filled) end -- else Animate runs it back
-    statusText:SetText(text)
+    statusText:SetText(fm.L(text))
 end
 
 local function ItemIcon(id) return id and fm.ItemIcon(id) end
@@ -313,7 +313,7 @@ local function DrawIdle()
     band:Hide()
     local step, id = fm.steps.step, fm.steps.item
     local text = step and STEPS[step] or ""
-    if text:find("%s", 1, true) then text = text:format(ItemName(id) or "it") end
+    if text:find("%s", 1, true) then text = fm.LF(text, ItemName(id) or fm.L("it")) end
     if not ((fm.keys and fm.keys.Names()) or fm.db.rightClickCast) then text = "No cast key set" end
     Draw("Ready", "", "grey", 0, text)
 end
@@ -505,7 +505,7 @@ end
 
 local function DrawRunningCast(elapsed, duration, first, last, known)
     local biting = first and elapsed >= first and elapsed <= last
-    local hint = first and "" or ("Still learning, %d/%d"):format(known, fm.line.NEEDED)
+    local hint = first and "" or fm.LF("Still learning, %d/%d", known, fm.line.NEEDED)
     Draw("Line is out", ("%.1f s"):format(elapsed), biting and "green" or "blue", math.min(1, elapsed / duration), hint)
 end
 
@@ -519,7 +519,7 @@ local function ReadCampBuffs()
         local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", index, "HELPFUL")
         if not ok or not aura then break end
         local name, expires = aura.name, aura.expirationTime
-        if type(name) == "string" and not fm.IsHidden(name) and name:find("^%a+ Fishing$")
+        if type(name) == "string" and not fm.IsHidden(name) and (name:find("^%a+ Fishing$") or (not fm.IsHidden(aura.spellId) and fm.data.CAMP_BUFF_IDS[aura.spellId]))
             and type(expires) == "number" and not fm.IsHidden(expires) and not fm.IsHidden(aura.icon) then
             campBuffs[#campBuffs + 1] = { aura.icon, expires, not fm.IsHidden(aura.spellId) and aura.spellId or nil }
         end

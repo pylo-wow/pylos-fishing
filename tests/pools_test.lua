@@ -24,6 +24,7 @@ local hoverCall
 GameTooltip = GameTooltip or {}
 TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) hoverCall = fn end }
 Enum = { TooltipDataType = { Object = 4 } }
+assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Pools.lua"))("PylosFishing", ns)
 assert(hoverCall, "the object tooltip hook is registered")
 
@@ -269,6 +270,7 @@ ClearOverrideBindings = function() bound = {} end
 ns.NewDialog = function() local fr = CreateFrame("Frame"); fr.IsVisible = function() return true end; return fr end
 ns.pad.Active, ns.keys.Label = function() return true end, function(k) return "<" .. k .. ">" end
 ns.db.poolAsk = true
+assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Pools.lua"))("PylosFishing", ns) -- fresh popup
 now = now + 700
 Catch(Bobber(0.3, 0.2, { 6359 }))

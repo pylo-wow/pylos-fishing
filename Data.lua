@@ -80,6 +80,8 @@ end
 
 -- Sub-zones with a base of their own (vmangos skill_fishing_base_level, 1.12 server data; Forever not checked):
 -- uiMapID -> sub-zone name as GetSubZoneText gives it (English client) -> base. Other languages fall back to the zone.
+data.CAMP_BUFF_IDS = { [1280341] = true, [1280342] = true } -- Uncommon Fishing, Rare Fishing: other client languages name them differently
+
 data.SUBZONE_BASE = {
     [1434] = { ["Jaguero Isle"] = 205 },   -- Stranglethorn Vale
     [1444] = { ["Jademir Lake"] = 330 },   -- Feralas

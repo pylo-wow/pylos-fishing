@@ -1,5 +1,6 @@
 -- MapButton.lua: round button on the minimap edge (and an entry in the addon menu) that controls fishing mode.
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 local mapButton = {}
 fm.mapButton = mapButton
 
@@ -8,16 +9,16 @@ local DEFAULT_ANGLE = 215
 local button, dragging
 
 local function tipLines()
-    local mode = { "Not fishing", 0.7, 0.7, 0.7 }
-    if fm.mode.on then mode = { "Fishing keys are active", 0.4, 1, 0.4 } end
+    local mode = { L("Not fishing"), 0.7, 0.7, 0.7 }
+    if fm.mode.on then mode = { L("Fishing keys are active"), 0.4, 1, 0.4 } end
     local lines = { "Pylos Fishing", mode }
     local s = fm.session
     if s and (s.catches or 0) > 0 then
         local value, perHour = fm.worth.PerHour()
-        lines[#lines + 1] = "Session: " .. fm.Duration(fm.RealSeconds(s))
-        lines[#lines + 1] = "Catches: " .. s.catches
-        lines[#lines + 1] = "Value: " .. fm.Money(value)
-        lines[#lines + 1] = "Per hour: " .. fm.Money(perHour)
+        lines[#lines + 1] = LF("Session: %s", fm.Duration(fm.RealSeconds(s)))
+        lines[#lines + 1] = LF("Catches: %s", s.catches)
+        lines[#lines + 1] = LF("Value: %s", fm.Money(value))
+        lines[#lines + 1] = LF("Per hour: %s", fm.Money(perHour))
     end
     lines[#lines + 1] = "Left: show or hide the window"
     lines[#lines + 1] = "Middle: start or stop fishing"

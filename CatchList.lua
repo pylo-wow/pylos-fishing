@@ -89,7 +89,7 @@ function fm.CatchLines(items, opened, openedN, copper)
     for i = 1, #flat do
         local e = flat[i]
         if e.coins then
-            names[i] = "    |TInterface/Icons/INV_Misc_Coin_01:14:14:0:-2|t |cffffd100Coins|r"
+            names[i] = "    |TInterface/Icons/INV_Misc_Coin_01:14:14:0:-2|t |cffffd100" .. fm.L("Coins") .. "|r"
             values[i], counts[i] = fm.ShortMoney(e.coins), ""
         else
             rowOf[e.id] = rowOf[e.id] or i

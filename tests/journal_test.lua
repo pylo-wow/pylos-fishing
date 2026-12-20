@@ -23,6 +23,7 @@ local ns = { boxes = {},
     Listen = function() end, data = { FISH = { 10, 99 }, IS_FISH = { [10] = true, [99] = true } },
     ItemName = function(id) return "item" .. id end, ItemIcon = function(id) return "icon" .. id end, ItemCount = function() return 3 end,
 }
+assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Session.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Cards.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Flyout.lua"))("PylosFishing", ns)

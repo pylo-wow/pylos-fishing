@@ -22,11 +22,11 @@ end
 function fm.ShowTip(owner, anchor, lines)
     local GameTooltip = fm.Tooltip()
     GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
-    GameTooltip:SetText(lines[1], 1, 1, 1)
+    GameTooltip:SetText(fm.L(lines[1]), 1, 1, 1)
     for i = 2, #lines do
         local line = lines[i]
         if type(line) == "string" then line = { line, 1, 1, 1 } end
-        GameTooltip:AddLine(line[1], line[2] or 1, line[3] or 1, line[4] or 1, line[5])
+        GameTooltip:AddLine(fm.L(line[1]), line[2] or 1, line[3] or 1, line[4] or 1, line[5])
     end
     GameTooltip:Show()
 end

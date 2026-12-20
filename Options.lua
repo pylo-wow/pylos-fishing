@@ -1,5 +1,6 @@
 -- What the settings window shows: pages, groups and options. Settings.lua draws them and explains the kinds.
 local _, fm = ...
+local LF = fm.LF
 
 local settings = {}
 fm.settings = settings
@@ -50,7 +51,7 @@ local function resetOptions()
     -- each follow-up once, with every value already back (the callbacks of a shared function do the same work)
     for _, call in ipairs(callbacks) do
         local ok, err = pcall(call[1], call[2])
-        if not ok then fm.Print("An option could not be applied: " .. tostring(err)) end
+        if not ok then fm.Print(LF("An option could not be applied: %s", tostring(err))) end
     end
     if fm.settings.Refresh then fm.settings.Refresh() end
     redraw()
@@ -133,6 +134,9 @@ local function display()
             { kind = "choice", field = "catchSort", label = "Order of the caught list", changed = redraw,
               options = { { "count", "Amount" }, { "name", "Name" }, { "price", "Price" } },
               tip = "Biggest pile first, A to Z, or dearest first." },
+            { kind = "choice", field = "language", label = "Language", changed = function() fm.ResetLanguage(); fm.Print("Type /reload to change the language of all texts.") end,
+              options = { { "auto", "Game language" }, { "en", "English" }, { "de", "Deutsch" } },
+              tip = "Language of the addon texts. Needs /reload." },
             { kind = "slider", field = "windowScale", label = "Window size", min = 60, max = 150, unit = "%", changed = replace, deferred = true,
               tip = "Scales the fish window and the cast timer. Waits in a fight." },
             { kind = "check", field = "minimapButton", label = "Minimap button", changed = function() fm.mapButton.Refresh() end,

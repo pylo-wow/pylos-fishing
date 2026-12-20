@@ -6,6 +6,7 @@
 -- frames that are not part of the window. Layout is skipped in combat; texts still update.
 
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 
 local WIDTH, PAD = 300, 14
 local INNER = WIDTH - 2 * PAD
@@ -40,17 +41,17 @@ local function FoldHead(label, flag, what)
     local h = CreateFrame("Button", nil, panel, "SkillsHeaderTemplate") -- its click acts on your skills: replaced
     h:SetSize(INNER, HEAD_H)
     fm.StretchArt(h)
-    h.Name:SetText(label)
+    h.Name:SetText(L(label))
     h.flag = flag
     h:SetScript("OnClick", function()
-        if InCombatLockdown() then fm.Print("The " .. what .. " cannot be folded in combat.") return end
+        if InCombatLockdown() then fm.Print(LF("The %s cannot be folded in combat.", L(what))) return end
         fm.db[flag] = not fm.db[flag]
         fm.Redraw()
     end)
     h:SetScript("OnEnter", function(self)
         local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText((fm.db[flag] and "Click to show " or "Click to fold ") .. what, 1, 1, 1)
+        GameTooltip:SetText(LF(fm.db[flag] and "Click to show %s" or "Click to fold %s", L(what)), 1, 1, 1)
         GameTooltip:Show()
     end)
     h:SetScript("OnLeave", function() fm.HideTooltip() end)
@@ -200,7 +201,7 @@ local function BuildWindow()
     Draw()
     portrait:SetScript("OnEnter", function(self)
         hover = true; Wake()
-        fm.ShowTip(self, "ANCHOR_RIGHT", { "Journal", { "Click to open the journal.", 1, 0.82, 0, true }, { "Right click: options.", 0.7, 0.7, 0.7, true } })
+        fm.ShowTip(self, "ANCHOR_RIGHT", { L("Journal"), { L("Click to open the journal."), 1, 0.82, 0, true }, { L("Right click: options."), 0.7, 0.7, 0.7, true } })
     end)
     portrait:SetScript("OnLeave", function() hover, down = false, false; Wake(); fm.HideTooltip() end)
     portrait:SetScript("OnMouseDown", function() down = true; Wake() end)
@@ -216,7 +217,7 @@ local function BuildWindow()
 
     local close = panel.CloseButton
     close:SetScript("OnClick", function()
-        if InCombatLockdown() then fm.Print("The window has to stay open until the fight is over.") return end
+        if InCombatLockdown() then fm.Print(L("The window has to stay open until the fight is over.")) return end
         panel:Hide()
     end)
     -- folds the window to the mode and immersion buttons (db.windowFolded)
@@ -228,12 +229,12 @@ local function BuildWindow()
     if parts.fold.SetHighlightAtlas then parts.fold:SetHighlightAtlas("RedButton-Highlight", "ADD")
     else parts.fold:SetHighlightTexture("Interface/Buttons/UI-Common-MouseHilight", "ADD") end
     parts.fold:SetScript("OnClick", function()
-        if InCombatLockdown() then fm.Print("Folding has to wait until the fight is over.") return end
+        if InCombatLockdown() then fm.Print(L("Folding has to wait until the fight is over.")) return end
         fm.db.windowFolded = not fm.db.windowFolded
         fm.Redraw()
     end)
     parts.fold:SetScript("OnEnter", function(self)
-        fm.ShowTip(self, "ANCHOR_TOP", { fm.db.windowFolded and "Unfold the window" or "Fold the window", { "Only the fishing mode and immersion buttons stay.", 1, 0.82, 0, true } })
+        fm.ShowTip(self, "ANCHOR_TOP", { L(fm.db.windowFolded and "Unfold the window" or "Fold the window"), { L("Only the fishing mode and immersion buttons stay."), 1, 0.82, 0, true } })
     end)
     parts.fold:SetScript("OnLeave", function() fm.HideTooltip() end)
 
@@ -252,7 +253,7 @@ local function BuildWindow()
     parts.immersion:SetScript("OnClick", function(self, button)
         if button == "RightButton" then
             fm.db.zenAuto = not fm.db.zenAuto
-            fm.Print("Immersion mode " .. (fm.db.zenAuto and "starts together with fishing mode." or "no longer starts with fishing mode."))
+            fm.Print(L(fm.db.zenAuto and "Immersion mode starts together with fishing mode." or "Immersion mode no longer starts with fishing mode."))
             fm.Redraw()
             if self:IsMouseOver() then self:GetScript("OnEnter")(self) end -- the tooltip shows the new state
         else
@@ -262,7 +263,7 @@ local function BuildWindow()
     parts.immersion:SetScript("OnEnter", function(self)
         fm.ShowTip(self, "ANCHOR_TOP", { "Immersion mode", { "Hides the whole game interface like Alt+Z, except this window and the cast timer, and the names over players and creatures. Esc or Alt+Z brings it back.", 1, 0.82, 0, true },
             { "Left click: switch it on or off.", 1, 1, 1 },
-            { "Right click: start it together with fishing mode. Now: " .. (fm.db.zenAuto and "on" or "off") .. ".", 1, 1, 1, true } })
+            { LF("Right click: start it together with fishing mode. Now: %s.", L(fm.db.zenAuto and "on" or "off")), 1, 1, 1, true } })
     end)
     parts.immersion:SetScript("OnLeave", function() fm.HideTooltip() end)
 
@@ -519,20 +520,20 @@ end
 -- Tooltip of the session bar: the fold hint, and what the times mean; the share of the fishing time with a line in
 -- the water ("utilization") tells how much of it was spent waiting for a bite instead of looting and recasting.
 function fm.SessionTip(s)
-    local lines = { (fm.db.sessionCollapsed and "Click to show " or "Click to fold ") .. "session" }
+    local lines = { LF(fm.db.sessionCollapsed and "Click to show %s" or "Click to fold %s", L("session")) }
     if not s then return lines end
     local fishing, cast = fm.FishingTime(s), fm.CastSeconds(s)
     local text = "Fishing time: casts and the gaps between them (up to 8 s each; walks and breaks do not count)."
-    lines[#lines + 1] = { text, 1, 0.82, 0, true }
-    lines[#lines + 1] = ("Line in the water: %s of %s"):format(fm.Duration(cast), fm.Duration(fishing))
-    if fishing >= 60 then lines[#lines + 1] = ("Utilization: %d%%"):format(math.floor(cast / fishing * 100 + 0.5)) end
+    lines[#lines + 1] = { L(text), 1, 0.82, 0, true }
+    lines[#lines + 1] = LF("Line in the water: %s of %s", fm.Duration(cast), fm.Duration(fishing))
+    if fishing >= 60 then lines[#lines + 1] = LF("Utilization: %d%%", math.floor(cast / fishing * 100 + 0.5)) end
     lines[#lines + 1] = { "Total: the whole time fishing mode was on.", 0.7, 0.7, 0.7, true }
     return lines
 end
 
 local function UpdateSession(s)
     if not s then
-        parts.sessionTime:SetText(GREY .. "No session|r")
+        parts.sessionTime:SetText(GREY .. L("No session") .. "|r")
         parts.session:SetText("")
         parts.caughtValue:SetText("")
     else
@@ -541,13 +542,13 @@ local function UpdateSession(s)
         if parts.perHourFor ~= s or not parts.perHourAt or now - parts.perHourAt >= PER_HOUR_SECONDS then
             parts.perHourFor, parts.perHourAt, parts.perHour, parts.fishHour = s, now, perHour, fishHour
         end
-        parts.sessionTime:SetText(("%s %sfishing|r  %s %stotal|r"):format(Clock(fm.FishingTime(s)), GREY,
-            Clock(fm.RealSeconds(s)), GREY) .. (s.realSince and "" or (GREY .. "  paused|r")))
+        parts.sessionTime:SetText(LF("%s %sfishing|r  %s %stotal|r", Clock(fm.FishingTime(s)), GREY,
+            Clock(fm.RealSeconds(s)), GREY) .. (s.realSince and "" or (GREY .. "  " .. L("paused") .. "|r")))
         local cost = fm.worth and fm.worth.Spent(s) or 0
-        parts.session:SetText(("|cffffffff%d|r caught   %s%d casts%s\n%s per hour fishing|r"):format(s.catches, GREY, s.casts,
-            cost > 0 and ("   used up " .. fm.ShortMoney(cost, true)) or "", -- costs of lures, food, potions
+        parts.session:SetText(LF("|cffffffff%d|r caught   %s%d casts%s\n%s per hour fishing|r", s.catches, GREY, s.casts,
+            cost > 0 and ("   " .. LF("used up %s", fm.ShortMoney(cost, true))) or "", -- costs of lures, food, potions
             fm.ShortMoney(parts.fishHour, true)))
-        parts.caughtValue:SetText(("%s   %s%s per hour|r"):format(fm.ShortMoney(value, true), GREY,
+        parts.caughtValue:SetText(LF("%s   %s%s per hour|r", fm.ShortMoney(value, true), GREY,
             fm.ShortMoney(parts.perHour, true)))
     end
     GreyOut(parts.reset, s and true or false)
@@ -608,7 +609,7 @@ end
 local function UpdateCaught(s)
     local names, counts, rows, values, rowOf = "", "", 0, "", nil
     if s and next(s.items) then names, counts, rows, values, rowOf = fm.CatchLines(s.items, s.opened, s.openedN, s.openedCopper) end
-    if rows == 0 then names, counts, values, rows = GREY .. "The fish are waiting|r", "", "", 1 end
+    if rows == 0 then names, counts, values, rows = GREY .. L("The fish are waiting") .. "|r", "", "", 1 end
     parts.total = rows
     parts.FitCells()
     parts.scroll = math.max(0, math.min(parts.scroll, rows - Lines())) -- items may have gone
@@ -628,8 +629,8 @@ function fm.Redraw()
     if fm.settings and fm.settings.Refresh then fm.settings.Refresh() end -- an option changed by command or icon
     -- parts.built: the window is only filled once BuildWindow ran through (a half built window has no buttons yet)
     if not panel or not parts.built or not panel:IsShown() then return end
-    parts.mode:SetText(fm.mode.on and "|cff33ff33Fishing|r" or "Not fishing")
-    parts.immersion:SetText(fm.zenActive and "Immersion: |cff33ff33on|r" or fm.db.zenAuto and "Immersion: |cffffd100auto|r" or "Immersion: off")
+    parts.mode:SetText(fm.mode.on and ("|cff33ff33" .. L("Fishing") .. "|r") or L("Not fishing"))
+    parts.immersion:SetText(fm.zenActive and (L("Immersion") .. ": |cff33ff33" .. L("on") .. "|r") or fm.db.zenAuto and (L("Immersion") .. ": |cffffd100auto|r") or (L("Immersion") .. ": " .. L("off")))
     local s = fm.session
     UpdateSession(s)
     fm.UpdateBuffRow(parts.buffs)
@@ -683,7 +684,7 @@ fm.On("PLAYER_REGEN_ENABLED", function() if pendingMode then ApplyModeNow() end 
 function fm.ShowWindow(shown)
     if panel == nil then return false end
     if InCombatLockdown() then
-        fm.Print("The window opens and closes again after the fight.")
+        fm.Print(L("The window opens and closes again after the fight."))
         return false
     end
     panel:SetShown(shown)

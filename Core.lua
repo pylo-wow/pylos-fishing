@@ -16,7 +16,7 @@ local function say(text)
 end
 
 function fm.Print(text)
-    say(PREFIX .. tostring(text))
+    say(PREFIX .. fm.L(tostring(text)))
 end
 
 function fm.Ping()
@@ -25,6 +25,7 @@ function fm.Ping()
 end
 
 function fm.Alert(text, silent)
+    text = fm.L(text)
     fm.Print(text)
     if RaidNotice_AddMessage and RaidWarningFrame and ChatTypeInfo then
         pcall(RaidNotice_AddMessage, RaidWarningFrame, text, ChatTypeInfo.RAID_WARNING)
@@ -159,14 +160,15 @@ function fm.Money(copper)
 end
 
 function fm.Duration(seconds)
-    if type(seconds) ~= "number" or seconds < 0 then return "0s" end
+    local u = fm.Language() == "deDE" and { d = "T", h = "h", m = "min", s = "s" } or { d = "d", h = "h", m = "m", s = "s" }
+    if type(seconds) ~= "number" or seconds < 0 then return "0" .. u.s end
     seconds = math.floor(seconds)
     local d, h, m = math.floor(seconds / 86400), math.floor(seconds / 3600) % 24, math.floor(seconds / 60) % 60
     local s = seconds % 60
-    if d > 0 then return d .. "d " .. h .. "h" end
-    if h > 0 then return h .. "h " .. m .. "m" end
-    if m > 0 then return m .. "m " .. s .. "s" end
-    return s .. "s"
+    if d > 0 then return d .. u.d .. " " .. h .. u.h end
+    if h > 0 then return h .. u.h .. " " .. m .. u.m end
+    if m > 0 then return m .. u.m .. " " .. s .. u.s end
+    return s .. u.s
 end
 
 -- the result, dots included, is at most max characters
@@ -293,9 +295,10 @@ end
 ---------------------------------------------------------------- key binding texts
 
 BINDING_HEADER_PYLOSFISHING = "Pylos Fishing"
-BINDING_NAME_PYLOSFISHING_TOGGLE = "Start or stop fishing"
-BINDING_NAME_PYLOSFISHING_PANEL = "Open the fishing window"
-_G["BINDING_NAME_CLICK PylosFishingKey:LeftButton"] = "Cast"
+-- read once at load: the language of the game client (the option is not loaded yet)
+BINDING_NAME_PYLOSFISHING_TOGGLE = fm.L("Start or stop fishing")
+BINDING_NAME_PYLOSFISHING_PANEL = fm.L("Open the fishing window")
+_G["BINDING_NAME_CLICK PylosFishingKey:LeftButton"] = fm.L("Cast")
 
 function PylosFishing_ToggleMode() fm.mode.Toggle() end
 function PylosFishing_TogglePanel() fm.SwitchWindow() end

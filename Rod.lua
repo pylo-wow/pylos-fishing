@@ -1,5 +1,6 @@
 -- Rod.lua: finds and chooses the fishing pole, swaps it in and out of the hands, sums the fishing bonus of worn gear.
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 local rod = {}
 fm.rod = rod
 rod.bonus = 0
@@ -116,7 +117,7 @@ local function swap(wants)
             for _, want in ipairs(open) do
                 if fm.ItemCount(want.id) > 0 then links[#links + 1] = fm.ItemLink(want.id) end
             end
-            if #links > 0 then fm.Print("Could not equip " .. table.concat(links, ", ") .. ".") end
+            if #links > 0 then fm.Print(LF("Could not equip %s.", table.concat(links, ", "))) end
             return
         end
         send(open)
@@ -268,7 +269,7 @@ local function newButton()
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
     b:SetScript("OnClick", function(self)
         if rod.Wear(self.id) then
-            fm.Print("Using " .. fm.ItemLink(self.id) .. ". Type /pf pole to choose another pole.")
+            fm.Print(LF("Using %s. Type /pf pole to choose another pole.", fm.ItemLink(self.id)))
             chooser:Hide()
         end
     end)
@@ -287,7 +288,7 @@ local function openChooser(list)
         chooser:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
         local title = chooser:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         title:SetPoint("TOP", 0, -10)
-        title:SetText("Choose your fishing pole")
+        title:SetText(L("Choose your fishing pole"))
         CreateFrame("Button", nil, chooser, "UIPanelCloseButton"):SetPoint("TOPRIGHT", 2, 2)
     end
     local strip = #entries * (BUTTON + GAP) - GAP

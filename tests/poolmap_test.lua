@@ -18,6 +18,7 @@ local ns = { boxes = { Is = function(id) return id == 21150 end },
     db = { poolLoot = { ["Sagefish School"] = { [21153] = 12, [21150] = 2 }, ["Floating Wreckage"] = { [21150] = 8, [3820] = 1 } },
         poolSpots = { [7] = { { name = "Sagefish School", x = 0.5, y = 0.2, n = 3, visits = 1 }, { name = "Floating Wreckage", x = 0.3, y = 0.3, n = 2 }, { name = "Oily Blackmouth School", x = 0.5002, y = 0.2, n = 4, visits = 2 },
             { name = "Fishing Bobber", x = 0.1, y = 0.1, n = 1 } } } } }
+assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/PoolMap.lua"))("PylosFishing", ns)
 login()
 assert(#hooks == 2, "map change and zoom hooked")

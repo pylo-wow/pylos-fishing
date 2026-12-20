@@ -1,5 +1,6 @@
 -- Supplies.lua: which lure and food to use, what is active now, and chat hints about lures.
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 local supply = {}
 fm.supply = supply
 supply.ateAt = -100
@@ -165,12 +166,10 @@ local function lureHints()
     end
     if not any and not toldNone then
         toldNone = true
-        fm.Print("You have no fishing lure. Fishing works without one; the cheapest, "
-            .. (fm.ItemName(FALLBACK_LURE) or "Shiny Bauble") .. ", is sold by fishing suppliers.")
+        fm.Print(LF("You have no fishing lure. Fishing works without one; the cheapest, %s, is sold by fishing suppliers.", fm.ItemName(FALLBACK_LURE) or "Shiny Bauble"))
     elseif any and not toldLocked then
         toldLocked = true
-        fm.Print("Your lures need more skill: " .. fm.ItemLink(easiest) .. " requires " .. (LURE_MIN[easiest] or 1)
-            .. ", you have " .. rank .. ".")
+        fm.Print(LF("Your lures need more skill: %s requires %s, you have %s.", fm.ItemLink(easiest), LURE_MIN[easiest] or 1, rank))
     end
 end
 
@@ -191,5 +190,5 @@ fm.Listen("SKILL_UP", function(new, old)
     table.sort(ids)
     local links = {}
     for i, id in ipairs(ids) do links[i] = fm.ItemLink(id) end
-    fm.Print(table.concat(links, ", ") .. " can be used now.")
+    fm.Print(LF("%s can be used now.", table.concat(links, ", ")))
 end)

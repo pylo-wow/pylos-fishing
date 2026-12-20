@@ -3,6 +3,7 @@
 -- Plan: docs/cooking-plan.md (steps 1 and 2 of 3).
 
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 
 local AH_CUT = 0.05
 local BASIC = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic or 1
@@ -97,15 +98,15 @@ function fm.CraftCost(schematic, noBonus) -- noBonus: Master Chef is for cooking
 end
 
 local function Money(copper)
-    return copper and fm.Money(copper) or "|cff808080no price|r"
+    return copper and fm.Money(copper) or ("|cff808080" .. L("no price") .. "|r")
 end
 
 local function SlotTooltip(owner)
     local line = owner.line
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("Price for one")
-    GameTooltip:AddDoubleLine("Vendor", Money(line.vendor), 1, 1, 1, 1, 1, 1)
-    GameTooltip:AddDoubleLine("Auction house", Money(line.auction), 1, 1, 1, 1, 1, 1)
+    GameTooltip:AddLine(L("Price for one"))
+    GameTooltip:AddDoubleLine(L("Vendor"), Money(line.vendor), 1, 1, 1, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L("Auction house"), Money(line.auction), 1, 1, 1, 1, 1, 1)
     GameTooltip:Show()
 end
 
@@ -132,7 +133,7 @@ local function SetSlotPrices(form, b)
             tag:ClearAllPoints()
             -- a two-line name pushes the price further down
             tag:SetPoint("LEFT", slot, "LEFT", 46, slot.Name:GetNumLines() > 1 and -22 or -13)
-            tag.text:SetText(line.unit and (Money(line.unit) .. " " .. SOURCE_NAMES[line.source]) or Money(nil))
+            tag.text:SetText(line.unit and (Money(line.unit) .. " " .. L(SOURCE_NAMES[line.source])) or Money(nil))
             tag:Show()
         elseif tag then
             tag:Hide()
@@ -142,17 +143,17 @@ end
 
 -- Per craft, so it adds up from top to bottom: profit = sale - mats. The cost of one piece stands apart.
 local function SummaryRows(b)
-    local rows = { { "Mats", Money(b.cost) } }
+    local rows = { { L("Mats"), Money(b.cost) } }
     if b.output then
-        local bonus = b.chance > 0 and ("  (Master Chef +" .. math.floor(b.chance * 100 + 0.5) .. "%)") or ""
-        rows[#rows + 1] = { "Output on average", ("%g"):format(b.output) .. bonus }
-        local where = b.from == "AH" and " (AH, -5%)" or b.from and " (vendor)" or ""
-        rows[#rows + 1] = { "Sale" .. where, Money(b.sale) }
+        local bonus = b.chance > 0 and ("  " .. LF("(Master Chef +%d%%)", math.floor(b.chance * 100 + 0.5))) or ""
+        rows[#rows + 1] = { L("Output on average"), ("%g"):format(b.output) .. bonus }
+        local where = b.from == "AH" and (" " .. L("(AH, -5%)")) or b.from and (" " .. L("(vendor)")) or ""
+        rows[#rows + 1] = { L("Sale") .. where, Money(b.sale) }
         local profit = b.profit
-        rows[#rows + 1] = { "Profit per craft", not profit and Money(nil)
+        rows[#rows + 1] = { L("Profit per craft"), not profit and Money(nil)
             or (profit < 0 and "|cffff4040-|r" or "|cff40ff40+|r") .. fm.Money(math.abs(profit)) }
         rows[#rows + 1] = { "", "" }
-        rows[#rows + 1] = { "Cost per piece", Money(b.perPiece) }
+        rows[#rows + 1] = { L("Cost per piece"), Money(b.perPiece) }
     end
     return rows
 end

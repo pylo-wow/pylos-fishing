@@ -26,6 +26,7 @@ local ns = { boxes = { Is = function() return false end, CreateButton = function
     GetItemInfo = function() end, ItemLink = function() end,
     Shorten = function(s) return s end, 
 }
+assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 do local look = {}; assert(loadfile(dir .. "/Look.lua"))("PylosFishing", look); ns.FoldCorners = look.FoldCorners end -- the shared corner cut under test
 for _, f in ipairs({ "CatchList", "BuffIcons", "Zone", "Panel" }) do assert(loadfile(dir .. "/" .. f .. ".lua"))("PylosFishing", ns) end
 for _, fn in ipairs(logins) do fn() end

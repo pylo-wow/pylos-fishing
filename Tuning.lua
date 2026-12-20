@@ -54,8 +54,7 @@ function tuning.Apply()
     local db = fm.db
     if db.rightClickCast and set("autoInteract", 0) and not told then
         told = true
-        fm.Print("Right clicks on the ground do not move you for now: a quick double click would end in the water. "
-            .. "After fishing your setting returns.")
+        fm.Print("Right clicks on the ground do not move you for now: a quick double click would end in the water. After fishing your setting returns.")
     end
     if db.loudSplash then
         setAll({ "Sound_DialogVolume", "Sound_EnablePetSounds", "Sound_AmbienceVolume" }, 0)

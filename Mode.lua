@@ -1,5 +1,6 @@
 -- Fishing mode: switching it on and off, starting it by equipping a pole, and the weapon swap in combat.
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 local mode = {}
 fm.mode = mode
 mode.on = false
@@ -93,9 +94,9 @@ fm.On("PLAYER_REGEN_DISABLED", function()
     fm.keys.ForCombat(byKey)
     local names = fm.keys.Names()
     if started then
-        fm.Alert("Your weapon is on its way." .. (names and (" If that fails, press " .. names .. ".") or ""))
+        fm.Alert(L("Your weapon is on its way.") .. (names and (" " .. LF("If that fails, press %s.", names)) or ""))
     elseif byKey and names then
-        fm.Alert("Press " .. names .. " to take your weapon.")
+        fm.Alert(LF("Press %s to take your weapon.", names))
     else
         fm.Alert("Take your weapon yourself.")
     end

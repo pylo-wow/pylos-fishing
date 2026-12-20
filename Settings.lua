@@ -2,6 +2,7 @@ local _, fm = ...
 
 local settings = fm.settings or {}
 fm.settings = settings
+local L, LF = fm.L, fm.LF
 
 local MARGIN, SCROLLBAR, WHEEL, WIN_MIN_H, TOP_OF_VIEW = 14, 10, 40, 240, 60
 local GOLD = "|cffffd200"
@@ -40,8 +41,8 @@ local function attachTip(frame, label, tip)
             beside = panel
         end
         tooltip:SetPoint("TOPRIGHT", beside, "TOPLEFT", -gap, -30)
-        tooltip:SetText(label or "", 1, 1, 1)
-        if tip then tooltip:AddLine(tip, 1, 0.82, 0, true) end
+        tooltip:SetText(L(label or ""), 1, 1, 1)
+        if tip then tooltip:AddLine(L(tip), 1, 0.82, 0, true) end
         tooltip:Show()
     end)
     frame:HookScript("OnLeave", function() fm.HideTooltip() end)
@@ -92,7 +93,7 @@ end
 
 local function currentKeyText(field)
     local value = fm.db[field]
-    return GOLD .. (value and value ~= "" and fm.keys.Label(value) or "not bound") .. "|r"
+    return GOLD .. (value and value ~= "" and fm.keys.Label(value) or L("not bound")) .. "|r"
 end
 
 local builders = {}
@@ -102,7 +103,7 @@ function builders.check(option, row)
     check:SetSize(22, 22)
     check:SetPoint("TOPLEFT", row, "TOPLEFT", -4, 1)
     local label = makeLabel(row, 20)
-    label:SetText(option.label)
+    label:SetText(L(option.label))
     local function toggle()
         local old = fm.db[option.field]
         local new = not old
@@ -137,7 +138,7 @@ function builders.step(option, row)
     local minus = makeButton(row, "-", 22)
     minus:SetPoint("RIGHT", text, "LEFT", -4, 0)
     minus:SetScript("OnClick", function() move(-1) end)
-    makeLabel(row, 0, minus):SetText(option.label)
+    makeLabel(row, 0, minus):SetText(L(option.label))
     attachTip(minus, option.label, option.tip)
     attachTip(plus, option.label, option.tip)
     return 28, function()
@@ -153,7 +154,7 @@ function builders.slider(option, row)
     -- the value stands right of the slider, outside its frame (25 px away, about 45 px wide): room for it, or the
     -- window clips it
     slider:SetPoint("RIGHT", row, "RIGHT", -80, 0)
-    makeLabel(row, 0, slider):SetText(option.label)
+    makeLabel(row, 0, slider):SetText(L(option.label))
     local unit = option.unit or ""
     local Label = MinimalSliderWithSteppersMixin.Label
     local formatters = { [Label.Right] = CreateMinimalSliderFormatter(Label.Right, function(value) return math.floor(value + 0.5) .. unit end) }
@@ -194,7 +195,7 @@ function builders.choice(option, row)
     local dropdown = CreateFrame("DropdownButton", nil, row, "WowStyle1DropdownTemplate")
     dropdown:SetWidth(180)
     dropdown:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-    makeLabel(row, 0, dropdown):SetText(option.label)
+    makeLabel(row, 0, dropdown):SetText(L(option.label))
     local function index() -- an unknown value counts as the first
         for i, choice in ipairs(option.options) do
             if choice[1] == fm.db[option.field] then return i end
@@ -203,7 +204,7 @@ function builders.choice(option, row)
     end
     dropdown:SetupMenu(function(_, root)
         for i, choice in ipairs(option.options) do
-            root:CreateRadio(choice[2], function() return index() == i end, function()
+            root:CreateRadio(L(choice[2]), function() return index() == i end, function()
                 fm.db[option.field] = choice[1]
                 changed(option, choice[1])
                 allRefresh()
@@ -238,24 +239,24 @@ end
 local function assignKey(field, key, label)
     if InCombatLockdown() then
         stopBinding()
-        fm.Print("Not possible in combat.")
+        fm.Print(L("Not possible in combat."))
         return
     end
     local combo = modifiers() .. key
     stopBinding()
     local clash = fm.keys.Clash(field, combo)
     if clash then
-        fm.Print(fm.keys.Label(combo) .. " is the " .. clash .. " already.")
+        fm.Print(LF("%s is the %s already.", fm.keys.Label(combo), L(clash)))
         allRefresh()
         return
     end
     fm.db[field] = combo
     fm.keys.Bind()
     if fm.Redraw then fm.Redraw() end
-    fm.Print((label or "Cast key") .. ": " .. fm.keys.Label(combo))
+    fm.Print(L(label or "Cast key") .. ": " .. fm.keys.Label(combo))
     local action = fm.keys.Taken(combo)
     if action then
-        fm.Print(fm.keys.Label(combo) .. " normally does " .. tostring(action) .. ". That is replaced in fishing mode.")
+        fm.Print(LF("%s normally does %s. That is replaced in fishing mode.", fm.keys.Label(combo), tostring(action)))
     end
     allRefresh()
 end
@@ -263,7 +264,7 @@ end
 local function startBinding(button, field, label)
     if binding and binding.button == button then stopBinding() return end
     if InCombatLockdown() then
-        fm.Print("Not possible in combat.")
+        fm.Print(L("Not possible in combat."))
         return
     end
     stopBinding()
@@ -295,13 +296,13 @@ function builders.key(option, row)
     local field = option.field or "castKey"
     local clear = makeButton(row, "X", 22)
     clear:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-    local bind = makeButton(row, "Bind", 100)
+    local bind = makeButton(row, L("Bind"), 100)
     bind:SetPoint("RIGHT", clear, "LEFT", -4, 0)
     local label = makeLabel(row, 0, bind)
     bind:SetScript("OnClick", function(self) startBinding(self, field, option.label) end)
     clear:SetScript("OnClick", function()
         if InCombatLockdown() then
-            fm.Print("Not possible in combat.")
+            fm.Print(L("Not possible in combat."))
             return
         end
         fm.db[field] = nil
@@ -312,13 +313,13 @@ function builders.key(option, row)
     attachTip(bind, option.label, option.tip)
     attachTip(clear, option.label, option.tip)
     return 28, function()
-        label:SetText(option.label .. ": " .. currentKeyText(field))
-        bind:SetText(binding and binding.button == bind and "Which key?" or "Bind")
+        label:SetText(L(option.label) .. ": " .. currentKeyText(field))
+        bind:SetText(binding and binding.button == bind and L("Which key?") or L("Bind"))
     end
 end
 
 function builders.pad(option, row)
-    local bind = makeButton(row, "Bind", 100)
+    local bind = makeButton(row, L("Bind"), 100)
     bind:SetPoint("RIGHT", row, "RIGHT", 0, 0)
     local label = makeLabel(row, 0, bind)
     local waiting = false
@@ -333,15 +334,15 @@ function builders.pad(option, row)
     end)
     attachTip(bind, option.label or option.title, option.tip)
     return 28, function()
-        label:SetText(option.title .. ": " .. currentKeyText(option.field))
-        bind:SetText(waiting and "Which button?" or "Bind")
+        label:SetText(L(option.title) .. ": " .. currentKeyText(option.field))
+        bind:SetText(waiting and L("Which button?") or L("Bind"))
     end
 end
 
 function builders.buttons(option, row)
     local x = 0
     for _, spec in ipairs(option.buttons) do
-        local text, width, action = spec[1], spec[2], spec[3]
+        local text, width, action = L(spec[1]), spec[2], spec[3]
         local button = makeButton(row, text, width, x, 0)
         local armedAt
         local function reset()
@@ -352,7 +353,7 @@ function builders.buttons(option, row)
             if spec.confirm and not (armedAt and GetTime() - armedAt <= 4) then
                 local mine = GetTime()
                 armedAt = mine
-                button:SetText("Click again to confirm")
+                button:SetText(L("Click again to confirm"))
                 C_Timer.After(4, function() if armedAt == mine then reset() end end)
                 return
             end
@@ -424,7 +425,7 @@ local function render()
         local page = pages[pageIndex]
         if page then
             title = title or fontLine("GameFontNormalLarge")
-            title:SetText(page.name)
+            title:SetText(L(page.name))
             place(title, 0, 0, contentW)
             y = 30
             for _, group in ipairs(page.groups or {}) do
@@ -441,7 +442,7 @@ local function render()
                     head:EnableMouse(false)
                     head.StateIcon:Hide()
                     fm.StretchArt(head)
-                    head.Name:SetText(group.name)
+                    head.Name:SetText(L(group.name))
                     heads[group] = head
                 end
                 if #options > 0 then
@@ -465,12 +466,12 @@ local function render()
             if shownOption(entry.option) and entry.text:find(query, 1, true) then found[#found + 1] = entry end
         end
         countLine = countLine or fontLine("GameFontHighlightSmall")
-        countLine:SetText(#found == 0 and "Nothing found." or (#found .. " found"))
+        countLine:SetText(#found == 0 and L("Nothing found.") or LF("%d found", #found))
         place(countLine, 0, 0, contentW)
         y = 20
         for i, entry in ipairs(found) do
             tags[i] = tags[i] or fontLine("GameFontDisableSmall")
-            tags[i]:SetText(entry.page.name .. " > " .. entry.group.name)
+            tags[i]:SetText(L(entry.page.name) .. " > " .. L(entry.group.name))
             place(tags[i], 4, y, contentW - 4)
             y = y + 14
             place(entry.row.frame, 4, y, contentW - 4)
@@ -524,9 +525,9 @@ local function build()
     pages = settings.Pages and settings.Pages() or {}
     panel = fm.PanelFrame and fm.PanelFrame() or nil
     local tabs = {}
-    for index, page in ipairs(pages) do tabs[index] = { key = index, name = page.name, icon = page.icon or "Interface/Icons/INV_Misc_Gear_01" } end
+    for index, page in ipairs(pages) do tabs[index] = { key = index, name = L(page.name), icon = page.icon or "Interface/Icons/INV_Misc_Gear_01" } end
     win = fm.flyout.Create({
-        name = "PylosFishingSettings", title = "Settings", panel = panel, tabs = tabs,
+        name = "PylosFishingSettings", title = L("Settings"), panel = panel, tabs = tabs,
         selected = function() return pageIndex end,
         onTab = function(index) selectPage(index) end,
         onDock = function()
@@ -554,7 +555,7 @@ local function build()
     box:SetAutoFocus(false)
     hint = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("LEFT", box, "LEFT", 2, 0)
-    hint:SetText("Search")
+    hint:SetText(L("Search"))
     box:SetScript("OnTextChanged", searchChanged)
     box:SetScript("OnEscapePressed", function(self)
         self:SetText("")
@@ -588,8 +589,8 @@ local function build()
             for _, option in ipairs(group.options or {}) do
                 local row = buildRow(option)
                 rows[option] = row
-                local parts = { option.label or "", option.title or "", option.tip or "", group.name, page.name }
-                for _, spec in ipairs(option.buttons or {}) do parts[#parts + 1] = spec[1] end
+                local parts = { L(option.label or ""), L(option.title or ""), L(option.tip or ""), L(group.name), L(page.name) }
+                for _, spec in ipairs(option.buttons or {}) do parts[#parts + 1] = L(spec[1]) end
                 entries[#entries + 1] = { option = option, row = row, page = page, group = group,
                     text = normalise(table.concat(parts, "\n")) }
             end
@@ -636,8 +637,8 @@ fm.OnLogin(function()
         local canvas = CreateFrame("Frame")
         local text = canvas:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
         text:SetPoint("TOPLEFT", canvas, "TOPLEFT", 16, -16)
-        text:SetText("The settings of Pylos Fishing have their own window.")
-        local open = makeButton(canvas, "Open settings", 130, 16, -44)
+        text:SetText(L("The settings of Pylos Fishing have their own window."))
+        local open = makeButton(canvas, L("Open settings"), 130, 16, -44)
         open:SetScript("OnClick", function()
             if HideUIPanel and SettingsPanel then HideUIPanel(SettingsPanel) end
             if not (win and win:IsShown()) then settings.Toggle() end

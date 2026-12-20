@@ -44,6 +44,7 @@ GetWeaponEnchantInfo = function()
     if enchant.error then error("busy") end
     return enchant[1], enchant[2]
 end
+assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", fm)
 assert(loadfile(dir .. "/Supplies.lua"))("PylosFishing", fm)
 local supply = fm.supply
 assert(supply.lureID == nil); init(); assert(supply.lureID == BRIGHT, "the lure on the pole is known again after a /reload"); supply.lureID = nil

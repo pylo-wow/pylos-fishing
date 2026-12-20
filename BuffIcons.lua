@@ -3,6 +3,7 @@
 -- click picks from the mount collection).
 
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 
 local SIZE = 40
 local CLICK_ON_RELEASE = "AnyUp"
@@ -50,15 +51,15 @@ local function MenuButton(i)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if menu.mounts then
             local name = self.pick and fm.MountInfo(self.pick)
-            GameTooltip:SetText(name or "Random favorite", 1, 1, 1)
-            if not self.pick then GameTooltip:AddLine("Calls one of the mounts you marked as favorite in the collection.", 1, 0.82, 0, true) end
+            GameTooltip:SetText(name or L("Random favorite"), 1, 1, 1)
+            if not self.pick then GameTooltip:AddLine(L("Calls one of the mounts you marked as favorite in the collection."), 1, 0.82, 0, true) end
         elseif self.pick then
             GameTooltip:SetItemByID(self.pick)
-            GameTooltip:AddLine("Bonus +" .. menu.bonus(self.pick), 0.6, 1, 0.6)
+            GameTooltip:AddLine(LF("Bonus +%s", menu.bonus(self.pick)), 0.6, 1, 0.6)
         else
-            GameTooltip:SetText("Auto", 1, 1, 1)
-            GameTooltip:AddLine(menu.choiceKey == "lureChoice" and "Uses the weakest one that reaches 100% catch chance here, else the strongest."
-                or "Uses the best one from your bags.", 1, 0.82, 0, true)
+            GameTooltip:SetText(L("Auto"), 1, 1, 1)
+            GameTooltip:AddLine(L(menu.choiceKey == "lureChoice" and "Uses the weakest one that reaches 100% catch chance here, else the strongest."
+                or "Uses the best one from your bags."), 1, 0.82, 0, true)
         end
         GameTooltip:Show()
     end)
@@ -98,11 +99,11 @@ local function ToggleMenu(owner, choiceKey, ids, bonus, mounts)
         b.pick = id
         if mounts then
             b.icon:SetTexture(id and select(3, fm.MountInfo(id)) or MOUNT_FALLBACK)
-            b.label:SetText(id and "" or "Random")
+            b.label:SetText(id and "" or L("Random"))
             b.count:SetText("")
         else
             b.icon:SetTexture(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_Gear_01")
-            b.label:SetText(id and "" or "Auto")
+            b.label:SetText(id and "" or L("Auto"))
             b.count:SetText(id and fm.ItemCount(id) or "")
         end
         b.glow:SetShown(fm.db[choiceKey] == id)
@@ -161,9 +162,9 @@ local function UseIcon(parent, x, itemID, fallback, name, what, size)
     b:SetScript("OnEnter", function(self)
         local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(fm.ItemName(self.itemID) or name, 1, 1, 1)
-        GameTooltip:AddLine(what, 1, 0.82, 0, true)
-        GameTooltip:AddLine("Click: use", 0.6, 0.6, 0.6)
+        GameTooltip:SetText(fm.ItemName(self.itemID) or L(name), 1, 1, 1)
+        GameTooltip:AddLine(L(what), 1, 0.82, 0, true)
+        GameTooltip:AddLine(L("Click: use"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
@@ -298,9 +299,9 @@ local function MountButton(parent, x, size)
         local name = fm.db.mountChoice and fm.MountInfo(fm.db.mountChoice)
         local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(name or "Random favorite mount", 1, 1, 1)
-        GameTooltip:AddLine(fm.MountForm() and "Left click: form on or off" or "Left click: mount (or dismount)", 0.6, 0.6, 0.6)
-        GameTooltip:AddLine("Right click: choose a mount from your collection", 0.6, 0.6, 0.6)
+        GameTooltip:SetText(name or L("Random favorite mount"), 1, 1, 1)
+        GameTooltip:AddLine(L(fm.MountForm() and "Left click: form on or off" or "Left click: mount (or dismount)"), 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L("Right click: choose a mount from your collection"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
@@ -333,12 +334,12 @@ local function BuffIcon(parent, x, flag, choiceKey, ids, bonus, title, tip)
     b:SetScript("OnEnter", function(self)
         local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(title, 1, 1, 1)
+        GameTooltip:SetText(L(title), 1, 1, 1)
         if self.info then GameTooltip:AddLine(self.info, 1, 1, 1, true) end
-        GameTooltip:AddLine(fm.db[flag] == false and "Auto-apply off" or "Auto-apply on", 1, 0.82, 0)
-        GameTooltip:AddLine(tip, 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine("Left click: switch on / off", 0.6, 0.6, 0.6)
-        if ids then GameTooltip:AddLine("Right click: choose which one", 0.6, 0.6, 0.6) end
+        GameTooltip:AddLine(L(fm.db[flag] == false and "Auto-apply off" or "Auto-apply on"), 1, 0.82, 0)
+        GameTooltip:AddLine(L(tip), 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L("Left click: switch on / off"), 0.6, 0.6, 0.6)
+        if ids then GameTooltip:AddLine(L("Right click: choose which one"), 0.6, 0.6, 0.6) end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
@@ -644,27 +645,27 @@ function fm.UpdateBuffRow(row)
     local lureID = fm.supply.Lure() or fm.supply.lureID -- honours the choice from the menu
     local count = lureID and fm.ItemCount(lureID) or 0
     local info
-    if not fm.rod.Held() and not fm.supply.lureSeconds then info = GREY .. "Pole not equipped|r"
-    elseif fm.supply.lureSeconds then info = "|cff33ff33Still works for " .. fm.Duration(fm.supply.lureSeconds) .. "|r"
-    elseif count > 0 then info = "|cffffcc00No lure on the pole|r"
-    else info = GREY .. "No lure in the bags|r" end
+    if not fm.rod.Held() and not fm.supply.lureSeconds then info = GREY .. L("Pole not equipped") .. "|r"
+    elseif fm.supply.lureSeconds then info = "|cff33ff33" .. LF("Still works for %s", fm.Duration(fm.supply.lureSeconds)) .. "|r"
+    elseif count > 0 then info = "|cffffcc00" .. L("No lure on the pole") .. "|r"
+    else info = GREY .. L("No lure in the bags") .. "|r" end
     SetBuff(row.lure, lureID, "Interface/Icons/INV_Misc_Orb_03", fm.supply.lureSeconds, count, info, db.keyPrepares ~= false and db.autoLure ~= false)
 
     local left, bonus = fm.supply.FoodTimer()
     local foodID = fm.supply.Food() or fm.supply.foodID
     count = foodID and fm.ItemCount(foodID) or 0
-    if left then info = "|cff33ff33Buff: " .. (bonus and ("+" .. bonus .. ", ") or "") .. fm.Duration(left) .. "|r"
-    elseif fm.supply.Eating() then info = "|cffccccccEating...|r"
-    elseif count > 0 then info = "|cffffcc00No food buff|r"
-    else info = GREY .. "No food in the bags|r" end
+    if left then info = "|cff33ff33" .. L("Buff") .. ": " .. (bonus and ("+" .. bonus .. ", ") or "") .. fm.Duration(left) .. "|r"
+    elseif fm.supply.Eating() then info = "|cffcccccc" .. L("Eating...") .. "|r"
+    elseif count > 0 then info = "|cffffcc00" .. L("No food buff") .. "|r"
+    else info = GREY .. L("No food in the bags") .. "|r" end
     SetBuff(row.food, foodID, "Interface/Icons/INV_Misc_Food_14", left, count, info, db.keyPrepares ~= false and db.autoFood ~= false)
 
     local drink = fm.supply.WaterWalk()
     if fm.IsHidden(drink) or drink == 0 then drink = nil end
     local have = fm.ItemCount(row.walk.itemID)
-    if drink then info = "|cff33ff33Still works for " .. fm.Duration(drink) .. "|r"
-    elseif have > 0 then info = "|cffffcc00No water walking|r"
-    else info = GREY .. "No draught in the bags|r" end
+    if drink then info = "|cff33ff33" .. LF("Still works for %s", fm.Duration(drink)) .. "|r"
+    elseif have > 0 then info = "|cffffcc00" .. L("No water walking") .. "|r"
+    else info = GREY .. L("No draught in the bags") .. "|r" end
     SetBuff(row.walk, row.walk.itemID, "Interface/Icons/INV_Potion_08", drink, have, info, db.keyPrepares ~= false and db.autoWalk == true)
     fm.UpdateQuickBar()
 end

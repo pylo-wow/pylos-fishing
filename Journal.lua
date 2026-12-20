@@ -10,6 +10,7 @@ local SCROLL_W = 18           -- room right of a list for its scroll bar
 local PAD = 12
 local HEAD_TOP = 30           -- the title bar (no portrait)
 local GREY, GOLD = "|cff999999", "|cffffcc00"
+local L, LF = fm.L, fm.LF
 
 local frame
 
@@ -195,7 +196,7 @@ function fm.CatchTimes(id)
     if months > 1 then
         out.months = {}
         for month = 1, 12 do
-            out.months[month] = { label = "Month " .. month, tick = tostring(month), n = (mine.months or {})[month] or 0,
+            out.months[month] = { label = L("Month") .. " " .. month, tick = tostring(month), n = (mine.months or {})[month] or 0,
                 total = all.months[month] or 0 }
         end
     end
@@ -219,9 +220,9 @@ function fm.ContainerContents(cid)
         local text, key
         if chance then
             text, key = ("%.0f%%"):format(chance * 100), chance
-            if average and average > chance + 0.05 then text = text .. (", about %.1f each time"):format(average) end
+            if average and average > chance + 0.05 then text = text .. LF(", about %.1f each time", average) end
         elseif average then
-            text, key = ("%.1f per opening"):format(average), average
+            text, key = LF("%.1f per opening", average), average
         end
         if text then out.list[#out.list + 1] = { id = id, text = text, key = key, exact = chance ~= nil } end
     end
@@ -381,7 +382,7 @@ local function Money(copper) return fm.ShortMoney(math.floor(copper or 0), true)
 --             or { name, icon, text, fill, tip }; without text it is a plain line
 --------------------------------------------------------------------
 
-local function ItemLabel(id) return fm.ItemName(id) or ("item " .. id) end
+local function ItemLabel(id) return fm.ItemName(id) or (L("item") .. " " .. id) end
 local function ItemIconOf(id) return fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark" end
 local function Percent(part, whole) return ("%.0f%%"):format(whole > 0 and part / whole * 100 or 0) end
 local function Rate(n) return ("%.1f"):format(n) end
@@ -394,8 +395,8 @@ end
 
 local function ItemTip(id)
     local price, n = AveragePrice(id)
-    return { title = ItemLabel(id), price and ("Worth %s on average when caught (%d priced)"):format(Money(price), n)
-        or "No price recorded when caught yet" }
+    return { title = ItemLabel(id), price and LF("Worth %s on average when caught (%d priced)", Money(price), n)
+        or L("No price recorded when caught yet") }
 end
 
 -- Appends the items { [id] = amount } to `rows`, most first: amount, share, price.
@@ -443,11 +444,11 @@ local function RecentSessions()
                 local rows = {
                     { tiles = { { perHour, "per hour" }, { tostring(e.catches), "catches" },
                         { fm.Duration(seconds), e.real and "total" or "fishing" } } },
-                    { note = ("Worth %s, %d casts, %d got away"):format(Money(e.value), e.casts, e.escapes or 0) },
+                    { note = LF("Worth %s, %d casts, %d got away", Money(e.value), e.casts, e.escapes or 0) },
                 }
                 if (e.cost or 0) > 0 then -- lures, food and potions used up
                     local left = e.value - e.cost -- a loss shows as one, not as 0 left
-                    rows[#rows + 1] = { note = ("Used up %s, %s left"):format(Money(e.cost),
+                    rows[#rows + 1] = { note = LF("Used up %s, %s left", Money(e.cost),
                         left >= 0 and Money(left) or ("|cffff4040-|r" .. Money(-left))) }
                     for id, c in pairs(e.costs or {}) do rows[#rows + 1] = { note = ("  %d x %s"):format(c.n, ItemLabel(id)) } end
                 end
@@ -472,17 +473,17 @@ local function PlaceEntry(key, name, z, journal)
             if journal then
                 rows[1] = { tiles = { { perHour, "per hour" }, { ("%d (%s)"):format(z.catches, Percent(z.catches, z.casts)), "catches" },
                     { fm.Duration(journal.seconds), "fishing" } } }
-                rows[2] = { note = ("%d casts"):format(z.casts) }
+                rows[2] = { note = LF("%d casts", z.casts) }
             else
                 rows[1] = { tiles = { { tostring(z.casts), "casts" }, { tostring(z.catches), "catches" },
                     { Percent(z.catches, z.casts), "catch rate" } } }
             end
-            rows[#rows + 1] = { note = ("Worth %s, %s per catch, %d got away"):format(Money(value),
+            rows[#rows + 1] = { note = LF("Worth %s, %s per catch, %d got away", Money(value),
                 Money(z.catches > 0 and value / z.catches or 0), z.escapes or 0) }
             for _, buff in ipairs(CAMP_BUFFS) do -- what the camp buffs gave here
                 local c = z.mapID and ((fm.db.campFishing or {})[buff[1] ] or {})[z.mapID]
                 if c and c.casts > 0 then
-                    rows[#rows + 1] = { note = ("%s: %d casts, %s caught"):format(buff[2], c.casts, Percent(c.catches, c.casts)) }
+                    rows[#rows + 1] = { note = LF("%s: %d casts, %s caught", L(buff[2]), c.casts, Percent(c.catches, c.casts)) }
                 end
             end
             return ItemRows(rows, z.items)
@@ -516,7 +517,7 @@ function VIEWS.zones()
     for _, j in ipairs(fm.JournalZones()) do
         if j.mapID then Zone(j.mapID, j.name).journal = j end
     end
-    for _, z in ipairs(list) do z.name = z.name or ZoneName(z.mapID) or ("map " .. tostring(z.mapID)) end
+    for _, z in ipairs(list) do z.name = z.name or ZoneName(z.mapID) or (L("map") .. " " .. tostring(z.mapID)) end
     table.sort(list, MostGold)
     local best = 0
     for _, z in ipairs(list) do best = math.max(best, z.journal and z.journal.goldPerHour or 0) end
@@ -529,7 +530,7 @@ function VIEWS.zones()
         local entry = PlaceEntry(tostring(z.mapID), z.name, z, z.journal)
         local subs = {}
         for name, s in pairs((fm.db.subFishing or {})[z.mapID] or {}) do
-            subs[#subs + 1] = PlaceEntry(z.mapID .. "/" .. name, name ~= "" and name or "(no sub-zone)", s)
+            subs[#subs + 1] = PlaceEntry(z.mapID .. "/" .. name, name ~= "" and name or L("(no sub-zone)"), s)
         end
         table.sort(subs, MostCasts)
         entry.children, entry.header = subs, true
@@ -544,7 +545,7 @@ function VIEWS.zones()
     end
     local recent = RecentSessions()
     if #recent > 0 then
-        model.entries[#model.entries + 1] = { key = "recent", name = "Recent sessions", header = true, text = tostring(#recent),
+        model.entries[#model.entries + 1] = { key = "recent", name = L("Recent sessions"), header = true, text = tostring(#recent),
             children = recent, detail = function() return {} end }
     end
     return model
@@ -560,7 +561,7 @@ function VIEWS.pools()
                 local rows = { { tiles = { { tostring(p.catches), "catches" }, { perPool, "per pool" },
                     { p.goldPerHour and Money(p.goldPerHour) or "-", "per hour" } } } }
                 if pools.open and p.perHour then
-                    rows[2] = { note = ("%s catches/h, open water %s/h"):format(Rate(p.perHour), Money(pools.open.goldPerHour)) }
+                    rows[2] = { note = LF("%s catches/h, open water %s/h", Rate(p.perHour), Money(pools.open.goldPerHour)) }
                 end
                 if #p.loot > 0 then
                     rows[#rows + 1] = { head = { "Loot", "Items (share)" } }
@@ -584,14 +585,14 @@ local function WeekName(w) return date("%a %d %b %Y", w.time or 0) end
 -- what a week says in its bar: the win with its time, else how far the 40 fish got
 local function WeekResult(w, ex)
     local to40, toWin = ex.Spans(w)
-    if w.won then return GREEN_TEXT .. "Won" .. (toWin and (" in " .. fm.Duration(toWin)) or "") .. "|r" end
+    if w.won then return GREEN_TEXT .. (toWin and LF("Won in %s", fm.Duration(toWin)) or L("Won")) .. "|r" end
     local win = fm.extraWindow
     local _, sod = win and win.ServerNow()
     if sod and w.day == date("%Y-%m-%d", time()) and sod < win.END then -- today's event is still on: how far it is; not handed in by 4 pm means no win
-        if w.at40 then return GOLD_TEXT .. "40 fish" .. (to40 and (" " .. fm.Duration(to40)) or "") .. "|r" end
-        return ("%d/%d fish"):format(w.fish, ex.NEEDED)
+        if w.at40 then return GOLD_TEXT .. (to40 and LF("40 fish in %s", fm.Duration(to40)) or L("40 fish")) .. "|r" end
+        return LF("%d/%d fish", w.fish, ex.NEEDED)
     end
-    return "No win"
+    return L("No win")
 end
 
 local function WeekEntry(w, ex)
@@ -652,8 +653,8 @@ local QUESTION = "Interface/Icons/INV_Misc_QuestionMark"
 local function CardDetail(c)
     if not c.tier then return { { note = "Catch this fish once to unlock its card." } } end
     local nextTier = fm.CardNext(c.n)
-    local rows = { { tiles = { { tostring(c.n), "caught" }, { c.tier.name, "card" },
-        { nextTier and tostring(nextTier.n - c.n) or "-", nextTier and ("to " .. nextTier.name) or "complete" } } } }
+    local rows = { { tiles = { { tostring(c.n), "caught" }, { L(c.tier.name), "card" },
+        { nextTier and tostring(nextTier.n - c.n) or "-", nextTier and (L("to") .. " " .. L(nextTier.name)) or "complete" } } } }
     local zones = {}
     for _, zone in pairs(fm.db.zoneStats or {}) do
         local n = zone.items and zone.items[c.id]
@@ -734,12 +735,14 @@ local function Add(lines, row, indent)
     if row.chart then
         lines[#lines + 1] = { kind = "chart", cols = row.chart, indent = indent }
     elseif row.tiles then
-        lines[#lines + 1] = { kind = "values", tiles = row.tiles, indent = indent }
-        lines[#lines + 1] = { kind = "labels", tiles = row.tiles, indent = indent }
+        local tiles = {}
+        for i, tile in ipairs(row.tiles) do tiles[i] = { tile[1], L(tile[2]) } end
+        lines[#lines + 1] = { kind = "values", tiles = tiles, indent = indent }
+        lines[#lines + 1] = { kind = "labels", tiles = tiles, indent = indent }
     elseif row.note then
         lines[#lines + 1] = { kind = "note", name = row.note, indent = indent }
     elseif row.head then
-        lines[#lines + 1] = { kind = "head", name = row.head[1], text = row.head[2], indent = indent }
+        lines[#lines + 1] = { kind = "head", name = L(row.head[1]), text = L(row.head[2]), indent = indent }
     else
         lines[#lines + 1] = { kind = "item", name = row.name, icon = row.icon, text = row.text, fill = row.fill, tip = row.tip,
             indent = indent }
@@ -862,8 +865,8 @@ local function ColumnTip(hit)
     local GameTooltip = fm.Tooltip()
     GameTooltip:SetOwner(hit, "ANCHOR_TOP")
     GameTooltip:SetText(c.label, 1, 1, 1)
-    GameTooltip:AddLine(c.total > 0 and ("%d of %d catches (%.0f%%)"):format(c.n, c.total, c.n / c.total * 100)
-        or "Nothing caught then", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine(c.total > 0 and LF("%d of %d catches (%.0f%%)", c.n, c.total, c.n / c.total * 100)
+        or L("Nothing caught then"), 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end
 
@@ -920,12 +923,12 @@ local function CardTip(card)
     GameTooltip:SetOwner(card, "ANCHOR_RIGHT")
     if not c.tier then
         GameTooltip:SetText("???", 1, 1, 1)
-        GameTooltip:AddLine("Still swimming around", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(L("Still swimming around"), 0.8, 0.8, 0.8)
     else
         GameTooltip:SetText(card.entry.name, 1, 1, 1)
         local nextTier = fm.CardNext(c.n)
-        GameTooltip:AddLine(("%s card, %d caught"):format(c.tier.name, c.n), 0.8, 0.8, 0.8)
-        GameTooltip:AddLine(nextTier and ("%s at %d"):format(nextTier.name, nextTier.n) or "Complete", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(LF("%s card, %d caught", L(c.tier.name), c.n), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(nextTier and LF("%s at %d", L(nextTier.name), nextTier.n) or L("Complete"), 0.8, 0.8, 0.8)
     end
     GameTooltip:Show()
 end
@@ -973,7 +976,7 @@ local function DrawCards(row, line)
             card.icon:SetDesaturated(not c.tier)
             card.icon:SetAlpha(c.tier and 1 or 0.5)
             local hex = ("|cff%02x%02x%02x"):format(color[1] * 255, color[2] * 255, color[3] * 255)
-            card.tier:SetText(hex .. (c.tier and c.tier.name or "Locked") .. "|r")
+            card.tier:SetText(hex .. (c.tier and L(c.tier.name) or L("Locked")) .. "|r")
             card.name:SetText(c.tier and e.name or (GREY .. e.name .. "|r"))
             local nextTier = fm.CardNext(c.n)
             card.count:SetText(not c.tier and "" or nextTier and ("%d/%d"):format(c.n, nextTier.n) or (GOLD .. c.n .. "|r"))
@@ -1243,7 +1246,7 @@ Refresh = function()
     local pane = frame.panes[1]
     pane:SetSize(width, avail)
     DrawPane(pane, lines, width, avail)
-    frame.empty:SetText(GREY .. model.empty .. "|r")
+    frame.empty:SetText(GREY .. L(model.empty) .. "|r")
     frame.empty:SetShown(#model.entries == 0)
     frame.PlaceTabs()
 end
@@ -1280,10 +1283,10 @@ end
 local function Build(panel)
     local tabs = {}
     for _, def in ipairs(TABS) do
-        tabs[#tabs + 1] = { key = def.key, name = def.name, icon = def.item and fm.ItemIcon(def.item) or def.icon }
+        tabs[#tabs + 1] = { key = def.key, name = L(def.name), icon = def.item and fm.ItemIcon(def.item) or def.icon }
     end
     frame = fm.flyout.Create({
-        name = "PylosFishingJournal", title = "Journal", panel = panel, tabs = tabs,
+        name = "PylosFishingJournal", title = L("Journal"), panel = panel, tabs = tabs,
         selected = View,
         onTab = function(key)
             fm.db.journalView = key

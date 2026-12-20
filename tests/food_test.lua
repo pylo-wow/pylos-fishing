@@ -9,7 +9,7 @@ C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return auras[id] and {} or
 C_Item = { GetItemInfo = function(id) return "x", nil, nil, nil, (id == 13930 and 35 or 5) end }
 local ns; ns = { rod = {}, skill = {}, supply = {}, mode = {}, boxes = { Next = function() end, All = function() local c = ns.boxes.Next(); return { c } end }, CountItemUse = function() end, RememberContainer = function() end,
     line = { IsOut = function() end }, keys = { Refresh = function() end },
-    MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, L = setmetatable({}, { __index = function(_, k) return k end }), D = function() end }
+    MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end }
 ns.ItemCount = function(id) return bag[id] or 0 end
 ns.rod.Held = function() return true end
 ns.skill.Rank = function() end
@@ -19,6 +19,7 @@ ns.supply.lureSeconds = 60 -- lure active
 ns.db = { keyPrepares = true }
 
 local function run(file) assert(loadfile(dir .. "/" .. file))("PylosFishing", ns) end
+run("Locale.lua")
 run("Data.lua")
 ns.data = ns.data or ns.data
 -- Cast.lua creates frames: load it with permissive frame stubs

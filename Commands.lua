@@ -1,6 +1,7 @@
 -- Slash commands: /pf and /pylosfishing.
 
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 
 local HELP = {
     "/pf opens or closes the fish window. With a word behind it:",
@@ -20,7 +21,7 @@ local HELP = {
 local function Toggle(field, label)
     local db = fm.db
     db[field] = not db[field]
-    fm.Print(label .. ": " .. (db[field] and "on" or "off"))
+    fm.Print(L(label) .. ": " .. L(db[field] and "on" or "off"))
     if fm.mode.on and not InCombatLockdown() then fm.keys.Bind() end
     if fm.tuning then fm.tuning.Reapply() end
     fm.Redraw()
@@ -28,19 +29,19 @@ end
 
 -- Key and controller commands change protected bindings: not in combat.
 local function OutOfCombat()
-    if InCombatLockdown() then fm.Print("Keys cannot be changed during a fight.") return false end
+    if InCombatLockdown() then fm.Print(L("Keys cannot be changed during a fight.")) return false end
     return true
 end
 
 -- /pf pad and /pf padexit: no argument waits for a button press, "off" clears, a name assigns it.
 local function PadCommand(field, rest, label)
     if rest == "" then
-        fm.Print(label .. ": " .. (fm.db[field] and fm.keys.Label(fm.db[field]) or "not bound") ..
-            ". Press the new one now, or type its name (PAD1) or off behind the command.")
+        fm.Print(L(label) .. ": " .. (fm.db[field] and fm.keys.Label(fm.db[field]) or L("not bound")) ..
+            ". " .. L("Press the new one now, or type its name (PAD1) or off behind the command."))
         fm.pad.Catch(nil, field)
     elseif rest:lower() == "off" then
         fm.pad.Clear(field)
-        fm.Print(label .. " cleared.")
+        fm.Print(LF("%s cleared.", L(label)))
     else
         fm.pad.Assign(field, rest:upper())
     end
@@ -50,23 +51,23 @@ end
 local function KeyCommand(rest)
     local db = fm.db
     if rest == "" then
-        fm.Print("Your cast key: " .. (db.castKey or "none") .. ". Pick one with /pf key F.")
+        fm.Print(LF("Your cast key: %s. Pick one with /pf key F.", db.castKey or L("none")))
         return
     end
     if rest:lower() == "off" then
         db.castKey = nil
         fm.Print("No cast key any more.")
     elseif not fm.keys.Valid(rest:upper()) then
-        fm.Print("The game knows no key called " .. rest .. ". Write it like F, SHIFT-F, BUTTON4 or NUMPAD0.")
+        fm.Print(LF("The game knows no key called %s. Write it like F, SHIFT-F, BUTTON4 or NUMPAD0.", rest))
         return
     elseif fm.keys.Clash("castKey", rest:upper()) then
-        fm.Print(rest:upper() .. " is the " .. fm.keys.Clash("castKey", rest:upper()) .. " already.")
+        fm.Print(LF("%s is the %s already.", rest:upper(), L(fm.keys.Clash("castKey", rest:upper()))))
         return
     else
         db.castKey = rest:upper()
-        fm.Print(db.castKey .. " fishes for you as long as fishing mode is on.")
+        fm.Print(LF("%s fishes for you as long as fishing mode is on.", db.castKey))
         local replaced = fm.keys.Taken(db.castKey)
-        if replaced then fm.Print("Meanwhile the key does not do its usual job: " .. replaced) end
+        if replaced then fm.Print(L("Meanwhile the key does not do its usual job:") .. " " .. L(replaced)) end
     end
     fm.keys.Bind()
     fm.Redraw()
@@ -129,7 +130,7 @@ local COMMANDS = {
     minimap = function()
         fm.db.minimapButton = not fm.db.minimapButton
         fm.mapButton.Refresh()
-        fm.Print("minimap button: " .. (fm.db.minimapButton and "on" or "off"))
+        fm.Print(L("minimap button") .. ": " .. L(fm.db.minimapButton and "on" or "off"))
     end,
     wipe = Wipe,
 }

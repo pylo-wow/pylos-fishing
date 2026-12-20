@@ -61,6 +61,7 @@ local ns = { boxes = { Is = function(id) return id == 3 end },
     Money = function(c) return math.floor(c + 0.5) .. "c" end, ItemName = function(id) return "item" .. id end,
     ShortMoney = function(c) return c > 0 and (c .. "c") or "" end }
 C_Item = { GetItemInfoInstant = function(id) return id, nil, nil, nil, "icon" .. id end }
+assert(loadfile(repo .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(repo .. "/Flight.lua"))("PylosFishing", ns)
 login()
 local FADE_AND_SPARKS = 1.5

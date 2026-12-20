@@ -45,6 +45,7 @@ ns.On = function() end
 GetTime = GetTime or function() return 0 end
 ns.OnLogin, ns.OnTick, ns.IsHidden = function() end, function() end, function() return false end
 ns.supply.WaterWalk = function() return walkLeft end
+assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/CatchList.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/BuffIcons.lua"))("PylosFishing", ns)
 local db = ns.db

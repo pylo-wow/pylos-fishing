@@ -9,6 +9,7 @@ local ns = {
     OnLogin = function() end }
 InCombatLockdown = function() return false end
 GetBindingAction = function() return "" end
+assert(loadfile(repo .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(repo .. "/Gamepad.lua"))("PylosFishing", ns)
 
 assert(ns.pad.Assign("padCast", "PAD1") and ns.db.padCast == "PAD1")

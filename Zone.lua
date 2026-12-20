@@ -2,6 +2,7 @@
 -- skill bar itself (colour bands, markers, the slide when a skill point comes in).
 
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 
 local GREY = "|cff999999"
 local BAR_H = 16
@@ -39,22 +40,22 @@ end
 -- The one text line under the bar.
 function fm.ZoneLines(info)
     local lines = {}
-    if not info.base then lines[#lines + 1] = GREY .. "Zone not in the table|r" end
+    if not info.base then lines[#lines + 1] = GREY .. L("Zone not in the table") .. "|r" end
     if not info.rank then
-        lines[#lines + 1] = GREY .. "You have not learned Fishing|r"
+        lines[#lines + 1] = GREY .. L("You have not learned Fishing") .. "|r"
         return table.concat(lines, "\n")
     end
-    local per = ("%s~%.1f per point%s|r"):format(GREY, info.per, info.own and "" or " est.")
+    local per = LF("%s~%.1f per point%s|r", GREY, info.per, info.own and "" or (" " .. L("est.")))
     if info.target then
-        lines[#lines + 1] = ("%sTo %d: ~%d catches, ~%s|r%s, |r%s"):format(GREY, info.target, info.catches,
+        lines[#lines + 1] = LF("%sTo %d: ~%d catches, ~%s|r%s, |r%s", GREY, info.target, info.catches,
             fm.Duration(info.sec), GREY, per)
     elseif not (info.maxRank and info.rank >= info.maxRank) then -- at the cap the skill line goes away
         lines[#lines + 1] = per
     end
     if info.goldPerHour then
-        lines[#lines + 1] = ("%s~|r%s%s per hour here|r"):format(GREY, fm.ShortMoney(info.goldPerHour, true), GREY)
+        lines[#lines + 1] = LF("%s~|r%s%s per hour here|r", GREY, fm.ShortMoney(info.goldPerHour, true), GREY)
     else
-        lines[#lines + 1] = GREY .. "Gold per hour here: measuring...|r"
+        lines[#lines + 1] = GREY .. L("Gold per hour here: measuring...") .. "|r"
     end
     return table.concat(lines, "\n")
 end
@@ -133,11 +134,10 @@ function fm.CreateZoneBar(parent, width)
         if not (i and i.base) then return end
         local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Skill range of this zone", 1, 1, 1)
-        GameTooltip:AddLine("Red: below 50% chance. Yellow: from " .. i.half .. " (50%) up. Green: from " .. i.noMiss ..
-            ", nothing gets away.", 1, 0.82, 0, true)
-        GameTooltip:AddLine("Min skill " .. i.base .. ", your skill " .. (i.skill or "?") ..
-            ((i.extra or 0) > 0 and (", with buffs " .. (i.skill + i.extra)) or ""), 0.8, 0.8, 0.8)
+        GameTooltip:SetText(L("Skill range of this zone"), 1, 1, 1)
+        GameTooltip:AddLine(LF("Red: below 50%% chance. Yellow: from %s (50%%) up. Green: from %s, nothing gets away.", i.half, i.noMiss), 1, 0.82, 0, true)
+        GameTooltip:AddLine(LF("Min skill %s, your skill %s", i.base, i.skill or "?") ..
+            ((i.extra or 0) > 0 and (", " .. LF("with buffs %s", i.skill + i.extra)) or ""), 0.8, 0.8, 0.8)
         GameTooltip:Show()
     end)
     bar:SetScript("OnLeave", function() fm.HideTooltip() end)

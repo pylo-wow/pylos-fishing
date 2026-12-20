@@ -1,4 +1,5 @@
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 
 -- the common base of the journal and the settings window. Both are a window next to the
 -- fish window with side tabs, a pin, the same size and the same way of docking; only the content differs.
@@ -62,7 +63,7 @@ local function PinButton(f)
     local function Look() icon:SetAlpha(f.free and 1 or 0.55) end
     Look()
     b:SetScript("OnClick", function()
-        if InCombatLockdown() then fm.Print("The window stays as it is until the fight is over.") return end
+        if InCombatLockdown() then fm.Print(L("The window stays as it is until the fight is over.")) return end
         f.free = not f.free or nil
         Look()
         if not f.free then flyout.DockAll() end
@@ -70,7 +71,7 @@ local function PinButton(f)
     b:SetScript("OnEnter", function(self)
         local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText(f.free and "Attach to the fish window" or "Detach and move freely", 1, 1, 1)
+        GameTooltip:SetText(L(f.free and "Attach to the fish window" or "Detach and move freely"), 1, 1, 1)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)

@@ -31,7 +31,7 @@ C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return auras[id] end }
 local handlers = {}
 local ns = { boxes = {},
     supply = { FoodOn = function() end },
-    Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, L = setmetatable({}, { __index = function(_, k) return k end }), D = function() end }
+    Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end }
 ns.On = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end
 local listens = {}
 ns.Listen = function(ev, fn) listens[ev] = fn end; ns.Fire = function() end
@@ -47,6 +47,7 @@ assert(loadfile(dir .. "/Data.lua"))("PylosFishing", ns)
 ns.supply.FoodTimer = function() local a = auras[1249521]; if a then return a.expirationTime - now, 12 end end
 ns.supply.WaterWalk, ns.supply.Lure, ns.supply.Food, ns.ItemIcon = function() end, function() end, function() end, function() end
 ns.Duration = function(s) return math.floor(s) .. "s" end
+assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Meter.lua"))("PylosFishing", ns)
 ns.db.castTimer = true
 local record

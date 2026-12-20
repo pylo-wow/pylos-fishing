@@ -3,10 +3,12 @@
 -- check; while it runs the time left, a bar with the Tastyfish counter (x/40 until the Master Angler quest is handed in,
 -- then just the fish in the bags) and the three rare fish of the week as icons. Numbers come from Extravaganza.lua.
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 local win = {}
 fm.extraWindow = win
 
-local STV, BOOTY_BAY = 1434, "Booty Bay"
+local STV = 1434
+local BOOTY_BAY = { ["Booty Bay"] = true, ["Beutebucht"] = true } -- the hearthstone place as the client names it
 -- shortcut: server time of the start (2 pm Sunday) and the end (2 hours later, the schools go on after it), no check
 -- against the yell
 local START, END, HAND_IN = 14 * 3600, 16 * 3600, 18 * 3600 -- the fish can be handed in for 2 more hours
@@ -60,10 +62,10 @@ function win.Status()
     local won = week and week.won and true or false
     if sod < START then
         local bind = GetBindLocation and GetBindLocation() or "?"
-        local ok = bind == BOOTY_BAY
-        return { phase = "before", label = "Starts in", clock = Clock(START - sod), hearth = { ok = ok, bind = bind },
-            lines = { "Starts in " .. Clock(START - sod), ok and "|cff33ff33Hearthstone is set to Booty Bay|r"
-                or ("|cffffd100Hearthstone: " .. bind .. ". Set it to Booty Bay.|r") } }
+        local ok = BOOTY_BAY[bind] == true
+        return { phase = "before", label = L("Starts in"), clock = Clock(START - sod), hearth = { ok = ok, bind = bind },
+            lines = { L("Starts in") .. " " .. Clock(START - sod), ok and ("|cff33ff33" .. L("Hearthstone is set to Booty Bay") .. "|r")
+                or ("|cffffd100" .. LF("Hearthstone: %s. Set it to Booty Bay.", bind) .. "|r") } }
     end
     local have = fm.ItemCount(ex.TASTY)
     local handIn = sod >= END -- over, but the fish still count until the hand-in time is up
@@ -73,21 +75,21 @@ function win.Status()
     for i, r in ipairs(ex.RARE) do
         local got = week and (week.rares[r.fish] or 0) > 0 or false
         rares[i] = { fish = r.fish, reward = r.reward, got = got }
-        if got then names[#names + 1] = fm.ItemName(r.fish) or ("item " .. r.fish) end
+        if got then names[#names + 1] = fm.ItemName(r.fish) or (L("item") .. " " .. r.fish) end
     end
     if sod >= HAND_IN or (handIn and not toHandIn) then -- nothing left to hand in: no need to wait for 6 pm
         local caught = week and week.fish or 0
-        return { phase = "over", label = "Event over", clock = won and "|cff33ff33Won|r" or "No win", rares = rares,
-            bar = { have = caught, need = ex.NEEDED, won = won, text = ("%d Tastyfish caught"):format(caught) },
-            lines = { won and "Event over: won" or "Event over: no win", ("%d Tastyfish caught"):format(caught) } }
+        return { phase = "over", label = L("Event over"), clock = won and ("|cff33ff33" .. L("Won") .. "|r") or L("No win"), rares = rares,
+            bar = { have = caught, need = ex.NEEDED, won = won, text = LF("%d Tastyfish caught", caught) },
+            lines = { L(won and "Event over: won" or "Event over: no win"), LF("%d Tastyfish caught", caught) } }
     end
-    local label, left = handIn and "Hand in within" or "Ends in", (handIn and HAND_IN or END) - sod
+    local label, left = L(handIn and "Hand in within" or "Ends in"), (handIn and HAND_IN or END) - sod
     return { phase = handIn and "handin" or "running", label = label, clock = Clock(left), rares = rares,
         -- from 4 pm the win is decided: the bar says so, the fish in the bags can still be handed in
-        bar = { have = have, need = ex.NEEDED, won = won, text = handIn and ((won and "Won - " or "No win - ") .. ("%d Tastyfish"):format(have)) or nil },
+        bar = { have = have, need = ex.NEEDED, won = won, text = handIn and ((won and (L("Won") .. " - ") or (L("No win") .. " - ")) .. LF("%d Tastyfish", have)) or nil },
         lines = { label .. " " .. Clock(left),
-            won and ("Tastyfish: %d"):format(have) or ("Tastyfish: %d/%d"):format(have, ex.NEEDED),
-            "Rare this week: " .. (#names > 0 and table.concat(names, ", ") or "none yet") } }
+            won and LF("Tastyfish: %d", have) or LF("Tastyfish: %d/%d", have, ex.NEEDED),
+            L("Rare this week:") .. " " .. (#names > 0 and table.concat(names, ", ") or L("none yet")) } }
 end
 
 local frame, parts = nil, {}
@@ -117,7 +119,7 @@ end
 local function Build(panel)
     frame = CreateFrame("Frame", "PylosFishingExtraWindow", fm.Root(), "PortraitFrameTemplate")
     frame:SetFrameStrata("MEDIUM")
-    frame:SetTitle("STV Fishing Extravaganza")
+    frame:SetTitle(L("STV Fishing Extravaganza"))
     if frame.SetBorder then frame:SetBorder("ButtonFrameTemplateNoPortrait") end -- no big icon, as in the journal
     if frame.SetPortraitShown then frame:SetPortraitShown(false) end
     if frame.Bg then frame.Bg:Hide() end -- the template's rock texture is cut for the portrait frame and reaches past the plain edge
@@ -138,8 +140,8 @@ local function Build(panel)
         win.Refresh()
     end)
     parts.fold:SetScript("OnEnter", function(self)
-        fm.ShowTip(self, "ANCHOR_TOP", { fm.db.extraFolded and "Unfold the window" or "Fold the window",
-            { "Only the countdown stays.", 1, 0.82, 0, true } })
+        fm.ShowTip(self, "ANCHOR_TOP", { L(fm.db.extraFolded and "Unfold the window" or "Fold the window"),
+            { L("Only the countdown stays."), 1, 0.82, 0, true } })
     end)
     parts.fold:SetScript("OnLeave", function() fm.HideTooltip() end)
     -- what it is waiting for, and the clock
@@ -164,7 +166,7 @@ local function Build(panel)
     parts.rowText:SetPoint("RIGHT", parts.row, "RIGHT", -2, 0)
     -- the rare fish of the week
     parts.rareLabel = Text(frame, "GameFontNormalSmall", "LEFT")
-    parts.rareLabel:SetText("Rare fish this week")
+    parts.rareLabel:SetText(L("Rare fish this week"))
     parts.rares = {}
     for i = 1, #fm.extra.RARE do parts.rares[i] = BuildRare(frame) end
     frame:Hide()
@@ -224,7 +226,7 @@ local function Draw(s)
             bar:SetFillWidth(frac * (INNER - 12))
             bar.Fill:SetTexCoord(0, frac, 1, 0)
         end
-        bar:SetText(b.text or (b.won and ("Tastyfish %d"):format(b.have) or ("Tastyfish %d/%d"):format(b.have, b.need)))
+        bar:SetText(b.text or (b.won and LF("Tastyfish %d", b.have) or LF("Tastyfish %d/%d", b.have, b.need)))
         local y = -(TOP + BAR_H + SPACE)
         parts.rareLabel:ClearAllPoints()
         parts.rareLabel:SetPoint("LEFT", frame, "TOPLEFT", PAD + 2, y - ICON / 2)
@@ -243,8 +245,8 @@ local function Draw(s)
         parts.rowIcon:SetTexture(HEARTHSTONE)
         parts.rowIcon:Show()
         TextBeside(true)
-        parts.rowText:SetText(s.hearth.ok and "|cff33ff33Hearthstone is set to Booty Bay|r"
-            or ("|cffffd100Hearthstone: " .. s.hearth.bind .. ". Set it to Booty Bay.|r"))
+        parts.rowText:SetText(s.hearth.ok and ("|cff33ff33" .. L("Hearthstone is set to Booty Bay") .. "|r")
+            or ("|cffffd100" .. LF("Hearthstone: %s. Set it to Booty Bay.", s.hearth.bind) .. "|r"))
     end
     frame:SetHeight(folded and FOLDED_H or height)
     fm.FoldCorners(frame, folded, TOP_KEEP, BOTTOM_KEEP)

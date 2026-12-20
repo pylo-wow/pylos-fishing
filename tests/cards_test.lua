@@ -8,6 +8,7 @@ local ns = {
     RevealCard = function(id, tier, n) shown[#shown + 1] = id .. " " .. tier.key .. " " .. n end,
     ItemName = function(id) return "item" .. id end,
 }
+assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Cards.lua"))("PylosFishing", ns)
 
 local function Tier(n) local t = ns.CardTier(n) return t and t.key end

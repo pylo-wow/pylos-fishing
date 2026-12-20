@@ -1,4 +1,5 @@
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 
 local boxes = {}
 fm.boxes = boxes
@@ -101,7 +102,7 @@ function boxes.CreateButton(parent, x, y, width)
         local tip = fm.Tooltip()
         tip:SetOwner(self, "ANCHOR_RIGHT")
         if self.containerID then pcall(tip.SetHyperlink, tip, "item:" .. self.containerID) end
-        tip:AddLine("Opens what is in the bags, one after the other.", 1, 1, 1, true)
+        tip:AddLine(L("Opens what is in the bags, one after the other."), 1, 1, 1, true)
         tip:Show()
     end)
     button:SetScript("OnLeave", function() fm.HideTooltip() end)
@@ -117,7 +118,7 @@ function boxes.Update()
     if entry and not fm.panelFolded then
         button.containerID = entry.id
         button:SetAttribute("macrotext", "/use " .. entry.bag .. " " .. entry.slot)
-        button:SetText("Open (" .. count .. ")")
+        button:SetText(LF("Open (%d)", count))
         button:Enable()
         button:Show()
     else

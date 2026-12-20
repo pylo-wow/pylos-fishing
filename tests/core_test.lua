@@ -10,7 +10,7 @@ end
 DEFAULT_CHAT_FRAME = { AddMessage = function() end }
 GetTime = function() return 0 end
 local ns = {}
-for _, f in ipairs({ "Defaults", "Core", "Look" }) do assert(loadfile(repo .. "/" .. f .. ".lua"))("PylosFishing", ns) end
+for _, f in ipairs({ "Defaults", "Locale", "Core", "Look" }) do assert(loadfile(repo .. "/" .. f .. ".lua"))("PylosFishing", ns) end
 
 assert(ns.Duration(45) == "45s" and ns.Duration(185) == "3m 5s" and ns.Duration(7800) == "2h 10m"
     and ns.Duration(100000) == "1d 3h" and ns.Duration(-5) == "0s", "durations")

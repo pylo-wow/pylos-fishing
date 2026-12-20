@@ -34,6 +34,7 @@ fm.DEFAULTS.account = {
     sessionGapMin = 15,        -- a session ends after this long with fishing mode off or without a cast
     loudSplash = true,          -- loud splash: music at 30%, ambience and dialog muted
     catchLines = 5,            -- lines of the caught list shown at once, 5 to 20 (the rest scrolls)
+    language = "auto",          -- "auto" (the game client), "en" or "de"
     catchSort = "count",        -- order of the caught list: "count", "name" or "price"
     catchEffects = true,         -- catch icons after a catch and the light of a skill-up
     cardReveal = true,           -- a new card or tier of the collection is shown big (else a chat line)
