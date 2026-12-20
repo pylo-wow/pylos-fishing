@@ -108,6 +108,14 @@ function fm.AnchorPanelTop()
     fm.char[fm.PosField("windowPos")] = { "TOPLEFT", "BOTTOMLEFT", left * k, top * k }
 end
 
+-- The hover light of a row or chip: a flat, faint white (the glow texture of the game looks like a blue smear when
+-- it is stretched over a row).
+local function FlatHighlight(button)
+    button:SetHighlightTexture("Interface/Buttons/WHITE8x8", "ADD")
+    local tex = button:GetHighlightTexture()
+    if tex and tex.SetVertexColor then tex:SetVertexColor(1, 1, 1, 0.1) end
+end
+
 local function BuildWindow()
     local db, char = fm.db, fm.char
     panel = CreateFrame("Frame", "PylosFishingPanel", fm.Root(), "PortraitFrameTemplate")
@@ -313,7 +321,7 @@ local function BuildWindow()
     local function NewHit()
         local hit = CreateFrame("Button", nil, panel)
         hit:SetSize(BODY, ROW_H)
-        hit:SetHighlightTexture("Interface/Buttons/UI-Common-MouseHilight", "ADD")
+        FlatHighlight(hit)
         hit:SetScript("OnClick", function(self) fm.CatchRowClick(self.idx) end)
         hit:SetScript("OnEnter", function(self) fm.CatchRowTip(self, self.idx) end)
         hit:SetScript("OnLeave", function() fm.HideTooltip() end)
@@ -371,7 +379,7 @@ local function BuildWindow()
         b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         b.label:SetPoint("CENTER")
         b.title = label
-        b:SetHighlightTexture("Interface/Buttons/UI-Common-MouseHilight", "ADD")
+        FlatHighlight(b)
         b.isOn = isOn
         b:SetScript("OnClick", function() onClick(); fm.Redraw() end)
         b:SetScript("OnEnter", function(self) fm.ShowTip(self, "ANCHOR_TOP", { label, { tip, 1, 0.82, 0, true } }) end)
@@ -766,7 +774,10 @@ function fm.CatchRowTip(owner, idx)
         if row.fold then lines[#lines + 1] = grey(L("Click: show or hide what came out.")) end
         lines[#lines + 1] = grey(L("Shift-click: link in the chat."))
     end
-    fm.ShowTip(owner, "ANCHOR_LEFT", lines)
+    -- on the side of the screen where there is room
+    local x = panel:GetCenter()
+    local left = x and UIParent:GetWidth() and x * panel:GetEffectiveScale() < UIParent:GetWidth() * UIParent:GetEffectiveScale() / 2
+    fm.ShowTip(owner, left and "ANCHOR_RIGHT" or "ANCHOR_LEFT", lines)
 end
 
 function fm.Redraw()
