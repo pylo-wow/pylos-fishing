@@ -1,0 +1,225 @@
+-- Offline check: the fish window builds and refreshes, folding moves the blocks, nothing moves in combat;
+-- slash commands reach their handlers.
+local dir = arg[1]
+local Frame = dofile(dir .. "/tests/frame_stub.lua")()
+local combat, now = false, 100
+InCombatLockdown = function() return combat end
+GetTime = function() return now end
+C_Timer = { After = function(_, fn) fn() end }
+GameTooltip = Frame("tip")
+local logins, modeChanges, ticks, events = {}, {}, {}, {}
+local printed = {}
+local shown = { open = false }
+local ns = { boxes = { Is = function() return false end, CreateButton = function() local b = Frame("open"); return b end, Update = function() end }, settings = {}, tally = { Zone = function() return nil, 1, "Tanaris" end },
+    castBar = {}, keys = { Refresh = function() end, Clash = function() end }, mode = { Toggle = function() ns.mode.on = not ns.mode.on end, on = false }, steps = { WALK_POTION = 8827 },
+    mapButton = {}, rod = { Held = function() return true end }, skill = { CatchesFor = function() return 6.4, true end, Forecast = function() return 300, 288, 5160 end, Odds = function() return 0.67 end, OddsPrepared = function() return 0.67, 0 end, Total = function() return 267, 267, 300, 0 end, ZoneNeeds = function() return 205, 300 end }, IsHidden = function() return false end, supply = { Eating = function() return false end, Food = function() end, FoodTimer = function() end, Lure = function() end, WaterWalk = function() end }, worth = { Spent = function() return 0 end, Of = function() return 0 end, PerHour = function() return 0, 0, 0 end },
+    Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { showOnLogin = true, castKey = "F" }, char = {}, data = { LURES = {}, FOODS = {} }, 
+    Print = function(msg) printed[#printed + 1] = msg end,
+    OnLogin = function(fn) logins[#logins + 1] = fn end, OnTick = function(fn) ticks[#ticks + 1] = fn end,
+    WhenMode = function(fn) modeChanges[#modeChanges + 1] = fn end,
+    On = function(ev, fn) events[ev] = fn end,
+    SkillsBackground = function() end, StretchArt = function() end, ProfessionName = function() return "Fishing" end,
+    
+    Duration = function(s) return s .. "s" end,
+    ItemCount = function() return 0 end, 
+    FishingTime = function() return 75 end, RealSeconds = function() return 90 end, CastSeconds = function() return 60 end,
+    GetItemInfo = function() end, ItemLink = function() end,
+    Shorten = function(s) return s end, 
+}
+do local look = {}; assert(loadfile(dir .. "/Look.lua"))("PylosFishing", look); ns.FoldCorners = look.FoldCorners end -- the shared corner cut under test
+for _, f in ipairs({ "CatchList", "BuffIcons", "Zone", "Panel" }) do assert(loadfile(dir .. "/" .. f .. ".lua"))("PylosFishing", ns) end
+for _, fn in ipairs(logins) do fn() end
+local panel = frame_PylosFishingPanel
+assert(panel and panel.shown, "window built and shown at login (setting on)")
+ns.db.showOnLogin = false; for _, fn in ipairs(logins) do fn() end -- a second login builds the window again
+panel = frame_PylosFishingPanel
+assert(not panel.shown, "setting off: hidden at login")
+panel:Show()
+-- the window hangs by its top edge: saved as the top left corner
+panel.GetLeft = function() return 120 end
+panel.GetTop = function() return 700 end
+ns.AnchorPanelTop()
+local saved = ns.char.windowPos
+assert(saved and saved[1] == "TOPLEFT" and saved[2] == "BOTTOMLEFT" and saved[3] == 120 and saved[4] == 700, "position saved at the top left corner")
+panel.GetLeft, panel.GetTop = nil, nil
+
+ns.session = { catches = 3, casts = 9, items = { [6291] = 2 }, segSince = 90 }
+ns.Redraw()
+panel.SetHeight = function(self, h) self.h = h end
+ns.Redraw()
+assert(panel.h and panel.h > 200, "layout sets a height: " .. tostring(panel.h))
+-- folded: only the two buttons, the window short; unfolded: the full height again
+local fullHeight = panel.h
+ns.db.windowFolded = true; ns.Redraw()
+assert(panel.h == 62 and ns.panelFolded == true, "folded window: short: " .. tostring(panel.h))
+ns.db.windowFolded = false; ns.Redraw()
+assert(panel.h == fullHeight and not ns.panelFolded, "unfolded: the full height again")
+-- folded, the corner art (95 and 100 high) is cut to meet, the side edges hide;
+-- unfolded, the whole art again. Coordinates count inside the atlas and are set before it, as NineSlice.lua does.
+local function Corner(atlas, full)
+    local t = { atlas = atlas, h = full, w = 30, shown = true, log = {} }
+    function t:GetAtlas() return self.atlas end
+    function t:SetAtlas(a, sized) self.atlas = a; self.log[#self.log + 1] = "atlas"; if sized then self.h = full end end
+    function t:GetHeight() return self.h end
+    function t:GetWidth() return self.w end
+    function t:SetSize(w, h) self.w, self.h = w, h end
+    function t:SetTexCoord(...) self.coords = { ... }; self.log[#self.log + 1] = "coords" end
+    function t:SetShown(v) self.shown = v end
+    function t:GetDrawLayer() return "OVERLAY", 0 end
+    function t:SetDrawLayer(l, s) self.layer = { l, s } end
+    return t
+end
+local nine = { TopLeftCorner = Corner("tl", 95), TopRightCorner = Corner("tr", 95), BottomLeftCorner = Corner("bl", 100),
+    BottomRightCorner = Corner("br", 100), LeftEdge = Corner("le", 10), RightEdge = Corner("re", 10) }
+panel.NineSlice = nine
+ns.db.windowFolded = true; ns.Redraw()
+local tl, br = nine.TopLeftCorner, nine.BottomRightCorner
+assert(panel.h == 62 and tl.h == 71 and br.h == 40 and tl.w == 30, "folded: corners cut, overlapping: " .. panel.h .. " " .. tl.h)
+assert(tl.layer[2] == 1 and br.layer == nil, "the top corners over the bottom ones")
+assert(tl.coords[3] == 0 and math.abs(tl.coords[4] - 71 / 95) < 1e-9, "top corner keeps its top, inside the atlas")
+assert(math.abs(br.coords[3] - (1 - 40 / 100)) < 1e-9 and br.coords[4] == 1, "bottom corner keeps its bottom")
+assert(tl.log[#tl.log] == "atlas" and tl.log[#tl.log - 1] == "coords", "coordinates before the atlas")
+assert(nine.LeftEdge.shown == false and nine.RightEdge.shown == false, "no side edges between them")
+ns.Redraw()
+assert(tl.h == 71, "the next layout cuts from the whole art again")
+ns.db.windowFolded = false; ns.Redraw()
+assert(tl.h == 95 and tl.coords[4] == 1 and nine.LeftEdge.shown and tl.layer[2] == 0, "unfolded: whole art, own layer")
+panel.NineSlice = nil
+-- a session with a catch list and the folded blocks change the height
+local full = panel.h
+ns.db.zoneCollapsed, ns.db.itemsCollapsed = true, true
+ns.Redraw()
+assert(panel.h < full, "folded blocks make the window shorter")
+ns.db.zoneCollapsed, ns.db.itemsCollapsed = false, false
+ns.Redraw(); assert(panel.h == full, "unfolded: same height again")
+-- no session: only the heading row of the session block
+ns.session = nil; ns.Redraw(); assert(panel.h < full, "no session: shorter")
+ns.session = { catches = 3, casts = 9, items = { [6291] = 2 }, segSince = 90 }
+ns.Redraw(); assert(panel.h == full, "session back: full height")
+-- combat: a refresh must not touch the layout
+combat = true
+ns.db.itemsCollapsed = true
+ns.Redraw()
+assert(panel.h == full, "no layout in combat")
+combat = false
+ns.db.itemsCollapsed = false
+
+-- show / hide
+assert(ns.ShowWindow(false) and not panel.shown, "hide")
+combat = true
+assert(ns.ShowWindow(true) == false and not panel.shown, "no change in combat")
+combat = false
+ns.SwitchWindow(); assert(panel.shown, "toggle shows")
+
+-- fishing mode on opens the window
+panel:Hide(); ns.mode.on = true
+for _, fn in ipairs(modeChanges) do fn(true) end
+assert(panel.shown, "mode on opens the window")
+panel:Hide(); combat = true
+for _, fn in ipairs(modeChanges) do fn(true) end
+assert(not panel.shown, "in combat the window waits")
+combat = false; events.PLAYER_REGEN_ENABLED(); assert(panel.shown, "opens after combat")
+for _, fn in ipairs(ticks) do fn() end -- tick refresh does not fail
+
+-- commands
+local calls = {}
+ns.settings.Toggle = function() calls.settings = true end
+ns.rod.Offer = function() calls.pole = true end
+ns.NewSession = function() calls.session = true end
+ns.keys.Valid = function(k) return k:match("^[%w%-]+$") ~= nil end
+ns.keys.Taken = function() end
+ns.keys.Bind = function() calls.bind = true end
+ns.castBar.Toggle = function(a) calls.meter = a end
+ns.mapButton.Refresh = function() end
+ns.keys.Label = tostring
+SlashCmdList = {}
+wipe = function(t) for k in pairs(t) do t[k] = nil end end
+ns.db.zoneStats, ns.db.pace = { a = 1 }, { b = 1 }
+assert(loadfile(dir .. "/Commands.lua"))("PylosFishing", ns)
+local cmd = SlashCmdList.PYLOSFISHING
+cmd("config"); assert(calls.settings)
+cmd("gear"); assert(calls.pole)
+cmd("reset"); assert(calls.session)
+cmd("meter reset"); assert(calls.meter == "reset")
+cmd("key shift-g"); assert(ns.db.castKey == "SHIFT-G" and calls.bind, "key set")
+cmd("key bad key!"); assert(ns.db.castKey == "SHIFT-G", "invalid key refused")
+cmd("key off"); assert(ns.db.castKey == nil)
+combat = true; ns.db.castKey = "F"; cmd("key off"); assert(ns.db.castKey == "F", "key unchanged in combat"); combat = false
+ns.db.boxContents, ns.db.containerHits, ns.db.catchHours = { [1] = { opened = 2 } }, { [1] = { opens = 2 } }, { [0] = {} }
+cmd("wipe"); assert(next(ns.db.zoneStats), "wipe needs yes")
+cmd("wipe yes"); assert(not next(ns.db.zoneStats) and not next(ns.db.pace), "wiped")
+assert(not next(ns.db.boxContents) and not next(ns.db.containerHits) and not next(ns.db.catchHours), "container statistics and catch hours wiped too")
+cmd("dbl"); assert(ns.db.rightClickCast == true)
+printed = {}; cmd("nonsense"); assert(#printed >= 5, "help printed")
+
+-- caught list: more rows than lines scroll with the mouse wheel, clamped at both ends
+local list = frame_PylosFishingCaughtList
+local over = true
+list.IsMouseOver = function() return over end
+local many = {}
+for i = 1, 20 do many[6000 + i] = 21 - i end
+ns.session = { catches = 3, casts = 9, items = many, segSince = 90 }
+ns.Redraw()
+local wheel = panel.scripts.OnMouseWheel
+assert(wheel, "window takes the mouse wheel")
+for _ = 1, 10 do wheel(panel, -1) end   -- down: 20 rows, 14 shown, at most 6 scrolled off
+wheel(panel, 1); wheel(panel, 1)
+ns.Redraw()
+for _ = 1, 10 do wheel(panel, 1) end    -- up: back at the top
+over = false
+wheel(panel, -1)                         -- mouse outside the list: nothing happens
+-- the number of lines follows the setting (5 to 20); every line is 18 high
+ns.Redraw(); local h5 = panel.h
+ns.db.catchLines = 12; ns.Redraw()
+assert(panel.h - h5 == 7 * 18, "12 lines: seven more than 5: " .. tostring(panel.h - h5))
+ns.db.catchLines = 99; ns.Redraw()
+assert(panel.h - h5 == 15 * 18, "the setting is clamped to 20 lines")
+ns.db.catchLines = 12; ns.Redraw(); ns.db.catchLines = 3; ns.Redraw()
+assert(panel.h == h5, "below 5 counts as 5, the extra cells wait hidden")
+ns.db.catchLines = nil
+-- a folded window stays folded: the scroll bar of the long list does not come back on the next tick
+local function Shown() local n = 0 for _, f in ipairs(ALL_FRAMES) do if f.shown then n = n + 1 end end return n end
+ns.db.windowFolded = true; ns.Redraw()
+local folded = Shown()
+ns.Redraw()
+assert(Shown() == folded, "folded: nothing reappears: " .. Shown() - folded)
+ns.db.windowFolded = false; ns.Redraw()
+ns.session = { catches = 3, casts = 9, items = { [6291] = 2 }, segSince = 90 }
+ns.Redraw()
+
+-- a new catch's row is invisible while its icon flies, then fades in; a lost flight releases it by itself
+local function Texts(test) -- list texts ("..." = the uncached item) whose alpha passes `test`
+    local n = 0
+    for _, f in ipairs(ALL_FRAMES) do
+        if type(f.text) == "string" and f.text:find("%.%.%.") and f.alpha and test(f.alpha) then n = n + 1 end
+    end
+    return n
+end
+local function Watcher()
+    for _, f in ipairs(ALL_FRAMES) do if f.shown and f.scripts.OnUpdate and not f.name then return f end end
+end
+ns.session = { catches = 1, casts = 1, items = { [6291] = 1 }, segSince = 90 }
+ns.HoldCatchRow(6291)
+ns.Redraw()
+assert(Texts(function(a) return a == 0 end) >= 1, "held row: invisible")
+local watcher = Watcher()
+assert(watcher, "watcher runs while a row is held")
+ns.ReleaseCatchRow(6291)
+now = now + 0.15; watcher.scripts.OnUpdate()
+assert(Texts(function(a) return a > 0 and a < 1 end) >= 1, "released row fades in")
+now = now + 0.2; watcher.scripts.OnUpdate()
+assert(Texts(function(a) return a < 1 end) == 0 and not watcher.shown, "faded in, watcher stops")
+ns.HoldCatchRow(6291)
+now = now + 7; watcher.scripts.OnUpdate()
+now = now + 0.4; watcher.scripts.OnUpdate()
+assert(Texts(function(a) return a < 1 end) == 0 and not watcher.shown, "a flight that never ends: the row comes back by itself")
+
+do -- the tooltip of the session bar: utilization = line in the water / fishing time
+    local lines = ns.SessionTip({})
+    local joined = {}
+    for _, l in ipairs(lines) do joined[#joined + 1] = type(l) == "table" and l[1] or l end
+    local all = table.concat(joined, "\n")
+    assert(all:find("Line in the water: 60s of 75s", 1, true) and all:find("Utilization: 80%", 1, true), "utilization shown: " .. all)
+    assert(#ns.SessionTip(nil) == 1, "no session: only the fold hint")
+end
+print("panel tests ok")

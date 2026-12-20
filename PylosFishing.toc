@@ -1,0 +1,50 @@
+## Interface: 16001
+## Title: Pylos Fishing
+## Category: Pylos
+## Notes: Fish with one key or controller button. Shows when the next bite is due, keeps lures and food up, and records every catch, session and pool.
+## Author: Pylo
+## Version: 1.0.0
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\Icons\Trade_Fishing
+## OptionalDeps: Auctionator
+## SavedVariables: PylosFishingDB
+## SavedVariablesPerCharacter: PylosFishingCharDB
+
+Defaults.lua
+Core.lua
+Look.lua
+Zen.lua
+Data.lua
+Tuning.lua
+Rod.lua
+Boxes.lua
+Items.lua
+Steps.lua
+Keys.lua
+Mode.lua
+Supplies.lua
+Session.lua
+Skill.lua
+Worth.lua
+Tally.lua
+Stats.lua
+Cards.lua
+Extravaganza.lua
+Pools.lua
+PoolMap.lua
+Line.lua
+Meter.lua
+Gamepad.lua
+MapButton.lua
+Zone.lua
+CatchList.lua
+BuffIcons.lua
+Panel.lua
+Flyout.lua
+ExtraWindow.lua
+Journal.lua
+Flight.lua
+Cooking.lua
+Commands.lua
+Options.lua
+Settings.lua

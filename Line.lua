@@ -1,0 +1,168 @@
+-- The fishing line and its bobber: when it is out, where the bobber is, bite times and how each cast ended.
+local _, fm = ...
+local line = {}
+fm.line = line
+line.NEEDED = 10     -- bite times needed before a bite span is known
+line.outSince = nil  -- time the line went out, nil while it is in
+line.bobber = "none" -- none, flying, far, friend, unknown, reached, object, covered
+line.cast = nil      -- record of the latest cast
+
+local MAX_BITES = 100
+local serial = 0
+
+function line.IsOut()
+    local name, _, _, _, _, _, _, spellID = UnitChannelInfo("player")
+    if fm.IsHidden(name) or fm.IsHidden(spellID) or not name then return false end
+    return line.IsFishing(spellID, name)
+end
+
+function line.IsFishing(spellID, name)
+    return fm.data.FISHING_SPELLS[spellID] ~= nil or name ~= nil and name == fm.skillName
+end
+
+function line.Note(kind)
+    if line.cast then line.cast.note = kind end
+end
+
+-- A result is set once per cast.
+local function finish(cast, result)
+    if cast.result then return end
+    cast.result = result
+    cast.seconds = (cast.stopped or GetTime()) - cast.start
+    if cast.ctx then cast.ctx.duration = cast.duration end
+    fm.Fire("CAST_RESULT", result, cast.seconds, cast.ctx, cast)
+    fm.keys.Refresh()
+end
+
+-- A cast that ended without loot gets its result a moment after the line came in.
+local function settle(cast)
+    if cast.result then return end
+    local result = cast.note
+    if not result then
+        local later = line.cast
+        if later ~= cast and later.start - cast.stopped < 1 then
+            result = "recast"
+        else
+            result = "missed"
+            for _, counts in pairs({ zone = fm.tally.Zone(), session = fm.RunningSession() or nil }) do
+                counts.missed = (counts.missed or 0) + 1
+            end
+        end
+    end
+    finish(cast, result)
+end
+
+fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
+    if unit ~= "player" or not line.IsOut() then return end
+    local now = GetTime()
+    local _, _, _, startMs, endMs = UnitChannelInfo("player")
+    serial = serial + 1
+    local cast = { id = serial, start = now, ctx = fm.CastContext() }
+    if startMs and endMs and not fm.IsHidden(startMs) and not fm.IsHidden(endMs) and endMs > startMs then
+        cast.start, cast.ends = startMs / 1000, endMs / 1000
+        cast.duration = cast.ends - cast.start
+    end
+    line.outSince, line.bobber, line.cast = now, "flying", cast
+    fm.Fire("LINE_OUT", cast)
+end)
+
+fm.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)
+    if unit ~= "player" then return end
+    local wasOut = line.outSince ~= nil
+    local cast = line.cast
+    line.outSince, line.bobber = nil, "none"
+    if cast and not cast.stopped then
+        cast.stopped = GetTime()
+        C_Timer.After(1.2, function() settle(cast) end)
+    end
+    if wasOut then fm.Fire("LINE_IN") end
+end)
+
+-- Loot ends a cast as a catch. `fishingOnly`: the loot window must be one of a fishing cast.
+local function looted(fishingOnly)
+    if fm.LootWindowKind() == "container" or (fishingOnly and not fm.tally.IsFishingLoot()) then return end
+    local cast = line.cast
+    if not cast or cast.result then return end
+    local seconds = GetTime() - cast.start
+    if seconds > 60 then return end
+    if seconds > 0.5 then
+        local bites = fm.db.biteTimes
+        bites[#bites + 1] = seconds
+        while #bites > MAX_BITES do table.remove(bites, 1) end
+    end
+    finish(cast, "catch")
+end
+
+fm.On("LOOT_READY", function() looted(true) end)
+fm.On("LOOT_OPENED", function() looted(true) end)
+fm.Listen("CATCH", function() looted(false) end)
+
+-- Shortest and longest bite time, less the second needed to reel in. Nothing until enough are known.
+function line.BiteSpan()
+    local bites = fm.db.biteTimes
+    local count = #bites
+    if count < line.NEEDED then return nil, nil, count end
+    local lo, hi = bites[1], bites[1]
+    for _, seconds in ipairs(bites) do
+        if seconds < lo then lo = seconds end
+        if seconds > hi then hi = seconds end
+    end
+    local first = math.max(lo - 1, 2)
+    return first, math.max(hi - 1, first), count
+end
+
+function line.ForgetBites()
+    fm.db.biteTimes = {}
+end
+
+fm.OnInit(function()
+    fm.db.biteTimes = fm.db.biteTimes or {}
+end)
+
+-- The game reports no bite, but "softinteract" can only be our own bobber among our game objects.
+function line.Look()
+    if not line.outSince then return "none" end
+    local age = GetTime() - line.outSince
+    if age < 0.4 then return "flying" end
+    if UnitExists("target") and not UnitCanAttack("player", "target") then return "friend" end
+    local ok, guid = pcall(UnitGUID, "softinteract")
+    if not ok or fm.IsHidden(guid) then return "unknown" end
+    if not guid then return age < 1.2 and "flying" or "far" end
+    local entry = guid:match("^GameObject%-[^-]*%-[^-]*%-[^-]*%-[^-]*%-([^-]*)")
+    if not entry then return "covered" end -- a creature stands in the way
+    local name = UnitName("softinteract")
+    local known = not fm.IsHidden(name) and name ~= nil
+    if entry == fm.data.BOBBER_ENTRY then
+        if known then fm.db.bobberLabel = name end
+        return "reached"
+    end
+    if known and name == fm.db.bobberLabel then return "reached" end
+    return "object"
+end
+
+local function look()
+    local ok, state = pcall(line.Look)
+    if not ok then state = "unknown" end -- a hidden value in an answer of the game
+    if state == line.bobber then return end
+    line.bobber = state
+    if state == "far" and fm.mode.on and line.cast and not line.cast.pinged then
+        line.cast.pinged = true
+        if fm.db.alertSound ~= false then fm.Ping() end
+    end
+    fm.Fire("BOBBER", state)
+    if fm.Redraw then fm.Redraw() end
+end
+
+local watcher = CreateFrame("Frame")
+local waited = 0
+watcher:SetScript("OnUpdate", function(_, elapsed)
+    if not line.outSince then return end
+    waited = waited + elapsed
+    if waited >= 0.2 then
+        waited = 0
+        look()
+    end
+end)
+
+fm.On("PLAYER_SOFT_INTERACT_CHANGED", look)
+fm.On("PLAYER_TARGET_CHANGED", look)

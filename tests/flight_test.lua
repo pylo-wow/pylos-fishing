@@ -1,0 +1,237 @@
+-- Offline check: Flight.lua (catch icons flying to the list, skill-up light into the skill bar)
+local repo = arg and arg[1] or "."
+local now = 100
+GetTime = function() return now end
+TEXS = {}
+local function Region()
+    local r = { alpha = 1, shown = true, w = 0, h = 0 }
+    function r:SetSize(w, h) self.w, self.h = w, h end
+    function r:SetWidth(w) self.w = w end
+    function r:GetWidth() return self.w end
+    function r:GetHeight() return self.h end
+    function r:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
+    function r:ClearAllPoints() self.x, self.y = nil, nil end
+    function r:SetAlpha(a) self.alpha = a end
+    function r:Show() self.shown = true end
+    function r:Hide() self.shown = false end
+    function r:IsShown() return self.shown end
+    function r:IsVisible() return self.shown end
+    function r:SetTexture(t) self.tex = t end
+    function r:SetText(t) self.text = t end
+    function r:GetEffectiveScale() return 1 end
+    function r:SetScript(ev, fn) self[ev] = fn end
+    function r:CreateTexture() local t = Region(); TEXS[#TEXS + 1] = t; return t end
+    function r:CreateFontString() return Region() end
+    function r:GetStringWidth() return 5 * #(self.text or "") end
+    function r:SetAllPoints() end
+    function r:SetRotation(a) self.rot = a end
+    function r:SetColorTexture() end function r:CreateMaskTexture() return Region() end function r:AddMaskTexture() end function r:SetBlendMode() end function r:SetVertexColor() end
+    function r:SetFrameStrata() end function r:SetShadowOffset() end
+    function r:SetTexCoord() end function r:SetJustifyH() end function r:SetWordWrap() end function r:SetTextColor() end function r:SetFontObject() end
+    function r:SetFrameLevel() end function r:GetFrameLevel() return 1 end
+    function r:SetScale(s) self.scale = s end function r:EnableMouse() end function r:SetClipsChildren() end
+    function r:SetShown(v) self.shown = v and true or false end function r:SetDesaturated() end function r:SetMaxLines() end
+    function r:SetHeight(h) self.h = h end function r:SetAtlas() end
+    return r
+end
+local stage, made = nil, {}
+CreateFrame = function() local f = Region(); stage = stage or f; made[#made + 1] = f; return f end
+UIParent = Region(); UIParent.w, UIParent.h = 1000, 800
+function UIParent:GetCenter() return 500, 400 end
+
+local listeners, login = {}, nil
+local meter = Region(); meter.w, meter.h = 270, 52
+function meter:GetCenter() return 500, 100 end
+local panelOpen = true
+local bar = Region(); bar.w, bar.h = 270, 12; bar.mark = Region()
+function bar:GetCenter() return 800, 600 end
+function bar.mark:GetCenter() return 820, 600 end
+local refreshed = 0
+local held, released = {}, {}
+local ns = { boxes = { Is = function(id) return id == 3 end },
+    castBar = { Frame = function() return meter end, Target = function() end }, mode = {},
+    worth = { Of = function(id) return id == 1 and 0 or 100 * id end },
+    Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { catchEffects = true }, OnLogin = function(fn) login = fn end,
+    Listen = function(ev, fn) listeners[ev] = fn end,
+    CaughtTarget = function() if panelOpen then return 700, 300 end end,
+    SkillBarTarget = function() if panelOpen then return bar end end,
+    Redraw = function() refreshed = refreshed + 1 end,
+    HoldCatchRow = function(id) held[id] = true end,
+    ReleaseCatchRow = function(id) held[id] = false; released[#released + 1] = id end,
+    Money = function(c) return math.floor(c + 0.5) .. "c" end, ItemName = function(id) return "item" .. id end,
+    ShortMoney = function(c) return c > 0 and (c .. "c") or "" end }
+C_Item = { GetItemInfoInstant = function(id) return id, nil, nil, nil, "icon" .. id end }
+assert(loadfile(repo .. "/Flight.lua"))("PylosFishing", ns)
+login()
+local FADE_AND_SPARKS = 1.5
+local function Frame() stage.OnUpdate() end
+local function Run(seconds) for _ = 1, math.ceil(seconds / 0.05) do now = now + 0.05; Frame() end end
+
+-- catch: one card per kind above the cast bar (top at 100 + 26), with a total under them
+local function Card(tex) for _, fr in ipairs(made) do if fr.icon and fr.icon.tex == tex and fr.shown then return fr end end end
+local function Sum() for _, fr in ipairs(made) do if fr.text then return fr end end end
+listeners.CATCH({ { id = 1, qty = 1 }, { id = 2, qty = 3 }, { id = 2, qty = 2 } }, nil, { items = { [1] = 4, [2] = 5 } })
+assert(held[2] == true and held[1] == nil, "a kind new to the list is held, a known one is not")
+assert(refreshed == 1, "list redrawn once with the new row hidden")
+refreshed = 0
+assert(stage.shown, "stage shown")
+Run(1.0)
+local a, b, total = Card("icon1"), Card("icon2"), Sum()
+local function Left(fr) return fr.x - fr.w / 2 end
+assert(a.w ~= b.w and Left(a) == Left(b) and Left(a) == 500 - math.max(a.w, b.w, Card("icon2").w) / 2 and a.y > b.y and b.y > total.y and total.y > 126, "stacked above the cast bar, total at the bottom")
+assert(b.count.text == "x5" and b.worth.text == "1000c" and b.detail.text == "5 x 200c", "two slots of one kind count together")
+assert(a.detail.text == "no price" and a.worth.text == "", "nothing for a worthless one")
+assert(total.shown and total.text.text == "Total  1000c", total.text.text)
+meter.GetCenter = function() return 300, 100 end
+Frame(); assert(Left(a) == 300 - math.max(a.w, b.w) / 2, "follows the cast bar when it moves")
+meter.GetCenter = function() return 500, 100 end
+
+-- more from the same window: added to the cards on screen
+listeners.CATCH_MORE({ { id = 2, qty = 1 }, { id = 4, qty = 1 } }, nil, { items = { [2] = 6, [4] = 1 } })
+Run(1.0)
+assert(b.count.text == "x6" and b.worth.text == "1200c" and Card("icon4"), "the same kind goes up, a new one gets a card")
+assert(total.text.text == "Total  1600c", total.text.text)
+
+Run(2.2) -- past the hold: the icons fly, the cards fade
+assert(not total.shown and b.body.alpha == 0, "cards and total gone")
+assert(refreshed >= 1 and b.pic.x > 300 and b.pic.x < 700, "icon on the way to the list")
+Run(1.0)
+assert(held[2] == false and held[4] == false, "rows released")
+Run(FADE_AND_SPARKS); assert(not stage.shown, "everything landed: stage hidden")
+
+-- a second catch while the first still shows: the first leaves now; a container has no value
+listeners.CATCH({ { id = 1, qty = 1 } })
+Run(0.5); listeners.CATCH({ { id = 3, qty = 1 } }); Run(0.5)
+assert(Card("icon3").detail.text == "open it" and Card("icon3").worth.text == "")
+assert(not Sum().shown, "one kind: no total line")
+Run(5); assert(not stage.shown)
+
+-- more kinds than cards: the rest still counts in the total
+local many = {}
+for id = 10, 16 do many[#many + 1] = { id = id, qty = 1 } end
+listeners.CATCH(many)
+Run(1.5)
+assert(Sum().text.text == "Total  9100c   +2 more", Sum().text.text)
+Run(5); assert(not stage.shown)
+
+-- the value decides how loud a line is, and how long it stays
+listeners.CATCH({ { id = 2, qty = 1 } }); Run(1.0)
+local cheap = Card("icon2").rays.alpha
+Run(5); listeners.CATCH({ { id = 600, qty = 1 } }); Run(1.0)
+local rich = Card("icon600")
+assert(cheap == 0 and rich.rays.alpha == 1 and rich.rays.w > 80, "cheap: no rays; treasure: big ones")
+Run(2.8); assert(rich.body.alpha == 1, "a treasure stays longer")
+Run(5); assert(not stage.shown)
+ns.PlayCatch(); Run(1.0); assert(stage.shown, "sample lines"); Run(8); assert(not stage.shown)
+
+-- a container shakes first, then its content shoots out of it
+local function Box() for _, fr in ipairs(made) do if fr.art then return fr end end end
+listeners.CONTAINER_OPENED(5000, { { id = 4, qty = 1 }, { id = 5, qty = 2 } })
+Run(0.3); assert(not stage.shown, "not in fishing mode: no animation")
+ns.mode.on = true
+listeners.CONTAINER_OPENED(5000, { { id = 4, qty = 1 }, { id = 5, qty = 2 } })
+Run(0.3)
+assert(Box().shown and Box().art.tex == "icon5000" and Card("icon4").alpha == 0, "shaking, nothing out yet")
+Run(0.35); assert(Box().art.alpha < 1, "it goes off")
+Run(0.8); assert(not Box().shown and Card("icon4").alpha == 1, "box gone, content there")
+Run(6); assert(not stage.shown)
+ns.mode.on = nil
+
+-- no window to land in: the icon fades, no error
+panelOpen = false
+listeners.CATCH({ { id = 1, qty = 1 } })
+Run(5); assert(not stage.shown, "faded away")
+
+-- option off
+ns.db.catchEffects = false
+listeners.CATCH({ { id = 1, qty = 1 } }); assert(not stage.shown, "setting off: nothing")
+listeners.SKILL_UP(); assert(not stage.shown, "setting off: no light")
+ns.db.catchEffects = true
+
+-- skill-up: lap around the bar, flight, glow on the skill bar
+panelOpen = true
+listeners.SKILL_UP(); assert(stage.shown)
+Frame()
+now = now + 0.5; Frame()
+now = now + 0.9; Frame() -- 1.4 s: flying, light not landed yet
+assert(stage.shown)
+now = now + 0.5; Frame() -- 1.9 s: landed (lap 1.1 + flight 0.8)
+Run(0.3); assert(stage.shown, "sparks of the burst are still flying")
+Run(1.5); assert(not stage.shown, "light and sparks done")
+
+-- skill-up without a skill bar: fades out
+panelOpen = false
+listeners.SKILL_UP()
+Run(1.1 + 0.5)
+local atMiddle = false
+for _, t in ipairs(TEXS) do if t.shown and t.x == 500 and t.y == 100 then atMiddle = true end end
+assert(atMiddle, "no skill bar: the light ends in the middle of the cast bar, not in the corner")
+Run(2.0 + FADE_AND_SPARKS)
+assert(not stage.shown, "light faded without a target")
+
+-- /pf fx reports the positions; a hidden cast bar has no usable position: no lap, no error, nothing left behind
+local said
+ns.Print = function(m) said = m end
+panelOpen = true
+ns.PlayLight(); assert(said:find("cast bar at 500/100") and said:find("skill bar at 820/600"), said)
+Run(3); assert(not stage.shown)
+meter.shown = false
+ns.PlayLight(); assert(said:find("cast bar not visible"), said)
+Run(3); assert(not stage.shown, "hidden cast bar: the light still ends")
+meter.shown = true
+
+-- collector card: waits for the catch line, flips, leaves; the next waits its turn
+local bronze = { key = "bronze", name = "Bronze", color = { 0.8, 0.5, 0.25 } }
+local gold = { key = "gold", name = "Gold", color = { 1, 0.82, 0.1 } }
+local first = #made + 1
+ns.RevealCard(7, bronze, 1)
+ns.RevealCard(8, gold, 1000)
+assert(stage.shown, "stage running")
+Run(0.3)
+local card = made[first]
+assert(card.name and not card.shown, "card made, waits for the catch line")
+Run(0.2 + 0.45 + 0.45 + 0.4)
+assert(card.shown and card.name.text == "item7" and card.count.text == "First catch!" and card.banner.text == "NEW CARD", "first card face up")
+assert(card.icon.shown and not card.mark.shown, "front shown after the flip")
+Run(2.6 + 0.6)
+assert(card.name.text == "item8" and card.banner.text == "GOLD CARD" and card.count.text == "1000 caught", "second card next")
+assert(card.mark.shown and not card.icon.shown, "it starts face down")
+Run(1.5); assert(card.icon.shown, "flipped")
+Run(4 + 0.6 + FADE_AND_SPARKS)
+assert(not card.shown and not stage.shown, "gone, then all done")
+-- an error drops the cards and stops the stage
+said = nil
+ns.ItemName = function() error("boom") end
+ns.RevealCard(7, bronze, 1); ns.RevealCard(8, gold, 1000)
+Run(1)
+assert(said and said:find("boom") and not stage.shown and not card.shown, "error reported, everything dropped")
+local late = false
+ns.ItemName = function(id) if id ~= 7 or late then return "item" .. id end end
+ns.RevealCard(7, bronze, 1)
+Run(0.5 + 0.45 + 0.4) -- just before the flip
+assert(card.mark.shown and card.name.text == "A new fish", "face down, no name yet")
+now = now + 0.4; Frame() -- one slow frame jumps over the whole second half of the flip
+assert(card.icon.shown and not card.mark.shown and card.bannerF.shown, "turned over all the same")
+late = true; Run(0.1)
+assert(card.name.text == "item7", "the name once the game has it")
+Run(8); assert(not stage.shown, "works again after an error")
+-- the diamond card: longer charge, a wash over the screen at the flip, then all gone
+local diamond = { key = "diamond", name = "Diamond", color = { 0.45, 0.85, 1 } }
+local played = {}
+PlaySound = function(id) played[#played + 1] = id end
+ns.RevealCard(9, diamond, 5000)
+Run(0.5 + 0.45 + 0.95 + 0.34 + 0.1)
+assert(card.banner.text == "DIAMOND CARD" and card.icon.shown, "diamond card face up after its longer charge")
+assert(card.screen.alpha and card.screen.alpha > 0, "the wash over the screen at the flip")
+Run(6 + 0.6 + FADE_AND_SPARKS)
+assert(not card.shown and not stage.shown, "diamond card gone, all done")
+assert(table.concat(played, ",") == "63971,97301,54127,50111", "layered sounds: " .. table.concat(played, ","))
+-- the sound of the reveal can be switched off
+ns.db.cardSound = false
+played = {}
+ns.RevealCard(9, diamond, 5000)
+Run(0.5 + 0.45 + 0.95 + 0.34 + 6 + 0.6 + 6 + FADE_AND_SPARKS)
+assert(#played == 0, "cardSound off: silent")
+ns.db.cardSound = nil
+PlaySound = nil
+print("flight tests ok")

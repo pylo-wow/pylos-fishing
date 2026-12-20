@@ -1,0 +1,253 @@
+local dir = arg[0]:gsub("[^/\\]*$", "")
+local H = dofile(dir .. "harness.lua")
+local eq = H.eq
+
+local fm = H.newFm()
+local cv, refused, writes = {}, {}, {}
+function fm.GetCVar(name) return cv[name] end
+function fm.SetCVar(name, value)
+    writes[#writes + 1] = name .. "=" .. tostring(value)
+    if not refused[name] then cv[name] = tostring(value) end
+end
+fm.mode = { on = false }
+assert(loadfile(arg[1] .. "/Tuning.lua"))("PylosFishing", fm)
+local tuning = fm.tuning
+eq(tuning.waiting, false, "waiting starts false")
+
+local function reset()
+    for k in pairs(cv) do cv[k] = nil end
+    for k in pairs(refused) do refused[k] = nil end
+    for i = #writes, 1, -1 do writes[i] = nil end
+    fm.char.tuned = {}
+    fm.db = {}
+end
+local function note(name) return fm.char.tuned[name] end
+
+-- ---- Apply: options, notes, thresholds
+reset()
+fm.db = { rightClickCast = true, loudSplash = true, keyReels = true, quickLoot = true }
+cv.autoInteract = "1"
+cv.Sound_EnableAllSound, cv.Sound_EnableSFX, cv.Sound_SFXVolume = "0", "1", "0.5"
+cv.Sound_MusicVolume, cv.Sound_AmbienceVolume, cv.Sound_EnablePetSounds = "0.50", "0.4", "1"
+cv.Sound_DialogVolume, cv.Sound_EnableSoundWhenGameIsInBG = "1", "0"
+cv.SoftTargetInteract, cv.SoftTargetInteractArc, cv.SoftTargetInteractRange = "0", "1", "50"
+cv.SoftTargetIconGameObject, cv.SoftTargetIconInteract = "0", "" -- "" = unknown, untouched
+cv.SoftTargetEnemy, cv.SoftTargetFriend, cv.SoftTargetNameplateEnemy = "1", "1", "1"
+cv.SoftTargetIconEnemy, cv.SoftTargetTooltipEnemy = "1", nil
+cv.autoLootDefault, cv.maxFPSBk = "0", "30"
+tuning.Apply()
+eq(cv.autoInteract, "0", "click-to-move off")
+eq(#fm.texts, 1, "click-to-move told once")
+eq(note("autoInteract").before, "1", "before noted")
+eq(note("autoInteract").ours, "0", "ours noted")
+eq(cv.Sound_EnableAllSound, "1", "all sound on")
+eq(note("Sound_EnableSFX"), nil, "already right is not noted")
+eq(cv.Sound_SFXVolume, "1", "sfx volume raised to 1")
+eq(cv.Sound_MusicVolume, "0.15", "music to 30 percent, two decimals")
+eq(cv.Sound_AmbienceVolume, "0", "ambience off")
+eq(cv.Sound_EnablePetSounds, "0", "pet sounds off")
+eq(cv.Sound_DialogVolume, "0", "dialog off")
+eq(cv.Sound_EnableSoundWhenGameIsInBG, "1", "sound in background on")
+eq(cv.SoftTargetInteract, "3", "soft interact 3")
+eq(cv.SoftTargetInteractArc, "2", "arc raised to 2")
+eq(cv.SoftTargetInteractRange, "50", "range above 30 is left alone")
+eq(note("SoftTargetInteractRange"), nil, "range not noted")
+eq(cv.SoftTargetIconGameObject, "1", "game object icon")
+eq(cv.SoftTargetIconInteract, "", "unknown setting untouched")
+eq(cv.SoftTargetEnemy .. cv.SoftTargetFriend .. cv.SoftTargetNameplateEnemy .. cv.SoftTargetIconEnemy, "0000",
+    "noSoftEnemy is on when nil")
+eq(cv.SoftTargetTooltipEnemy, nil, "nil setting untouched")
+eq(cv.autoLootDefault, "1", "auto loot")
+eq(cv.maxFPSBk, "60", "background frame rate raised to 60")
+eq(note("maxFPSBk").before, "30", "fps before")
+
+-- a second change keeps the first before; same value as numbers is not a change
+cv.Sound_SFXVolume = "0.2"
+tuning.Apply()
+eq(note("Sound_SFXVolume").before, "0.5", "second change keeps the first before")
+cv.SoftTargetInteract = "3.00"
+local n = #writes
+tuning.Apply()
+for i = n + 1, #writes do assert(not writes[i]:find("SoftTargetInteract=", 1, true), "3.00 equals 3") end
+eq(#fm.texts, 1, "still told once")
+
+-- options off, refused, thresholds of the frame rate
+reset()
+fm.db = { noSoftEnemy = false }
+cv.SoftTargetEnemy, cv.SoftTargetInteract, cv.Sound_EnableAllSound, cv.autoInteract = "1", "0", "0", "1"
+cv.maxFPSBk = "59"
+tuning.Apply()
+eq(cv.SoftTargetEnemy, "1", "noSoftEnemy false")
+eq(cv.SoftTargetInteract, "0", "keyReels off")
+eq(cv.Sound_EnableAllSound, "0", "loudSplash off")
+eq(cv.autoInteract, "1", "rightClickCast off")
+eq(cv.maxFPSBk, "60", "59 raised")
+tuning.Restore(); cv.maxFPSBk = "60"; writes = {}
+tuning.Apply()
+eq(#writes, 0, "60 stays")
+reset(); cv.maxFPSBk = "0"; tuning.Apply(); eq(cv.maxFPSBk, "0", "0 = no limit stays")
+reset(); cv.maxFPSBk, cv.useMaxFPSBk = "20", "0"; tuning.Apply(); eq(cv.maxFPSBk, "20", "switch off: untouched")
+reset(); cv.maxFPSBk, cv.useMaxFPSBk = "20", "1"; tuning.Apply(); eq(cv.maxFPSBk, "60", "switch on: raised")
+reset(); cv.maxFPSBk = "20"; refused.maxFPSBk = true; tuning.Apply()
+eq(note("maxFPSBk"), nil, "refused change is not noted")
+reset(); fm.db = { loudSplash = true }; cv.Sound_MusicVolume = "0.01"; tuning.Apply()
+eq(cv.Sound_MusicVolume, "0.00", "tiny music volume goes to 0")
+
+-- ---- Restore
+reset()
+fm.db = { loudSplash = true, keyReels = true }
+cv.Sound_SFXVolume, cv.SoftTargetInteract, cv.SoftTargetInteractArc = "0.5", "0", "1"
+cv.Sound_MusicVolume = "0.40"
+tuning.Apply()
+cv.SoftTargetInteract = "1" -- the player changed it meanwhile
+tuning.Restore()
+eq(cv.Sound_SFXVolume, "0.5", "put back")
+eq(cv.SoftTargetInteractArc, "1", "put back arc")
+eq(cv.SoftTargetInteract, "1", "changed by the player: left alone")
+eq(next(fm.char.tuned), nil, "store emptied")
+eq(cv.Sound_MusicVolume, "0.40", "music volume back")
+
+-- in combat: later
+reset()
+fm.db = { keyReels = true }
+cv.SoftTargetInteract = "0"
+tuning.Apply()
+H.combat = true
+tuning.Restore()
+eq(tuning.waiting, true, "waiting in combat")
+eq(cv.SoftTargetInteract, "3", "not restored in combat")
+H.combat = false
+H.emit(fm, "PLAYER_REGEN_ENABLED")
+eq(tuning.waiting, false, "no longer waiting")
+eq(cv.SoftTargetInteract, "0", "restored after combat (mode off)")
+fm.mode.on = true
+tuning.Apply()
+H.combat = true
+tuning.Reapply()
+eq(tuning.waiting, true, "Reapply in combat only marks")
+H.combat = false
+writes = {}
+cv.SoftTargetInteract = "0"; fm.char.tuned = {}
+H.emit(fm, "PLAYER_REGEN_ENABLED")
+eq(cv.SoftTargetInteract, "3", "after combat with the mode on: reapplied")
+fm.mode.on = false
+tuning.Restore()
+H.emit(fm, "PLAYER_REGEN_ENABLED") -- nothing waiting: no effect
+eq(cv.SoftTargetInteract, "0", "restore again")
+
+-- Reapply out of combat: restore then apply with the changed option
+reset()
+fm.db = { keyReels = true }
+cv.SoftTargetInteract, cv.autoInteract = "0", "1"
+tuning.Apply()
+fm.db.keyReels = false
+fm.db.rightClickCast = true
+fm.mode.on = true
+tuning.Reapply()
+eq(cv.SoftTargetInteract, "0", "option off: put back")
+eq(cv.autoInteract, "0", "option on: applied")
+fm.mode.on = false
+fm.db.keyReels = true
+tuning.Reapply()
+eq(cv.SoftTargetInteract, "0", "mode off: an option changes nothing in the game")
+
+-- atLogout copies the notes
+reset()
+fm.db = { keyReels = true }
+cv.SoftTargetInteract = "0"
+tuning.Apply()
+tuning.Restore(true)
+eq(fm.db.tunedAtLogout.SoftTargetInteract.before, "0", "copy before")
+eq(fm.db.tunedAtLogout.SoftTargetInteract.ours, "3", "copy ours")
+eq(cv.SoftTargetInteract, "0", "restored at logout")
+reset()
+tuning.Restore(true)
+fm.db = {}
+H.combat = true
+fm.char.tuned = { A = { before = "1", ours = "2" } }
+tuning.Restore(true)
+eq(fm.db.tunedAtLogout.A.ours, "2", "copied even in combat")
+eq(fm.char.tuned.A ~= nil, true, "kept in combat")
+H.combat = false
+fm.char.tuned = {}
+
+-- music that was muted comes back with an off/on switch
+reset()
+cv.Sound_MusicVolume, cv.Sound_EnableMusic = "0.00", "1"
+fm.char.tuned = { Sound_MusicVolume = { before = "0.01", ours = "0.00" } }
+tuning.Restore()
+eq(cv.Sound_MusicVolume, "0.01", "muted music volume back")
+eq(cv.Sound_EnableMusic, "0", "music switched off first")
+H.advance(0.19); eq(cv.Sound_EnableMusic, "0", "not yet back on")
+H.advance(0.02); eq(cv.Sound_EnableMusic, "1", "music back on after 0.2 s")
+cv.Sound_MusicVolume, cv.Sound_EnableMusic = "0.00", "0"
+fm.char.tuned = { Sound_MusicVolume = { before = "0.5", ours = "0.00" } }
+tuning.Restore()
+eq(cv.Sound_EnableMusic, "0", "music was off: stays off")
+cv.Sound_MusicVolume, cv.Sound_EnableMusic = "0.15", "1"
+fm.char.tuned = { Sound_MusicVolume = { before = "0.5", ours = "0.15" } }
+tuning.Restore()
+eq(cv.Sound_EnableMusic, "1", "music was not muted: no switch")
+
+-- immersion mode: names hidden, restored, hidden again
+reset()
+tuning.HideNames(true)
+cv.UnitNameNPC, cv.nameplateShowEnemies, cv.UnitNameHostleNPC = "1", "1", "1"
+tuning.HideNames(true)
+eq(cv.UnitNameNPC .. cv.nameplateShowEnemies .. cv.UnitNameHostleNPC, "000", "names hidden")
+eq(note("UnitNameNPC").before, "1", "name noted")
+fm.zenActive = true
+tuning.Restore()
+eq(cv.UnitNameNPC, "0", "immersion mode active: names hidden again after restore")
+fm.zenActive = false
+fm.mode.on = false
+tuning.HideNames(false)
+eq(cv.UnitNameNPC .. cv.nameplateShowEnemies, "11", "names back, mode off")
+fm.db = { keyReels = true }
+cv.SoftTargetInteract = "0"
+tuning.HideNames(true)
+fm.mode.on = true
+tuning.Apply()
+tuning.HideNames(false)
+eq(cv.UnitNameNPC, "1", "names back, mode on")
+eq(cv.SoftTargetInteract, "3", "fishing settings applied again, mode on")
+fm.mode.on = false
+tuning.Restore()
+-- all names are in the list
+reset()
+local names = { "UnitNameFriendlyPlayerName", "UnitNameEnemyPlayerName", "UnitNameNPC", "UnitNameNonCombatCreatureName",
+    "UnitNameFriendlySpecialNPCName", "UnitNameInteractiveNPC", "UnitNameHostleNPC", "UnitNameFriendlyPetName",
+    "UnitNameEnemyPetName", "UnitNameFriendlyMinionName", "UnitNameEnemyMinionName", "UnitNameFriendlyGuardianName",
+    "UnitNameEnemyGuardianName", "UnitNameFriendlyTotemName", "UnitNameEnemyTotemName", "nameplateShowEnemies",
+    "nameplateShowFriends", "nameplateShowFriendlyNPCs" }
+for _, name in ipairs(names) do cv[name] = "1" end
+tuning.HideNames(true)
+for _, name in ipairs(names) do eq(cv[name], "0", name) end
+tuning.Restore()
+
+-- ---- login and logout
+reset()
+fm.db = { keyReels = true }
+cv.SoftTargetInteract, cv.Sound_SFXVolume = "0", "0.5"
+tuning.Apply()
+fm.db.tunedAtLogout = { Sound_SFXVolume = { before = "0.5", ours = "1" }, X = { before = "1", ours = "2" } }
+cv.Sound_SFXVolume, cv.X = "1", "5" -- X is no longer ours
+H.runAll(fm.logins)
+eq(cv.SoftTargetInteract, "0", "login: left over from the last run is put back")
+eq(cv.Sound_SFXVolume, "0.5", "login: copy from logout is applied")
+eq(cv.X, "5", "login: not ours any more, left alone")
+eq(fm.db.tunedAtLogout, nil, "login: copy cleared")
+fm.db = { keyReels = true }
+cv.SoftTargetInteract = "0"
+tuning.Apply()
+H.emit(fm, "PLAYER_LOGOUT")
+eq(cv.SoftTargetInteract, "0", "logout restores")
+eq(fm.db.tunedAtLogout.SoftTargetInteract.ours, "3", "logout copy")
+
+-- ---- the store
+fm.char, fm.db = {}, {}
+H.runAll(fm.inits)
+eq(type(fm.char.tuned), "table", "store created")
+eq(fm.db.tunedAtLogout, nil, "no copy without old data")
+
+print("tuning tests ok")

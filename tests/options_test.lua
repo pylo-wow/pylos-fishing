@@ -1,0 +1,88 @@
+-- Offline check: Options.lua: every option has what Settings.lua needs, the reset buttons, the options for other addons
+local dir = arg[1]
+local H = dofile(dir .. "/tests/harness.lua")
+local fm = H.newFm()
+local ns = fm
+ns.settings = nil
+loadfile(dir .. "/Defaults.lua")("PylosFishing", fm)
+fm.worth = { SOURCES = { { "chain", "x" } }, Auctionator = function() return false end, Reset = function() end }
+local calls = { place = 0, redraw = 0, retune = 0 }
+fm.Redraw = function() calls.redraw = calls.redraw + 1 end
+fm.PlaceWindows = function() calls.place = calls.place + 1 end
+fm.tuning = { Reapply = function() calls.retune = calls.retune + 1 end }
+fm.keys = { Bind = function() end, Refresh = function() end }
+fm.castBar = { Apply = function() end }
+fm.mapButton = { Refresh = function() end }
+fm.boxes = { Update = function() end }
+fm.UpdateQuickBar = function() end
+fm.ShowWindow = function() end
+fm.char = { windowPos = { 1 }, zenWindowPos = { 1 }, timerPos = { 1 }, zenTimerPos = { 1 } }
+fm.db = {}
+for k, v in pairs(fm.DEFAULTS.account) do fm.db[k] = v end
+loadfile(dir .. "/Options.lua")("PylosFishing", fm)
+local pages = fm.settings.Pages()
+local function option(field, label)
+    for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(group.options) do
+        if (field and o.field == field) or (label and o.label == label) then return o, group, page end
+    end end end
+end
+
+-- the kinds Settings.lua builds, a label or a title and a tip for the tooltip
+local kinds = { check = true, slider = true, choice = true, step = true, key = true, pad = true, buttons = true }
+local VALUE = { check = true, slider = true, choice = true, step = true }
+local count, fields = 0, {}
+for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(group.options) do
+    count = count + 1
+    assert(kinds[o.kind], "known kind: " .. tostring(o.kind))
+    assert(o.label or o.title, "named")
+    local tip = o.tip
+    if not tip and o.buttons then tip = true; for _, spec in ipairs(o.buttons) do tip = tip and spec.tip end end -- tips on the buttons
+    assert(tip, "tip: " .. tostring(o.label or o.title))
+    if o.field then fields[o.field] = (fields[o.field] or 0) + 1 end
+    if o.field and VALUE[o.kind] then assert(fm.DEFAULTS.account[o.field] ~= nil, "a default for " .. o.field) end
+    if o.dep then assert(option(o.dep), "the option it depends on is there: " .. o.dep) end
+end end end
+for field, n in pairs(fields) do assert(n == 1, "one option per field: " .. field) end
+assert(count > 30, "all pages there")
+for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do
+    assert(#group.options >= 2, "no group with one option: " .. group.name)
+end end
+
+-- what the audit brought in: nothing is only a command or only a button of the fish window
+for _, field in ipairs({ "loudSplash", "keyReels", "poolAsk", "autoLure", "autoFood", "autoWalk", "keyMount", "keyWalk", "extraWindow", "cardReveal", "cardSound", "alertSound" }) do
+    assert(option(field), "option: " .. field)
+end
+assert(not option("windowOpen") and not option("resumeMode"), "state and always-on things are no options")
+assert(select(3, option("noSoftEnemy")).name == "Controller", "the controller setting is on the controller page")
+
+-- prices: only with an addon that has them
+assert(option("tsmSource").visible() == false and option("ahMinOverVendor").visible() == false, "no TSM, no Auctionator: no price options")
+fm.worth.Auctionator = function() return true end
+assert(option("tsmSource").visible() == false and option("ahMinOverVendor").visible() == true, "Auctionator: the vendor margin only")
+TSM_API = {}
+assert(option("tsmSource").visible() == true, "TSM: its source too")
+TSM_API = nil
+
+-- the follow-ups of a shared function run once on reset
+local runs = 0
+fm.keys.Refresh = function() runs = runs + 1 end -- six options share this follow-up
+fm.db.castTimer = false
+-- reset: options back to the standard, keys and records stay, changed runs
+fm.db.cardReveal, fm.db.windowScale, fm.db.castKey, fm.db.catchSort, fm.db.zoneStats = false, 130, "F", "name", { a = 1 }
+local reset = option(nil, "Options").buttons[1]
+reset[3]()
+assert(fm.db.cardReveal == true and fm.db.windowScale == 100 and fm.db.catchSort == "count", "options back to the standard")
+assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
+assert(fm.db.castTimer == true, "the cast timer is back on")
+assert(runs == 2, "the shared follow-up runs once (plus the box one): " .. runs)
+assert(calls.place >= 1 and calls.redraw >= 1, "the changed functions ran")
+
+-- reset places: the saved places are gone and the windows are put again
+local before = calls.place
+InCombatLockdown = function() return true end
+option(nil, "Windows").buttons[1][3]()
+InCombatLockdown = function() return false end
+option(nil, "Windows").buttons[1][3]()
+assert(fm.char.windowPos == nil and fm.char.zenWindowPos == nil and fm.char.timerPos == nil and fm.char.zenTimerPos == nil, "places forgotten")
+assert(calls.place == before + 2, "windows placed again (also in combat: it waits there)")
+print("options tests ok")

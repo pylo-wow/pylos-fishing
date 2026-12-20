@@ -1,0 +1,10 @@
+<Bindings>
+    <Binding name="PYLOSFISHING_TOGGLE" header="PYLOSFISHING">
+        PylosFishing_ToggleMode()
+    </Binding>
+    <Binding name="PYLOSFISHING_PANEL">
+        PylosFishing_TogglePanel()
+    </Binding>
+    <Binding name="CLICK PylosFishingKey:LeftButton">
+    </Binding>
+</Bindings>

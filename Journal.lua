@@ -1,0 +1,1313 @@
+-- Journal: every finished session is kept (db.journal) and the averages come from it. The window docks to the
+-- fish window (right side, left when there is no room) and is as wide as it, as high as the list needs. It looks like
+-- the game's Skills window, with side tabs on its left edge: Zones (one entry per zone, the last sessions), Collection (the fish cards, the containers) and Pools.
+
+local _, fm = ...
+
+local MAX_ENTRIES = 500        -- the oldest sessions go first
+local MIN_RATE_SECONDS = 300   -- session time in a zone before its gold per hour is shown
+local SCROLL_W = 18           -- room right of a list for its scroll bar
+local PAD = 12
+local HEAD_TOP = 30           -- the title bar (no portrait)
+local GREY, GOLD = "|cff999999", "|cffffcc00"
+
+local frame
+
+--------------------------------------------------------------------
+-- Saving sessions
+--------------------------------------------------------------------
+
+-- Name of a zone by its map id, for sessions that were started before they stored the name.
+local function ZoneName(mapID)
+    local info = mapID and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
+    return info and info.name or nil
+end
+
+-- The numbers of a session as a journal entry (a copy: the session goes on without it).
+local function Entry(s)
+    local items = {}
+    for id, count in pairs(s.items or {}) do items[id] = count end -- a copy, Current() takes the parts off it
+    local costs = {}
+    for id, c in pairs(s.costs or {}) do costs[id] = { n = c.n, spent = c.spent } end
+    return {
+        costs = costs, cost = fm.worth and fm.worth.Spent(s) or 0,
+        legacy = s.legacy or (fm.LegacyTalents and fm.LegacyTalents()), -- picked legacy talents (nodes) while it ran
+        id = s.id, date = s.date, zone = s.zone or ZoneName(s.mapID), mapID = s.mapID, seconds = fm.FishingTime(s), real = fm.RealSeconds(s),
+        casts = s.casts or 0, catches = s.catches or 0, escapes = s.escapes or 0, junk = s.junk or 0,
+        value = math.max(fm.worth and fm.worth.Session(s) or 0, s.savedValue or 0), items = items,
+    }
+end
+
+-- a session over several zones is one line per zone. What was fished since the last zone
+-- change = the session's numbers minus the parts already closed.
+local SUMS = { "seconds", "real", "casts", "catches", "escapes", "junk", "value", "cost" }
+
+local function Current(s)
+    local e = Entry(s)
+    for _, p in ipairs(s.parts or {}) do
+        for _, k in ipairs(SUMS) do e[k] = e[k] - p[k] end
+        for id, n in pairs(p.items) do
+            e.items[id] = (e.items[id] or 0) - n
+            if e.items[id] <= 0 then e.items[id] = nil end
+        end
+        for id, c in pairs(p.costs) do
+            local mine = e.costs[id]
+            if mine then
+                mine.n, mine.spent = mine.n - c.n, mine.spent - c.spent
+                if mine.n <= 0 then e.costs[id] = nil end
+            end
+        end
+    end
+    -- the total is priced now, the closed parts at their close; prices that fell since
+    -- must not make this part worth less than nothing
+    e.value = math.max(0, e.value)
+    return e
+end
+
+-- The session goes on in another zone: what was fished so far keeps the old one. The walk since the last cast
+-- belongs to the new zone.
+function fm.ClosePart(s)
+    local e = Current(s)
+    e.real = e.real - (fm.RealSeconds(s) - (s.realAtCast or 0))
+    e.seconds = e.seconds - math.max(0, fm.FishingTime(s) - (s.fishAtCast or fm.FishingTime(s))) -- the gap belongs to the new zone
+    s.parts = s.parts or {}
+    s.parts[#s.parts + 1] = e
+end
+
+local function Fished(e) return e.casts > 0 or e.catches > 0 end
+
+-- Called when a session ends. A session without a cast or catch is not worth a line.
+function fm.ArchiveSession(s)
+    if type(s) ~= "table" or type(s.items) ~= "table" then return end
+    if (s.casts or 0) == 0 and (s.catches or 0) == 0 then return end
+    local list = fm.db.journal
+    if not list then list = {}; fm.db.journal = list end
+    for _, p in ipairs(s.parts or {}) do list[#list + 1] = p end
+    local e = Current(s)
+    if Fished(e) then list[#list + 1] = e end
+    while #list > MAX_ENTRIES do table.remove(list, 1) end
+end
+
+-- All sessions, newest first; the running one (if any) on top.
+local function AllEntries()
+    local list, saved = {}, fm.db.journal or {}
+    local s = fm.session
+    if s and ((s.casts or 0) > 0 or (s.catches or 0) > 0) then
+        local e = Current(s)
+        if Fished(e) then e.running = true; list[1] = e end
+        for i = #(s.parts or {}), 1, -1 do list[#list + 1] = s.parts[i] end
+    end
+    for i = #saved, 1, -1 do list[#list + 1] = saved[i] end
+    return list
+end
+
+--------------------------------------------------------------------
+-- Averages
+--------------------------------------------------------------------
+
+-- gold per hour is per real time; entries from before it was measured only count for
+-- the rate per fishing time (and stand in while there is nothing else).
+local function AddReal(t, e)
+    if e.real then t.real, t.realValue = (t.real or 0) + e.real, (t.realValue or 0) + e.value end
+end
+
+local function GoldRates(t)
+    t.fishGoldPerHour = t.value / t.seconds * 3600
+    -- a few minutes of real time (a session just begun) must not replace hours of history
+    t.goldPerHour = (t.real or 0) >= MIN_RATE_SECONDS and t.realValue / t.real * 3600 or t.fishGoldPerHour
+end
+
+-- Sums of the entries (all of them, or only those of zone `mapID`) and the rates per hour.
+function fm.JournalTotals(mapID)
+    local t = { n = 0, seconds = 0, casts = 0, catches = 0, value = 0 }
+    for _, e in ipairs(AllEntries()) do
+        if not mapID or e.mapID == mapID then
+            t.n, t.seconds, t.casts, t.catches, t.value = t.n + 1, t.seconds + e.seconds, t.casts + e.casts,
+                t.catches + e.catches, t.value + e.value
+            AddReal(t, e)
+        end
+    end
+    if t.seconds > 0 then
+        GoldRates(t)
+        t.catchesPerHour, t.castsPerHour = t.catches / t.seconds * 3600, t.casts / t.seconds * 3600
+    end
+    if t.n > 0 then t.avgSeconds, t.avgValue = t.seconds / t.n, t.value / t.n end
+    return t
+end
+
+-- Gold per hour of a zone and the session time behind it; nil rate while there is too little time.
+function fm.JournalRate(mapID)
+    local t = fm.JournalTotals(mapID)
+    if t.seconds < MIN_RATE_SECONDS then return nil, t.seconds end
+    return math.floor(t.goldPerHour), t.seconds
+end
+
+--------------------------------------------------------------------
+-- Zones: one entry for each zone there is data from
+--------------------------------------------------------------------
+
+-- { { name, mapID, n, seconds, casts, catches, value, goldPerHour, catchesPerHour, castsPerHour }, ... }, the zone
+-- fished longest first.
+function fm.JournalZones()
+    local by, list = {}, {}
+    for _, e in ipairs(AllEntries()) do -- newest first: the newest name wins
+        local key = e.mapID or e.zone or "?"
+        local z = by[key]
+        if not z then
+            z = { key = key, mapID = e.mapID, name = e.zone or "?", n = 0, seconds = 0, casts = 0, catches = 0, junk = 0, value = 0 }
+            by[key] = z
+            list[#list + 1] = z
+        end
+        if e.zone and not z.named then z.name, z.named = e.zone, true end
+        z.n, z.seconds, z.casts, z.catches, z.junk, z.value = z.n + 1, z.seconds + e.seconds, z.casts + e.casts,
+            z.catches + e.catches, z.junk + (e.junk or 0), z.value + e.value
+        AddReal(z, e)
+    end
+    for _, z in ipairs(list) do
+        if z.seconds > 0 then
+            GoldRates(z)
+            z.catchesPerHour, z.castsPerHour = z.catches / z.seconds * 3600, z.casts / z.seconds * 3600
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.seconds ~= b.seconds then return a.seconds > b.seconds end
+        return a.name < b.name
+    end)
+    return list
+end
+
+-- When item `id` was caught, as columns of a chart: { hours = 24 of the server clock, months = 12 or nil (only one
+-- month recorded so far) }, a column = { label, tick, n = catches of it, total = all catches then }. nil before a
+-- catch was recorded.
+function fm.CatchTimes(id)
+    local hours = fm.db.catchHours
+    local mine, all = hours and hours[id], hours and hours[0]
+    if not mine or not all then return nil end
+    local out, months = {}, 0
+    if next(mine.server or {}) then
+        out.hours = {}
+        for hour = 0, 23 do
+            out.hours[hour + 1] = { label = ("%02d-%02d h"):format(hour, hour + 1), tick = hour % 6 == 0 and tostring(hour) or nil,
+                n = mine.server[hour] or 0, total = (all.server or {})[hour] or 0 }
+        end
+    end
+    for _ in pairs(all.months or {}) do months = months + 1 end
+    if months > 1 then
+        out.months = {}
+        for month = 1, 12 do
+            out.months[month] = { label = "Month " .. month, tick = tostring(month), n = (mine.months or {})[month] or 0,
+                total = all.months[month] or 0 }
+        end
+    end
+    return out
+end
+
+-- What came out of container `cid` so far: { opens, list = { { id, text }, ... } }, the likeliest first. The chance is
+-- the share of the openings the item was in (counted since the journal exists); containers opened before have only
+-- the average amount per opening.
+function fm.ContainerContents(cid)
+    local hits = fm.db.containerHits and fm.db.containerHits[cid]
+    local loot = fm.db.boxContents and fm.db.boxContents[cid]
+    local opens = hits and hits.opens or 0
+    local out, seen = { opens = opens, list = {} }, {}
+    if loot and (loot.copper or 0) > 0 and (loot.opened or 0) > 0 then out.copper = loot.copper / loot.opened end -- coins per opening
+    local function Add(id)
+        if seen[id] then return end
+        seen[id] = true
+        local chance = opens > 0 and hits[id] and hits[id] / opens or nil
+        local average = loot and loot[id] and (loot.opened or 0) > 0 and loot[id] / loot.opened or nil
+        local text, key
+        if chance then
+            text, key = ("%.0f%%"):format(chance * 100), chance
+            if average and average > chance + 0.05 then text = text .. (", about %.1f each time"):format(average) end
+        elseif average then
+            text, key = ("%.1f per opening"):format(average), average
+        end
+        if text then out.list[#out.list + 1] = { id = id, text = text, key = key, exact = chance ~= nil } end
+    end
+    for id in pairs(hits or {}) do if type(id) == "number" then Add(id) end end
+    for id in pairs(loot or {}) do if type(id) == "number" then Add(id) end end
+    table.sort(out.list, function(a, b) -- the ones with a counted chance first, then those with only an average
+        if a.exact ~= b.exact then return a.exact end
+        if a.key ~= b.key then return a.key > b.key end
+        return a.id < b.id
+    end)
+    return out
+end
+
+-- Every container with data (opened by the addon or seen in the catches): { id, opens, list }, most opened first.
+function fm.JournalContainers()
+    local ids, out = {}, {}
+    for id in pairs(fm.db.containerHits or {}) do ids[id] = true end
+    for id in pairs(fm.db.boxContents or {}) do ids[id] = true end
+    for _, zone in pairs(fm.db.zoneStats or {}) do -- one caught but not opened yet has its card too
+        for id in pairs(zone.items or {}) do if fm.boxes and fm.boxes.Is and fm.boxes.Is(id) then ids[id] = true end end
+    end
+    for id in pairs(ids) do
+        local inside = fm.ContainerContents(id)
+        local loot = fm.db.boxContents and fm.db.boxContents[id]
+        out[#out + 1] = { id = id, opens = math.max(inside.opens, loot and loot.opened or 0), list = inside.list, copper = inside.copper }
+    end
+    table.sort(out, function(a, b)
+        if a.opens ~= b.opens then return a.opens > b.opens end
+        return a.id < b.id
+    end)
+    return out
+end
+
+-- Every pool with data: { name, catches, zones = { { name, n } }, loot = { { id, n, pct } }, total }, most caught first.
+-- Catches and zones come from the saved spots (a spot carries the pool name and how often it was fished), the loot
+-- from what answered and trusted pool catches gave (db.poolLoot).
+function fm.JournalPools()
+    local byName = {}
+    local function Pool(name)
+        local p = byName[name]
+        if not p then p = { name = name, catches = 0, loot = {}, total = 0, visits = 0, visited = 0 }; byName[name] = p end
+        return p
+    end
+    for _, spots in pairs(fm.db.poolSpots or {}) do
+        for _, spot in ipairs(spots) do
+            if spot.name and fm.IsPoolName(spot.name) then -- older spots may carry "Fishing Bobber"
+                local p = Pool(spot.name)
+                p.catches = p.catches + spot.n
+                if (spot.visits or 0) > 0 then p.visits, p.visited = p.visits + spot.visits, p.visited + spot.n end -- spots from before visits were counted have none
+            end
+        end
+    end
+    for name, items in pairs(fm.db.poolLoot or {}) do
+        local p = Pool(name)
+        local amounts = fm.db.poolQty and fm.db.poolQty[name] or {}
+        for id, n in pairs(items) do
+            -- n catches had the item; amount items in all (older data has no amount: one per catch)
+            p.loot[#p.loot + 1] = { id = id, n = n, amount = math.max(amounts[id] or 0, n) }
+            p.total = p.total + n
+        end
+    end
+    local out = {}
+    for _, p in pairs(byName) do
+        if p.visits > 0 then p.perPool = p.visited / p.visits end -- catches one pool gives on average
+        local s = fm.db.poolStats and fm.db.poolStats[p.name]
+        if s and s.secs >= MIN_RATE_SECONDS then p.perHour, p.goldPerHour = s.n / s.secs * 3600, s.value / s.secs * 3600 end
+        for _, l in ipairs(p.loot) do l.pct = l.n / p.total * 100 end
+        table.sort(p.loot, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
+        out[#out + 1] = p
+    end
+    table.sort(out, function(a, b)
+        if a.catches ~= b.catches then return a.catches > b.catches end
+        return a.name < b.name
+    end)
+    local open = fm.db.poolStats and fm.db.poolStats["~open"] -- the same numbers for open water, to compare with
+    if open and open.secs >= MIN_RATE_SECONDS then out.open = { perHour = open.n / open.secs * 3600, goldPerHour = open.value / open.secs * 3600 } end
+    return out
+end
+
+--------------------------------------------------------------------
+-- Camping buffs: what was fished while "Uncommon Fishing" (Fishing Rack) or "Rare
+-- Fishing" (Fishing Hut) was on, per zone. db.campFishing[buff][mapID] = { casts, catches, items = { [id] = n } };
+-- a cast with both buffs counts for both.
+--------------------------------------------------------------------
+
+local CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } }
+local CAMP_IDS = { [1280341] = true, [1280342] = true }
+
+-- One cast: its map, buff spell ids, whether it caught something, and { { id, qty }, ... }.
+function fm.CountCamp(mapID, buffs, caught, items)
+    local all = fm.db.campFishing
+    if not (all and mapID) then return end
+    for _, buff in ipairs(buffs or {}) do
+        if CAMP_IDS[buff] then
+            all[buff] = all[buff] or {}
+            local z = all[buff][mapID] or { casts = 0, catches = 0, items = {} }
+            all[buff][mapID] = z
+            z.casts = z.casts + 1
+            if caught then z.catches = z.catches + 1 end
+            for _, drop in ipairs(items) do z.items[drop.id] = (z.items[drop.id] or 0) + drop.qty end
+        end
+    end
+end
+
+-- casts per sub-zone for the zones tab: db.subFishing[mapID][sub-zone] =
+-- { casts, catches, escapes, early, missed, items = { [id] = n } }.
+local RESULT_FIELD = { catch = "catches", escape = "escapes", early = "early", missed = "missed" }
+
+function fm.CountSubZone(mapID, sub, result, items)
+    local all = fm.db.subFishing
+    if not (all and mapID) then return end
+    all[mapID] = all[mapID] or {}
+    local z = all[mapID][sub or ""] or { casts = 0, catches = 0, escapes = 0, early = 0, missed = 0, items = {} }
+    all[mapID][sub or ""] = z
+    z.casts = z.casts + 1
+    local field = RESULT_FIELD[result]
+    if field then z[field] = z[field] + 1 end
+    for _, drop in ipairs(items) do z.items[drop.id] = (z.items[drop.id] or 0) + drop.qty end
+end
+
+-- Items the addon used for you (the key put on a lure, ate food, opened a container, equipped a pole; a click on
+-- a potion), counted for later: db.itemUses[id] = { n, kind, last }.
+local COST_KINDS = { Lure = true, ["Fishing food"] = true, Potion = true }
+function fm.CountItemUse(id, kind)
+    local uses = fm.db.itemUses
+    if not uses then uses = {}; fm.db.itemUses = uses end
+    local u = uses[id] or { n = 0 }
+    u.n, u.kind, u.last = u.n + 1, kind or u.kind, date("%d.%m %H:%M")
+    uses[id] = u
+    if COST_KINDS[kind] and fm.worth then fm.worth.Spend(id) end -- what the session used up
+end
+
+--------------------------------------------------------------------
+-- The window
+--------------------------------------------------------------------
+
+-- tabs on the outer edge (left when the journal is docked left, right when it is docked right), the game's own side tabs
+local TABS = {
+    { key = "collection", name = "Collection", icon = "Interface/Icons/INV_Misc_Note_02" },
+    { key = "zones", name = "Zones", icon = "Interface/Icons/INV_Misc_Map_01" },
+    { key = "pools", name = "Pools", icon = "Interface/Icons/INV_Fishingpole_02" },
+    { key = "extravaganza", name = "STV Fishing Extravaganza", icon = "Interface/Icons/Trade_Fishing", item = 19970 }, -- the icon of the Arcanite Fishing Pole
+}
+
+local VIEWS_BY_KEY = { zones = true, collection = true, pools = true, extravaganza = true }
+
+local function View() return VIEWS_BY_KEY[fm.db.journalView] and fm.db.journalView or "collection" end
+
+local function Money(copper) return fm.ShortMoney(math.floor(copper or 0), true) end
+
+--------------------------------------------------------------------
+-- What the tabs show.
+--   model = { top = tiles or nil, head = { name, bar heading } or nil, empty = text, entries = { entry, ... } }
+--   entry = { key, name, icon, text = in the bar, fill = 0..1, header = a heading like the reputation window's,
+--             detail = function() return rows end, children = { entry, ... } }
+--   a row of a detail: { tiles = { { value, label }, ... } }, { note = text }, { head = { name, bar heading } }
+--             or { name, icon, text, fill, tip }; without text it is a plain line
+--------------------------------------------------------------------
+
+local function ItemLabel(id) return fm.ItemName(id) or ("item " .. id) end
+local function ItemIconOf(id) return fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark" end
+local function Percent(part, whole) return ("%.0f%%"):format(whole > 0 and part / whole * 100 or 0) end
+local function Rate(n) return ("%.1f"):format(n) end
+
+-- The average price of an item when it was caught, nil before one was recorded (pieces caught with a price).
+local function AveragePrice(id)
+    local e = fm.db.catchPrices and fm.db.catchPrices[id]
+    if e and e.n > 0 then return e.sum / e.n, e.n end
+end
+
+local function ItemTip(id)
+    local price, n = AveragePrice(id)
+    return { title = ItemLabel(id), price and ("Worth %s on average when caught (%d priced)"):format(Money(price), n)
+        or "No price recorded when caught yet" }
+end
+
+-- Appends the items { [id] = amount } to `rows`, most first: amount, share, price.
+local function ItemRows(rows, items)
+    local list, total = {}, 0
+    for id, n in pairs(items or {}) do list[#list + 1], total = { id = id, n = n }, total + n end
+    if total == 0 then return rows end
+    table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
+    rows[#rows + 1] = { head = { "Fish", "Count (share)" } }
+    for _, item in ipairs(list) do
+        rows[#rows + 1] = { name = ItemLabel(item.id), icon = ItemIconOf(item.id), tip = ItemTip(item.id),
+            text = ("%d (%s)"):format(item.n, Percent(item.n, total)), fill = item.n / list[1].n }
+    end
+    return rows
+end
+
+-- The bars of a list of entries are filled against its largest weight.
+local function Fill(entries)
+    local most = 0
+    for _, e in ipairs(entries) do most = math.max(most, e.weight or 0) end
+    for _, e in ipairs(entries) do e.fill = e.fill or (most > 0 and (e.weight or 0) / most or 0) end
+end
+
+local VIEWS = {}
+
+local RECENT = 5
+
+-- The last sessions, newest first; a running one is green.
+local function RecentSessions()
+    local all, seen, keys, out = AllEntries(), {}, {}, {}
+    for i = #all, 1, -1 do -- a session can have two parts in one zone: numbered, oldest first, so a key stays
+        local base = (all[i].id or 0) .. "/" .. tostring(all[i].mapID)
+        seen[base] = (seen[base] or 0) + 1
+        keys[i] = base .. "/" .. seen[base]
+    end
+    for i = 1, math.min(RECENT, #all) do
+        local e = all[i]
+        local seconds = e.real or e.seconds -- real time where measured
+        local perHour = Money(seconds > 0 and e.value / math.max(60, seconds) * 3600 or 0)
+        local name = (e.date or "?") .. "  " .. (e.zone or "?")
+        out[i] = { key = keys[i],
+            name = e.running and ("|cff33ff33" .. name .. "|r") or name,
+            text = perHour, weight = seconds > 0 and e.value / math.max(60, seconds) or 0,
+            detail = function()
+                local rows = {
+                    { tiles = { { perHour, "per hour" }, { tostring(e.catches), "catches" },
+                        { fm.Duration(seconds), e.real and "total" or "fishing" } } },
+                    { note = ("Worth %s, %d casts, %d got away"):format(Money(e.value), e.casts, e.escapes or 0) },
+                }
+                if (e.cost or 0) > 0 then -- lures, food and potions used up
+                    local left = e.value - e.cost -- a loss shows as one, not as 0 left
+                    rows[#rows + 1] = { note = ("Used up %s, %s left"):format(Money(e.cost),
+                        left >= 0 and Money(left) or ("|cffff4040-|r" .. Money(-left))) }
+                    for id, c in pairs(e.costs or {}) do rows[#rows + 1] = { note = ("  %d x %s"):format(c.n, ItemLabel(id)) } end
+                end
+                return ItemRows(rows, e.items)
+            end }
+    end
+    Fill(out)
+    return out
+end
+
+-- A zone counts everything since the start (db.zoneStats, times and gold from the journal); a sub-zone only what the
+-- cast log knows (db.subFishing).
+local function PlaceEntry(key, name, z, journal)
+    local perHour = journal and Money(journal.goldPerHour) or ""
+    local rate = ("%d (%s)"):format(z.casts, Percent(z.catches, z.casts))
+    return { key = key, name = name, casts = z.casts, text = journal and (perHour .. "/h") or rate,
+        fill = z.casts > 0 and z.catches / z.casts or 0,
+        detail = function()
+            local value = fm.worth.Sum(z.items)
+            local rows = {}
+            -- one strip of tiles, the rest in grey lines
+            if journal then
+                rows[1] = { tiles = { { perHour, "per hour" }, { ("%d (%s)"):format(z.catches, Percent(z.catches, z.casts)), "catches" },
+                    { fm.Duration(journal.seconds), "fishing" } } }
+                rows[2] = { note = ("%d casts"):format(z.casts) }
+            else
+                rows[1] = { tiles = { { tostring(z.casts), "casts" }, { tostring(z.catches), "catches" },
+                    { Percent(z.catches, z.casts), "catch rate" } } }
+            end
+            rows[#rows + 1] = { note = ("Worth %s, %s per catch, %d got away"):format(Money(value),
+                Money(z.catches > 0 and value / z.catches or 0), z.escapes or 0) }
+            for _, buff in ipairs(CAMP_BUFFS) do -- what the camp buffs gave here
+                local c = z.mapID and ((fm.db.campFishing or {})[buff[1] ] or {})[z.mapID]
+                if c and c.casts > 0 then
+                    rows[#rows + 1] = { note = ("%s: %d casts, %s caught"):format(buff[2], c.casts, Percent(c.catches, c.casts)) }
+                end
+            end
+            return ItemRows(rows, z.items)
+        end }
+end
+
+local function MostCasts(a, b)
+    if a.casts ~= b.casts then return a.casts > b.casts end
+    return a.name < b.name
+end
+
+-- zones: the most gold per hour first (a zone without measured time counts 0), then the most casts
+local function MostGold(a, b)
+    local ga, gb = a.journal and a.journal.goldPerHour or 0, b.journal and b.journal.goldPerHour or 0
+    if ga ~= gb then return ga > gb end
+    return MostCasts(a, b)
+end
+
+function VIEWS.zones()
+    local by, list = {}, {}
+    local function Zone(mapID, name)
+        local z = by[mapID]
+        if not z then z = { mapID = mapID, casts = 0, catches = 0, items = {} }; by[mapID] = z; list[#list + 1] = z end
+        z.name = z.name or name
+        return z
+    end
+    for key, c in pairs(fm.db.zoneStats or {}) do
+        local z = Zone(c.mapID or tonumber(key) or key, c.name)
+        z.casts, z.catches, z.escapes, z.items = c.casts or 0, c.catches or 0, c.escapes, c.items or {}
+    end
+    for _, j in ipairs(fm.JournalZones()) do
+        if j.mapID then Zone(j.mapID, j.name).journal = j end
+    end
+    for _, z in ipairs(list) do z.name = z.name or ZoneName(z.mapID) or ("map " .. tostring(z.mapID)) end
+    table.sort(list, MostGold)
+    local best = 0
+    for _, z in ipairs(list) do best = math.max(best, z.journal and z.journal.goldPerHour or 0) end
+    local model = { head = { "Zone", "Gold per hour" }, entries = {}, empty = "No zone has data yet." }
+    local t = fm.JournalTotals()
+    if t.n > 0 then
+        model.top = { { Money(t.goldPerHour), "per hour" }, { Rate(t.catchesPerHour or 0), "catches / h" }, { tostring(t.n), "sessions" } }
+    end
+    for i, z in ipairs(list) do
+        local entry = PlaceEntry(tostring(z.mapID), z.name, z, z.journal)
+        local subs = {}
+        for name, s in pairs((fm.db.subFishing or {})[z.mapID] or {}) do
+            subs[#subs + 1] = PlaceEntry(z.mapID .. "/" .. name, name ~= "" and name or "(no sub-zone)", s)
+        end
+        table.sort(subs, MostCasts)
+        entry.children, entry.header = subs, true
+        -- the bar shows what its text says: gold per hour against the best zone; without measured time "-/h" and no bar
+        -- (the catch rate is in the detail)
+        if z.journal then
+            entry.fill = best > 0 and (z.journal.goldPerHour or 0) / best or 0
+        else
+            entry.text, entry.fill = "-/h", 0
+        end
+        model.entries[i] = entry
+    end
+    local recent = RecentSessions()
+    if #recent > 0 then
+        model.entries[#model.entries + 1] = { key = "recent", name = "Recent sessions", header = true, text = tostring(#recent),
+            children = recent, detail = function() return {} end }
+    end
+    return model
+end
+
+function VIEWS.pools()
+    local model = { head = { "Pool", "Catches" }, entries = {}, empty = "No pool fished yet (pools are found by hovering them)." }
+    local pools = fm.JournalPools()
+    for i, p in ipairs(pools) do
+        local perPool = p.perPool and Rate(p.perPool) or "-"
+        model.entries[i] = { key = p.name, name = p.name, text = tostring(p.catches), weight = p.catches,
+            detail = function()
+                local rows = { { tiles = { { tostring(p.catches), "catches" }, { perPool, "per pool" },
+                    { p.goldPerHour and Money(p.goldPerHour) or "-", "per hour" } } } }
+                if pools.open and p.perHour then
+                    rows[2] = { note = ("%s catches/h, open water %s/h"):format(Rate(p.perHour), Money(pools.open.goldPerHour)) }
+                end
+                if #p.loot > 0 then
+                    rows[#rows + 1] = { head = { "Loot", "Items (share)" } }
+                    for _, l in ipairs(p.loot) do
+                        rows[#rows + 1] = { name = ItemLabel(l.id), icon = ItemIconOf(l.id), tip = ItemTip(l.id),
+                            text = ("%d (%.0f%%)"):format(l.amount, l.pct), fill = l.pct / 100 }
+                    end
+                end
+                return rows
+            end }
+    end
+    Fill(model.entries)
+    return model
+end
+
+-- the STV Fishing Extravaganza (Extravaganza.lua): the three rare fish as an icon strip on top, then one entry per day
+local GREEN_TEXT, GOLD_TEXT = "|cff33ff33", "|cffffd100"
+
+local function WeekName(w) return date("%a %d %b %Y", w.time or 0) end
+
+-- what a week says in its bar: the win with its time, else how far the 40 fish got
+local function WeekResult(w, ex)
+    local to40, toWin = ex.Spans(w)
+    if w.won then return GREEN_TEXT .. "Won" .. (toWin and (" in " .. fm.Duration(toWin)) or "") .. "|r" end
+    local win = fm.extraWindow
+    local _, sod = win and win.ServerNow()
+    if sod and w.day == date("%Y-%m-%d", time()) and sod < win.END then -- today's event is still on: how far it is; not handed in by 4 pm means no win
+        if w.at40 then return GOLD_TEXT .. "40 fish" .. (to40 and (" " .. fm.Duration(to40)) or "") .. "|r" end
+        return ("%d/%d fish"):format(w.fish, ex.NEEDED)
+    end
+    return "No win"
+end
+
+local function WeekEntry(w, ex)
+    return { key = w.day, name = WeekName(w), text = WeekResult(w, ex), fill = w.won and 1 or math.min(1, w.fish / ex.NEEDED),
+        detail = function()
+            local to40, toWin = ex.Spans(w)
+            local rows = { { tiles = { { tostring(w.fish), "Tastyfish" }, { to40 and fm.Duration(to40) or "-", "to 40 fish" },
+                { toWin and fm.Duration(toWin) or "-", "to the win" } } } }
+            local any = false
+            for _, r in ipairs(ex.RARE) do
+                local n = w.rares[r.fish] or 0
+                if n > 0 then
+                    if not any then rows[#rows + 1] = { head = { "Rare fish", "Caught" } }; any = true end
+                    rows[#rows + 1] = { name = ItemLabel(r.fish), icon = ItemIconOf(r.fish), tip = ItemTip(r.fish), text = tostring(n), fill = 1 }
+                end
+            end
+            if w.bought and next(w.bought) then -- what the coin of the win was spent on
+                rows[#rows + 1] = { head = { "Reward", "" } }
+                for id, n in pairs(w.bought) do
+                    rows[#rows + 1] = { name = ItemLabel(id) .. (n > 1 and (" x" .. n) or ""), icon = ItemIconOf(id), tip = { item = id } }
+                end
+            end
+            if (w.mace or 0) > 0 then
+                rows[#rows + 1] = { name = ItemLabel(ex.MACE), icon = ItemIconOf(ex.MACE), tip = ItemTip(ex.MACE), text = tostring(w.mace), fill = 1 }
+            end
+            return rows
+        end }
+end
+
+function VIEWS.extravaganza()
+    local ex = fm.extra
+    local model = { entries = {},
+        empty = "No STV Fishing Extravaganza fished yet. It starts every Sunday at 2 pm server time in Stranglethorn Vale." }
+    local rares = ex.Rares() -- shown as the icon strip on top
+    local weeks, wins, fastest = {}, 0, nil
+    for _, w in ipairs(ex.Weeks()) do -- attended: a Speckled Tastyfish was caught that day (or the win was handed in)
+        if w.fish > 0 or w.won then weeks[#weeks + 1] = w end
+    end
+    local children = {}
+    for i, w in ipairs(weeks) do
+        local _, toWin = ex.Spans(w)
+        if w.won then wins = wins + 1 end
+        if toWin and (not fastest or toWin < fastest) then fastest = toWin end
+        children[i] = WeekEntry(w, ex)
+    end
+    model.entries = children -- the days one under the other, no heading
+    model.prizes = {}
+    for i, r in ipairs(rares) do
+        model.prizes[i] = { id = r.fish, reward = r.reward, name = ItemLabel(r.fish), icon = ItemIconOf(r.fish), got = r.caught > 0 or r.bag > 0 or r.done }
+    end
+    model.top = { { tostring(#weeks), "attended" }, { tostring(wins), "won" }, { fastest and fm.Duration(fastest) or "-", "fastest win" } }
+    return model
+end
+
+-- the collector cards (Cards.lua), drawn as a grid; a card's detail: count, tier, price, zones, hours of the day
+local QUESTION = "Interface/Icons/INV_Misc_QuestionMark"
+
+local function CardDetail(c)
+    if not c.tier then return { { note = "Catch this fish once to unlock its card." } } end
+    local nextTier = fm.CardNext(c.n)
+    local rows = { { tiles = { { tostring(c.n), "caught" }, { c.tier.name, "card" },
+        { nextTier and tostring(nextTier.n - c.n) or "-", nextTier and ("to " .. nextTier.name) or "complete" } } } }
+    local zones = {}
+    for _, zone in pairs(fm.db.zoneStats or {}) do
+        local n = zone.items and zone.items[c.id]
+        if n and n > 0 then zones[#zones + 1] = { name = zone.name or "?", n = n } end
+    end
+    table.sort(zones, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
+    local price = AveragePrice(c.id)
+    if price then rows[#rows + 1] = { note = ("Worth %s on average when caught"):format(Money(price)) } end
+    if zones[1] then rows[#rows + 1] = { head = { "Zone", "Caught" } } end
+    for _, z in ipairs(zones) do rows[#rows + 1] = { name = z.name, text = tostring(z.n), fill = z.n / zones[1].n } end
+    local times = fm.CatchTimes(c.id) or {}
+    if times.hours then
+        rows[#rows + 1] = { head = { "Share of all catches", "server clock" } }
+        rows[#rows + 1] = { chart = times.hours }
+    end
+    if times.months then
+        rows[#rows + 1] = { head = { "Share of all catches", "month" } }
+        rows[#rows + 1] = { chart = times.months }
+    end
+    return rows
+end
+
+-- the containers as cards like the fish: the count is how many were caught (fm.FishCaught), what was inside comes
+-- under the card detail. Only containers with data are here (fm.JournalContainers).
+local function ContainerCards()
+    local out = {}
+    for _, c in ipairs(fm.JournalContainers()) do
+        local n = fm.FishCaught(c.id)
+        local card = { id = c.id, n = n, tier = fm.CardTier(n) }
+        out[#out + 1] = { key = tostring(c.id), card = card, opens = c.opens, name = card.tier and ItemLabel(c.id) or "???",
+            icon = card.tier and ItemIconOf(c.id) or QUESTION,
+            detail = function()
+                local rows = CardDetail(card)
+                if #c.list > 0 then rows[#rows + 1] = { head = { "Inside", "Chance" } } end
+                for _, item in ipairs(c.list) do
+                    rows[#rows + 1] = { name = ItemLabel(item.id), icon = ItemIconOf(item.id), text = item.text,
+                        fill = item.exact and item.key or 0, tip = { title = ItemLabel(item.id), item.text } }
+                end
+                return rows
+            end }
+    end
+    return out
+end
+
+function VIEWS.collection()
+    local cards = fm.Cards()
+    local model = { cards = true, entries = {}, empty = "No fish to collect." }
+    local got, silver, gold, diamond = 0, 0, 0, 0
+    for i, c in ipairs(cards) do
+        c.order = i
+        if c.tier then got = got + 1 end
+        if c.n >= 100 then silver = silver + 1 end
+        if c.n >= 1000 then gold = gold + 1 end
+        if c.n >= 5000 then diamond = diamond + 1 end
+        model.entries[i] = { key = tostring(c.id), card = c, name = c.tier and ItemLabel(c.id) or "???",
+            icon = c.tier and ItemIconOf(c.id) or QUESTION, detail = function() return CardDetail(c) end }
+    end
+    for _, e in ipairs(ContainerCards()) do -- the containers in the same grid
+        model.entries[#model.entries + 1] = e
+        e.card.order = #model.entries
+    end
+    table.sort(model.entries, function(a, b) -- the most caught first; the same count stays in the order of the data
+        if a.card.n ~= b.card.n then return a.card.n > b.card.n end
+        return a.card.order < b.card.order
+    end)
+    model.top = { { ("%d/%d"):format(got, #cards), "collected" }, { tostring(silver), "silver or better" },
+        { tostring(gold), "gold or better" }, { tostring(diamond), "diamond" } }
+    return model
+end
+
+--------------------------------------------------------------------
+-- Drawing: one list of lines per pane
+--------------------------------------------------------------------
+
+local open, selected = {}, {} -- per view and entry key; not saved
+
+local function Add(lines, row, indent)
+    if row.chart then
+        lines[#lines + 1] = { kind = "chart", cols = row.chart, indent = indent }
+    elseif row.tiles then
+        lines[#lines + 1] = { kind = "values", tiles = row.tiles, indent = indent }
+        lines[#lines + 1] = { kind = "labels", tiles = row.tiles, indent = indent }
+    elseif row.note then
+        lines[#lines + 1] = { kind = "note", name = row.note, indent = indent }
+    elseif row.head then
+        lines[#lines + 1] = { kind = "head", name = row.head[1], text = row.head[2], indent = indent }
+    else
+        lines[#lines + 1] = { kind = "item", name = row.name, icon = row.icon, text = row.text, fill = row.fill, tip = row.tip,
+            indent = indent }
+    end
+end
+
+-- a thin line under what an entry opened, so the next one is seen; one is enough where
+-- several end at the same place.
+local function Separate(lines, indent)
+    if lines[#lines].kind == "sep" then lines[#lines] = nil end
+    lines[#lines + 1] = { kind = "sep", indent = indent }
+end
+
+-- cards side by side, `perRow` to a line; a click opens the detail of one right under its line.
+local function CardLines(lines, view, model, perRow)
+    for i = 1, #model.entries, perRow do
+        local line = { kind = "cards", cards = {}, clicks = {}, pick = selected[view], indent = 0 }
+        local picked
+        for k = i, math.min(i + perRow - 1, #model.entries) do
+            local e = model.entries[k]
+            line.cards[#line.cards + 1] = e
+            line.clicks[#line.clicks + 1] = function()
+                if selected[view] == e.key then selected[view] = nil else selected[view] = e.key end
+            end
+            if e.key == selected[view] then picked = e end
+        end
+        lines[#lines + 1] = line
+        if picked then
+            for _, row in ipairs(picked.detail()) do Add(lines, row, 20) end
+            Separate(lines, 0)
+        end
+    end
+end
+
+-- Every entry is a row; opened it shows its detail and its children right under it. Cards: fish and containers
+-- in one grid.
+local function TableLines(view, model, perRow)
+    local lines = {}
+    if model.top then Add(lines, { tiles = model.top }, 0) end
+    if model.prizes then lines[#lines + 1] = { kind = "prizes", items = model.prizes, indent = 0 } end
+    local function Put(e, indent)
+        local key = view .. ":" .. e.key
+        lines[#lines + 1] = { kind = "entry", header = e.header, name = e.name, icon = e.icon, text = e.text, fill = e.fill,
+            indent = indent, open = open[key] or false,
+            click = function() open[key] = not open[key] or nil end }
+        if not open[key] then return end
+        for _, row in ipairs(e.detail()) do Add(lines, row, indent + 20) end
+        for _, child in ipairs(e.children or {}) do Put(child, indent + 20) end
+        Separate(lines, indent)
+    end
+    local function List(entries, head)
+        if head and #entries > 0 then Add(lines, { head = head }, 0) end
+        for _, e in ipairs(entries) do Put(e, 0) end
+    end
+    if model.cards then
+        CardLines(lines, view, model, perRow)
+    else
+        List(model.entries, model.head)
+    end
+    return lines
+end
+
+-- the look of the game's Skills window, with its own templates and art: portrait frame,
+-- category bars, rows with the blue bar, side tabs and the slim scroll bar. The templates' clicks act on your skills,
+-- so every click is replaced here.
+-- `sized`: in the art's own size (useAtlasSize in Blizzard's XML). A texture anchored at one point needs it, else its
+-- missing side comes out huge.
+local function Atlas(parent, atlas, layer, sub, sized)
+    local t = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
+    t:SetAtlas(atlas, sized)
+    return t
+end
+
+local TEMPLATES = { head = "SkillsHeaderTemplate", sub = "SkillsSubHeaderTemplate", entry = "SkillsEntryTemplate" }
+local CARD_W, CARD_H, CARD_GAP = 76, 108, 6
+local PRIZE_H = 84 -- an icon of 44 and its name under it
+local HEIGHTS = { head = 28, sub = 30, entry = 30, text = 20, sep = 10, chart = 92, cards = CARD_H, prizes = PRIZE_H }
+
+local Refresh
+
+-- the full texts of a row that are cut off
+local function CutTexts(row)
+    local out = {}
+    local function Check(fs)
+        if fs and fs.IsTruncated and fs:IsShown() and fs:IsTruncated() then out[#out + 1] = fs:GetText() end
+    end
+    Check(row.name); Check(row.value)
+    for _, cell in ipairs(row.cells or {}) do Check(cell) end
+    return out
+end
+
+local function LineTip(row)
+    local tip, cut = row.tip, CutTexts(row)
+    if not tip and #cut == 0 then return end
+    local GameTooltip = fm.Tooltip()
+    GameTooltip:SetOwner(row, "ANCHOR_LEFT")
+    if tip and tip.item then -- the game's own tooltip of an item
+        GameTooltip:SetHyperlink("item:" .. tip.item)
+        GameTooltip:Show()
+        return
+    end
+    if tip then GameTooltip:SetText(tip.title, 1, 1, 1) end
+    for _, line in ipairs(cut) do
+        if not tip or line ~= tip.title then GameTooltip:AddLine(line, 1, 1, 1, true) end
+    end
+    for _, line in ipairs(tip or {}) do GameTooltip:AddLine(line, 0.8, 0.8, 0.8, true) end
+    GameTooltip:Show()
+end
+
+local function Click(row)
+    if row.click then row.click(); Refresh() end
+end
+
+-- a column chart: the share of a fish among all catches per hour or month. Hours with
+-- few catches are pale and do not set the scale (one catch of one would be 100%).
+local CHART_H, CHART_LEFT, MIN_SAMPLE = 64, 34, 10
+
+local function ColumnTip(hit)
+    local c = hit.col
+    local GameTooltip = fm.Tooltip()
+    GameTooltip:SetOwner(hit, "ANCHOR_TOP")
+    GameTooltip:SetText(c.label, 1, 1, 1)
+    GameTooltip:AddLine(c.total > 0 and ("%d of %d catches (%.0f%%)"):format(c.n, c.total, c.n / c.total * 100)
+        or "Nothing caught then", 0.8, 0.8, 0.8)
+    GameTooltip:Show()
+end
+
+local function DrawChart(row, cols, w)
+    local most, any = 0, 0
+    for _, c in ipairs(cols) do
+        local share = c.total > 0 and c.n / c.total or 0
+        any = math.max(any, share)
+        if c.total >= MIN_SAMPLE then most = math.max(most, share) end
+    end
+    if most == 0 then most = any end
+    row.top:SetText(GREY .. ("%.0f%%"):format(most * 100) .. "|r")
+    local step = (w - CHART_LEFT) / #cols
+    for i = 1, math.max(#cols, #row.columns) do
+        local col, c = row.columns[i], cols[i]
+        if c and not col then
+            col = { bar = row:CreateTexture(nil, "ARTWORK"), hit = CreateFrame("Frame", nil, row),
+                tick = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall") }
+            col.hit:EnableMouse(true)
+            col.hit:SetScript("OnEnter", ColumnTip)
+            col.hit:SetScript("OnLeave", function() fm.HideTooltip() end)
+            row.columns[i] = col
+        end
+        if c then
+            local x = CHART_LEFT + (i - 1) * step
+            local share = c.total > 0 and c.n / c.total or 0
+            col.hit.col = c
+            col.hit:ClearAllPoints()
+            col.hit:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x, 16)
+            col.hit:SetSize(step, CHART_H)
+            col.hit:Show()
+            col.bar:ClearAllPoints()
+            col.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x + 1, 16)
+            col.bar:SetSize(math.max(1, step - 2), share > 0 and math.max(2, math.min(1, share / most) * CHART_H) or 1)
+            col.bar:SetColorTexture(0.15, 0.45, 0.85, share == 0 and 0.15 or c.total < MIN_SAMPLE and 0.4 or 1)
+            col.bar:Show()
+            col.tick:ClearAllPoints()
+            col.tick:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x, 2)
+            col.tick:SetText(c.tick and (GREY .. c.tick .. "|r") or "")
+            col.tick:Show()
+        elseif col then
+            col.bar:Hide(); col.hit:Hide(); col.tick:Hide()
+        end
+    end
+end
+
+-- one row of collector cards; the edge in the colour of the tier, grey while locked
+local LOCKED = { 0.30, 0.30, 0.30 }
+
+local function CardTip(card)
+    local c = card.entry and card.entry.card
+    if not c then return end
+    local GameTooltip = fm.Tooltip()
+    GameTooltip:SetOwner(card, "ANCHOR_RIGHT")
+    if not c.tier then
+        GameTooltip:SetText("???", 1, 1, 1)
+        GameTooltip:AddLine("Still swimming around", 0.8, 0.8, 0.8)
+    else
+        GameTooltip:SetText(card.entry.name, 1, 1, 1)
+        local nextTier = fm.CardNext(c.n)
+        GameTooltip:AddLine(("%s card, %d caught"):format(c.tier.name, c.n), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(nextTier and ("%s at %d"):format(nextTier.name, nextTier.n) or "Complete", 0.8, 0.8, 0.8)
+    end
+    GameTooltip:Show()
+end
+
+local function MakeCard(row)
+    local card = CreateFrame("Button", nil, row)
+    card:SetSize(CARD_W, CARD_H)
+    card.edge = card:CreateTexture(nil, "BACKGROUND", nil, 0)
+    card.edge:SetAllPoints()
+    card.bg = card:CreateTexture(nil, "BACKGROUND", nil, 1)
+    card.bg:SetPoint("TOPLEFT", 2, -2)
+    card.bg:SetPoint("BOTTOMRIGHT", -2, 2)
+    card.icon = card:CreateTexture(nil, "ARTWORK")
+    card.icon:SetSize(40, 40)
+    card.icon:SetPoint("TOP", 0, -8)
+    card.tier = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    card.tier:SetPoint("TOP", 0, -51)
+    card.name = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    card.name:SetPoint("TOP", 0, -64)
+    card.name:SetSize(CARD_W - 8, 24)
+    card.name:SetWordWrap(true)
+    card.name:SetMaxLines(2)
+    card.count = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    card.count:SetPoint("BOTTOM", 0, 6)
+    card:SetScript("OnClick", function(self) if self.click then self.click(); Refresh() end end)
+    card:SetScript("OnEnter", CardTip)
+    card:SetScript("OnLeave", function() fm.HideTooltip() end)
+    return card
+end
+
+local function DrawCards(row, line)
+    for i = 1, math.max(#line.cards, #row.cards) do
+        local card, e = row.cards[i], line.cards[i]
+        if e and not card then card = MakeCard(row); row.cards[i] = card end
+        if e then
+            local c = e.card
+            local color = c.tier and c.tier.color or LOCKED
+            card.entry, card.click = e, line.clicks[i]
+            card:ClearAllPoints()
+            card:SetPoint("TOPLEFT", row, "TOPLEFT", (i - 1) * (CARD_W + CARD_GAP), 0)
+            card.edge:SetColorTexture(color[1], color[2], color[3], 1)
+            local light = e.key == line.pick and 0.22 or 0.08 -- the picked one is lighter
+            card.bg:SetColorTexture(light, light, light, 0.95)
+            card.icon:SetTexture(e.icon)
+            card.icon:SetDesaturated(not c.tier)
+            card.icon:SetAlpha(c.tier and 1 or 0.5)
+            local hex = ("|cff%02x%02x%02x"):format(color[1] * 255, color[2] * 255, color[3] * 255)
+            card.tier:SetText(hex .. (c.tier and c.tier.name or "Locked") .. "|r")
+            card.name:SetText(c.tier and e.name or (GREY .. e.name .. "|r"))
+            local nextTier = fm.CardNext(c.n)
+            card.count:SetText(not c.tier and "" or nextTier and ("%d/%d"):format(c.n, nextTier.n) or (GOLD .. c.n .. "|r"))
+            card:Show()
+        elseif card then
+            card:Hide()
+        end
+    end
+end
+
+-- a strip of item icons, grey until the item is had (the rare fish of the extravaganza), one third of the width each
+local function MakePrize(row)
+    local b = CreateFrame("Button", nil, row)
+    b:SetSize(44, 44)
+    b.border = b:CreateTexture(nil, "BACKGROUND")
+    b.border:SetPoint("TOPLEFT", -2, 2); b.border:SetPoint("BOTTOMRIGHT", 2, -2)
+    b.border:SetColorTexture(0.95, 0.72, 0.12, 1)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.name:SetPoint("TOP", b, "BOTTOM", 0, -6)
+    b.name:SetWordWrap(true)
+    b.name:SetMaxLines(2)
+    b:SetScript("OnEnter", function(self) fm.extra.ShowRareTip(self, self.id, self.reward) end)
+    b:SetScript("OnLeave", function() fm.extra.HideRareTip() end)
+    return b
+end
+
+local function DrawPrizes(row, line, w)
+    local third = w / #line.items
+    for i = 1, math.max(#line.items, #row.prizes) do
+        local b, p = row.prizes[i], line.items[i]
+        if p and not b then b = MakePrize(row); row.prizes[i] = b end
+        if p then
+            b.id, b.reward = p.id, p.reward
+            b:ClearAllPoints()
+            b:SetPoint("TOP", row, "TOPLEFT", (i - 0.5) * third, -6)
+            b.icon:SetTexture(p.icon)
+            b.icon:SetDesaturated(not p.got)
+            b.icon:SetAlpha(p.got and 1 or 0.5)
+            b.border:SetShown(p.got)
+            b.name:SetWidth(third - 8)
+            b.name:SetText(p.got and p.name or (GREY .. p.name .. "|r"))
+            b:Show()
+        elseif b then
+            b:Hide()
+        end
+    end
+end
+
+local function MakeLine(pane, class)
+    local template = TEMPLATES[class]
+    local row = CreateFrame(template and "Button" or "Frame", nil, pane, template)
+    row:SetHeight(HEIGHTS[class])
+    row.class = class
+    if class == "cards" then
+        row.cards = {}
+        return row
+    end
+    if class == "prizes" then
+        row.prizes = {}
+        return row
+    end
+    if class == "chart" then
+        row.columns = {}
+        row.top = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.top:SetPoint("TOPLEFT", 0, -10)
+        return row
+    end
+    if class == "sep" then -- the fading line of the character window
+        row.line = Atlas(row, "UI-Character-Info-ScrollLine", "ARTWORK", 0, true)
+        row.line:SetPoint("CENTER")
+        return row
+    end
+    local function Text(parent, font)
+        local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+        fs:SetWordWrap(false)
+        return fs
+    end
+    if class == "text" then
+        row:EnableMouse(true)
+        row.name = Text(row)
+        row.cells = { Text(row), Text(row), Text(row) } -- the tiles
+        row.bg = row:CreateTexture(nil, "BACKGROUND")
+        row.line = Atlas(row, "UI-Character-Info-ScrollLine", "ARTWORK", 0, true)
+        row.line:SetPoint("BOTTOM", 0, -3)
+        row:SetScript("OnEnter", LineTip)
+        row:SetScript("OnLeave", function() fm.HideTooltip() end)
+        return row
+    end
+    row:SetScript("OnClick", Click)
+    if class == "head" then
+        row.name = row.Name
+        row.value = Text(row, "GameFontNormal")
+        row.value:SetPoint("RIGHT", -10, 0)
+        row.StateIcon:Hide() -- the categories here do not fold
+        fm.StretchArt(row, row.value)
+    else
+        row.name, row.bar = row.Content.Name, row.Content.SkillsBar
+        row.icon = row.Content:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(20, 20)
+        row.IsSelected = function(self) return self.marked end -- the template's highlight asks for this
+        if class == "sub" then row.ToggleCollapseButton:SetScript("OnClick", function() Click(row) end) end
+    end
+    row:HookScript("OnEnter", LineTip)
+    row:HookScript("OnLeave", function() fm.HideTooltip() end)
+    return row
+end
+
+local function Cell(fs, x, width, justify, text)
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", x, 0)
+    fs:SetWidth(width)
+    fs:SetJustifyH(justify)
+    fs:SetText(text or "")
+    fs:Show()
+end
+
+-- Which kind of row a line needs.
+local function Class(line)
+    if line.kind == "head" then return "head" end
+    if line.kind == "sep" or line.kind == "chart" or line.kind == "cards" or line.kind == "prizes" then return line.kind end
+    if line.kind == "entry" or line.kind == "item" then return line.open ~= nil and "sub" or "entry" end
+    return "text"
+end
+
+local function DrawText(row, line, w)
+    local kind = line.kind
+    row.name:Hide()
+    row.bg:Hide()
+    row.line:Hide()
+    for _, cell in ipairs(row.cells) do cell:Hide() end
+    if kind == "values" or kind == "labels" then -- a strip of three tiles over two lines
+        local third = w / 3
+        for i, cell in ipairs(row.cells) do
+            local tile = line.tiles[i]
+            if tile then
+                Cell(cell, (i - 1) * third + 2, third - 4, "CENTER",
+                    kind == "values" and (GOLD .. tile[1] .. "|r") or (GREY .. tile[2] .. "|r"))
+            end
+        end
+        if kind == "values" then
+            row.bg:ClearAllPoints()
+            row.bg:SetPoint("TOPLEFT", 0, -1)
+            row.bg:SetSize(w, 2 * HEIGHTS.text - 2)
+            row.bg:SetColorTexture(1, 1, 1, 0.06)
+            row.bg:Show()
+        end
+    else
+        Cell(row.name, 2, w - 4, "LEFT", GREY .. (line.name or "") .. "|r")
+    end
+end
+
+local function DrawLine(row, line, width)
+    local w = width - line.indent
+    row.marked, row.click, row.tip, row.open = line.marked, line.click, line.tip, line.open
+    if row.class == "text" then return DrawText(row, line, w) end
+    if row.class == "sep" then row.line:SetWidth(w) return end
+    if row.class == "chart" then return DrawChart(row, line.cols, w) end
+    if row.class == "cards" then return DrawCards(row, line) end
+    if row.class == "prizes" then return DrawPrizes(row, line, w) end
+    if row.class == "head" then
+        row.value:SetText(line.text or "")
+        row.value:Show()
+        Cell(row.name, 10, math.max(20, w - 100), "LEFT", line.name)
+        return
+    end
+    local x, right = 2, 6
+    if row.class == "sub" then
+        local button = row.ToggleCollapseButton
+        button:SetNormalAtlas(line.open and "campaign_headericon_open" or "campaign_headericon_closed")
+        button:SetPushedAtlas(line.open and "campaign_headericon_openpressed" or "campaign_headericon_closedpressed")
+        x = 26
+    end
+    local barWidth = math.min(160, math.floor(w * 0.45))
+    if line.text then
+        local part = math.min(1, math.max(0, line.fill or 0))
+        row.bar:Show()
+        row.bar:SetWidth(barWidth)
+        -- from the known width, not SetFillPercent: a bar just created may not report its width yet
+        row.bar.Fill:SetShown(part > 0) -- a width of 0 would draw the whole art
+        if part > 0 then
+            row.bar:SetFillWidth(part * (barWidth - 12))
+            row.bar.Fill:SetTexCoord(0, part, 1, 0)
+        end
+        row.bar:SetText(line.text)
+        right = barWidth + 13
+    else
+        row.bar:Hide()
+    end
+    if line.icon then
+        row.icon:ClearAllPoints()
+        row.icon:SetPoint("LEFT", x, 0)
+        row.icon:SetTexture(line.icon)
+        row.icon:Show()
+        x = x + 24
+    else
+        row.icon:Hide()
+    end
+    Cell(row.name, x, math.max(20, w - right - x), "LEFT", line.name)
+    row:RefreshHighlightVisuals()
+end
+
+local function Height(line)
+    return HEIGHTS[Class(line)]
+end
+
+local function Gap(line)
+    return Class(line) == "text" and 0 or 3
+end
+
+local function DrawPane(pane, lines, width, height)
+    -- the furthest the list scrolls: the last lines that still fit together
+    local last, used = #lines, 0
+    while last > 0 and used + Height(lines[last]) <= height do
+        used = used + Height(lines[last]) + Gap(lines[last])
+        last = last - 1
+    end
+    pane.max = last
+    pane.offset = math.max(0, math.min(pane.offset, last))
+    pane.rows, pane.count = {}, #lines
+    local y, taken = 0, {}
+    for i = pane.offset + 1, #lines do
+        local line = lines[i]
+        if y >= height then break end -- a line that only reaches in is cut by the pane, so no empty strip is left under the cards
+        local class = Class(line)
+        local pool = pane.pool[class]
+        taken[class] = (taken[class] or 0) + 1
+        local row = pool[taken[class]]
+        if not row then row = MakeLine(pane, class); pool[taken[class]] = row end
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", pane, "TOPLEFT", line.indent, -y)
+        row:SetWidth(width - line.indent)
+        DrawLine(row, line, width)
+        row:Show()
+        pane.rows[#pane.rows + 1] = row
+        y = y + Height(line) + Gap(line)
+    end
+    -- only the rows not used now are hidden: hiding the one under the mouse would blink its tooltip every second
+    for class, pool in pairs(pane.pool) do
+        for i = (taken[class] or 0) + 1, #pool do pool[i]:Hide() end
+    end
+    pane.fit = #pane.rows
+    local bar = pane.scroll
+    bar:SetShown(last > 0)
+    if last > 0 and bar.SetVisibleExtentPercentage then
+        pane.syncing = true -- setting the bar reports a scroll of its own
+        bar:SetVisibleExtentPercentage(pane.fit / #lines)
+        bar:SetPanExtentPercentage(1 / last)
+        bar:SetScrollPercentage(pane.offset / last)
+        pane.syncing = false
+    end
+end
+
+Refresh = function()
+    if not frame or not frame:IsShown() then return end
+    local view = View()
+    local model = VIEWS[view]()
+    local width = frame.width - 2 * PAD - SCROLL_W
+    local perRow = math.max(1, math.floor((width + CARD_GAP) / (CARD_W + CARD_GAP)))
+    local lines = TableLines(view, model, perRow)
+    -- the same fixed height as the settings window; more than fits scrolls
+    local height = fm.SideHeight(frame:GetParent())
+    frame:SetHeight(height)
+    local avail = height - HEAD_TOP - PAD
+    local pane = frame.panes[1]
+    pane:SetSize(width, avail)
+    DrawPane(pane, lines, width, avail)
+    frame.empty:SetText(GREY .. model.empty .. "|r")
+    frame.empty:SetShown(#model.entries == 0)
+    frame.PlaceTabs()
+end
+
+local function MakePane(x)
+    local pane = CreateFrame("Frame", nil, frame)
+    pane:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -HEAD_TOP)
+    pane.rows, pane.offset = {}, 0
+    pane.pool = { head = {}, sub = {}, entry = {}, text = {}, sep = {}, chart = {}, cards = {}, prizes = {} }
+    if pane.SetClipsChildren then pane:SetClipsChildren(true) end
+    local bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar") -- not in the pane: it would be cut with the lines
+    bar:SetPoint("TOPLEFT", pane, "TOPRIGHT", 5, -2)
+    bar:SetPoint("BOTTOMLEFT", pane, "BOTTOMRIGHT", 5, 4)
+    if ScrollBarMixin then
+        bar:RegisterCallback(ScrollBarMixin.Event.OnScroll, function(_, percent)
+            if pane.syncing then return end
+            pane.offset = math.floor(percent * (pane.max or 0) + 0.5)
+            Refresh()
+        end, pane)
+    end
+    pane.scroll = bar
+    pane:EnableMouseWheel(true)
+    pane:SetScript("OnMouseWheel", function(self, delta)
+        self.offset = math.max(0, math.min(self.offset - delta * 3, self.max or 0))
+        Refresh()
+    end)
+    return pane
+end
+
+local function ScrollToTop()
+    for _, pane in ipairs(frame.panes) do pane.offset = 0 end
+end
+
+local function Build(panel)
+    local tabs = {}
+    for _, def in ipairs(TABS) do
+        tabs[#tabs + 1] = { key = def.key, name = def.name, icon = def.item and fm.ItemIcon(def.item) or def.icon }
+    end
+    frame = fm.flyout.Create({
+        name = "PylosFishingJournal", title = "Journal", panel = panel, tabs = tabs,
+        selected = View,
+        onTab = function(key)
+            fm.db.journalView = key
+            ScrollToTop()
+            Refresh()
+        end,
+        onShow = function() Refresh() end,
+    })
+    frame.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -HEAD_TOP)
+    frame.panes = { MakePane(PAD) }
+    panel:HookScript("OnSizeChanged", Refresh) -- grows and shrinks with the fish window
+    local since = 0
+    frame:SetScript("OnUpdate", function(_, elapsed) -- the running session changes every second
+        since = since + elapsed
+        if since >= 1 then since = 0; Refresh() end
+    end)
+end
+
+function fm.ToggleJournal()
+    if not fm.PanelFrame or not fm.PanelFrame() then return end
+    if not frame then Build(fm.PanelFrame()) end
+    if not frame:IsShown() then fm.db.journalView = "collection"; ScrollToTop() end -- it opens on the collection
+    frame:SetShown(not frame:IsShown())
+end
+
+function fm.JournalFrame() return frame end

@@ -1,0 +1,123 @@
+-- Offline check: session lifetime (Session.lua)
+local now, wall = 1000, 5000 -- GetTime() and time()
+GetTime = function() return now end
+time = function() return wall end
+date = function() return "01.01 00:00" end
+local map = 100
+local handlers, ticks, inits = {}, {}, {}
+local db = { sessionGapMin = 15 }
+local ns = { line = { IsOut = function() return true end }, mode = { on = false },
+    char = {}, db = db,
+    Whereabouts = function() return map end,
+    On = function(ev, fn) handlers[ev] = fn end,
+    OnTick = function(fn) ticks[#ticks + 1] = fn end,
+    OnInit = function(fn) inits[#inits + 1] = fn end,
+    Redraw = function() end, 
+}
+assert(loadfile(arg[1] .. "/Session.lua"))("PylosFishing", ns)
+
+-- fishing mode on: runs; off: paused
+ns.mode.on = true; ns.NewSession()
+local s = ns.session
+assert(s.segSince and s.mapID == 100 and not s.pausedAt, "starts running in this zone")
+now = now + 60; ns.mode.on = false; ns.StopClock()
+assert(ns.FishingTime(s) == 8 and s.pausedAt == wall, "paused: a gap without a cast counts 8 s, pause time noted")
+
+-- mode off shorter than the limit: kept; on again goes on with the same session. Real time = time with the mode on.
+ns.StopReal()
+assert(ns.RealSeconds(s) == 60 and s.offAt == wall, "real time stops with the mode")
+wall = wall + 14 * 60; ticks[1]()
+assert(ns.session == s, "14 min off: kept")
+ns.mode.on = true; ns.StartClock(); ns.StartReal()
+assert(s.segSince and not s.pausedAt and not s.offAt, "resumed")
+now = now + 30; assert(ns.FishingTime(s) == 16 and ns.RealSeconds(s) == 90, "real time goes on, the gap counts 8 s more")
+ns.mode.on = false; ns.StopClock(); ns.StopReal()
+wall = wall + 16 * 60; ticks[1]()
+assert(ns.session == nil, "16 min off: ended")
+
+-- mode on: a cast, a walk, a zone change keep the session; 16 min without a cast end it at the last cast
+local parts, archived = 0
+ns.ClosePart = function() parts = parts + 1 end
+ns.ArchiveSession = function(old) archived = old end
+ns.mode.on = true; ns.NewSession(); s = ns.session
+handlers.UNIT_SPELLCAST_CHANNEL_START("player"); s.casts = 1
+now, wall = now + 20, wall + 20; handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
+now, wall = now + 100, wall + 100; ticks[1]()
+assert(ns.RealSeconds(s) == 120 and ns.FishingTime(s) == 28 and ns.CastSeconds(s) == 20, "cast 20 s, gap capped at 8 s, the walk counts as real time only")
+map = 200; handlers.UNIT_SPELLCAST_CHANNEL_START("player")
+assert(ns.session == s and s.mapID == 200 and parts == 1, "other zone: same session, the old zone's part closed")
+handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
+now, wall = now + 16 * 60, wall + 16 * 60; ticks[1]()
+assert(ns.session == nil and archived == s and ns.RealSeconds(s) == 120, "forgotten: real time up to the last cast")
+handlers.UNIT_SPELLCAST_CHANNEL_START("player")
+assert(ns.session and ns.session ~= s and ns.session.segSince, "next cast with the mode still on: new session")
+handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
+ns.ClosePart, ns.ArchiveSession = nil, nil
+
+-- logout / reload
+ns.mode.on = true; ns.NewSession(); s = ns.session; s.catches = 3
+now = now + 120
+handlers.PLAYER_LOGOUT()
+assert(ns.char.session == s and s.segSince == nil and s.elapsed == 8 and s.pausedAt, "logout: the open gap moved into elapsed (8 s at most)")
+wall = wall + 100
+ns.session = nil
+inits[1]()
+assert(ns.session == s and ns.char.session == nil and s.catches == 3 and not s.segSince, "back within 5 min: restored, paused")
+handlers.PLAYER_LOGOUT(); wall = wall + 6 * 60
+ns.session = nil; inits[1]()
+assert(ns.session == nil and ns.char.session == nil, "back after 6 min: not restored")
+ns.session = nil; ns.char.session, ns.char.sessionSavedAt = "garbage", wall; inits[1]()
+assert(ns.session == nil, "damaged data ignored")
+
+-- fishing time = the seconds of every cast + each gap between casts up to 8 s
+ns.session = nil; ns.mode.on = true; ns.NewSession(); s = ns.session
+now = now + 3; handlers.UNIT_SPELLCAST_CHANNEL_START("player")
+assert(ns.FishingTime(s) == 3 and ns.CastSeconds(s) == 0, "a gap of 3 s counts 3 s")
+now = now + 20; assert(ns.FishingTime(s) == 23 and ns.CastSeconds(s) == 20, "a cast counts while it runs")
+handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
+assert(s.fishAtCast == 23, "the time at the end of the cast is noted")
+now = now + 5; assert(ns.FishingTime(s) == 28, "the open gap counts live")
+now = now + 100; assert(ns.FishingTime(s) == 31, "a long gap counts 8 s")
+handlers.UNIT_SPELLCAST_CHANNEL_START("player"); now = now + 20; handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
+assert(s.elapsed == 51 and s.cast == 40 and ns.FishingTime(s) == 51, "two casts: 3 + 20 + 8 + 20")
+handlers.UNIT_SPELLCAST_CHANNEL_START("other"); now = now + 100
+assert(ns.FishingTime(s) == 59, "someone else's cast changes nothing")
+-- a cast whose end never came counts 30 s at most
+handlers.UNIT_SPELLCAST_CHANNEL_START("player"); now = now + 500
+assert(ns.FishingTime(s) == 89 and ns.CastSeconds(s) == 70, "30 s at most")
+handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
+assert(s.elapsed == 89 and s.cast == 70, "closed at 30 s")
+-- no idle timer: a quiet session stays running, the time just stops growing after a gap
+now = now + 900; ticks[1]()
+assert(s.segSince and ns.FishingTime(s) == 97, "a break adds 8 s, not 900")
+-- the clock stopped by hand or by the mode stays stopped; a stop in the past counts up to then
+ns.StartClock(); ns.StopClock(); local was = ns.FishingTime(s); handlers.UNIT_SPELLCAST_CHANNEL_START("player")
+assert(not s.segSince and ns.FishingTime(s) == was, "paused by hand: a cast does not resume")
+handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
+ns.StartClock(); now = now + 100; ns.StopClock(now - 98)
+assert(ns.FishingTime(s) == was + 2, "stopped 98 s ago: 2 s of the gap count")
+ns.mode.on = false; handlers.UNIT_SPELLCAST_CHANNEL_START("player")
+assert(not s.segSince, "mode off: no resume")
+handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
+-- a mode switched off in the middle of a cast: the cast counts up to then
+ns.mode.on = true; ns.StartClock(); handlers.UNIT_SPELLCAST_CHANNEL_START("player"); was = ns.FishingTime(s)
+now = now + 12; ns.mode.on = false; ns.StopClock(); handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
+assert(ns.FishingTime(s) == was + 12 and s.cast == 82, "the cast counted its 12 s")
+-- the picked legacy talents go into the session: nodes with a purchased rank, tree:node:rank:spell
+assert(ns.LegacyTalents() == nil, "no traits API: nothing")
+Constants = { LegacyConsts = { LEGACY_TREE_PROFESSIONS_ID = 1187, LEGACY_TREE_ADVENTURE_ID = 1188, LEGACY_TREE_PROGRESSION_ID = 1189 } }
+C_Traits = {
+    GetConfigIDByTreeID = function(tree) return tree * 10 end,
+    GetTreeNodes = function(tree) return tree == 1188 and { 5, 6, 7 } or {} end,
+    GetNodeInfo = function(config, node)
+        if node == 5 then return { ranksPurchased = 2, activeEntry = { entryID = 50 } } end
+        if node == 6 then return { ranksPurchased = 0 } end
+        return { ranksPurchased = 1, activeEntry = { entryID = 70 } }
+    end,
+    GetEntryInfo = function(config, entry) return { definitionID = entry } end,
+    GetDefinitionInfo = function(def) return { spellID = def * 100 } end,
+}
+assert(ns.LegacyTalents() == "1188:5:2:5000,1188:7:1:7000", "bought nodes only: " .. tostring(ns.LegacyTalents()))
+ns.NewSession(); assert(ns.session.legacy == "1188:5:2:5000,1188:7:1:7000", "the session keeps them")
+Constants, C_Traits = nil, nil
+print("session tests ok")

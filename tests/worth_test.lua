@@ -1,0 +1,108 @@
+local dir = arg[1]
+local now, vendor, sales = 100, {}, { Auctionator = {}, TSM = {} }
+local calls = { auctionator = 0, tsm = 0 }
+local active, session = nil, nil
+local fm = {
+    db = {},
+    VendorPrice = function(id) return vendor[id] end,
+    RunningSession = function() return active end,
+    RealSeconds = function(s) return s.real end, FishingTime = function(s) return s.fish end,
+}
+GetTime = function() return now end
+local tsmExpr
+assert(loadfile(dir .. "/Worth.lua"))("PylosFishing", fm)
+local worth = fm.worth
+local function is(a, b, msg) assert(a == b, msg .. " (got " .. tostring(a) .. ", wanted " .. tostring(b) .. ")") end
+
+-- SOURCES
+is(#worth.SOURCES, 8, "eight sources"); is(worth.SOURCES[1][1], "chain", "default first"); is(worth.SOURCES[1][2], "Default", "its label")
+is(worth.SOURCES[8][1], "DBRegionMinBuyoutAvg", "last value"); is(worth.SOURCES[8][2], "Region min buyout", "last label")
+
+-- Auctionator / TSM access
+is(worth.Auctionator(), false, "no Auctionator"); is(worth.Auction(1), nil, "no price source")
+Auctionator = { API = { v1 = {} } }; is(worth.Auctionator(), false, "API without the function")
+Auctionator.API.v1.GetAuctionPriceByItemID = function(who, id)
+    calls.auctionator = calls.auctionator + 1
+    assert(who == "PylosFishing", "caller name")
+    if sales.Auctionator.error then error("boom") end
+    return sales.Auctionator[id]
+end
+is(worth.Auctionator(), true, "Auctionator present")
+TSM_API = { GetCustomPriceValue = function(expr, item)
+    calls.tsm = calls.tsm + 1; tsmExpr = expr
+    if sales.TSM.error then error("boom") end
+    return sales.TSM[item]
+end }
+sales.Auctionator[1], sales.TSM["i:1"] = 500, 900
+local v, src = worth.Auction(1); is(v, 500, "Auctionator first"); is(src, "Auctionator", "named")
+sales.Auctionator[1] = 0; v, src = worth.Auction(1); is(v, 900, "zero does not count"); is(src, "TSM", "TSM next")
+sales.Auctionator[1] = -5; is(worth.Auction(1), 900, "negative does not count")
+sales.Auctionator[1] = "12"; is(worth.Auction(1), 900, "non-number does not count")
+sales.Auctionator.error = true; is(worth.Auction(1), 900, "Auctionator error is caught"); sales.Auctionator.error = nil
+sales.Auctionator[1] = nil; sales.TSM.error = true; is(worth.Auction(1), nil, "TSM error is caught"); sales.TSM.error = nil
+sales.TSM["i:1"] = 0; is(worth.Auction(1), nil, "no positive price")
+sales.TSM["i:1"] = 900
+is(tsmExpr, "first(DBRegionSaleAvg, DBMarket, DBMinBuyout)", "default chain")
+for _, choice in ipairs({ "chain", "bogus" }) do
+    fm.db.tsmSource = choice; worth.Auction(1); is(tsmExpr, "first(DBRegionSaleAvg, DBMarket, DBMinBuyout)", choice .. " means chain")
+end
+fm.db.tsmSource = "DBMinBuyout"; worth.Auction(1); is(tsmExpr, "DBMinBuyout", "chosen source"); fm.db.tsmSource = nil
+
+-- Of: vendor unless the auction price beats it by the threshold
+Auctionator = nil; TSM_API.GetCustomPriceValue = function() return nil end
+vendor[10] = 100; worth.Reset()
+v, src = worth.Of(10); is(v, 100, "vendor"); is(src, "vendor", "source")
+v, src = worth.Of(99); is(v, 0, "unknown"); is(src, nil, "no source")
+local auction = {}
+TSM_API.GetCustomPriceValue = function(_, item) return auction[item] end
+auction["i:10"] = 100; worth.Reset(); v, src = worth.Of(10); is(src, "vendor", "equal is not higher")
+auction["i:10"] = 101; worth.Reset(); v, src = worth.Of(10); is(v, 101, "higher wins with threshold 0"); is(src, "AH", "AH")
+fm.db.ahMinOverVendor = 20
+auction["i:10"] = 119; worth.Reset(); v, src = worth.Of(10); is(src, "vendor", "just below 20 percent over"); is(v, 100, "vendor value")
+auction["i:10"] = 120; worth.Reset(); v, src = worth.Of(10); is(src, "AH", "exactly at the threshold"); is(v, 120, "AH value")
+auction["i:10"] = 121; worth.Reset(); is(select(2, worth.Of(10)), "AH", "above")
+fm.db.ahMinOverVendor = 0; auction["i:10"] = 100; worth.Reset(); is(select(2, worth.Of(10)), "vendor", "threshold 0 still needs higher")
+vendor[11] = nil; auction["i:11"] = 7; worth.Reset(); v, src = worth.Of(11); is(v, 7, "no vendor price, only AH"); is(src, "AH", "AH source")
+
+-- kept 5 seconds
+fm.db.ahMinOverVendor = nil; auction["i:10"] = 300; worth.Reset(); is(worth.Of(10), 300, "first look")
+auction["i:10"] = 400; now = now + 4.9; is(worth.Of(10), 300, "kept for 5 seconds")
+now = now + 0.1; is(worth.Of(10), 400, "looked up again after 5 seconds")
+auction["i:10"] = 500; worth.Reset(); is(worth.Of(10), 500, "Reset forgets")
+worth.Of(99); auction["i:99"] = 8; is(worth.Of(99), 0, "unknown value is kept too")
+
+-- Sum
+vendor = { [1] = 10, [2] = 100 }; auction = {}; worth.Reset()
+is(worth.Sum({ [1] = 3, [2] = 2 }), 230, "sum"); is(worth.Sum({}), 0, "empty"); is(worth.Sum(nil), 0, "nil")
+
+-- Session: opened containers count by their contents
+vendor = { [1] = 10, [50] = 1000, [3] = 5 }; worth.Reset()
+is(worth.Session({ items = { [1] = 2 } }), 20, "plain, all three nil")
+local s = { items = { [1] = 2, [50] = 3 }, opened = { [50] = { [3] = 40 } }, openedN = { [50] = 2 }, openedCopper = { [50] = 77 } }
+is(worth.Session(s), 20 + 1000 + 200 + 77, "two of three containers replaced by contents, plus coins")
+s.openedN[50] = 9; is(worth.Session(s), 20 + 0 + 200 + 77, "at most the amount held")
+s.openedN = nil; is(worth.Session(s), 20 + 3000 + 200 + 77, "no count: nothing taken out")
+s.openedN, s.items[50] = { [50] = 2 }, nil; is(worth.Session(s), 20 + 200 + 77, "container no longer in items")
+s.items[50] = 3; s.opened, s.openedCopper = nil, nil; is(worth.Session(s), 20 + 3000, "opened and coins nil")
+s.opened, s.openedCopper = { [50] = {} }, { [50] = 30, [51] = 12 }; s.openedN = { [50] = 3 }
+is(worth.Session(s), 20 + 0 + 42, "coins per container summed")
+is(worth.Session({}), 0, "empty session")
+
+-- Spend / Spent
+vendor[2] = 100; worth.Reset()
+worth.Spend(1); active = { }; worth.Spend(1); worth.Spend(1); worth.Spend(2)
+is(active.costs[1].n, 2, "two used"); is(active.costs[1].spent, 20, "at the present price"); is(active.costs[2].n, 1, "other item")
+vendor[1] = 15; worth.Reset(); worth.Spend(1); is(active.costs[1].spent, 35, "new price added"); is(active.costs[1].n, 3, "count")
+is(worth.Spent(active), 35 + 100, "total spent"); is(worth.Spent(nil), 0, "nil session"); is(worth.Spent({}), 0, "no costs")
+active = nil; worth.Spend(1) -- must not fail without a session
+
+-- PerHour
+local a, b, c = worth.PerHour(); is(a + b + c, 0, "no session")
+vendor = { [1] = 100 }; worth.Reset()
+fm.session = { items = { [1] = 3 }, real = 7200, fish = 3600 }
+a, b, c = worth.PerHour(); is(a, 300, "value"); is(b, 150, "per real hour"); is(c, 300, "per fishing hour")
+fm.session.real, fm.session.fish = 59, 0; a, b, c = worth.PerHour(); is(b, 300 * 60, "under a minute counts as a minute"); is(c, 300 * 60, "fishing time too")
+fm.session.real = 60; is(select(2, worth.PerHour()), 300 * 60, "exactly a minute")
+fm.session.real = 120; is(select(2, worth.PerHour()), 300 * 30, "two minutes")
+
+print("worth tests ok")

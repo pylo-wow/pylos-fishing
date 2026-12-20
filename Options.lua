@@ -1,0 +1,198 @@
+-- What the settings window shows: pages, groups and options. Settings.lua draws them and explains the kinds.
+local _, fm = ...
+
+local settings = {}
+fm.settings = settings
+
+local function redraw() if fm.Redraw then fm.Redraw() end end
+local function rebind() fm.keys.Bind() end
+local function remacro() fm.keys.Refresh() end
+local function retune() fm.tuning.Reapply() end
+local function replace() fm.PlaceWindows() end
+local function reprice() fm.worth.Reset(); redraw() end
+
+local function newSession()
+    fm.NewSession()
+    fm.Print("A new session begins.")
+    redraw()
+end
+
+-- where the windows were dragged to is forgotten: they are back in their places
+local function resetPlaces()
+    local char = fm.char
+    char.windowPos, char.zenWindowPos, char.timerPos, char.zenTimerPos = nil, nil, nil, nil
+    fm.PlaceWindows()
+    if InCombatLockdown() then
+        fm.Print("The fish window and the cast timer go back to their places after the fight.")
+    else
+        fm.Print("The fish window and the cast timer are back in their places.")
+    end
+end
+
+-- every option of the pages with a value of its own goes back to the standard (keys and controller buttons stay: they have
+-- their own buttons)
+local VALUE_KINDS = { check = true, slider = true, choice = true, step = true }
+local function resetOptions()
+    local callbacks, seen = {}, {}
+    for _, page in ipairs(settings.Pages()) do
+        for _, group in ipairs(page.groups) do
+            for _, option in ipairs(group.options) do
+                if VALUE_KINDS[option.kind] and option.field then
+                    fm.db[option.field] = fm.DEFAULTS.account[option.field]
+                    if option.changed and not seen[option.changed] then
+                        seen[option.changed] = true
+                        callbacks[#callbacks + 1] = { option.changed, fm.db[option.field] }
+                    end
+                end
+            end
+        end
+    end
+    -- each follow-up once, with every value already back (the callbacks of a shared function do the same work)
+    for _, call in ipairs(callbacks) do
+        local ok, err = pcall(call[1], call[2])
+        if not ok then fm.Print("An option could not be applied: " .. tostring(err)) end
+    end
+    if fm.settings.Refresh then fm.settings.Refresh() end
+    redraw()
+    fm.Print("All options are back to the standard.")
+end
+
+local function clearPads()
+    for _, slot in ipairs({ "padCast", "padStop", "padMount", "padWalk" }) do fm.pad.Clear(slot) end
+end
+
+local function haveTSM() return TSM_API ~= nil end
+local function havePrices() return haveTSM() or fm.worth.Auctionator() end
+
+local function fishing()
+    return { name = "Fishing", icon = "Interface/Icons/INV_Fishingpole_01", groups = {
+        { name = "Casting", options = {
+            { kind = "key", label = "Cast key",
+              tip = "Throws the line and reels in while fishing mode is on. X clears it." },
+            { kind = "check", field = "rightClickCast", label = "Cast with the right mouse button", changed = function() rebind(); retune() end,
+              tip = "Double right click throws the line, one right click reels in. The game's right click move is off while fishing." },
+            { kind = "check", field = "recastEarly", label = "Recast while it is too early", changed = rebind,
+              tip = "A press before a bite is likely throws again instead of reeling in. Needs 10 catches to learn the bite times." },
+            { kind = "check", field = "keyReels", label = "Reel in with interact", changed = function() rebind(); retune() end,
+              tip = "Reels in with the game's interact action, which also reaches far bobbers. Raises the soft interact settings while fishing." },
+            { kind = "key", field = "keyMount", label = "Mount key",
+              tip = "Mounts and dismounts while fishing mode is on. X clears it." },
+            { kind = "key", field = "keyWalk", label = "Water walking key",
+              tip = "Drinks the draught when it is due; otherwise the game keeps the key. X clears it." },
+        } },
+        { name = "The key does the rest", options = {
+            { kind = "check", field = "keyPrepares", label = "Prepare before casting", changed = remacro,
+              tip = "The key first does what is missing, one step per press: pole, lure, food, draught, containers. Switch single steps off below." },
+            { kind = "check", field = "autoLure", label = "Put on a lure", dep = "keyPrepares", changed = remacro,
+              tip = "Applies the lure picked on the fish window (right click the icon). Auto: the weakest that reaches 100%, else the strongest." },
+            { kind = "check", field = "autoFood", label = "Eat fishing food", dep = "keyPrepares", changed = remacro,
+              tip = "Eats the picked or best fishing food when the buff is missing." },
+            { kind = "check", field = "autoWalk", label = "Drink the water walking draught", dep = "keyPrepares", changed = remacro,
+              tip = "Drinks it when under a minute is left. Costs a draught each time." },
+            { kind = "check", field = "autoOpen", label = "Open containers", dep = "keyPrepares", changed = remacro,
+              tip = "Opens chests, crates and clams from your bags, one per press." },
+            { kind = "check", field = "showLocked", label = "Include locked boxes", changed = function() fm.boxes.Update(); fm.keys.Refresh() end,
+              tip = "Also tries boxes marked Locked, for the key and the Open button. Needs lockpicking or a key." },
+        } },
+        { name = "Fishing mode", options = {
+            { kind = "check", field = "equipMode", label = "Pole in hand starts it",
+              tip = "Putting on a pole starts fishing mode. In a fight it waits." },
+            { kind = "check", field = "autoGear", label = "Wear fishing gear",
+              tip = "Puts on your best fishing gear and the pole with the most skill. Your usual pieces return at the end. Rings and trinkets stay." },
+            { kind = "check", field = "fightSwap", label = "Weapon back in a fight", changed = remacro,
+              tip = "Attacked: your weapon goes back on, the pole after the fight." },
+            { kind = "check", field = "loudSplash", label = "Mute the world around the splash", changed = retune,
+              tip = "Music 30%, ambience, voices and pet sounds off; sound effects forced on at full volume. Back afterwards." },
+            { kind = "check", field = "quickLoot", label = "Loot without asking", changed = retune,
+              tip = "No loot window while fishing; catches go straight to the bags." },
+        } },
+        { name = "Statistics and pools", options = {
+            { kind = "check", field = "poolAsk", label = "Ask about pools",
+              tip = "Asks once when a catch might come from a pool. Your answers improve pool statistics and map pins." },
+            { kind = "buttons", label = "Session", buttons = { { "New session", 150, newSession } },
+              tip = "Files the running session in the journal and starts at zero." },
+            { kind = "step", field = "sessionGapMin", label = "Session ends after a break of", min = 5, max = 60, step = 5, unit = " min",
+              tip = "Break: fishing mode off, or on without a cast. Reloads do not count." },
+        } },
+    } }
+end
+
+local function display()
+    return { name = "Display", icon = "Interface/Icons/INV_Misc_Spyglass_02", groups = {
+        { name = "Windows", options = {
+            { kind = "check", field = "showOnLogin", label = "Open the fish window at login",
+              tip = "Only on characters who can fish." },
+            { kind = "check", field = "castTimer", label = "Cast timer", changed = function() fm.castBar.Apply() end,
+              tip = "Shows the line time, the bite window and the next key step." },
+            { kind = "check", field = "quickBar", label = "Quick buttons on the cast timer", dep = "castTimer", changed = function() fm.UpdateQuickBar() end,
+              tip = "Draught and mount buttons above the timer. Right click the mount button to choose a mount." },
+            { kind = "check", field = "extraWindow", label = "Event window in Stranglethorn Vale", changed = function() fm.extraWindow.Refresh() end,
+              tip = "Sundays: countdown, Tastyfish count and rare fish of the Extravaganza, under the fish window." },
+            { kind = "slider", field = "catchLines", label = "Rows of the caught list", min = 5, max = 20, changed = redraw,
+              tip = "Rows shown at once; the mouse wheel scrolls the rest." },
+            { kind = "choice", field = "catchSort", label = "Order of the caught list", changed = redraw,
+              options = { { "count", "Amount" }, { "name", "Name" }, { "price", "Price" } },
+              tip = "Biggest pile first, A to Z, or dearest first." },
+            { kind = "slider", field = "windowScale", label = "Window size", min = 60, max = 150, unit = "%", changed = replace, deferred = true,
+              tip = "Scales the fish window and the cast timer. Waits in a fight." },
+            { kind = "check", field = "minimapButton", label = "Minimap button", changed = function() fm.mapButton.Refresh() end,
+              tip = "Left: fish window. Middle: fishing mode. Right: settings." },
+        } },
+        { name = "Prices", options = {
+            { kind = "choice", field = "tsmSource", label = "TSM price source", changed = reprice, options = fm.worth.SOURCES, visible = haveTSM,
+              tip = "Values your catches. Default: sale average, then market value, then cheapest offer. Auctionator prices come first if installed." },
+            { kind = "slider", field = "ahMinOverVendor", label = "Auction must beat vendor by", min = 0, max = 100, unit = "%", changed = reprice, visible = havePrices,
+              tip = "A catch counts at its auction price only when that beats the vendor price by this much." },
+        } },
+        { name = "Effects and sounds", options = {
+            { kind = "check", field = "catchEffects", label = "Catch icons and skill-up light",
+              tip = "Icons fly into the window; a skill-up lights the cast timer." },
+            { kind = "check", field = "cardReveal", label = "Collector card reveal",
+              tip = "New cards and tiers appear big on screen. Off: a chat line and a banner." },
+            { kind = "check", field = "cardSound", label = "Sound of the card reveal", dep = "cardReveal",
+              tip = "The sounds that go with the reveal." },
+            { kind = "check", field = "alertSound", label = "Alert sound",
+              tip = "Sound for announcements and for the ping when the bobber is far away." },
+        } },
+        { name = "Immersion mode", options = {
+            { kind = "check", field = "zenAuto", label = "Start with fishing mode",
+              tip = "Hides everything but the water, the fish window and the cast timer. Esc, Alt+Z or a fight ends it. By hand: /pf immersion." },
+            { kind = "check", field = "zenOwnPos", label = "Own window places", changed = replace,
+              tip = "Windows moved in immersion mode keep that place only there." },
+            { kind = "check", field = "zenFade", label = "Fade the windows",
+              tip = "Windows stay faint until the mouse is over them." },
+        } },
+        { name = "Reset", options = {
+            { kind = "buttons", label = "Windows", buttons = { { "Reset window places", 170, resetPlaces } },
+              tip = "Fish window and cast timer back to their standard places, also in immersion mode." },
+            { kind = "buttons", label = "Cast timer", buttons = { { "Forget bite times", 150, function() fm.castBar.Toggle("reset") end, confirm = true } },
+              tip = "The timer relearns the bite times and returns to the screen centre." },
+            { kind = "buttons", label = "Options", buttons = { { "Reset all options", 150, resetOptions, confirm = true } },
+              tip = "All options back to standard. Keys, controller buttons, picked lure, food and mount, and records stay." },
+            { kind = "buttons", label = "Everything", buttons = { { "Erase all records", 150, function() SlashCmdList.PYLOSFISHING("wipe yes") end, confirm = true } },
+              tip = "Deletes catches, zones, journal and logs for good. Options stay." },
+        } },
+    } }
+end
+
+local function controller()
+    local function slot(field, title, label, tip) return { kind = "pad", field = field, title = title, label = label, tip = tip } end
+    return { name = "Controller", icon = "Interface/Icons/INV_Misc_Gear_01", groups = {
+        { name = "Targeting and buttons", options = {
+            { kind = "check", field = "noSoftEnemy", label = "Ignore mobs and players", changed = retune,
+              tip = "While fishing, the game's controller targeting skips mobs and players." },
+            slot("padCast", "Fish", "Fish button", "Does what the cast key does, while fishing mode is on."),
+            slot("padStop", "Reel in", "Reel-in button", "Gives up a cast: pulls the line in without a catch. Only while the line is out or a lure goes on."),
+            slot("padMount", "Mount", "Mount button", "Mounts and dismounts. Right click the mount icon above the cast timer to pick a mount."),
+            slot("padWalk", "Water walking", "Water walking button", "Drinks the draught when it is due; otherwise the game keeps the button."),
+            { kind = "buttons", label = "All buttons", buttons = {
+                { "Use A, B, X, Y", 160, function() fm.pad.Defaults() end, tip = "A fishes, B gives up the cast, X drinks the draught, Y mounts." },
+                { "Clear", 100, clearPads, tip = "Gives all four buttons back to the game." },
+            } },
+        } },
+    } }
+end
+
+function settings.Pages()
+    return { fishing(), display(), controller() }
+end

@@ -1,0 +1,105 @@
+-- Worth.lua: what items are worth (vendor or auction house), session totals, money spent, income per hour.
+local _, fm = ...
+local worth = {}
+fm.worth = worth
+
+worth.SOURCES = {
+    { "chain", "Default" },
+    { "DBRegionSaleAvg", "Region sale avg" },
+    { "DBMarket", "Market value" },
+    { "DBMinBuyout", "Min buyout" },
+    { "DBHistorical", "Historical" },
+    { "DBRegionMarketAvg", "Region market avg" },
+    { "DBRegionHistorical", "Region historical" },
+    { "DBRegionMinBuyoutAvg", "Region min buyout" },
+}
+
+-- region sales first: listings run about 1.4 times above what really sells
+local CHAIN = "first(DBRegionSaleAvg, DBMarket, DBMinBuyout)"
+local KEEP_SECONDS = 5
+local kept = {}
+
+local function tsmExpression()
+    local choice = fm.db.tsmSource
+    for _, source in ipairs(worth.SOURCES) do
+        if source[1] == choice and choice ~= "chain" then return choice end
+    end
+    return CHAIN
+end
+
+local function price(ok, value)
+    return ok and type(value) == "number" and value > 0 and value or nil
+end
+
+function worth.Auctionator()
+    return Auctionator ~= nil and Auctionator.API ~= nil and Auctionator.API.v1 ~= nil
+        and Auctionator.API.v1.GetAuctionPriceByItemID ~= nil
+end
+
+function worth.Auction(id)
+    if worth.Auctionator() then
+        local value = price(pcall(Auctionator.API.v1.GetAuctionPriceByItemID, "PylosFishing", id))
+        if value then return value, "Auctionator" end
+    end
+    if TSM_API and TSM_API.GetCustomPriceValue then
+        local value = price(pcall(TSM_API.GetCustomPriceValue, tsmExpression(), "i:" .. id))
+        if value then return value, "TSM" end
+    end
+end
+
+function worth.Of(id)
+    local now = GetTime()
+    local hit = kept[id]
+    if hit and now - hit.at < KEEP_SECONDS then return hit.value, hit.source end
+    local vendor = fm.VendorPrice(id) or 0
+    local value, source = vendor, vendor > 0 and "vendor" or nil
+    local auction = worth.Auction(id)
+    local margin = 1 + (tonumber(fm.db.ahMinOverVendor) or 0) / 100
+    if auction and auction > vendor and auction >= vendor * margin then value, source = auction, "AH" end
+    kept[id] = { value = value, source = source, at = now }
+    return value, source
+end
+
+function worth.Reset()
+    kept = {}
+end
+
+function worth.Sum(items)
+    local total = 0
+    for id, amount in pairs(items or {}) do total = total + worth.Of(id) * amount end
+    return total
+end
+
+-- containers that were opened count by what came out of them
+function worth.Session(s)
+    local total = worth.Sum(s.items)
+    for container, contents in pairs(s.opened or {}) do
+        local pieces = math.min(s.openedN and s.openedN[container] or 0, s.items and s.items[container] or 0)
+        total = total - worth.Of(container) * pieces + worth.Sum(contents)
+    end
+    for _, copper in pairs(s.openedCopper or {}) do total = total + copper end
+    return total
+end
+
+function worth.Spend(id)
+    local s = fm.RunningSession()
+    if not s then return end
+    s.costs = s.costs or {}
+    local cost = s.costs[id] or { n = 0, spent = 0 }
+    cost.n = cost.n + 1
+    cost.spent = cost.spent + worth.Of(id)
+    s.costs[id] = cost
+end
+
+function worth.Spent(s)
+    local total = 0
+    for _, cost in pairs(s and s.costs or {}) do total = total + cost.spent end
+    return total
+end
+
+function worth.PerHour()
+    local s = fm.session
+    if not s then return 0, 0, 0 end
+    local total = worth.Session(s)
+    return total, total * 3600 / math.max(60, fm.RealSeconds(s)), total * 3600 / math.max(60, fm.FishingTime(s))
+end

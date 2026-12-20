@@ -1,0 +1,164 @@
+-- Offline check of Zen.lua: the game's own hide-the-interface, the root frame and everything that ends it.
+local repo = arg and arg[1] or "."
+dofile(repo .. "/tests/frame_stub.lua")()
+UIParent.shown = true
+UIParent.GetEffectiveScale = function() return 0.8 end
+WorldFrame.GetEffectiveScale = function() return 1 end
+
+local timers, events, logins, modes, esc = {}, {}, {}, {}, nil
+C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+local function RunTimers() local t = timers; timers = {}; for _, fn in ipairs(t) do fn() end end
+local combat, refuse, over = false, false, false
+InCombatLockdown = function() return combat end
+securecall = function() end
+hooksecurefunc = function() end
+-- the game: SetUIVisibility(false) hides UIParent (OnHide), true shows it (OnShow)
+local calls = {}
+SetUIVisibility = function(on)
+    calls[#calls + 1] = on
+    if refuse then return end
+    UIParent.shown = on
+    local script = UIParent.scripts[on and "OnShow" or "OnHide"]
+    if script then script() end
+end
+GameMenuEscPriority = { Menu = 2 }
+-- registering a game menu Esc handler taints the game menu (blocked-action error): the addon must not do it
+RegisterGameMenuEscHandler = function() error("Zen.lua must not register a game menu Esc handler") end
+
+local panel
+local ns = { castBar = {},
+    db = { zenFade = true }, char = {}, Print = function() end, Redraw = function() end,
+    On = function(e, fn) events[e] = fn end, OnLogin = function(fn) logins[#logins + 1] = fn end,
+    WhenMode = function(fn) modes[#modes + 1] = fn end }
+panel = CreateFrame("Frame", "p")
+panel.shown = true
+panel.IsMouseOver = function() return over end
+ns.PanelFrame = function() return panel end
+local meter = CreateFrame("Frame", "m")
+meter.IsMouseOver = function() return over end
+ns.castBar.Frame = function() return meter end
+assert(loadfile(repo .. "/Zen.lua"))("PylosFishing", ns)
+
+-- the root follows UIParent
+local root = ns.Root()
+assert(root == ns.Root() and root.name == "PylosFishingRoot", "one root")
+local moved; rawset(root, "SetParent", function(_, p) moved = p end)
+root.shown = true
+UIParent.shown = false; UIParent.scripts.OnHide(); assert(root.shown == false, "UIParent hidden (Alt+Z): the root goes too")
+UIParent.shown = true; UIParent.scripts.OnShow(); assert(root.shown == true, "and comes back")
+
+-- on: the game's call, state, root stays
+ns.Immerse(true)
+assert(calls[#calls] == false and ns.zenActive and ns.char.zenOn and UIParent.shown == false, "zen hides the interface")
+assert(root.shown == true, "the root stays in immersion mode")
+assert(moved == WorldFrame, "immersion mode: the root leaves UIParent")
+RunTimers(); assert(ns.zenActive, "the game agreed")
+
+-- fade of the fish window follows the mouse
+local fader
+for _, f in ipairs(ALL_FRAMES) do if f.scripts.OnUpdate then fader = f end end
+assert(fader, "fader running")
+fader.scripts.OnUpdate(nil, 1); assert(panel.alpha == 0.35, "faded while the mouse is elsewhere")
+assert(meter.alpha == 0.35, "the cast timer fades too")
+local quickWin = CreateFrame("Frame", "q")
+quickWin.IsMouseOver = function() return false end
+ns.QuickFrame = function() return quickWin end
+fader.scripts.OnUpdate(nil, 1); assert(quickWin.alpha == 0.35, "the quick buttons fade with it")
+over = true; fader.scripts.OnUpdate(nil, 1); assert(meter.alpha == 1, "clear under the mouse"); over = false
+quickWin.IsMouseOver = function() return true end
+fader.scripts.OnUpdate(nil, 1); assert(meter.alpha == 1 and quickWin.alpha == 1, "the mouse on either clears both")
+quickWin.IsMouseOver = function() return false end
+ns.QuickFrame = nil
+local extraWin = CreateFrame("Frame", "x"); extraWin.shown = true
+local extraOver = false
+extraWin.IsMouseOver = function() return extraOver end
+ns.extraWindow = { Frame = function() return extraWin end }
+fader.scripts.OnUpdate(nil, 1); assert(extraWin.alpha == 0.35, "the Extravaganza window fades with the fish window")
+extraOver = true; fader.scripts.OnUpdate(nil, 1); assert(extraWin.alpha == 1 and panel.alpha == 1, "the mouse on it clears both")
+extraOver = false; fader.scripts.OnUpdate(nil, 1); ns.extraWindow = nil
+local stage = { SetAlpha = function(self, a) self.alpha = a end }
+ns.FlightStage = function() return stage end
+fader.scripts.OnUpdate(nil, 1); assert(stage.alpha == 0.6, "the catch display is slightly faded")
+over = true; fader.scripts.OnUpdate(nil, 1); assert(panel.alpha == 1 and meter.alpha == 1, "clear under the mouse")
+over = false
+
+-- off by the game (Alt+Z, Esc, cinematic): state follows
+UIParent.shown = true; UIParent.scripts.OnShow()
+assert(ns.zenActive == false and ns.char.zenOn == nil and panel.alpha == 1 and meter.alpha == 1 and stage.alpha == 1 and not fader.scripts.OnUpdate, "state follows UIParent")
+assert(moved == UIParent, "and goes back under it")
+
+-- off by us
+ns.Immerse(true); ns.Immerse(false)
+assert(calls[#calls] == true and UIParent.shown and not ns.zenActive, "zen off shows the interface")
+
+-- Esc ends zen first and takes the key; without zen it does nothing
+local keys = frame_PylosFishingZenKeys
+assert(keys, "the key frame exists once immersion mode ran")
+local kb, prop = nil, nil
+keys.EnableKeyboard = function(_, on) kb = on end
+keys.SetPropagateKeyboardInput = function(_, p) prop = p end
+ns.Immerse(true)
+assert(kb == true, "listening to the keyboard while immersion runs")
+keys.scripts.OnKeyDown(keys, "W"); assert(prop == true and ns.zenActive, "other keys go on to the game")
+keys.scripts.OnKeyDown(keys, "ESCAPE")
+assert(prop == false and not ns.zenActive and UIParent.shown, "Esc is taken and ends immersion mode")
+assert(kb == false, "not listening any more")
+
+-- not in combat; combat start ends it
+combat = true; ns.Immerse(true); assert(not ns.zenActive, "no start in combat")
+combat = false; ns.Immerse(true)
+events.PLAYER_REGEN_DISABLED(); assert(not ns.zenActive and UIParent.shown, "combat ends zen")
+-- ended in combat, the root goes back under UIParent only after it
+ns.Immerse(true); combat = true
+events.PLAYER_REGEN_DISABLED(); assert(not ns.zenActive and moved == WorldFrame, "in combat the root stays where it is")
+combat = false; events.PLAYER_REGEN_ENABLED(); assert(moved == UIParent, "after combat it goes back under UIParent")
+-- the game does not allow it in combat: still on, the message tells how out
+ns.Immerse(true); refuse, combat = true, true
+UIParent.Show = function() error("protected in combat") end
+events.PLAYER_REGEN_DISABLED(); assert(ns.zenActive, "still on when the game refuses")
+ns.Immerse(false); assert(ns.zenActive, "nor does leaving it forget the mode while the interface stays hidden")
+refuse, combat, UIParent.Show = false, false, nil
+ UIParent.shown = true; UIParent.scripts.OnShow(); assert(not ns.zenActive)
+
+-- the game refuses to hide: no stuck state
+refuse = true; ns.Immerse(true); RunTimers(); assert(not ns.zenActive, "refused: zen is not on")
+refuse = false
+
+-- with fishing mode
+ns.db.zenAuto = true
+modes[1](true); assert(ns.zenActive and ns.zenByMode, "starts with fishing mode")
+modes[1](false); assert(not ns.zenActive and UIParent.shown, "ends with it")
+ns.Immerse(true); modes[1](false); assert(ns.zenActive, "a zen started by hand stays")
+ns.Immerse(false)
+ns.db.zenAuto = false; modes[1](true); assert(not ns.zenActive, "option off")
+
+-- a loot window nobody can see
+ns.Immerse(true); LootFrame = { IsShown = function() return true end }
+events.LOOT_OPENED(); RunTimers(); assert(not ns.zenActive, "loot window still open: zen ends")
+LootFrame = nil; ns.Immerse(true); events.LOOT_OPENED(); RunTimers(); assert(ns.zenActive, "auto loot: stays"); ns.Immerse(false)
+
+-- login: a state left by a reload is cleaned
+ns.char.zenOn = true; calls = {}; for _, fn in ipairs(logins) do fn() end
+assert(calls[#calls] == true and ns.char.zenOn == nil, "login undoes a left-over zen")
+
+-- own window places in immersion mode
+local placed = 0
+ns.PlacePanel = function() placed = placed + 1 end
+ns.castBar.Place = function() placed = placed + 1 end
+assert(ns.PosField("windowPos") == "windowPos", "no zen: normal place")
+ns.db.zenOwnPos = true
+assert(ns.PosField("windowPos") == "windowPos", "option on, zen off: normal place")
+placed = 0; ns.Immerse(true)
+assert(placed == 2 and ns.PosField("windowPos") == "zenWindowPos" and ns.PosField("timerPos") == "zenTimerPos", "zen: windows go to their zen places")
+placed = 0; ns.Immerse(false)
+assert(placed == 2 and ns.PosField("windowPos") == "windowPos", "zen over: back to the normal places")
+ns.db.zenOwnPos = false; ns.Immerse(true); placed = 0
+assert(ns.PosField("windowPos") == "windowPos", "option off: zen uses the normal places")
+ns.Immerse(false); assert(placed == 0, "option off: nothing is moved")
+-- in combat the move waits
+ns.db.zenOwnPos = true; ns.Immerse(true); combat = true; placed = 0
+ns.PlaceWindows(); assert(placed == 0, "combat: wait")
+combat = false; events.PLAYER_REGEN_ENABLED(); assert(placed == 2, "after combat: moved")
+ns.Immerse(false)
+
+print("zen tests ok")

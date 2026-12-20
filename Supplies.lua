@@ -1,0 +1,195 @@
+-- Supplies.lua: which lure and food to use, what is active now, and chat hints about lures.
+local _, fm = ...
+local supply = {}
+fm.supply = supply
+supply.ateAt = -100
+supply.lureID = nil -- last lure and meal used, set by Steps; the lure is still on the pole after a /reload
+supply.foodID = nil
+supply.lureSeconds = nil
+
+local LURES, LURE_MIN, FOODS = fm.data.LURES, fm.data.LURE_MIN_SKILL, fm.data.FOODS
+local WATER_WALKING = 11319
+local EATING_GRACE = 1.5
+local FALLBACK_LURE = 6529
+local toldNone, toldLocked = false, false
+
+local function lureBonus(id) return LURES[id] end
+local function foodBonus(id) return FOODS[id][1] end
+
+-- aura lookup that survives errors and hidden results: data, known
+local function lookup(name, ...)
+    local fn = C_UnitAuras and C_UnitAuras[name]
+    if not fn then return nil, false end
+    local ok, data = pcall(fn, ...)
+    if not ok or fm.IsHidden(data) then return nil, false end
+    return data, true
+end
+
+local function usableLure(id)
+    local rank = fm.skill.Rank()
+    return fm.ItemCount(id) > 0 and (not rank or rank >= (LURE_MIN[id] or 1))
+end
+
+local function usableFood(id)
+    if fm.ItemCount(id) == 0 then return false end
+    local info = C_Item and C_Item.GetItemInfo or GetItemInfo
+    local level = select(5, info(id))
+    return not level or UnitLevel("player") >= level
+end
+
+-- usable ids of set, weakest first
+local function ranked(set, bonus, usable)
+    local list = {}
+    for id in pairs(set) do
+        if usable(id) then list[#list + 1] = id end
+    end
+    table.sort(list, function(a, b)
+        if bonus(a) ~= bonus(b) then return bonus(a) < bonus(b) end
+        return a < b
+    end)
+    return list
+end
+
+-- the player's pick, if it still counts; a pick with nothing left in the bags is forgotten
+local function picked(key, set, usable, strongest)
+    local id = fm.db[key]
+    if not id or strongest then return end
+    if fm.ItemCount(id) == 0 then
+        fm.db[key] = nil
+    elseif set[id] and usable(id) then
+        return id
+    end
+end
+
+-- skill still missing for a certain catch here, nil when it cannot be told
+local function lureGap()
+    local _, certain = fm.skill.ZoneNeeds((fm.Whereabouts()))
+    local total = fm.skill.Total()
+    if not (certain and total) then return end
+    local active = 0
+    if supply.lureSeconds then
+        active = LURES[fm.supply.lureID]
+        if not active then return end
+    end
+    return certain - (total - active)
+end
+
+function supply.Lure(strongest)
+    local id = picked("lureChoice", LURES, usableLure, strongest)
+    if id then return id, LURES[id] end
+    local list = ranked(LURES, lureBonus, usableLure)
+    if #list == 0 then return end
+    local gap = not strongest and lureGap()
+    for _, candidate in ipairs(list) do
+        if gap and LURES[candidate] >= gap then return candidate, LURES[candidate] end
+    end
+    local best = list[#list]
+    return best, LURES[best]
+end
+
+function supply.Food(strongest)
+    local id = picked("foodChoice", FOODS, usableFood, strongest)
+    if not id then
+        local list = ranked(FOODS, foodBonus, usableFood)
+        id = list[#list]
+    end
+    if id then return id, FOODS[id][1] end
+end
+
+function supply.FoodOn()
+    local data, known = lookup("GetPlayerAuraBySpellID", fm.data.FOOD_BUFF)
+    if known then return data ~= nil end
+end
+
+-- seconds left, bonus; nil without the buff and for a part that is hidden
+function supply.FoodTimer()
+    local data, known = lookup("GetPlayerAuraBySpellID", fm.data.FOOD_BUFF)
+    if not (known and data) then return end
+    local ends, points = data.expirationTime, data.points and data.points[1]
+    local left = ends and not fm.IsHidden(ends) and ends > 0 and math.max(0, ends - GetTime()) or nil
+    if fm.IsHidden(points) then points = nil end
+    return left, points
+end
+
+function supply.Eating()
+    if GetTime() - supply.ateAt <= EATING_GRACE then return true end
+    for _, food in pairs(FOODS) do
+        if lookup("GetPlayerAuraBySpellID", food[2]) then return true end
+    end
+    return false
+end
+
+function supply.WaterWalk()
+    local data, known = lookup("GetPlayerAuraBySpellID", WATER_WALKING)
+    if known and not data and C_UnitAuras.GetAuraDataBySpellName then
+        data, known = lookup("GetAuraDataBySpellName", "player", "Water Walking")
+    end
+    if not known then return end
+    if not data then return 0 end
+    local ends = data.expirationTime
+    if fm.IsHidden(ends) then return end
+    if not ends or ends == 0 then return math.huge end
+    return math.max(0, ends - GetTime())
+end
+
+fm.OnTick(function()
+    if not fm.rod.Held() then
+        supply.lureSeconds = nil
+        return
+    end
+    local ok, has, ms = pcall(GetWeaponEnchantInfo)
+    if not ok or fm.IsHidden(has) or fm.IsHidden(ms) then return end
+    supply.lureSeconds = has and ms and ms / 1000 or nil
+end)
+
+fm.OnInit(function() supply.lureID = fm.char.lureID end)
+
+local function hintsOn()
+    return fm.db.keyPrepares and fm.db.autoLure ~= false
+end
+
+-- no lure at all, or only lures that are too demanding: say so once until a usable one has been there
+local function lureHints()
+    if not hintsOn() then return end
+    local rank = fm.skill.Rank()
+    local any, easiest
+    for id in pairs(LURES) do
+        if fm.ItemCount(id) > 0 then
+            if not rank or rank >= (LURE_MIN[id] or 1) then
+                toldNone, toldLocked = false, false
+                return
+            end
+            any = true
+            if not easiest or (LURE_MIN[id] or 1) < (LURE_MIN[easiest] or 1) then easiest = id end
+        end
+    end
+    if not any and not toldNone then
+        toldNone = true
+        fm.Print("You have no fishing lure. Fishing works without one; the cheapest, "
+            .. (fm.ItemName(FALLBACK_LURE) or "Shiny Bauble") .. ", is sold by fishing suppliers.")
+    elseif any and not toldLocked then
+        toldLocked = true
+        fm.Print("Your lures need more skill: " .. fm.ItemLink(easiest) .. " requires " .. (LURE_MIN[easiest] or 1)
+            .. ", you have " .. rank .. ".")
+    end
+end
+
+fm.WhenMode(function(on)
+    if on then lureHints() end
+end)
+
+fm.Listen("SKILL_UP", function(new, old)
+    if fm.keys then fm.keys.Refresh() end
+    if not (fm.mode.on and hintsOn()) then return end
+    lureHints()
+    local ids = {}
+    for id in pairs(LURES) do
+        local need = LURE_MIN[id] or 1
+        if old < need and new >= need and fm.ItemCount(id) > 0 then ids[#ids + 1] = id end
+    end
+    if #ids == 0 then return end
+    table.sort(ids)
+    local links = {}
+    for i, id in ipairs(ids) do links[i] = fm.ItemLink(id) end
+    fm.Print(table.concat(links, ", ") .. " can be used now.")
+end)
