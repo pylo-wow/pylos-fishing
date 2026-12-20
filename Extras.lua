@@ -15,7 +15,9 @@ fm.extras = extras
 
 local OUTSET = 6 -- the bronze frame of fm.ApplyWindowStyle sits this far outside the page window
 local LEFT, RIGHT = 0, 4 -- how far the art of the fish window reaches past its frame; read off screenshots so the page lines up with the heading bars
-local TAB_GAP, TAB_X, OVERLAP = 0, 24, 2 -- a tab reaches OVERLAP px into the window it docks to (as the side tabs)
+local TAB_GAP, TAB_X, OVERLAP = 0, 24, 2 -- a tab reaches OVERLAP px into the fish window (as the side tabs)
+local REACH = 34 -- how far a tab stands out: the art is pressed to this length (it is longer, the tabs were too high)
+local PAGE_IN = 8 -- an open tab reaches this far into the page, over its edge (2 left a gap in the game)
 local ART_W, ART_H = 43, 50 -- the side tab art when the game does not say (it sets the size of the template)
 local ICON = 24
 local PAGE_PAD = 10 -- under the top edge of the page window
@@ -62,7 +64,8 @@ local DOCK_UP = -math.pi / 2
 -- one piece of the side tab art on `parent`, centred on the tab and turned
 local function Art(b, parent, atlas, layer, turn)
     local t = parent:CreateTexture(nil, layer)
-    t:SetAtlas(atlas, true)
+    t:SetAtlas(atlas)
+    t:SetSize(REACH, b.wide) -- before the turn: its length is the reach
     t:SetPoint("CENTER", b, "CENTER")
     t:SetRotation(turn)
     return t
@@ -77,8 +80,9 @@ local function MakeTab(module, level)
     b:SetFrameLevel(level)
     local w, h = b:GetWidth(), b:GetHeight()
     w, h = (w and w > 0) and w or ART_W, (h and h > 0) and h or ART_H
-    b:SetSize(h, w) -- lies across: the long side along the edge
-    b.reach, b.wide = w, h -- how far it stands out from the edge, how much of the edge it takes
+    b.reach, b.wide = REACH, h -- how far it stands out from the edge, how much of the edge it takes
+    b:SetSize(h, REACH) -- lies across: the long side along the edge
+    for _, t in ipairs({ b.Background, b.HighlightTexture }) do t:SetSize(REACH, h) end
     b.Icon:Hide()
     b.TabGlow:Hide()
     b.SelectedTexture:Hide()
@@ -88,7 +92,7 @@ local function MakeTab(module, level)
         clip:SetClipsChildren(true)
         clip:SetPoint(i == 1 and "TOPLEFT" or "BOTTOMLEFT")
         clip:SetPoint(i == 1 and "TOPRIGHT" or "BOTTOMRIGHT")
-        clip:SetHeight(w / 2)
+        clip:SetHeight(REACH / 2)
         local art = CreateFrame("Frame", nil, clip)
         art:SetAllPoints(b)
         local turn = i == 1 and DOCK_UP or -DOCK_UP
@@ -126,9 +130,9 @@ local function DressTab(b, isBelow, on)
     b.icon:SetPoint("CENTER", 0, on and 0 or (isBelow and 3 or -3))
 end
 
--- height of the holder: the tabs reach out by `reach`, OVERLAP of it inside the fish window; an open page starts
--- OVERLAP inside the end of the tab
-local function Shift(reach) return reach - 2 * OVERLAP + OUTSET end
+-- height of the holder: the tabs reach out by `reach`, OVERLAP of it inside the fish window; the box of an open page
+-- starts PAGE_IN above the end of the tab
+local function Shift(reach) return reach - OVERLAP - PAGE_IN + OUTSET end
 local function Height(reach, chosen, pageH)
     return chosen and Shift(reach) + pageH + OUTSET or reach - OVERLAP
 end
