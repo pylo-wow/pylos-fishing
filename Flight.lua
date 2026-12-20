@@ -7,7 +7,7 @@ local L, LF = fm.L, fm.LF
 
 local ICON_SIZE = 22
 local CARD_H, CARD_GAP = 24, 5    -- one line per kind, as wide as its texts, centred
-local SUM_H = 14                 -- the total line under them
+local SUM_H = 18                 -- the total line under them
 local LANDED_SIZE = 14           -- the icon size in the list
 -- How cards behave: at most `max` of them, one appearing `appear` seconds after the other, `hold` seconds above the
 -- bar, then each icon flies for `fly` seconds, the next one `stagger` seconds after the one before.
@@ -324,7 +324,7 @@ local function TakeSum()
     if not sum then
         sum = CreateFrame("Frame", nil, stage)
         sum:SetSize(1, SUM_H)
-        sum.text = Text(sum, "GameFontNormalSmall")
+        sum.text = Text(sum, "GameFontNormal")
         sum.text:SetPoint("CENTER", sum, "CENTER", 0, 0)
     end
     return sum
