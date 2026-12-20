@@ -11,7 +11,7 @@ local SOURCE_NAMES = { vendor = "vendor", ah = "AH" }
 local COOKING = Enum and Enum.Profession and Enum.Profession.Cooking or 5
 
 local FISHING = Enum and Enum.Profession and Enum.Profession.Fishing or 10
-local ALCHEMY = Enum and Enum.Profession and Enum.Profession.Alchemy or 1
+local ALCHEMY = Enum and Enum.Profession and Enum.Profession.Alchemy or 3
 local KINDS = { [COOKING] = "cooking", [ALCHEMY] = "alchemy" } -- the windows whose known recipes are kept
 
 -- the Cooking and the Fishing window (the user's choice), nil for every other profession
