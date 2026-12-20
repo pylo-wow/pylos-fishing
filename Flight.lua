@@ -34,10 +34,9 @@ local COLORS = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 0.9, 0.82, 0.6 }, [2] = { 0
     [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 } }
 local MAX_BATCHES, MAX_CARDS = 4, 14 -- catches that may stand above each other; past either the oldest leaves at once
 local BATCH_GAP = 6              -- between two catches
-local OPEN_RAISE = 34            -- while a container is being opened the whole stack stands this much higher above the cast bar
 local DIM_STEP, DIM_MIN = 0.18, 0.55 -- each older catch is this much fainter than the one below it, down to this
 -- Everything below moves by easing: this share of the way to where it should be, per second.
-local LIFT_SPEED, COLUMN_SPEED, RAISE_SPEED, DIM_SPEED = 8, 10, 6, 5
+local LIFT_SPEED, COLUMN_SPEED, DIM_SPEED = 8, 10, 5
 local ARC = 40                   -- how far a flight bulges upwards
 local LAP = 1.1                  -- the light runs once around the cast bar
 local LIGHT_FLY = 0.8            -- from the bar to the skill bar
@@ -57,7 +56,6 @@ local batch                      -- the newest catch: { cards, total, more, fx, 
 local batches = {}               -- every catch on screen, the oldest first; an older one stands above the newer ones
 local column                     -- width of the column all lines share (the widest standing line), eased
 local columnLive = false         -- whether there were lines standing at the last frame
-local raise = 0                  -- how far the stack is lifted while a container is opened, eased
 local spareSums, spareBoxes = {}, {} -- total lines and container frames not in use
 local above                      -- sparks and light: a frame over the cards, or they would be drawn behind them
 local base                       -- { x, y }: top middle of the cast bar, kept while the bar is hidden
@@ -208,10 +206,10 @@ end
 
 local function NeedsSum(b) return #b.cards + b.more > 1 end
 
--- Where a catch stands: the cast bar (lifted while a container opens), and the older ones above the newer.
+-- Where a catch stands: the cast bar, and the older ones above the newer. A catch and an opened container stand alike.
 local function Origin(b)
     local x, y = Base()
-    return x, y + raise + (b.lift or 0)
+    return x, y + (b.lift or 0)
 end
 
 -- Room a catch still needs above the cast bar: its lines that have not left yet (0 when none).
@@ -1095,9 +1093,9 @@ end
 --------------------------------------------------------------------
 
 -- The catches stand above each other in one column, the newest at the cast bar and the brightest; every older one slides
--- to its place and is a little fainter. While a container is being opened the whole stack stands higher.
+-- to its place and is a little fainter.
 local function Stack(dt)
-    local up, rank, want, opening = 0, 0, 0, false
+    local up, rank, want = 0, 0, 0
     for i = #batches, 1, -1 do
         local b = batches[i]
         b.lift = b.lift + (up - b.lift) * math.min(1, dt * LIFT_SPEED)
@@ -1105,7 +1103,6 @@ local function Stack(dt)
         local h = Height(b)
         if h > 0 then
             up = up + h + BATCH_GAP
-            if b.box then opening = true end
             for _, c in ipairs(b.cards) do
                 if not c.t0 then want = math.max(want, c.width) end
             end
@@ -1116,7 +1113,6 @@ local function Stack(dt)
         column = columnLive and column + (want - column) * math.min(1, dt * COLUMN_SPEED) or want
     end
     columnLive = want > 0
-    raise = raise + ((opening and OPEN_RAISE or 0) - raise) * math.min(1, dt * RAISE_SPEED)
 end
 
 local function Step()

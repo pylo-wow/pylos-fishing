@@ -171,12 +171,19 @@ Run(1.0)
 assert(Card("icon4") and Card("icon4").alpha > 0.7 and Card("icon5") and Card("icon5").alpha > 0.7, "both contents out")
 assert(Card("icon4").y > Card("icon5").y, "the older one above")
 Run(8); assert(not stage.shown)
--- an opened container stands higher above the cast bar than a catch
+-- an opened container stands exactly as high above the cast bar as a catch: same place for the lines, same for the total
 listeners.CATCH({ { id = 2, qty = 1 } }); Run(1.0)
 local catchY = Card("icon2").y
 Run(5)
 listeners.CONTAINER_OPENED(5003, { { id = 4, qty = 1 } }); Run(1.6)
-assert(math.abs(Card("icon4").y - catchY - 34) < 0.01, "opened: 34 higher than a catch: " .. Card("icon4").y - catchY)
+assert(math.abs(Card("icon4").y - catchY) < 0.01, "opened: the same height as a catch: " .. Card("icon4").y - catchY)
+-- the total line stands at the same height for a catch and for an opened container
+listeners.CATCH({ { id = 1, qty = 1 }, { id = 2, qty = 2 } }); Run(1.0)
+local function ShownSum() for _, fr in ipairs(made) do if fr.text and fr.text.text and fr.shown and fr.y then return fr end end end
+local catchSum = ShownSum().y
+Run(8)
+listeners.CONTAINER_OPENED(5004, { { id = 4, qty = 1 }, { id = 5, qty = 2 } }); Run(1.6)
+assert(ShownSum() and math.abs(ShownSum().y - catchSum) < 0.01, "total: the same height for catch and opening")
 Run(8); assert(not stage.shown)
 
 -- layout simulation: whatever follows what, all lines stand in ONE column (same left edge), none on top of another,
