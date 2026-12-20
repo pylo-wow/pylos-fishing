@@ -941,7 +941,8 @@ local function CardTip(card)
         local nextTier = fm.CardNext(c.n)
         GameTooltip:AddLine(LF("%s card, %d caught", L(c.tier.name), c.n), 0.8, 0.8, 0.8)
         GameTooltip:AddLine(nextTier and LF("%s at %d", L(nextTier.name), nextTier.n) or L("Complete"), 0.8, 0.8, 0.8)
-        local head, cook = fm.CookLines and fm.CookLines(c.id)
+        local head, cook
+        if fm.CookLines then head, cook = fm.CookLines(c.id) end -- (an "and" would keep only the first value)
         if head then -- what cooking it would bring
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(head, 1, 0.82, 0)

@@ -827,7 +827,8 @@ function fm.CatchRowTip(owner, idx)
         end
         if row.fold then lines[#lines + 1] = grey(L("Click: show or hide what came out.")) end
         lines[#lines + 1] = grey(L("Shift-click: link in the chat."))
-        local head, cook = fm.CookLines and fm.CookLines(row.id)
+        local head, cook
+        if fm.CookLines then head, cook = fm.CookLines(row.id) end -- (an "and" would keep only the first value)
         if head then -- what cooking it would bring
             lines[#lines + 1] = { head, 1, 0.82, 0, true }
             for _, c in ipairs(cook) do lines[#lines + 1] = { c[1], 1, 1, 1, false, c[2] } end

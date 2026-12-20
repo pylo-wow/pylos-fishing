@@ -236,6 +236,12 @@ do -- the grouped list: heads, chips under the Open button, a click on a head fo
     ns.Redraw()
     ns.CatchRowTip(frame_PylosFishingCaughtList, 2)
     assert(tip[2]:find("Each:") and tip[2]:find("vendor") and tostring(tip[4]):find("%%"), "tooltip of an item: price, source, share")
+    ns.CookLines = function(id) if id == 6291 then return "Cooking", { { "Thing x2", "+5" } } end end
+    ns.CatchRowTip(frame_PylosFishingCaughtList, 2)
+    local cooked
+    for _, l in ipairs(tip) do if type(l) == "table" and l[6] == "+5" then cooked = l end end
+    assert(cooked and cooked[1] == "Thing x2", "cooking profit rows in the tooltip of a fish")
+    ns.CookLines = nil
     tip = nil
     ns.CatchRowTip(frame_PylosFishingCaughtList, 9) -- no such row: nothing
     assert(tip == nil, "no row, no tooltip")
