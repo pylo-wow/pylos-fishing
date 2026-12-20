@@ -13,9 +13,10 @@ local extras = {}
 fm.extras = extras
 
 local GAP = 14 -- between the fish window and this one
-local CORNER = 5 -- the left corner of the portrait frame reaches 13 px out, that of the plain frame 8: the art is that much wider
-local PAD, TOP, BTN, STEP, ROW_Y = 16, 72, 32, 46, -28 -- the pages start under the row of icons
-local CLOSED_H, TOP_KEEP, BOTTOM_KEEP = 68, 71, 40 -- with no page: the title bar and the icons; the corners cut by fm.FoldCorners
+local OUTSET = 6 -- the bronze frame of fm.ApplyWindowStyle sits this far outside the window
+local LEFT, RIGHT = 13, 8 -- how far the art of the fish window reaches past its frame: this window's frame art lines up with it
+local PAD, TOP, BTN, STEP, ROW_Y = 18, 58, 32, 46, -16 -- the pages start under the row of icons
+local CLOSED_H = 64 -- with no page: the row of icons
 local mods = {}
 local frame, below, pending
 
@@ -70,17 +71,12 @@ local function MakeButton(module)
     return b
 end
 
--- Same frame as the journal (title bar, no portrait), hung to the width of the fish window.
+-- Stone and bronze without a title bar (the look of the cast timer), hung to the width of the fish window. No heading:
+-- the tooltip of an icon names its page.
 local function Build()
-    frame = CreateFrame("Frame", "PylosFishingExtraWindow", fm.Root(), "PortraitFrameTemplate")
+    frame = CreateFrame("Frame", "PylosFishingExtraWindow", fm.Root())
     frame:SetFrameStrata("MEDIUM")
-    frame:SetTitle("") -- no heading: the tooltip of an icon names its page
-    if frame.SetBorder then frame:SetBorder("ButtonFrameTemplateNoPortrait") end -- no big icon, as in the journal
-    if frame.SetPortraitShown then frame:SetPortraitShown(false) end
-    if frame.Bg then frame.Bg:Hide() end -- the template's rock texture is cut for the portrait frame and reaches past the plain edge
-    local bg = fm.SkillsBackground(frame)
-    if bg then bg:SetPoint("TOPLEFT", 5, -21) end -- the plain frame's left edge sits 3 px further in: the dark art must not reach past it
-    if frame.CloseButton then frame.CloseButton:Hide() end -- the icons open and close the pages
+    fm.ApplyWindowStyle(frame, OUTSET)
     for _, module in ipairs(mods) do
         module.button = MakeButton(module)
         module.frame = CreateFrame("Frame", nil, frame)
@@ -101,11 +97,11 @@ local function Place(panel)
     below = wantBelow
     frame:ClearAllPoints()
     if below then
-        frame:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", -CORNER, -GAP)
-        frame:SetPoint("TOPRIGHT", panel, "BOTTOMRIGHT", 0, -GAP)
+        frame:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", OUTSET - LEFT, -GAP)
+        frame:SetPoint("TOPRIGHT", panel, "BOTTOMRIGHT", RIGHT - OUTSET, -GAP)
     else
-        frame:SetPoint("BOTTOMLEFT", panel, "TOPLEFT", -CORNER, GAP)
-        frame:SetPoint("BOTTOMRIGHT", panel, "TOPRIGHT", 0, GAP)
+        frame:SetPoint("BOTTOMLEFT", panel, "TOPLEFT", OUTSET - LEFT, GAP)
+        frame:SetPoint("BOTTOMRIGHT", panel, "TOPRIGHT", RIGHT - OUTSET, GAP)
     end
 end
 
@@ -151,7 +147,6 @@ function extras.Refresh()
         height = TOP + chosen.Draw(chosen.frame)
     end
     frame:SetHeight(height)
-    fm.FoldCorners(frame, not chosen, TOP_KEEP, BOTTOM_KEEP)
     frame:SetScale(panel:GetScale())
     Place(panel)
     frame:Show()
