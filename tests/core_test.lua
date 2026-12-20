@@ -4,6 +4,7 @@ local frameScripts, registered = {}, {}
 CreateFrame = function()
     local f = {}
     function f:RegisterEvent(e) registered[e] = true end
+    function f:RegisterUnitEvent(e, unit) registered[e] = unit end
     function f:SetScript(name, fn) frameScripts[name] = fn end
     return f
 end
@@ -27,6 +28,8 @@ ns.OnInit(function() order[#order + 1] = "init" end)
 ns.OnLogin(function() order[#order + 1] = "login" end)
 ns.OnTick(function() ticks = ticks + 1 end)
 assert(registered.ADDON_LOADED and registered.PLAYER_LOGIN, "core events registered")
+ns.On("UNIT_AURA", function() end)
+assert(registered.UNIT_AURA == "player", "unit events only for the player")
 frameScripts.OnEvent(nil, "ADDON_LOADED", "Other"); assert(#order == 0, "other addons ignored")
 frameScripts.OnEvent(nil, "ADDON_LOADED", "PylosFishing")
 assert(PylosFishingDB.rightClickCast == false and PylosFishingDB.zoneStats.zone == 1, "saved values kept")

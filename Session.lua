@@ -21,7 +21,7 @@ end
 -- The picked legacy talents (Constants.LegacyConsts trees: professions, adventure, progression), one string:
 -- "tree:node:rank:spell id,..." for every node with a purchased rank; nil when the traits API is not there or the
 -- trees are not loaded yet.
-function fm.LegacyTalents()
+local function ReadLegacy()
     local trees = Constants and Constants.LegacyConsts
     local api = C_Traits
     if not (trees and api and api.GetConfigIDByTreeID and api.GetTreeNodes and api.GetNodeInfo) then return nil end
@@ -48,6 +48,14 @@ function fm.LegacyTalents()
         end
     end
     return #out > 0 and table.concat(out, ",") or nil
+end
+
+-- Kept for 30 s: the journal asks every second (three trees, a pcall per node), talents change rarely.
+local legacy, legacyAt
+function fm.LegacyTalents()
+    local now = GetTime()
+    if not legacyAt or now - legacyAt >= 30 then legacy, legacyAt = ReadLegacy(), now end
+    return legacy
 end
 
 -- Starts a new session; the old one goes into the journal.

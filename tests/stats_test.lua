@@ -164,7 +164,7 @@ local buff = ns.db.auraCatches[77]
 assert(buff.name == "Uncommon Fishing" and buff.casts == 3 and buff.catches == 1 and buff.items[5] == 2 and buff.items[6] == 1, "what was caught under the buff")
 for _ = 1, 3100 do ns.db.castLog[#ns.db.castLog + 1] = "x" end
 handlers["bus:CAST_RESULT"]("missed", 20, ns.CastContext()); now = now + 5; timers[#timers]()
-assert(#ns.db.castLog == 3000, "the log keeps the last 3000 casts: " .. #ns.db.castLog)
+assert(#ns.db.castLog == 2700 and ns.db.castLog[2700] ~= "x", "over 3000 the oldest tenth goes, the newest line stays: " .. #ns.db.castLog)
 
 -- pool signals: spell target and soft interact object before the cast, the game object the loot came from
 UnitGUID = function(unit) return unit == "softinteract" and "GameObject-0-3726-0-6-180655-0000A5D1B3" or nil end

@@ -1,5 +1,7 @@
 -- Offline check of Cooking.lua: cheapest buy price, recipe sum, missing price, enchants, the window hook.
 local repo = arg[1]
+local clock = 0 -- Master Chef is read again after 30 s
+GetTime = function() return clock end
 
 local prices = { -- [source][item id]
     VendorBuy = { [1] = 400, [2] = 50 },
@@ -59,11 +61,15 @@ C_Traits = {
     GetEntryInfo = function(_, id) return { definitionID = id } end,
     GetDefinitionInfo = function(id) return { spellID = id == 21 and 1225457 or 1 } end,
 }
+clock = clock + 30
 assert(fm.MasterChef() == 2, "rank of the Master Chef node only")
 local nodes = C_Traits.GetNodeInfo
 C_Traits.GetNodeInfo = function() error("trait tree not ready") end
+assert(fm.MasterChef() == 2, "kept for 30 s")
+clock = clock + 30
 assert(fm.MasterChef() == nil, "a throwing trait call gives no rank, no error")
 C_Traits.GetNodeInfo = nodes
+clock = clock + 30
 b = fm.CraftCost({ outputItemID = 9, reagentSlotSchematics = { Slot(1, 3) } })
 assert(math.abs(b.perPiece - 1000) < 0.001 and b.output == 1.2 and math.abs(b.sale - 1140) < 0.001, "20 % more output")
 local slot = Widget()

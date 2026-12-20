@@ -69,8 +69,12 @@ local initFns, loginFns, tickFns, modeFns = {}, {}, {}, {}
 
 function fm.On(event, fn)
     if not handlers[event] then
-        -- an event the client does not know makes RegisterEvent throw
-        if not pcall(frame.RegisterEvent, frame, event) then return end
+        -- an event the client does not know makes RegisterEvent throw. Every unit event here is about the player: the
+        -- other units (raids, nameplates: hundreds a second in a city) are not delivered at all.
+        local ok
+        if event:find("^UNIT_") and frame.RegisterUnitEvent then ok = pcall(frame.RegisterUnitEvent, frame, event, "player")
+        else ok = pcall(frame.RegisterEvent, frame, event) end
+        if not ok then return end
         handlers[event] = {}
     end
     table.insert(handlers[event], fn)

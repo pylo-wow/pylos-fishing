@@ -117,6 +117,8 @@ C_Traits = {
     GetEntryInfo = function(config, entry) return { definitionID = entry } end,
     GetDefinitionInfo = function(def) return { spellID = def * 100 } end,
 }
+assert(ns.LegacyTalents() == nil, "read again only after 30 s")
+now = now + 30
 assert(ns.LegacyTalents() == "1188:5:2:5000,1188:7:1:7000", "bought nodes only: " .. tostring(ns.LegacyTalents()))
 ns.NewSession(); assert(ns.session.legacy == "1188:5:2:5000,1188:7:1:7000", "the session keeps them")
 Constants, C_Traits = nil, nil

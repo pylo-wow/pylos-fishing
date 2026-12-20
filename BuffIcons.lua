@@ -216,7 +216,7 @@ local function RidingKnown()
     for _, id in ipairs(RIDING) do
         if (IsPlayerSpell and IsPlayerSpell(id)) or (IsSpellKnown and IsSpellKnown(id)) then ridingKnown = true; return true end
     end
-    if GetTime() - (ridingLook or -10) < 5 then return false end -- the collection is looked through now and then
+    if GetTime() - (ridingLook or -30) < 30 then return false end -- the collection is looked through now and then
     ridingLook = GetTime()
     if C_MountJournal and C_MountJournal.GetMountIDs then
         for _, id in ipairs(C_MountJournal.GetMountIDs() or {}) do
@@ -482,6 +482,9 @@ end
 function fm.UpdateQuickRims(strip)
     strip = strip or quick
     if not strip then return end
+    -- the bar is only there in fishing mode: with the mode off and the bar away there is nothing to draw (this ran on
+    -- every global cooldown of a fight)
+    if strip == quick and not (fm.mode and fm.mode.on) and not strip:IsShown() then return end
     local function Rim(b, on)
         if not b.active then return end
         on = on and true or false

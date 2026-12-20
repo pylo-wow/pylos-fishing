@@ -612,6 +612,7 @@ local function DrawBuffs()
     end
 end
 
+local buffsAt -- when the buff row was drawn last
 local function Update()
     if not frame or not frame:IsShown() then return end
     local now = GetTime()
@@ -619,7 +620,8 @@ local function Update()
         Clear()
         fm.keys.Refresh() -- the bar is idle: a waiting container is next
     end
-    DrawBuffs()
+    -- five times a second is enough for the times and the blink; it ranks the bags when a lure or meal is missing
+    if not buffsAt or now - buffsAt >= 0.2 then buffsAt = now; DrawBuffs() end
     DrawSteps()
     if act then
         if act.kind == "open" then DrawOpened() return end

@@ -63,10 +63,16 @@ local function ReadMasterChef()
     end
     return rank, max
 end
--- the C_Traits calls can throw (as in Session.lua): a tooltip must not break over it
+-- the C_Traits calls can throw (as in Session.lua): a tooltip must not break over it. Kept for 30 s: every recipe of
+-- every tooltip asks, and the walk reads the whole talent tree.
+local chef, chefAt
 function fm.MasterChef()
-    local ok, rank, max = pcall(ReadMasterChef)
-    if ok then return rank, max end
+    local now = GetTime()
+    if not chefAt or now - chefAt >= 30 then
+        local ok, rank, max = pcall(ReadMasterChef)
+        chef, chefAt = ok and { rank, max } or {}, now
+    end
+    return chef[1], chef[2]
 end
 
 -- The costs of a recipe schematic; nil without required reagents. A missing price leaves cost, perPiece and profit

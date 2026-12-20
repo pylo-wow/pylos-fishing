@@ -77,10 +77,10 @@ assert(has("49 m") and not has("3 h"), "camping fishing buff on the bar, other b
 C_UnitAuras.GetAuraDataByIndex = nil; now = now + 1
 -- auto-apply on and the buff missing: its icon stands there with a "!"
 ns.supply.FoodOn = function() return false end
-tick()
+tick(); tick() -- the buff row is drawn five times a second
 assert(has("|cffff4040!|r") and type(hovers[1].tip) == "table", "missing lure and food are shown")
 ns.db.autoLure, ns.db.autoFood = false, false
-tick()
+tick(); tick()
 assert(not hovers[1].shown and not hovers[2].shown, "auto off: nothing to miss")
 ns.db.autoLure, ns.db.autoFood, ns.supply.FoodOn = nil, nil, function() end
 ns.supply.lureSeconds = 90; tick(); ns.supply.lureSeconds = nil

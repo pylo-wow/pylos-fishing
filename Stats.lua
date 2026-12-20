@@ -230,9 +230,15 @@ local function CatchLines(ctx)
     return lines
 end
 
+-- Over the cap the oldest tenth goes at once: one shift of the list now and then instead of one per line (a full
+-- catch log shifted 20000 lines for every item caught).
 local function Append(list, line, cap)
     list[#list + 1] = line
-    while #list > cap do table.remove(list, 1) end
+    local n = #list
+    if n <= cap then return end
+    local drop = n - math.floor(cap * 0.9)
+    for i = 1, n - drop do list[i] = list[i + drop] end
+    for i = n - drop + 1, n do list[i] = nil end
 end
 
 -- Names and quality of what was caught (so the ids in the logs can be read) and the price now and then.
