@@ -67,10 +67,8 @@ local function Build(panel)
         b:SetScript("OnEnter", function(self)
             local GameTooltip = fm.Tooltip()
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            local id = self.id or self.entry.ids[1]
-            if not (GameTooltip.SetHyperlink and pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. id)) then
-                GameTooltip:SetText(L(self.entry.name), 1, 1, 1)
-            end
+            -- only our own lines: the game's item tooltip would carry what other addons add to it
+            GameTooltip:SetText(self.id and fm.ItemName(self.id) or L(self.entry.name), 1, 1, 1)
             GameTooltip:AddLine(self.id and L("Click: use") or L("None in the bags"), 0.6, 0.6, 0.6)
             GameTooltip:Show()
         end)

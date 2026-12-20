@@ -33,6 +33,7 @@ local fm = {
     L = function(s) return s end,
     db = {},
     ItemCount = function(id) return counts[id] or 0 end,
+    ItemName = function() return "Name" end,
     ItemIcon = function() return nil end,
     Tooltip = function() return Widget() end,
     HideTooltip = function() end,
