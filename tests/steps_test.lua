@@ -8,7 +8,7 @@ local used, refreshes = {}, 0
 local casting, enchant = nil, { false, 0 }
 local function reset()
     S = { held = true, favourite = nil, poles = {}, lure = nil, lureSecs = nil, food = nil, foodOn = nil,
-        foodTimer = nil, eating = false, container = nil, containers = {}, counts = {}, walk = nil, caught = {} }
+        foodTimer = nil, eating = false, container = nil, containers = {}, counts = {}, walk = nil, caught = {}, locked = {} }
     fm.db = { keyPrepares = true }
     fm.char = {}
     fm.mode = { on = true }
@@ -33,12 +33,12 @@ end
 fm.boxes = {}
 fm.boxes.Next = function() return S.container end
 fm.boxes.All = function() return S.containers end
-fm.boxes.Is = function(id) return S.caught[id] == true end
+fm.boxes.Is = function(id) return S.caught[id] == true or S.locked[id] == true end
 fm.RememberContainer = function(id) used[#used + 1] = "remember:" .. id end
 fm.ItemCount = function(id) return S.counts[id] or 0 end
 fm.CountItemUse = function(id, kind) used[#used + 1] = kind .. ":" .. id end
 fm.keys = { Refresh = function() refreshes = refreshes + 1 end }
-fm.data = { LURE_SPELLS = { [100] = true } }
+fm.data = { LURE_SPELLS = { [100] = true }, CONTAINERS = setmetatable({}, { __index = function(_, id) return S.caught[id] end }) }
 UnitCastingInfo = function() return casting end
 GetWeaponEnchantInfo = function() return enchant[1], enchant[2] end
 assert(loadfile(arg[1] .. "/Steps.lua"))("PylosFishing", fm)
@@ -309,6 +309,9 @@ reset(); wire()
 S.caught[9] = true
 H.listen(fm, "CATCH", { { id = 8, qty = 1 } })
 eq(steps.After("pole"), "cast", "After: caught thing is no container")
+S.locked[7] = true
+H.listen(fm, "CATCH", { { id = 7, qty = 1 } })
+eq(steps.After("pole"), "cast", "After: a locked chest is never announced as the next thing to open")
 H.listen(fm, "CATCH", { { id = 8, qty = 1 }, { id = 9, qty = 1 } })
 eq(steps.After("pole"), "open", "After: container just caught")
 eq(steps.After("open"), "cast", "After open: caught does not count")

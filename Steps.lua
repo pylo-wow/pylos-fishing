@@ -180,7 +180,7 @@ end
 
 fm.Listen("CATCH", function(items)
     for _, item in ipairs(items or {}) do
-        if fm.boxes.Is(item.id) then
+        if fm.data.CONTAINERS[item.id] then -- a locked chest is on no list of boxes to open: never announced
             caught = { id = item.id, at = GetTime() }
             return
         end
