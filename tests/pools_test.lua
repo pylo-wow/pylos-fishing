@@ -11,7 +11,7 @@ dofile(dir .. "/tests/frame_stub.lua")()
 local timers = {}
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 local last
-local ns = { pad = { Active = function() return false end },
+local ns = { Collecting = function() return true end, pad = { Active = function() return false end },
     keys = {},
     LastCast = function() return last end, NewDialog = function() return CreateFrame("Frame") end, On = function() end, IsHidden = function() end, Print = function(s) printed[#printed + 1] = s end,
     Listen = function(ev, fn) handlers[ev] = fn end, OnInit = function(fn) local before = handlers.INIT; handlers.INIT = function() if before then before() end; fn() end end,

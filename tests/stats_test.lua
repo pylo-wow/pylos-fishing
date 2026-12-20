@@ -5,7 +5,7 @@ GetTime = function() return now end
 local handlers, timers, fired, logins = {}, {}, {}, {}
 C_Timer = { After = function(_, f) timers[#timers + 1] = f end }
 local session
-local ns = { line = { IsFishing = function(id) return id == 7620 end, IsOut = function() return true end, Note = function(kind) fired[#fired + 1] = { "MARK", kind } end },
+local ns = { Collecting = function() return true end, line = { IsFishing = function(id) return id == 7620 end, IsOut = function() return true end, Note = function(kind) fired[#fired + 1] = { "MARK", kind } end },
     LootWindowKind = function() end, ContainerLootNow = function() end, Trace = function() end, NoteLootSource = function() end, mode = {},
     rod = {}, skill = {}, supply = {}, worth = { Auction = function() end },
     MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end,

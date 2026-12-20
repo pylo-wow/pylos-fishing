@@ -11,7 +11,7 @@ local count = 0
 local fired = {} -- events the addon sent: { name, args... }
 -- every container counts as caught 99 times in the test sessions
 local function Caught() return setmetatable({}, { __index = function() return 99 end }) end
-local ns = { Trace = function() end,
+local ns = { Trace = function() end, Collecting = function() return true end,
     MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, BagSize = function() return 1 end, session = { items = Caught() }, ItemCount = function() return count end,
     LinkID = function(l) return l and tonumber(l:match("item:(%d+)")) end, OnLogin = function() end,
     EachBagItem = function(fn) local i = C_Container.GetContainerItemInfo(0, 1); if i then fn(i.itemID, 0, 1) end end,

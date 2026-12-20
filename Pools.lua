@@ -479,7 +479,7 @@ local ANSWER_FORMAT = "time|answer (yes, no, none = not answered, skipped = not 
 
 local function Write(ctx, why, answer)
     local db = fm.db
-    if not db.poolAnswers then return end
+    if not db.poolAnswers or not fm.Collecting() then return end
     local items = {}
     for _, drop in ipairs(ctx.items or {}) do items[#items + 1] = drop.id .. ":" .. drop.qty end
     local near = fm.PoolsNear(1)[1]

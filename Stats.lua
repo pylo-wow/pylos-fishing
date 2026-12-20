@@ -302,10 +302,12 @@ local function FlushLog(all)
     local db = fm.db
     while waiting[1] and (all or GetTime() - waiting[1].endedAt >= SETTLE - 1) do
         local ctx = table.remove(waiting, 1)
-        db.castLogFormat = LOG_FORMAT
         RememberItems(ctx)
-        Append(db.castLog, Line(ctx), MAX_LOG)
-        if ctx.result == "catch" and db.catchLog then
+        if fm.Collecting() then
+            db.castLogFormat = LOG_FORMAT
+            Append(db.castLog, Line(ctx), MAX_LOG)
+        end
+        if ctx.result == "catch" and db.catchLog and fm.Collecting() then
             db.catchLogFormat = CATCH_FORMAT
             for _, line in ipairs(CatchLines(ctx)) do Append(db.catchLog, line, MAX_CATCH_LOG) end
         end

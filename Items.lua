@@ -39,7 +39,7 @@ local chatLines    -- loot lines that arrived before any window, after a click
 -- container|its age|loot slots|IsFishingLoot|detail. Kept to find out why the contents of a container go missing.
 local function Trace(event, detail)
     local list = fm.db and fm.db.openTrace
-    if not list then return end
+    if not list or not fm.Collecting() then return end
     local now = GetTime()
     list[#list + 1] = table.concat({ time and time() or "", ("%.1f"):format(now), event, fm.boxes.Open() or "",
         clicks[1] and clicks[1].id or "", clicks[1] and ("%.1f"):format(now - clicks[1].t) or "", GetNumLootItems and GetNumLootItems() or "",
@@ -92,6 +92,7 @@ end
 -- one line per opening with the character's level, only for later analysis
 local MAX_OPEN_LOG = 3000
 local function LogOpen(cid, items, opens)
+    if not fm.Collecting() then return end
     local list = fm.db.openLog
     if not list then list = {}; fm.db.openLog = list end
     local parts = {}
