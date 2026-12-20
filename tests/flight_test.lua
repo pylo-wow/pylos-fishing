@@ -100,12 +100,29 @@ Run(1.0)
 assert(held[2] == false and held[4] == false, "rows released")
 Run(FADE_AND_SPARKS); assert(not stage.shown, "everything landed: stage hidden")
 
--- a second catch while the first still shows: the first leaves now; a container has no value
+-- a second catch while the first still shows: the first stays and slides up above the new one; a container has no value
 listeners.CATCH({ { id = 1, qty = 1 } })
 Run(0.5); listeners.CATCH({ { id = 3, qty = 1 } }); Run(0.5)
 assert(Card("icon3").detail.text == "open it" and Card("icon3").worth.text == "")
 assert(not Sum().shown, "one kind: no total line")
 Run(5); assert(not stage.shown)
+listeners.CATCH({ { id = 21, qty = 1 } })
+Run(0.5); listeners.CATCH({ { id = 22, qty = 1 } }); Run(0.8)
+local older, newer = Card("icon21"), Card("icon22")
+assert(older and newer and older.body.alpha == 1 and older.alpha == 1, "the first one stays when a second comes")
+assert(older.y > newer.y + 20, "and slides up above the new one")
+Run(1.6) -- the first one has its time (2.8 s) and leaves; the second is still there and takes the place at the cast bar
+assert(older.body.alpha < 1 and Card("icon22").body.alpha == 1, "each one ends on its own time")
+Run(5); assert(not stage.shown)
+-- too many at once: the oldest leaves early, the newer ones stay
+for id = 31, 35 do listeners.CATCH({ { id = id, qty = 1 } }); Run(0.1) end
+Run(0.4)
+local first = Card("icon31")
+assert(not first or first.body.alpha < 1, "the fifth catch pushes the oldest out")
+assert(Card("icon32") and Card("icon32").body.alpha == 1 and Card("icon35"), "the others stand")
+local top = Card("icon32").y
+for id = 33, 35 do assert(Card("icon" .. id).y < top, "newest nearest the cast bar") end
+Run(8); assert(not stage.shown, "all gone")
 
 -- more kinds than cards: the rest still counts in the total
 local many = {}
@@ -136,6 +153,17 @@ assert(Box().shown and Box().art.tex == "icon5000" and Card("icon4").alpha == 0,
 Run(0.35); assert(Box().art.alpha < 1, "it goes off")
 Run(0.8); assert(not Box().shown and Card("icon4").alpha == 1, "box gone, content there")
 Run(6); assert(not stage.shown)
+-- a second container opened right after the first: both shake and burst, the second does not cut the first off
+listeners.CONTAINER_OPENED(5001, { { id = 4, qty = 1 } })
+Run(0.2); listeners.CONTAINER_OPENED(5002, { { id = 5, qty = 1 } })
+Run(0.2)
+local shaking = 0
+for _, fr in ipairs(made) do if fr.art and fr.shown then shaking = shaking + 1 end end
+assert(shaking == 2, "two containers on screen at once: " .. shaking)
+Run(1.0)
+assert(Card("icon4") and Card("icon4").alpha == 1 and Card("icon5") and Card("icon5").alpha == 1, "both contents out")
+assert(Card("icon4").y > Card("icon5").y, "the older one above")
+Run(8); assert(not stage.shown)
 ns.mode.on = nil
 
 -- no window to land in: the icon fades, no error
