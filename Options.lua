@@ -132,7 +132,7 @@ local function display()
               tip = "Shows the line time, the bite window and the next key step." },
             { kind = "check", field = "quickBar", label = "Quick buttons on the cast timer", dep = "castTimer", changed = function() fm.UpdateQuickBar() end,
               tip = "Draught and mount buttons above the timer. Right click the mount button to choose a mount." },
-            { kind = "check", field = "extraWindow", label = "Event window in Stranglethorn Vale", changed = function() fm.extraWindow.Refresh() end,
+            { kind = "check", field = "extraWindow", label = "Event window in Stranglethorn Vale", changed = function() fm.extras.Refresh() end,
               tip = "Sundays: countdown, Tastyfish count and rare fish of the Extravaganza, under the fish window." },
             { kind = "slider", field = "catchLines", label = "Rows of the caught list", min = 5, max = 20, changed = redraw,
               tip = "Rows shown at once; the mouse wheel scrolls the rest." },

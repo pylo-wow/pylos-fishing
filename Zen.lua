@@ -104,7 +104,7 @@ local function Aim()
     -- the frame method: this client has no global MouseIsOver
     local panel = fm.PanelFrame and fm.PanelFrame()
     -- the Extravaganza window under it fades with it: the mouse over either keeps both clear
-    local extra = fm.extraWindow and fm.extraWindow.Frame()
+    local extra = fm.extras and fm.extras.Frame()
     local onExtra = extra and extra:IsShown() and extra:IsMouseOver()
     if panel then
         local journal = fm.JournalFrame and fm.JournalFrame()
@@ -157,7 +157,7 @@ local function StopFade()
     if meter then meter:SetAlpha(1) end
     local quick = fm.QuickFrame and fm.QuickFrame()
     if quick then quick:SetAlpha(1) end
-    local extra = fm.extraWindow and fm.extraWindow.Frame()
+    local extra = fm.extras and fm.extras.Frame()
     if extra then extra:SetAlpha(1) end
     local catches = fm.FlightStage and fm.FlightStage()
     if catches then catches:SetAlpha(1) end

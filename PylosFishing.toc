@@ -43,6 +43,7 @@ CatchList.lua
 BuffIcons.lua
 Panel.lua
 Flyout.lua
+Extras.lua
 ExtraWindow.lua
 Camping.lua
 Journal.lua

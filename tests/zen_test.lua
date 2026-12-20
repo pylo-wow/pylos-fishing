@@ -72,10 +72,10 @@ ns.QuickFrame = nil
 local extraWin = CreateFrame("Frame", "x"); extraWin.shown = true
 local extraOver = false
 extraWin.IsMouseOver = function() return extraOver end
-ns.extraWindow = { Frame = function() return extraWin end }
+ns.extras = { Frame = function() return extraWin end }
 fader.scripts.OnUpdate(nil, 1); assert(extraWin.alpha == 0.35, "the Extravaganza window fades with the fish window")
 extraOver = true; fader.scripts.OnUpdate(nil, 1); assert(extraWin.alpha == 1 and panel.alpha == 1, "the mouse on it clears both")
-extraOver = false; fader.scripts.OnUpdate(nil, 1); ns.extraWindow = nil
+extraOver = false; fader.scripts.OnUpdate(nil, 1); ns.extras = nil
 local stage = { SetAlpha = function(self, a) self.alpha = a end }
 ns.FlightStage = function() return stage end
 fader.scripts.OnUpdate(nil, 1); assert(stage.alpha == 0.6, "the catch display is slightly faded")

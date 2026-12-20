@@ -8,7 +8,7 @@
 - Caught list rebuilt: value of the whole pile per row with a bar behind it, groups (Fish, Containers, Other), sort chips (they replace the option for the order), containers that fold their contents, and a tooltip with price, source and share of the session value. The order (default: value of the pile) and the grouping are set by chips above the list.
 - Fix: the numbers above the skill bar no longer reach out of the window.
 - Containers come from fixed lists (clams, crates, chests, trunks, bloated fish). Locked chests are never offered, and the option "Include locked boxes" is gone.
-- Camping window: a tab with a campfire at the bottom left of the fish window opens a small window under it with buttons that use the campfire kit, the Fishing Rack and the Fishing Hut.
+- Extra window under the fish window with a row of icons, one page each: Camping (buttons that use the campfire kit, the Fishing Rack and the Fishing Hut) and the Stranglethorn Fishing Extravaganza. With no icon chosen only the row is there.
 - Tooltips of fish and clam meat show what cooking them earns, and for Oily Blackmouth, Firefin Snapper and Stonescale Eel what the alchemy recipes earn. The known recipes of every character are kept (read when the Cooking or Alchemy window is opened) and shown with the names of the characters that know them.
 - Fix: a locked chest no longer shows up in the next-step queue.
 - Fix: no false "lure needed" right after fishing mode starts.

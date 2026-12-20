@@ -20,6 +20,8 @@ panel.GetScale = function() return 0.9 end
 fm.PanelFrame = function() return panel end
 fm.db = { extravaganza = {}, extraDone = {} }
 assert(loadfile(dir .. "/Extravaganza.lua"))("PylosFishing", fm)
+local module
+fm.extras = { Add = function(m) module = m end }
 assert(loadfile(dir .. "/ExtraWindow.lua"))("PylosFishing", fm)
 local win, ex = fm.extraWindow, fm.extra
 local function eq(a, b, m) assert(a == b, m .. ": got " .. tostring(a) .. ", wanted " .. tostring(b)) end
@@ -47,47 +49,24 @@ cal.hour, cal.minute = 18, 5; win.Status(); H.now = H.now + 60; win.Status()
 s = win.Status(); eq(s.phase, "over", "over"); eq(s.clock, "|cff33ff33Won|r", "the result in the clock's place"); eq(s.bar.text, "1 Tastyfish caught", "what was caught this week")
 cal.hour, cal.minute, cal.weekday = 14, 30, 2; eq(win.Status(), nil, "Monday: nothing")
 cal.weekday, map = 1, 1; eq(win.Status(), nil, "elsewhere: nothing")
-map = 1434; win.Refresh()
-local shown
-for _, f in ipairs(ALL_FRAMES) do if f.name == "PylosFishingExtraWindow" then shown = f end end
-assert(shown and shown.shown, "window shown under the fish window")
+map = 1434
+-- the page of the extra window (Extras.lua): visible only with something to say, the dot while it is on, the heights
+assert(module and module.key == "extravaganza" and module.visible(), "the module is registered and visible in Stranglethorn on a Sunday")
+local content = Frame("content")
+module.Build(content)
 local function Seen(text) for _, fr in ipairs(ALL_FRAMES) do if fr.text == text then return fr end end end
-assert(Seen("Tastyfish 3") and Seen("Ends in"), "running: bar text and heading")
-cal.weekday = 1; cal.hour, cal.minute = 13, 0; win.Status(); H.now = H.now + 60; win.Refresh()
+cal.weekday = 1; cal.hour, cal.minute = 14, 30; win.Status(); H.now = H.now + 60
+eq(module.Draw(content), 28 + 29 + 16 + 34 + 20, "running: heading, bar, rare fish")
+assert(Seen("Ends in") and Seen("Tastyfish 3"), "running: heading and bar text")
+assert(module.attention(), "the dot while it runs")
+cal.hour, cal.minute = 13, 0; win.Status(); H.now = H.now + 60
+eq(module.Draw(content), 28 + 30 + 20, "before: heading and the hearthstone row")
 assert(Seen("Starts in") and Seen("|cffffd100Hearthstone: Orgrimmar. Set it to Booty Bay.|r"), "before: heading and the hearthstone note")
-panel.shown = false; win.Refresh(); eq(shown.shown, false, "hidden with the fish window")
--- follows the fish window at once: its show and hide scripts, no wait for the next tick
-panel.shown = true; panel.scripts.OnShow(); eq(shown.shown, true, "shown with the fish window")
-panel.shown = false; panel.scripts.OnHide(); eq(shown.shown, false, "hidden at once")
-print("extrawindow ok")
+assert(not module.attention(), "no dot before the start")
+cal.weekday = 2; assert(not module.visible(), "Monday: no page")
+cal.weekday = 1
+print("page ok")
 
--- placement: below the fish window when there is room, else above it
-panel.shown = true
-frame_PylosFishingExtraWindow.GetHeight = function() return 150 end
-panel.GetBottom = function() return 600 end
-win.Refresh(); eq(win.Below(), true, "room under the panel: below")
-panel.GetBottom = function() return 20 end
-win.Refresh(); eq(win.Below(), false, "no room: above")
-panel.GetBottom = function() return 600 end
-win.Refresh(); eq(win.Below(), true, "room again: below")
-print("placement ok")
-
--- folded: only the label row and the clock, the bar and the rare fish hidden; the next click opens it again
-local box = frame_PylosFishingExtraWindow
-box.SetHeight = function(self, h) self.set = h end
-cal.weekday, cal.hour, cal.minute = 1, 14, 30; win.Status(); H.now = H.now + 60
-win.Refresh(); assert(box.set > 62, "open: the full height")
-local open = 0
-for _, fr in ipairs(ALL_FRAMES) do if fr.Fill and fr.shown then open = open + 1 end end
-assert(open > 0, "the check sees the bar while open")
-win.FoldButton().scripts.OnClick()
-eq(fm.db.extraFolded, true, "folded"); eq(box.set, 62, "folded height")
-local bars = 0
-for _, fr in ipairs(ALL_FRAMES) do if fr.Fill and fr.shown then bars = bars + 1 end end
-assert(bars < open, "folded: fewer parts shown (the bar and the rare fish are hidden)")
-win.FoldButton().scripts.OnClick()
-eq(fm.db.extraFolded, false, "unfolded"); assert(box.set > 62, "full height again")
-print("fold ok")
 
 -- the option: off, the window has nothing to say
 fm.db.extraWindow = false
