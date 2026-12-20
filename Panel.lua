@@ -301,7 +301,7 @@ local function BuildWindow()
     parts.sessionBox = panel:CreateTexture(nil, "BACKGROUND")
     parts.sessionBox:SetSize(BODY, SESSION_H)
     parts.sessionBox:SetColorTexture(0, 0, 0, 0.28)
-    for i, label in ipairs({ "Caught", "Casts", "Gold per hour" }) do
+    for i, label in ipairs({ "Caught", "Casts", "Line in water" }) do
         parts["statLabel" .. i] = Text(STAT_W[i])
         parts["statLabel" .. i]:SetText(GREY .. L(label) .. "|r")
         parts["statLabel" .. i]:SetWordWrap(false)
@@ -678,7 +678,9 @@ local function UpdateSession(s)
         local cost = fm.worth and fm.worth.Spent(s) or 0
         parts.statValue1:SetText(s.catches)
         parts.statValue2:SetText(s.casts)
-        parts.statValue3:SetText(fm.ShortMoney(parts.fishHour, true))
+        -- the share of the fishing time with a line in the water (the gold per hour stands in the caught bar)
+        local fishing = fm.FishingTime(s)
+        parts.statValue3:SetText(fishing >= 60 and (math.floor(fm.CastSeconds(s) / fishing * 100 + 0.5) .. "%") or "-")
         parts.sessionFoot:SetText(GREY .. LF("Total %s", Clock(fm.RealSeconds(s)))
             .. (cost > 0 and ("   " .. LF("used up %s", fm.ShortMoney(cost, true))) or "") .. "|r") -- costs of lures, food, potions
         parts.caughtValue:SetText(LF("%s   %s%s per hour|r", fm.ShortMoney(value, true), GREY,
