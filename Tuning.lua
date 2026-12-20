@@ -73,6 +73,7 @@ function tuning.Apply()
         setAll({ "SoftTargetEnemy", "SoftTargetFriend", "SoftTargetNameplateEnemy", "SoftTargetIconEnemy",
             "SoftTargetTooltipEnemy" }, 0)
     end
+    if db.hideCooldowns then set("cooldownViewerEnabled", 0) end
     if db.quickLoot then set("autoLootDefault", 1) end
     -- a minimised game with a low background rate would swallow the splash
     local limit = tonumber(fm.GetCVar("maxFPSBk"))

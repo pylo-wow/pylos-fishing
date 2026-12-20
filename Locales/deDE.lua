@@ -126,6 +126,9 @@ de["The fish window and the cast timer are back in their places."] = "Das Angelf
 de["All options are back to the standard."] = "Alle Optionen sind wieder auf Standard."
 de["An option could not be applied: %s"] = "Eine Option konnte nicht angewendet werden: %s"
 
+de["Hide the cooldown manager"] = "Abklingzeiten-Manager ausblenden"
+de["The game's cooldown manager is switched off while fishing mode is on. Back afterwards."] = "Der Abklingzeiten-Manager des Spiels ist aus, solange der Angelmodus an ist. Danach wieder an."
+
 -- controller page
 de["Ignore mobs and players"] = "Monster und Spieler ignorieren"
 de["While fishing, the game's controller targeting skips mobs and players."] = "Beim Angeln überspringt die Controller-Zielwahl des Spiels Monster und Spieler."

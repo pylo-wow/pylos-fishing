@@ -23,6 +23,19 @@ local function reset()
 end
 local function note(name) return fm.char.tuned[name] end
 
+-- ---- the cooldown manager is switched off by its option only, and comes back
+reset()
+cv.cooldownViewerEnabled = "1"
+fm.db = {}; tuning.Apply()
+eq(cv.cooldownViewerEnabled, "1", "cooldown manager stays without the option")
+fm.db = { hideCooldowns = true }; tuning.Apply()
+eq(cv.cooldownViewerEnabled, "0", "cooldown manager off")
+tuning.Restore()
+eq(cv.cooldownViewerEnabled, "1", "cooldown manager back")
+reset()
+fm.db = { hideCooldowns = true }; tuning.Apply()
+eq(cv.cooldownViewerEnabled, nil, "a game without the setting is left alone")
+
 -- ---- Apply: options, notes, thresholds
 reset()
 fm.db = { rightClickCast = true, loudSplash = true, keyReels = true, quickLoot = true }

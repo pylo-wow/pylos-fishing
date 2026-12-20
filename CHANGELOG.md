@@ -2,6 +2,7 @@
 
 ## 1.1.0
 - Search line in the Collection tab of the journal.
+- Option to hide the cooldown manager while fishing mode is on.
 - Fix: no false "lure needed" right after fishing mode starts.
 - German translation of all texts. It follows the game language; the option Display > Windows > Language switches it (needs /reload).
 
