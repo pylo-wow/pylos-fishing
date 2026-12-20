@@ -133,7 +133,9 @@ function supply.WaterWalk()
     return math.max(0, ends - GetTime())
 end
 
-fm.OnTick(function()
+-- Read from the game each tick, and on the spot where a step asks: a pole put on a moment ago would show no lure until
+-- the next tick, and "apply a lure" flashed up for a pole that has one.
+function supply.RefreshLure()
     if not fm.rod.Held() then
         supply.lureSeconds = nil
         return
@@ -141,7 +143,8 @@ fm.OnTick(function()
     local ok, has, ms = pcall(GetWeaponEnchantInfo)
     if not ok or fm.IsHidden(has) or fm.IsHidden(ms) then return end
     supply.lureSeconds = has and ms and ms / 1000 or nil
-end)
+end
+fm.OnTick(supply.RefreshLure)
 
 fm.OnInit(function() supply.lureID = fm.char.lureID end)
 

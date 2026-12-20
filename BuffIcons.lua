@@ -642,6 +642,7 @@ end
 
 function fm.UpdateBuffRow(row)
     local db = fm.db
+    fm.supply.RefreshLure()
     local lureID = fm.supply.Lure() or fm.supply.lureID -- honours the choice from the menu
     local count = lureID and fm.ItemCount(lureID) or 0
     local info

@@ -61,6 +61,7 @@ enchant = { error = true }; tick(); is(supply.lureSeconds, 30, "error keeps the 
 held = false; enchant = { false }; tick(); is(supply.lureSeconds, nil, "no pole in hand: no lure")
 held = true; tick(); is(supply.lureSeconds, nil, "no enchant: none")
 enchant = { true, 1500 }; tick(); is(supply.lureSeconds, 1.5, "milliseconds converted")
+supply.lureSeconds = nil; enchant = { true, 40000 }; supply.RefreshLure(); is(supply.lureSeconds, 40, "read on the spot, without waiting for the tick (a pole just put on)")
 
 -- Lure: usable means in bags and rank high enough
 bags = { [BAUBLE] = 1, [WORM] = 2, [BRIGHT] = 1 }

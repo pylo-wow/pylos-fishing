@@ -20,6 +20,7 @@ local waiting = {}   -- item id -> { kind, count, at }: uses that wait for the b
 -- id of the lure to apply, or nil
 local function lureStep()
     if fm.db.autoLure == false then return nil end
+    fm.supply.RefreshLure()
     local left = fm.supply.lureSeconds
     if fm.IsHidden(left) or (left and left >= LOW) then return nil end
     if lureAt and GetTime() - lureAt <= RETRY then return nil end

@@ -22,6 +22,7 @@ fm.supply = {}
 local function wire()
     local s = fm.supply
     s.Lure = function() return S.lure end
+    s.RefreshLure = function() end
     s.Food = function() return S.food end
     s.FoodOn = function() return S.foodOn end
     s.FoodTimer = function() return S.foodTimer end
