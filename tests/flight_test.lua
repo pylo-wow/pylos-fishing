@@ -164,6 +164,13 @@ Run(1.0)
 assert(Card("icon4") and Card("icon4").alpha == 1 and Card("icon5") and Card("icon5").alpha == 1, "both contents out")
 assert(Card("icon4").y > Card("icon5").y, "the older one above")
 Run(8); assert(not stage.shown)
+-- an opened container stands higher above the cast bar than a catch
+listeners.CATCH({ { id = 2, qty = 1 } }); Run(1.0)
+local catchY = Card("icon2").y
+Run(5)
+listeners.CONTAINER_OPENED(5003, { { id = 4, qty = 1 } }); Run(1.6)
+assert(math.abs(Card("icon4").y - catchY - 34) < 0.01, "opened: 34 higher than a catch: " .. Card("icon4").y - catchY)
+Run(8); assert(not stage.shown)
 ns.mode.on = nil
 
 -- no window to land in: the icon fades, no error

@@ -34,6 +34,7 @@ local COLORS = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 0.9, 0.82, 0.6 }, [2] = { 0
     [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 } }
 local MAX_BATCHES, MAX_CARDS = 4, 14 -- catches that may stand above each other; past either the oldest leaves at once
 local BATCH_GAP = 6              -- between two catches
+local OPEN_RAISE = 34            -- an opened container stands this much higher above the cast bar than a catch
 local LIFT_SPEED = 8             -- an older catch slides up (and back down) this share of the way per second
 local ARC = 40                   -- how far a flight bulges upwards
 local LAP = 1.1                  -- the light runs once around the cast bar
@@ -205,7 +206,7 @@ local function NeedsSum(b) return #b.cards + b.more > 1 end
 -- Where a catch stands: the cast bar, and the older ones lifted above the newer.
 local function Origin(b)
     local x, y = Base()
-    return x, y + (b.lift or 0)
+    return x, y + (b.lift or 0) + (b.box and OPEN_RAISE or 0)
 end
 
 -- Room a catch still needs above the cast bar: its lines that have not left yet (0 when none).
@@ -215,7 +216,7 @@ local function Height(b)
         if not c.t0 then standing = standing + 1 end
     end
     if standing == 0 then return 0 end
-    return 8 + (NeedsSum(b) and SUM_H + CARD_GAP or 0) + standing * (CARD_H + CARD_GAP)
+    return 8 + (b.box and OPEN_RAISE or 0) + (NeedsSum(b) and SUM_H + CARD_GAP or 0) + standing * (CARD_H + CARD_GAP)
 end
 
 -- Middle of card `c`: the first one on top.
