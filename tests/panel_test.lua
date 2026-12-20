@@ -215,6 +215,34 @@ now = now + 7; watcher.scripts.OnUpdate()
 now = now + 0.4; watcher.scripts.OnUpdate()
 assert(Texts(function(a) return a < 1 end) == 0 and not watcher.shown, "a flight that never ends: the row comes back by itself")
 
+do -- the grouped list: heads, chips under the Open button, a click on a head folds it, tooltips do not break
+    ns.db.catchGroups, ns.db.catchSort = true, "price"
+    ns.data.IS_FISH = { [6291] = true }
+    ns.worth.Of = function(id) return id == 6291 and 250 or 0, "vendor" end
+    ns.session = { catches = 3, casts = 9, items = { [6291] = 2, [6292] = 1 }, segSince = 90 }
+    ns.Redraw()
+    local function Count(find) local n = 0 for _, f in ipairs(ALL_FRAMES) do if f.shown and type(f.text) == "string" and f.text:find(find) then n = n + 1 end end return n end
+    assert(Count("Fish") >= 1 and Count("Other") >= 1, "group heads shown")
+    local chips = 0
+    for _, f in ipairs(ALL_FRAMES) do if f.shown and f.back and f.label then chips = chips + 1 end end
+    assert(chips == 4, "four chips: " .. chips)
+    local tip
+    ns.ShowTip = function(_, _, lines) tip = lines end
+    ns.CatchRowClick(1) -- the Fish head folds
+    ns.Redraw()
+    ns.CatchRowTip(frame_PylosFishingCaughtList, 1)
+    assert(tip[1] == "Fish" and tostring(tip[3][1]):find("Click to show"), "tooltip of a folded head")
+    ns.CatchRowClick(1) -- and opens again
+    ns.Redraw()
+    ns.CatchRowTip(frame_PylosFishingCaughtList, 2)
+    assert(tip[2]:find("Each:") and tip[2]:find("vendor") and tostring(tip[4]):find("%%"), "tooltip of an item: price, source, share")
+    tip = nil
+    ns.CatchRowTip(frame_PylosFishingCaughtList, 9) -- no such row: nothing
+    assert(tip == nil, "no row, no tooltip")
+    ns.db.catchGroups = false; ns.Redraw()
+    ns.session = { catches = 3, casts = 9, items = { [6291] = 2 }, segSince = 90 }
+    ns.Redraw()
+end
 do -- the tooltip of the session bar: utilization = line in the water / fishing time
     local lines = ns.SessionTip({})
     local joined = {}

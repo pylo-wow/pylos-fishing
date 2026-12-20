@@ -19,6 +19,8 @@ local BUTTON_X = 64                -- the mode and immersion buttons start besid
 local HALF = math.floor((WIDTH - BUTTON_X - PAD - 4) / 2)
 local GREY = "|cff999999"
 local PLUS, MINUS = "Interface/Buttons/UI-PlusButton-Up", "Interface/Buttons/UI-MinusButton-Up"
+local CHIP_W = math.floor((BODY - 3 * 4) / 4)
+local CHIP_H = 16                    -- height of the sort chips above the caught list
 local ROW_H = 18                     -- height of a line in the caught list (a 14 px icon plus air)
 local MIN_LINES, MAX_LINES = 5, 20     -- lines of the caught list shown at once (setting catchLines); more rows scroll with the mouse wheel
 local function Lines()
@@ -299,6 +301,24 @@ local function BuildWindow()
     -- every line of the list is a cell of its own at a fixed pitch: three texts with several lines would drift apart
     -- as soon as the name lines (with icons) are taller than the others
     parts.cells = {}
+    parts.collapsed = {}                 -- heads ("g:fish") and containers (item id) folded in the list
+    -- the bar behind a row: its length is the share of the biggest row
+    local function NewBar()
+        local bar = panel:CreateTexture(nil, "ARTWORK")
+        bar:SetHeight(ROW_H - 2)
+        bar:SetColorTexture(1, 0.82, 0, 0)
+        return bar
+    end
+    -- the area of a row: click folds a head or container, shift-click links the item, hover shows the tooltip
+    local function NewHit()
+        local hit = CreateFrame("Button", nil, panel)
+        hit:SetSize(BODY, ROW_H)
+        hit:SetHighlightTexture("Interface/Buttons/UI-Common-MouseHilight", "ADD")
+        hit:SetScript("OnClick", function(self) fm.CatchRowClick(self.idx) end)
+        hit:SetScript("OnEnter", function(self) fm.CatchRowTip(self, self.idx) end)
+        hit:SetScript("OnLeave", function() fm.HideTooltip() end)
+        return hit
+    end
     local function Cell(width, justify)
         local fs = Text(width, justify)
         fs:SetHeight(ROW_H)
@@ -325,7 +345,8 @@ local function BuildWindow()
     function parts.FitCells()
         local want = Lines()
         while #parts.cells < want do
-            parts.cells[#parts.cells + 1] = table.remove(parts.cellPool) or { name = Cell(BODY - 126), value = Cell(82, "RIGHT"), count = Cell(36, "RIGHT") }
+            parts.cells[#parts.cells + 1] = table.remove(parts.cellPool) or { name = Cell(BODY - 126), value = Cell(82, "RIGHT"), count = Cell(36, "RIGHT"), bar = NewBar(), hit = NewHit() }
+            parts.cells[#parts.cells].hit.idx = #parts.cells
         end
         while #parts.cells > want do
             local cell = table.remove(parts.cells)
@@ -336,6 +357,29 @@ local function BuildWindow()
     end
     parts.FitCells()
     parts.open = fm.boxes.CreateButton(panel, 0, 0, BODY) -- only shown when there is something to open
+    -- the chips above the list: the order (value, amount, name) and the groups
+    parts.chips = {}
+    local function Chip(label, tip, isOn, onClick)
+        local b = CreateFrame("Button", nil, panel)
+        b:SetSize(CHIP_W, CHIP_H)
+        b.back = b:CreateTexture(nil, "BACKGROUND")
+        b.back:SetAllPoints()
+        b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        b.label:SetPoint("CENTER")
+        b.title = label
+        b:SetHighlightTexture("Interface/Buttons/UI-Common-MouseHilight", "ADD")
+        b.isOn = isOn
+        b:SetScript("OnClick", function() onClick(); fm.Redraw() end)
+        b:SetScript("OnEnter", function(self) fm.ShowTip(self, "ANCHOR_TOP", { label, { tip, 1, 0.82, 0, true } }) end)
+        b:SetScript("OnLeave", function() fm.HideTooltip() end)
+        parts.chips[#parts.chips + 1] = b
+    end
+    local function Sort(key) return function() fm.db.catchSort = key end end
+    Chip("Value", "Most valuable pile first (price times amount).", function() return fm.db.catchSort == "price" end, Sort("price"))
+    Chip("Amount", "Biggest pile first.", function() return fm.db.catchSort == "count" or fm.db.catchSort == nil end, Sort("count"))
+    Chip("Name", "A to Z.", function() return fm.db.catchSort == "name" end, Sort("name"))
+    Chip("Groups", "Fish, containers and other catches under their own heads.", function() return fm.db.catchGroups and true or false end,
+        function() fm.db.catchGroups = not fm.db.catchGroups end)
 
     panel:SetScript("OnShow", function() fm.Redraw() end)
     parts.built = true
@@ -479,11 +523,20 @@ local function Layout(session, zoneInfo, zoneHasBar)
         Place(parts.open, top)
         top = top + 22 + 4
     end
+    -- the chips sit under the Open button, only for a list with items
+    local chips = not folded and parts.hasItems and true or false
+    for i, chip in ipairs(parts.chips) do
+        chip:SetShown(chips)
+        if chips then Place(chip, top, PAD + INSET + (i - 1) * (CHIP_W + 4)) end
+    end
+    if chips then top = top + CHIP_H + 4 end
     for i, cell in ipairs(parts.cells) do
         local on = i <= lines
         for _, fs in pairs(cell) do fs:SetShown(on) end
         if on then
             local rowY = top + (i - 1) * ROW_H
+            Place(cell.bar, rowY + 1, PAD + INSET)
+            Place(cell.hit, rowY, PAD + INSET)
             Place(cell.name, rowY)
             Place(cell.value, rowY, PAD + INNER - INSET - 40 - 82)
             Place(cell.count, rowY, PAD + INNER - INSET - 36)
@@ -606,23 +659,94 @@ function fm.ReleaseCatchRow(id)
     if held[id] then held[id] = nil; fading[id] = GetTime() end
 end
 
-local function UpdateCaught(s)
-    local names, counts, rows, values, rowOf = "", "", 0, "", nil
-    if s and next(s.items) then names, counts, rows, values, rowOf = fm.CatchLines(s.items, s.opened, s.openedN, s.openedCopper) end
-    if rows == 0 then names, counts, values, rows = GREY .. L("The fish are waiting") .. "|r", "", "", 1 end
-    parts.total = rows
-    parts.FitCells()
-    parts.scroll = math.max(0, math.min(parts.scroll, rows - Lines())) -- items may have gone
-    parts.rowOf, parts.rows = rowOf, math.min(rows, Lines())
-    local n, v, c = SplitLines(names), SplitLines(values), SplitLines(counts)
-    for i, cell in ipairs(parts.cells) do
-        local at = parts.scroll + i
-        cell.name:SetText(n[at] or "")
-        cell.value:SetText(v[at] or "")
-        cell.count:SetText(c[at] or "")
+local function UpdateChips()
+    for _, chip in ipairs(parts.chips or {}) do
+        local on = chip.isOn()
+        chip.back:SetColorTexture(1, 0.82, 0, on and 0.3 or 0.08)
+        chip.label:SetText((on and "|cffffd100" or "|cffcccccc") .. L(chip.title) .. "|r")
     end
+end
+
+local function UpdateCaught(s)
+    local rows, rowOf, sum, biggest = {}, nil, 0, 0
+    if s and next(s.items) then
+        rows, rowOf, sum, biggest = fm.CatchRows(s.items, s.opened, s.openedN, s.openedCopper,
+            { groups = fm.db.catchGroups, collapsed = parts.collapsed })
+    end
+    local n = #rows
+    parts.hasItems, parts.rowData, parts.sessionValue = n > 0, rows, sum
+    parts.total = math.max(n, 1)
+    parts.FitCells()
+    parts.scroll = math.max(0, math.min(parts.scroll, parts.total - Lines())) -- items may have gone
+    parts.rowOf, parts.rows = rowOf, math.min(parts.total, Lines())
+    for i, cell in ipairs(parts.cells) do
+        local row = rows[parts.scroll + i]
+        local name, value, count, share = "", "", "", 0
+        if row then
+            name, value, count = fm.CatchCells(row)
+            if row.kind == "item" and biggest > 0 then share = row.value / biggest end
+        elseif n == 0 and i == 1 then
+            name = GREY .. L("The fish are waiting") .. "|r"
+        end
+        cell.name:SetText(name)
+        cell.value:SetText(value)
+        cell.count:SetText(count)
+        cell.bar:SetWidth(math.max(1, math.floor(BODY * share)))
+        cell.bar:SetColorTexture(1, 0.82, 0, share > 0 and 0.16 or 0)
+    end
+    UpdateChips()
     PlaceScrollbar()
     ApplyRowAlpha(GetTime())
+end
+
+-- What the row `idx` of the list shows (a head, an item, what came out of a container).
+local function RowAt(idx) return parts.rowData and parts.rowData[parts.scroll + idx] end
+
+-- A click on a row: a head or container folds, shift-click links the item in the chat.
+function fm.CatchRowClick(idx)
+    local row = RowAt(idx)
+    if not row then return end
+    if row.kind == "group" then
+        parts.collapsed["g:" .. row.key] = not parts.collapsed["g:" .. row.key] or nil
+    elseif row.id and IsShiftKeyDown and IsShiftKeyDown() then
+        if ChatEdit_InsertLink then ChatEdit_InsertLink(fm.ItemLink(row.id)) end
+        return
+    elseif row.fold then
+        parts.collapsed[row.id] = not parts.collapsed[row.id] or nil
+    else
+        return
+    end
+    fm.Redraw()
+end
+
+-- The tooltip of a row: the price and where it comes from, the value of the pile and its share of the session.
+function fm.CatchRowTip(owner, idx)
+    local row = RowAt(idx)
+    if not row then return end
+    local grey = function(text) return { text, 0.7, 0.7, 0.7, true } end
+    local lines
+    if row.kind == "group" then
+        lines = { L(row.label), LF("Value: %s", fm.ShortMoney(row.value, true)),
+            grey(LF(row.folded and "Click to show %s" or "Click to fold %s", L(row.label))) }
+    elseif row.kind == "coins" then
+        lines = { L("Coins"), LF("Value: %s", fm.ShortMoney(row.value, true)) }
+    else
+        lines = { (fm.GetItemInfo(row.id)) or "..." }
+        local _, source = fm.worth.Of(row.id)
+        lines[#lines + 1] = row.each > 0 and LF("Each: %s (%s)", fm.ShortMoney(row.each, true), L(source == "AH" and "auction house" or "vendor"))
+            or L("No price known")
+        lines[#lines + 1] = LF("Value: %s", fm.ShortMoney(row.value, true))
+        if (parts.sessionValue or 0) > 0 and row.value > 0 then
+            lines[#lines + 1] = LF("%d%% of the session value", math.floor(row.value / parts.sessionValue * 100 + 0.5))
+        end
+        if row.chest and (row.opened or 0) > 0 then
+            lines[#lines + 1] = LF("Opened %d of %d", row.opened, row.count)
+            if row.average then lines[#lines + 1] = LF("Average opening: %s", fm.ShortMoney(row.average, true)) end
+        end
+        if row.fold then lines[#lines + 1] = grey(L("Click: show or hide what came out.")) end
+        lines[#lines + 1] = grey(L("Shift-click: link in the chat."))
+    end
+    fm.ShowTip(owner, "ANCHOR_LEFT", lines)
 end
 
 function fm.Redraw()

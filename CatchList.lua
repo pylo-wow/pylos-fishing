@@ -1,7 +1,10 @@
--- The list of caught items in the fish window: three columns of text (names with icon, value of one piece,
--- count). All rows are returned; the fish window scrolls.
+-- The rows of the caught list in the fish window. fm.CatchRows makes the rows (group heads, items, what came out of
+-- opened containers) and fm.CatchCells the three texts of a row (name with icon, value, count). All rows are
+-- returned; the fish window scrolls.
 
 local _, fm = ...
+local PLUS, MINUS = "Interface/Buttons/UI-PlusButton-Up", "Interface/Buttons/UI-MinusButton-Up"
+local GROUPS = { { "fish", "Fish" }, { "box", "Containers" }, { "other", "Other" } }
 
 
 function fm.ItemIcon(id)
@@ -29,79 +32,124 @@ local function ChestValue(id, opened, openedN, copper)
     return total > 0 and total / n or nil
 end
 
--- { { id, count }, ... } of a table { [itemID] = count }, in the order of the setting `catchSort`: "count" (most
--- first, the default), "name" (A to Z; names not loaded yet come last) or "price" (what one piece is worth, highest
--- first; a container is worth its average opening in this session, nothing before one was opened). Ties fall back
--- to count, then id.
-local function Sorted(tbl, opened, openedN, copper)
+-- `list` ordered by the setting `catchSort`: "price" (the value of the whole pile, highest first, the default),
+-- "count" (most first), "name" (A to Z; names not loaded yet come last). Ties fall back to count, then id.
+local function Sorted(list)
     local mode = fm.db and fm.db.catchSort
-    local list = {}
-    for id, count in pairs(tbl) do
-        local e = { id = id, count = count }
-        if mode == "name" then
-            local name = fm.GetItemInfo(id)
+    if mode == "name" then
+        for _, e in ipairs(list) do
+            local name = e.coins and fm.L("Coins") or fm.GetItemInfo(e.id)
             e.key = name and name:lower() or nil
-        elseif mode == "price" then
-            e.key = (fm.boxes and fm.boxes.Is(id)) and (ChestValue(id, opened, openedN, copper) or 0) or (fm.worth.Of(id) or 0)
         end
-        list[#list + 1] = e
     end
     table.sort(list, function(a, b)
         if mode == "name" and a.key ~= b.key then
             if not a.key or not b.key then return a.key ~= nil end
             return a.key < b.key
-        elseif mode == "price" and a.key ~= b.key then
-            return a.key > b.key
+        elseif mode == "price" and a.value ~= b.value then
+            return a.value > b.value
         end
         if a.count ~= b.count then return a.count > b.count end
-        return a.id < b.id
+        return (a.id or 0) < (b.id or 0)
     end)
     return list
 end
 
--- items = { [itemID] = count}, sorted by the setting. A chest shows only its kind; once opened, what came out of it follows
--- indented (opened[chestID][itemID] = count, openedN[chestID] = openings counted); its value is the average of an opening, with a ~ before it. Returns names, counts, rows, values (each column one string) and
--- rowOf = { [itemID] = row of its first line } for Flight.lua.
-function fm.CatchLines(items, opened, openedN, copper)
-    local flat = {}
-    for _, e in ipairs(Sorted(items, opened, openedN, copper)) do
-        local chest = fm.boxes and fm.boxes.Is(e.id)
-        flat[#flat + 1] = { id = e.id, count = e.count, chest = chest, average = chest and ChestValue(e.id, opened, openedN, copper) or nil }
-        -- the coins that came out of this kind of container are a line among its contents,
-        -- placed by the same sort setting (price: by the amount, name: as "Coins", count: first as they have no count)
-        local coins = chest and copper and (copper[e.id] or 0) > 0 and copper[e.id] or nil
-        local mode = fm.db and fm.db.catchSort
-        for _, inner in ipairs(chest and opened and opened[e.id] and Sorted(opened[e.id]) or {}) do
-            if coins then
-                local name = fm.GetItemInfo(inner.id)
-                if mode == "price" and coins >= (fm.worth.Of(inner.id) or 0)
-                    or mode == "name" and (not name or "coins" < name:lower())
-                    or mode ~= "price" and mode ~= "name" then
-                    flat[#flat + 1] = { coins = coins, indent = true }
-                    coins = nil
+-- One entry of the list with its value: a container is worth what came out of it (items and coins) plus the ones not
+-- opened yet, so that all entries add up to the session value (Worth.lua).
+local function Entry(id, count, opened, openedN, copper)
+    local each = fm.worth.Of(id) or 0
+    local e = { id = id, count = count, each = each, value = each * count }
+    if not (fm.boxes and fm.boxes.Is(id)) then return e end
+    e.chest = true
+    e.opened = math.min(openedN and openedN[id] or 0, count)
+    e.coins = copper and copper[id] or 0
+    e.value = (count - e.opened) * each + e.coins
+    e.average = ChestValue(id, opened, openedN, copper)
+    e.inner = {}
+    for item, amount in pairs(opened and opened[id] or {}) do
+        local worth = fm.worth.Of(item) or 0
+        e.inner[#e.inner + 1] = { id = item, count = amount, each = worth, value = worth * amount }
+        e.value = e.value + worth * amount
+    end
+    if e.coins > 0 then e.inner[#e.inner + 1] = { coins = true, count = math.huge, value = e.coins } end
+    Sorted(e.inner)
+    return e
+end
+
+-- items = { [itemID] = count }, opened[chestID][itemID] = count and openedN[chestID] = openings counted, copper[chestID]
+-- = coins. view = { groups = bool, collapsed = { ["g:fish"] = true, [chestID] = true } }: with groups the entries
+-- stand under the heads Fish, Containers and Other; a collapsed head or container hides its lines. Returns rows,
+-- rowOf = { [itemID] = index of its first row } for Flight.lua, the value of everything, and the biggest value of one
+-- item row (for the bars). A row is { kind = "group" | "item" | "inner" | "coins", id, count, value, each, ... }.
+function fm.CatchRows(items, opened, openedN, copper, view)
+    view = view or {}
+    local collapsed = view.collapsed or {}
+    local isFish = fm.data and fm.data.IS_FISH or {}
+    local buckets, order, total, biggest = {}, {}, 0, 0
+    for id, count in pairs(items) do
+        local e = Entry(id, count, opened, openedN, copper)
+        local key = view.groups and (e.chest and "box" or isFish[id] and "fish" or "other") or "all"
+        buckets[key] = buckets[key] or {}
+        table.insert(buckets[key], e)
+        total = total + e.value
+        biggest = math.max(biggest, e.value)
+    end
+    local rows, rowOf = {}, {}
+    local function Add(row)
+        rows[#rows + 1] = row
+        if row.id and not rowOf[row.id] then rowOf[row.id] = #rows end
+    end
+    local function Emit(list)
+        for _, e in ipairs(Sorted(list)) do
+            local row = { kind = "item", id = e.id, count = e.count, each = e.each, value = e.value, chest = e.chest,
+                opened = e.opened, average = e.average }
+            if e.chest and #e.inner > 0 then
+                row.fold = collapsed[e.id] and "plus" or "minus"
+                row.inner = #e.inner
+            end
+            Add(row)
+            if row.fold == "minus" then
+                for _, inner in ipairs(e.inner) do
+                    Add({ kind = inner.coins and "coins" or "inner", id = inner.id, count = inner.count, each = inner.each, value = inner.value })
                 end
             end
-            flat[#flat + 1] = { id = inner.id, count = inner.count, indent = true }
-        end
-        if coins then flat[#flat + 1] = { coins = coins, indent = true } end
-    end
-    local names, values, counts, rowOf = {}, {}, {}, {}
-    for i = 1, #flat do
-        local e = flat[i]
-        if e.coins then
-            names[i] = "    |TInterface/Icons/INV_Misc_Coin_01:14:14:0:-2|t |cffffd100" .. fm.L("Coins") .. "|r"
-            values[i], counts[i] = fm.ShortMoney(e.coins), ""
-        else
-            rowOf[e.id] = rowOf[e.id] or i
-            local name, _, quality, _, _, _, _, _, _, icon = fm.GetItemInfo(e.id)
-            if not name then fm.ItemLink(e.id) end -- asks the game to load it; the next tick shows the name
-            local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
-            icon = icon or fm.ItemIcon(e.id)
-            names[i] = (e.indent and "    " or "") .. (icon and ("|T" .. icon .. ":14:14:0:-2|t ") or "") ..
-                (color and color.hex or "|cffffffff") .. fm.Shorten(name or "...", e.indent and 19 or 23) .. "|r"
-            values[i] = e.chest and (e.average and "~" .. fm.ShortMoney(e.average) or "") or fm.ShortMoney((fm.worth.Of(e.id)))
-            counts[i] = e.count
         end
     end
-    return table.concat(names, "\n"), table.concat(counts, "\n"), #names, table.concat(values, "\n"), rowOf
+    if not view.groups then
+        Emit(buckets.all or {})
+    else
+        for _, group in ipairs(GROUPS) do
+            local list = buckets[group[1]]
+            if list then
+                local count, value = 0, 0
+                for _, e in ipairs(list) do count = count + e.count; value = value + e.value end
+                local folded = collapsed["g:" .. group[1]] and true or false
+                Add({ kind = "group", key = group[1], label = group[2], count = count, value = value, folded = folded })
+                if not folded then Emit(list) end
+            end
+        end
+    end
+    return rows, rowOf, total, biggest
+end
+
+-- The three texts of a row: name (icon, colour, a +/- of a head or container), value (total of the row), count.
+function fm.CatchCells(row)
+    if row.kind == "group" then
+        return "|T" .. (row.folded and PLUS or MINUS) .. ":12:12:0:-1|t |cffffd100" .. fm.L(row.label) .. "|r",
+            fm.ShortMoney(row.value), tostring(row.count)
+    elseif row.kind == "coins" then
+        return "    |TInterface/Icons/INV_Misc_Coin_01:14:14:0:-2|t |cffffd100" .. fm.L("Coins") .. "|r", fm.ShortMoney(row.value), ""
+    end
+    local name, _, quality, _, _, _, _, _, _, icon = fm.GetItemInfo(row.id)
+    if not name then fm.ItemLink(row.id) end -- asks the game to load it; the next tick shows the name
+    local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
+    icon = icon or fm.ItemIcon(row.id)
+    local inner = row.kind == "inner"
+    local text = (inner and "    " or "") .. (icon and ("|T" .. icon .. ":14:14:0:-2|t ") or "") ..
+        (color and color.hex or "|cffffffff") .. fm.Shorten(name or "...", inner and 19 or row.fold and 20 or 23) .. "|r"
+    if row.fold then text = text .. " |T" .. (row.fold == "plus" and PLUS or MINUS) .. ":12:12:0:-1|t" end
+    local count = row.count
+    if row.chest and (row.opened or 0) > 0 then count = row.opened .. "/" .. row.count end -- opened of caught
+    return text, fm.ShortMoney(row.value), count
 end

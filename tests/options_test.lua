@@ -71,7 +71,7 @@ fm.db.castTimer = false
 fm.db.cardReveal, fm.db.windowScale, fm.db.castKey, fm.db.catchSort, fm.db.zoneStats = false, 130, "F", "name", { a = 1 }
 local reset = option(nil, "Options").buttons[1]
 reset[3]()
-assert(fm.db.cardReveal == true and fm.db.windowScale == 100 and fm.db.catchSort == "count", "options back to the standard")
+assert(fm.db.cardReveal == true and fm.db.windowScale == 100 and fm.db.catchSort == "price", "options back to the standard")
 assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
 assert(fm.db.castTimer == true, "the cast timer is back on")
 assert(runs == 1, "the shared follow-up runs once: " .. runs)

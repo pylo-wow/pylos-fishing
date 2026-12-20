@@ -148,8 +148,13 @@ end
 local function PlaceValue(bar, fs, value, x, side)
     fs:ClearAllPoints()
     fs:SetText(math.floor(value + 0.5))
-    if side == "left" then fs:SetPoint("BOTTOMRIGHT", bar, "TOPLEFT", x + 3, 7)
-    elseif side == "right" then fs:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", x - 3, 7)
+    local w = fs.GetStringWidth and fs:GetStringWidth() or 0
+    if side == "left" then fs:SetPoint("BOTTOMRIGHT", bar, "TOPLEFT", math.max(w, x + 3), 7)
+    elseif side == "right" then
+        if x - 3 + w > bar.width then fs:SetPoint("BOTTOMRIGHT", bar, "TOPLEFT", bar.width, 7) -- stays inside the window
+        else fs:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", x - 3, 7) end
+    elseif x + w / 2 > bar.width then fs:SetPoint("BOTTOMRIGHT", bar, "TOPLEFT", bar.width, 7)
+    elseif x - w / 2 < 0 then fs:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 7)
     else fs:SetPoint("BOTTOM", bar, "TOPLEFT", x, 7) end
 end
 
