@@ -133,6 +133,24 @@ local function fill(target, defaults)
     end
 end
 
+-- Saved keys of options and records that no code reads any more (found 2026-12-21 by comparing the save with the code).
+local DEAD_KEYS = { "achGuild", "achShare", "achSilentDone", "achSound", "achToast", "achievements", "alarm", "alarmMobs",
+    "alarmPlayers", "autoMode", "autoSellJunk", "bagWarn", "bobberName", "campNames", "campOpen", "castMode",
+    "caughtCollapsed", "chatCatch", "closeNpc", "debug", "derbyAlert", "emoteAchievements", "emoteCooldown", "emoteEnd",
+    "emoteMode", "emoteStart", "eventSounds", "extraFolded", "fadeInMode", "fishHours", "fishTooltip", "goals", "hideNames",
+    "hideUI", "idleMinutes", "journalStyle", "loudMusic", "loudMuteAmbience", "loudMuteDialog", "lureSound", "lureWarn",
+    "mapHidden", "markPool", "netCatches", "netChannel", "netGroup", "netGuild", "newSessionOnStart", "nextRow", "nextStyle",
+    "padBindsCleaned", "padCombo", "padMountWalkDone", "padNav", "padVibrate", "panelModeV2", "panelWhileFishing",
+    "poolMapTabDump", "pressLockMs", "quickCollapsed", "rateAsk", "recastRemind", "recordToast", "resumeMode", "seenSettings",
+    "sessionIdleMin", "sessionZoneReset", "shotAchievement", "shotBadge", "shotRare", "showLocked", "showMapLabels", "showMapZones",
+    "spotLearn", "spotStats", "wideFlyout", "windowOpen", "zenCamera", "zenNames" }
+
+local function dropDeadKeys(db)
+    if db.deadKeysGone then return end
+    db.deadKeysGone = true
+    for _, key in ipairs(DEAD_KEYS) do db[key] = nil end
+end
+
 fm.On("ADDON_LOADED", function(name)
     if name ~= ADDON then return end
     PylosFishingDB = PylosFishingDB or {}
@@ -142,6 +160,7 @@ fm.On("ADDON_LOADED", function(name)
     if PylosFishingDB.cardReveal == nil and PylosFishingDB.catchEffects == false then
         PylosFishingDB.cardReveal, PylosFishingDB.cardSound = false, false
     end
+    dropDeadKeys(PylosFishingDB)
     fill(PylosFishingDB, defaults.account)
     fill(PylosFishingCharDB, defaults.character)
     fm.db, fm.char = PylosFishingDB, PylosFishingCharDB
