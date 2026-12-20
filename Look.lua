@@ -18,7 +18,7 @@ function fm.HideTooltip()
     if ownTip then ownTip:Hide() end
 end
 
--- Shows a tooltip at `owner`: lines = { title, { text, r, g, b, wrap }, ... }; a string line is white.
+-- Shows a tooltip at `owner`: lines = { title, { text, r, g, b, wrap, right text }, ... }; a string line is white.
 function fm.ShowTip(owner, anchor, lines)
     local GameTooltip = fm.Tooltip()
     GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
@@ -26,7 +26,11 @@ function fm.ShowTip(owner, anchor, lines)
     for i = 2, #lines do
         local line = lines[i]
         if type(line) == "string" then line = { line, 1, 1, 1 } end
-        GameTooltip:AddLine(fm.L(line[1]), line[2] or 1, line[3] or 1, line[4] or 1, line[5])
+        if line[6] then -- a text at the right
+            GameTooltip:AddDoubleLine(fm.L(line[1]), line[6], line[2] or 1, line[3] or 1, line[4] or 1, 1, 1, 1)
+        else
+            GameTooltip:AddLine(fm.L(line[1]), line[2] or 1, line[3] or 1, line[4] or 1, line[5])
+        end
     end
     GameTooltip:Show()
 end
