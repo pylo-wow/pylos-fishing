@@ -370,6 +370,14 @@ local function BuildWindow()
     parts.sortLabel = Text(SORT_X - 4)
     parts.sortLabel:SetText(GREY .. L("Sort") .. "|r")
     parts.sortLabel:SetWordWrap(false)
+    parts.sortLabel:SetHeight(CHIP_H)
+    parts.sortLabel:SetJustifyV("MIDDLE")
+    parts.strip = panel:CreateTexture(nil, "BACKGROUND") -- one dark strip behind the three order chips
+    parts.strip:SetSize(3 * SORT_W + 2, CHIP_H)
+    parts.strip:SetColorTexture(0, 0, 0, 0.4)
+    parts.rule = panel:CreateTexture(nil, "ARTWORK") -- a hairline between the chips and the list
+    parts.rule:SetSize(BODY, 1)
+    parts.rule:SetColorTexture(1, 0.82, 0, 0.18)
     local function Chip(label, tip, isOn, onClick, toggle)
         local b = CreateFrame("Button", nil, panel)
         b.toggle = toggle
@@ -377,10 +385,14 @@ local function BuildWindow()
         if toggle then -- a check box with its text: it is no sort order
             b:SetSize(TOGGLE_W, CHIP_H)
             b.back = b:CreateTexture(nil, "BACKGROUND") -- the frame of the box
-            b.back:SetSize(11, 11)
+            b.back:SetSize(12, 12)
             b.back:SetPoint("LEFT")
-            b.fill = b:CreateTexture(nil, "ARTWORK") -- its tick
-            b.fill:SetSize(7, 7)
+            b.hollow = b:CreateTexture(nil, "ARTWORK", nil, 0) -- dark inside
+            b.hollow:SetSize(10, 10)
+            b.hollow:SetPoint("CENTER", b.back, "CENTER")
+            b.hollow:SetColorTexture(0.05, 0.05, 0.05, 1)
+            b.fill = b:CreateTexture(nil, "ARTWORK", nil, 1) -- its tick
+            b.fill:SetSize(6, 6)
             b.fill:SetPoint("CENTER", b.back, "CENTER")
             b.label:SetPoint("LEFT", b.back, "RIGHT", 4, 0)
         else
@@ -557,8 +569,14 @@ local function Layout(session, zoneInfo, zoneHasBar)
         if chips then Place(chip, top, PAD + INSET + (chip.toggle and BODY - TOGGLE_W or SORT_X + (i - 1) * (SORT_W + 1))) end
     end
     parts.sortLabel:SetShown(chips)
-    if chips then Place(parts.sortLabel, top + 2) end
-    if chips then top = top + CHIP_H + 4 end
+    parts.strip:SetShown(chips)
+    parts.rule:SetShown(chips)
+    if chips then
+        Place(parts.sortLabel, top)
+        Place(parts.strip, top, PAD + INSET + SORT_X)
+        Place(parts.rule, top + CHIP_H + 3)
+        top = top + CHIP_H + 8
+    end
     for i, cell in ipairs(parts.cells) do
         local on = i <= lines
         for _, fs in pairs(cell) do fs:SetShown(on) end
@@ -700,12 +718,12 @@ local function UpdateChips()
     for _, chip in ipairs(parts.chips or {}) do
         local on = chip.isOn()
         if chip.toggle then
-            chip.back:SetColorTexture(0.6, 0.6, 0.6, 0.9)
+            chip.back:SetColorTexture(on and 0.85 or 0.5, on and 0.68 or 0.5, on and 0.2 or 0.5, 0.9)
             chip.fill:SetColorTexture(1, 0.82, 0, on and 1 or 0)
             chip.label:SetText((on and "|cffffd100" or "|cff9d9d9d") .. L(chip.title) .. "|r")
         else
-            chip.back:SetColorTexture(on and 0.35 or 0, on and 0.27 or 0, 0, on and 0.55 or 0.35)
-            chip.line:SetColorTexture(1, 0.82, 0, on and 0.9 or 0.1)
+            chip.back:SetColorTexture(1, 0.82, 0, on and 0.22 or 0)
+            chip.line:SetColorTexture(1, 0.82, 0, on and 0.9 or 0)
             chip.label:SetText((on and "|cffffd100" or "|cff9d9d9d") .. L(chip.title) .. "|r")
         end
     end
