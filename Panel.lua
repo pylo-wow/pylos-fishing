@@ -381,6 +381,9 @@ local function BuildWindow()
     parts.sortLabel:SetWordWrap(false)
     parts.sortLabel:SetHeight(CHIP_H)
     parts.sortLabel:SetJustifyV("MIDDLE")
+    parts.statRule = panel:CreateTexture(nil, "ARTWORK") -- a hairline between the figures and what follows
+    parts.statRule:SetSize(BODY, 1)
+    parts.statRule:SetColorTexture(1, 0.82, 0, 0.18)
     parts.rule = panel:CreateTexture(nil, "ARTWORK") -- a hairline between the chips and the list
     parts.rule:SetSize(BODY, 1)
     parts.rule:SetColorTexture(1, 0.82, 0, 0.18)
@@ -553,6 +556,7 @@ local function Layout(session, zoneInfo, zoneHasBar)
     Arrow(parts.sessionHead, folded and session ~= nil)
     Place(parts.sessionHead, y, PAD)
     Place(parts.reset, y + 4, PAD + INNER + parts.reset.x - 44) -- left of the bar's +/-
+    parts.statRule:SetShown(not folded)
     for i = 1, 6 do
         parts["statLabel" .. i]:SetShown(not folded)
         parts["statValue" .. i]:SetShown(not folded)
@@ -565,7 +569,8 @@ local function Layout(session, zoneInfo, zoneHasBar)
             Place(parts["statValue" .. i], y0 + 12, x)
         end
         bottom = top + SESSION_H
-        top = bottom + 4
+        Place(parts.statRule, bottom + 2)
+        top = bottom + 8
     end
     local openShown = parts.open:IsShown()
     if openShown then
