@@ -58,16 +58,22 @@ function extras.Dress(b, size)
 end
 
 -- The docking edge of the side tab art is on its left (the art is made for a right edge). Turned by DOCK_UP it points
--- up, by -DOCK_UP down. Read off no screenshot yet: if the tabs stand the wrong way round, flip the sign.
+-- up; mirrored first (as the journal mirrors its tabs for the left edge), it points down. Mirrored, not turned the other
+-- way: turned, the light and the dark edge of the art swap sides (the open tab had two colours on each side).
 local DOCK_UP = -math.pi / 2
 
--- one piece of the side tab art on `parent`, centred on the tab and turned
-local function Art(b, parent, atlas, layer, turn)
+local function Mirror(t, down)
+    if down then t:SetTexCoord(1, 0, 0, 1) else t:SetTexCoord(0, 1, 0, 1) end
+end
+
+-- one piece of the side tab art on `parent`, centred on the tab, docking up or down
+local function Art(b, parent, atlas, layer, down)
     local t = parent:CreateTexture(nil, layer)
     t:SetAtlas(atlas)
     t:SetSize(REACH, b.wide) -- before the turn: its length is the reach
     t:SetPoint("CENTER", b, "CENTER")
-    t:SetRotation(turn)
+    Mirror(t, down)
+    t:SetRotation(DOCK_UP)
     return t
 end
 
@@ -95,9 +101,8 @@ local function MakeTab(module, level)
         clip:SetHeight(REACH / 2)
         local art = CreateFrame("Frame", nil, clip)
         art:SetAllPoints(b)
-        local turn = i == 1 and DOCK_UP or -DOCK_UP
-        Art(b, art, "common-sidetab", "BACKGROUND", turn)
-        Art(b, art, "common-sidetab-selected", "OVERLAY", turn)
+        Art(b, art, "common-sidetab", "BACKGROUND", i == 2)
+        Art(b, art, "common-sidetab-selected", "OVERLAY", i == 2)
         clip:Hide()
         b.halves[i] = clip
     end
@@ -120,9 +125,10 @@ end
 
 -- closed: the art turned to the fish window above (isBelow) or below it; open: the two halves
 local function DressTab(b, isBelow, on)
-    local turn = isBelow and DOCK_UP or -DOCK_UP
-    b.Background:SetRotation(turn)
-    b.HighlightTexture:SetRotation(turn)
+    for _, t in ipairs({ b.Background, b.HighlightTexture }) do
+        Mirror(t, not isBelow)
+        t:SetRotation(DOCK_UP)
+    end
     b.Background:SetShown(not on)
     for _, half in ipairs(b.halves) do half:SetShown(on) end
     b.icon:ClearAllPoints()
