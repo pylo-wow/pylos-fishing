@@ -16,7 +16,7 @@ local ITEMS = {
 camp.ITEMS = ITEMS
 
 local UNKNOWN = "Interface/Icons/INV_Misc_QuestionMark"
-local TOP, ICON, LABEL_H, BOTTOM = 20, 40, 34, 14 -- the slot art reaches 15 px past the icon
+local TOP, ICON, LABEL_H, BOTTOM = 14, 40, 34, 14 -- the slot art reaches 15 px past the icon
 
 -- the item of this entry that is in the bags (the best kit first), and how many; nil when there is none
 local function Pick(entry)
