@@ -145,13 +145,15 @@ end
 function fm.CookLines(itemID)
     if not (itemID and Relevant(itemID)) then return nil end
     local list = {}
-    for _, r in pairs(fm.char and fm.char.cookRecipes or {}) do
+    for recipeID, r in pairs(fm.char and fm.char.cookRecipes or {}) do
         for _, reagent in ipairs(r.reagents) do
             if reagent[1] == itemID then
-                -- the item may not be loaded yet: the name of the recipe (kept at reading) stands in, and the game is asked
+                -- the item may not be loaded yet: the name of the recipe stands in (kept at reading, else the spell
+                -- of that name, which the game always knows), and the game is asked for the item
                 local name = fm.GetItemInfo(r.out)
                 if not name then fm.ItemLink(r.out) end
-                list[#list + 1] = { r = r, qty = reagent[2], name = name or r.name or "..." }
+                local spell = not name and not r.name and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(recipeID)
+                list[#list + 1] = { r = r, qty = reagent[2], name = name or r.name or spell or "..." }
             end
         end
     end

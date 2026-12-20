@@ -110,6 +110,10 @@ assert(fm.CookLines(2) == nil and fm.CookLines(5) == nil, "other items and clam 
 fm.GetItemInfo = function() end; fm.ItemLink = function() end
 local _, unloaded = fm.CookLines(1)
 assert(unloaded[1][1] == "Recipe 100 x2", "item not loaded: the recipe name stands in, not ...: " .. unloaded[1][1])
+kept[100].name = nil
+C_Spell = { GetSpellName = function(id) return "Spell " .. id end }
+_, unloaded = fm.CookLines(1)
+assert(unloaded[1][1] == "Spell 100 x2", "recipes kept without a name: the spell name stands in: " .. unloaded[1][1])
 kept[100] = nil
 assert(fm.CookLines(1) == nil, "no recipe: nothing")
 print("cooking tests ok")
