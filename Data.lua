@@ -89,13 +89,12 @@ data.SUBZONE_BASE = {
 }
 
 -- the fish of the collector cards (Cards.lua), in the order they are shown: the common
--- fish by fishing skill, the special ones, the trophy fish by weight, the Stranglethorn tournament and quest fish and
+-- fish by fishing skill, the special ones, the trophy fish by weight, the Stranglethorn tournament fish and
 -- what Forever added. Item ids from the Forever client data (build 1.60.1.70450); containers (bloated fish, clams,
 -- trunks) are not fish. Whimsyfin is the only Forever fish seen caught so far.
 data.FISH = {
     6291, 6303, 6289, 6317, 6308, 6358, 6359, 6522, 6361, 21071, 6362, 4603, 8365, 21153, 8959, 13422, 13758, 13754,
     13759, 13760, 13756, 13755, 13889, 13757, 13888, 13890, 13893,
-    6299, 12238,                                          -- Sickly Looking Fish, Darkshore Grouper (quest fish)
     6292, 6294, 6295,                                     -- Mud Snapper, 10 to 15 pounds
     6309, 6310, 6311, 6363, 6364,                         -- Catfish, 17 to 32 pounds
     13901, 13902, 13903, 13904, 13905, 13906,             -- Salmon, 15 to 32 pounds
