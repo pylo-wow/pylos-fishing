@@ -352,6 +352,20 @@ box.scripts.OnClick(box)
 assert(Shown("^Inside$") and Shown("75%%"), "a container card shows what was in it")
 box.scripts.OnClick(box)
 assert(Card("^item10$") and Card("^%?%?%?$") and Shown("^1/2$"), "caught: its name; not caught: ???; one of two collected")
+-- the search line of the collection: only fish whose name holds the text; not caught ones have no name to find
+local search = j.search
+assert(search and search:IsShown(), "the collection has a search line")
+search.GetText = function(self) return self.text or "" end
+local function Search(text) search.text = text; search.scripts.OnTextChanged(search) end
+Search("ITEM10")
+assert(Card("^item10$") and not Card("^item11$") and not Card("^%?%?%?$"), "search finds by name, ignoring case; no ??? cards")
+Search("zzz")
+assert(not Card("^item10$") and Plain(j.empty.text) == "Nothing found." and j.empty:IsShown(), "nothing found")
+Search("")
+assert(Card("^item10$") and Card("^item11$") and Card("^%?%?%?$"), "empty search shows all again")
+Tab("pools").scripts.OnClick()
+assert(not search:IsShown(), "no search line in the other tabs")
+Tab("collection").scripts.OnClick()
 assert(Plain(Card("^item10$").count.text) == "8/100" and Plain(Card("^item10$").tier.text) == "Bronze", "bronze, 8 of 100")
 local card = Card("^item10$")
 card.scripts.OnClick(card)

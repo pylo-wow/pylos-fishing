@@ -9,6 +9,7 @@ local MIN_RATE_SECONDS = 300   -- session time in a zone before its gold per hou
 local SCROLL_W = 18           -- room right of a list for its scroll bar
 local PAD = 12
 local HEAD_TOP = 30           -- the title bar (no portrait)
+local SEARCH_H = 26           -- the search line of the collection under it
 local GREY, GOLD = "|cff999999", "|cffffcc00"
 local L, LF = fm.L, fm.LF
 
@@ -369,6 +370,9 @@ local TABS = {
 
 local VIEWS_BY_KEY = { zones = true, collection = true, pools = true, extravaganza = true }
 
+-- the collection shows only fish whose name holds this (lower case, not saved)
+local query = ""
+
 local function View() return VIEWS_BY_KEY[fm.db.journalView] and fm.db.journalView or "collection" end
 
 local function Money(copper) return fm.ShortMoney(math.floor(copper or 0), true) end
@@ -720,6 +724,14 @@ function VIEWS.collection()
         if a.card.n ~= b.card.n then return a.card.n > b.card.n end
         return a.card.order < b.card.order
     end)
+    if query ~= "" then -- the search: a card not caught yet has no name to find
+        local found = {}
+        for _, e in ipairs(model.entries) do
+            if e.card.tier and e.name:lower():find(query, 1, true) then found[#found + 1] = e end
+        end
+        model.entries = found
+        model.empty = "Nothing found."
+    end
     model.top = { { ("%d/%d"):format(got, #cards), "collected" }, { tostring(silver), "silver or better" },
         { tostring(gold), "gold or better" }, { tostring(diamond), "diamond" } }
     return model
@@ -1242,9 +1254,15 @@ Refresh = function()
     -- the same fixed height as the settings window; more than fits scrolls
     local height = fm.SideHeight(frame:GetParent())
     frame:SetHeight(height)
-    local avail = height - HEAD_TOP - PAD
+    local top = HEAD_TOP + (view == "collection" and SEARCH_H or 0)
+    local avail = height - top - PAD
     local pane = frame.panes[1]
+    pane:ClearAllPoints()
+    pane:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -top)
     pane:SetSize(width, avail)
+    frame.search:SetShown(view == "collection")
+    frame.empty:ClearAllPoints()
+    frame.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -top)
     DrawPane(pane, lines, width, avail)
     frame.empty:SetText(GREY .. L(model.empty) .. "|r")
     frame.empty:SetShown(#model.entries == 0)
@@ -1297,6 +1315,28 @@ local function Build(panel)
     })
     frame.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     frame.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -HEAD_TOP)
+    local search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+    search:SetHeight(20)
+    search:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 6, -(HEAD_TOP + 3))
+    search:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(PAD + SCROLL_W), -(HEAD_TOP + 3))
+    search:SetAutoFocus(false)
+    search:SetMaxLetters(40)
+    local hint = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("LEFT", search, "LEFT", 2, 0)
+    hint:SetText(L("Search"))
+    search:SetScript("OnTextChanged", function(self)
+        local text = self:GetText() or ""
+        hint:SetShown(text == "")
+        query = text:lower():match("^%s*(.-)%s*$")
+        ScrollToTop()
+        Refresh()
+    end)
+    search:SetScript("OnEscapePressed", function(self)
+        self:SetText("")
+        self:ClearFocus()
+    end)
+    search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    frame.search = search
     frame.panes = { MakePane(PAD) }
     panel:HookScript("OnSizeChanged", Refresh) -- grows and shrinks with the fish window
     local since = 0

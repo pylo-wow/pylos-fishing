@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.1.0
+- Search line in the Collection tab of the journal.
 - German translation of all texts. It follows the game language; the option Display > Windows > Language switches it (needs /reload).
 
 ## 1.0.0
