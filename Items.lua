@@ -336,7 +336,8 @@ fm.On("CHAT_MSG_LOOT", function(msg)
         end
         if not current.announced then -- the lines of one window come together: announce them once
             current.announced = true
-            C_Timer.After(CHAT_WAIT, function() Opened(current.cid, current.items, 1) end)
+            -- until the lines are no longer taken (a slow line at 1.2 s must be in the report too)
+            C_Timer.After(math.max(0.05, current.t + AFTER_OPEN - now), function() Opened(current.cid, current.items, 1) end)
         end
     else
         if not chatLines then chatLines = { t0 = now }; C_Timer.After(CHAT_WAIT, FlushChatLines) end

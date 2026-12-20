@@ -24,7 +24,8 @@ ns.data = { CONTAINERS = { [8001] = true, [8002] = true, [9000] = true }, LOCKED
 local locked    -- id of the container whose loot window is open (locked bag slot), or nil
 local slotItem  -- the container in bag slot 1 (set by a click)
 NUM_BAG_SLOTS = 0
-C_Timer = { After = function(_, f) timers[#timers + 1] = f end }
+local delays = {}
+C_Timer = { After = function(d, f) timers[#timers + 1] = f; delays[#delays + 1] = d end }
 local useHook
 C_Container = {
     UseContainerItem = function() end,
@@ -96,6 +97,7 @@ handlers.CHAT_MSG_LOOT("You receive loot: item:4000x2.")
 handlers.CHAT_MSG_LOOT("You receive loot: item:13758.")
 assert(ns.session.opened[6001][4000] == 2 and ns.session.opened[6001][13758] == 1, "chat fills an empty window")
 assert(fired[#fired][2] ~= 6001, "chat lines are announced together, a moment later")
+assert(math.abs(delays[#delays] - 1.5) < 1e-6, "the report waits until the lines are no longer taken: " .. tostring(delays[#delays]))
 timers[#timers](); timers = {}
 ev = fired[#fired]
 assert(ev[1] == "CONTAINER_OPENED" and ev[2] == 6001 and #ev[3] == 2 and ev[3][1].qty == 2, "announced once with both items")
