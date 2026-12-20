@@ -135,7 +135,7 @@ _, rows = fm.CookLines(1)
 assert(#rows == 2 and rows[1][1]:find("(Alt)", 1, true) and not rows[2][1]:find("(Alt)", 1, true), "known by this one too: no names, one row per recipe")
 fm.db.knownRecipes["Alt-Realm"] = nil
 -- alchemy: read once per opening too, its own recipes only replace the alchemy ones; no Master Chef
-profession = 1
+profession = 3
 schematics[200] = { outputItemID = 8, quantityMin = 1, quantityMax = 1, reagentSlotSchematics = { Slot(3, 2), Slot(2, 1) } }
 schematics[201] = { outputItemID = 8, reagentSlotSchematics = { Slot(1, 1) } } -- cooking fish, not an alchemy fish
 known[200], known[201] = true, true
