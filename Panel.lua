@@ -22,7 +22,7 @@ local GREY = "|cff999999"
 local PLUS, MINUS = "Interface/Buttons/UI-PlusButton-Up", "Interface/Buttons/UI-MinusButton-Up"
 local SORT_X, SORT_W, TOGGLE_W = 32, 54, 62 -- the row above the list: "Sort", three joined chips, a check box at the right end
 local SESSION_H = 50                 -- the session figures: three columns (label, figure) and a line of times under them
-local STAT_X, STAT_W = { 8, 80, 140 }, { 66, 56, 118 }
+local STAT_W = math.floor(BODY / 3)           -- the three figures share the width evenly, each centred in its third
 local CHIP_H = 16                    -- height of the chips above the caught list
 local ROW_H = 18                     -- height of a line in the caught list (a 14 px icon plus air)
 local MIN_LINES, MAX_LINES = 5, 20     -- lines of the caught list shown at once (setting catchLines); more rows scroll with the mouse wheel
@@ -300,16 +300,16 @@ local function BuildWindow()
     -- the figures of the session: caught, casts, share of the line in the water, and under them gold per hour, total
     -- time and what the supplies cost
     for i, label in ipairs({ "Caught", "Casts", "Line in water" }) do
-        parts["statLabel" .. i] = Text(STAT_W[i])
+        parts["statLabel" .. i] = Text(STAT_W, "CENTER")
         parts["statLabel" .. i]:SetText(GREY .. L(label) .. "|r")
         parts["statLabel" .. i]:SetWordWrap(false)
         local value = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        value:SetSize(STAT_W[i], 16)
-        value:SetJustifyH("LEFT")
+        value:SetSize(STAT_W, 16)
+        value:SetJustifyH("CENTER")
         value:SetWordWrap(false)
         parts["statValue" .. i] = value
     end
-    parts.sessionFoot = Text(BODY - 16)
+    parts.sessionFoot = Text(BODY, "CENTER")
     parts.sessionFoot:SetWordWrap(false)
     parts.reset = SessionButton("Interface/TimeManager/ResetButton", 0, function()
         fm.NewSession() -- the old session ends
@@ -563,10 +563,10 @@ local function Layout(session, zoneInfo, zoneHasBar)
     local lines, top, bottom = folded and 0 or (parts.rows or 0), y + HEAD_H + 4, y + HEAD_H
     if not folded then
         for i = 1, 3 do
-            Place(parts["statLabel" .. i], top + 5, PAD + INSET + STAT_X[i])
-            Place(parts["statValue" .. i], top + 17, PAD + INSET + STAT_X[i])
+            Place(parts["statLabel" .. i], top + 5, PAD + INSET + (i - 1) * STAT_W)
+            Place(parts["statValue" .. i], top + 17, PAD + INSET + (i - 1) * STAT_W)
         end
-        Place(parts.sessionFoot, top + 36, PAD + INSET + STAT_X[1])
+        Place(parts.sessionFoot, top + 36, PAD + INSET + 0)
         bottom = top + SESSION_H
         top = bottom + 4
     end
