@@ -95,7 +95,7 @@ local schematics = {
     [102] = { outputItemID = 8, reagentSlotSchematics = { Slot(2, 1) } },           -- no fish
 }
 C_TradeSkillUI.GetAllRecipeIDs = function() return { 100, 101, 102 } end
-C_TradeSkillUI.GetRecipeInfo = function(id) return { learned = known[id] or false } end
+C_TradeSkillUI.GetRecipeInfo = function(id) return { learned = known[id] or false, name = "Recipe " .. id } end
 C_TradeSkillUI.GetRecipeSchematic = function(id) return schematics[id] end
 attach(); profession = 5
 hide()
@@ -107,6 +107,9 @@ local head, rows = fm.CookLines(1)
 assert(head == "Cooking: profit per craft" and #rows == 1 and rows[1][1] == "Smoked Thing x2", "heading and one row")
 assert(rows[1][2]:find("+|r305", 1, true) and rows[1][2]:find("+|r153 each", 1, true), "profit per craft and per fish: " .. rows[1][2])
 assert(fm.CookLines(2) == nil and fm.CookLines(5) == nil, "other items and clam meat without a recipe: nothing")
+fm.GetItemInfo = function() end; fm.ItemLink = function() end
+local _, unloaded = fm.CookLines(1)
+assert(unloaded[1][1] == "Recipe 100 x2", "item not loaded: the recipe name stands in, not ...: " .. unloaded[1][1])
 kept[100] = nil
 assert(fm.CookLines(1) == nil, "no recipe: nothing")
 print("cooking tests ok")

@@ -121,7 +121,7 @@ local function Snapshot()
                     hit = hit or Relevant(reagent.itemID) and true or false
                 end
             end
-            if hit then found[recipeID] = { out = s.outputItemID, min = s.quantityMin or 1, max = s.quantityMax or 1, reagents = reagents } end
+            if hit then found[recipeID] = { out = s.outputItemID, name = info.name, min = s.quantityMin or 1, max = s.quantityMax or 1, reagents = reagents } end
         end
     end
     fm.char.cookRecipes = found
@@ -147,7 +147,12 @@ function fm.CookLines(itemID)
     local list = {}
     for _, r in pairs(fm.char and fm.char.cookRecipes or {}) do
         for _, reagent in ipairs(r.reagents) do
-            if reagent[1] == itemID then list[#list + 1] = { r = r, qty = reagent[2], name = fm.GetItemInfo(r.out) or "..." } end
+            if reagent[1] == itemID then
+                -- the item may not be loaded yet: the name of the recipe (kept at reading) stands in, and the game is asked
+                local name = fm.GetItemInfo(r.out)
+                if not name then fm.ItemLink(r.out) end
+                list[#list + 1] = { r = r, qty = reagent[2], name = name or r.name or "..." }
+            end
         end
     end
     if #list == 0 then return nil end
