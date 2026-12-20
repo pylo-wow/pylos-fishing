@@ -136,8 +136,6 @@ local function display()
               tip = "Sundays: countdown, Tastyfish count and rare fish of the Extravaganza, under the fish window." },
             { kind = "slider", field = "catchLines", label = "Rows of the caught list", min = 5, max = 20, changed = redraw,
               tip = "Rows shown at once; the mouse wheel scrolls the rest." },
-            { kind = "check", field = "catchGroups", label = "Group the caught list", changed = redraw,
-              tip = "Fish, containers and other catches under their own heads; a click on a head folds it." },
             { kind = "choice", field = "language", label = "Language", changed = function() fm.ResetLanguage(); fm.Print("Type /reload to change the language of all texts.") end,
               options = { { "auto", "Game language" }, { "en", "English" }, { "de", "Deutsch" } },
               tip = "Language of the addon texts. Needs /reload." },

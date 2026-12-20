@@ -21,7 +21,7 @@ local HALF = math.floor((WIDTH - BUTTON_X - PAD - 4) / 2)
 local GREY = "|cff999999"
 local PLUS, MINUS = "Interface/Buttons/UI-PlusButton-Up", "Interface/Buttons/UI-MinusButton-Up"
 local SORT_X, SORT_W, TOGGLE_W = 32, 54, 62 -- the row above the list: "Sort", three joined chips, a check box at the right end
-local SESSION_H = 56                 -- the session figures: three columns (label, figure) and a line of times under them
+local SESSION_H = 76                 -- the session figures: two rows of three columns (label over figure)
 local STAT_W = math.floor(BODY / 3)           -- the three figures share the width evenly, each centred in its third
 local CHIP_H = 16                    -- height of the chips above the caught list
 local ROW_H = 18                     -- height of a line in the caught list (a 14 px icon plus air)
@@ -299,7 +299,7 @@ local function BuildWindow()
     parts.sessionTime:SetWordWrap(false) -- one line, the bar is not higher
     -- the figures of the session: caught, casts, share of the line in the water, and under them gold per hour, total
     -- time and what the supplies cost
-    for i, label in ipairs({ "Caught", "Casts", "Line in water" }) do
+    for i, label in ipairs({ "Caught", "Casts", "Line in water", "Gold per hour", "Total time", "Used up" }) do
         parts["statLabel" .. i] = Text(STAT_W, "CENTER")
         parts["statLabel" .. i]:SetText(GREY .. L(label) .. "|r")
         parts["statLabel" .. i]:SetWordWrap(false)
@@ -309,8 +309,6 @@ local function BuildWindow()
         value:SetWordWrap(false)
         parts["statValue" .. i] = value
     end
-    parts.sessionFoot = Text(BODY, "CENTER")
-    parts.sessionFoot:SetWordWrap(false)
     parts.reset = SessionButton("Interface/TimeManager/ResetButton", 0, function()
         fm.NewSession() -- the old session ends
         fm.Redraw()
@@ -555,18 +553,17 @@ local function Layout(session, zoneInfo, zoneHasBar)
     Arrow(parts.sessionHead, folded and session ~= nil)
     Place(parts.sessionHead, y, PAD)
     Place(parts.reset, y + 4, PAD + INNER + parts.reset.x - 44) -- left of the bar's +/-
-    parts.sessionFoot:SetShown(not folded)
-    for i = 1, 3 do
+    for i = 1, 6 do
         parts["statLabel" .. i]:SetShown(not folded)
         parts["statValue" .. i]:SetShown(not folded)
     end
     local lines, top, bottom = folded and 0 or (parts.rows or 0), y + HEAD_H + 4, y + HEAD_H
     if not folded then
-        for i = 1, 3 do
-            Place(parts["statLabel" .. i], top + 5, PAD + INSET + (i - 1) * STAT_W)
-            Place(parts["statValue" .. i], top + 17, PAD + INSET + (i - 1) * STAT_W)
+        for i = 1, 6 do
+            local x, y0 = PAD + INSET + ((i - 1) % 3) * STAT_W, top + 5 + (i > 3 and 40 or 0)
+            Place(parts["statLabel" .. i], y0, x)
+            Place(parts["statValue" .. i], y0 + 12, x)
         end
-        Place(parts.sessionFoot, top + 42, PAD + INSET + 0)
         bottom = top + SESSION_H
         top = bottom + 4
     end
@@ -647,8 +644,7 @@ end
 local function UpdateSession(s)
     if not s then
         parts.sessionTime:SetText(GREY .. L("No session") .. "|r")
-        for i = 1, 3 do parts["statValue" .. i]:SetText("") end
-        parts.sessionFoot:SetText("")
+        for i = 1, 6 do parts["statValue" .. i]:SetText("") end
     else
         local value, perHour, fishHour = fm.worth.PerHour()
         local now = GetTime()
@@ -664,8 +660,9 @@ local function UpdateSession(s)
         -- the share of the fishing time with a line in the water
         local fishing = fm.FishingTime(s)
         parts.statValue3:SetText(fishing >= 60 and (math.floor(fm.CastSeconds(s) / fishing * 100 + 0.5) .. "%") or "-")
-        parts.sessionFoot:SetText(LF("%s per hour", fm.ShortMoney(parts.perHour, true)) .. GREY .. "   " .. LF("Total %s", "|cffffffff" .. Clock(fm.RealSeconds(s)) .. "|r" .. GREY)
-            .. (cost > 0 and ("   " .. LF("used up %s", fm.ShortMoney(cost, true))) or "") .. "|r") -- costs of lures, food, potions
+        parts.statValue4:SetText(fm.ShortMoney(parts.perHour, true))
+        parts.statValue5:SetText(Clock(fm.RealSeconds(s)))
+        parts.statValue6:SetText(cost > 0 and fm.ShortMoney(cost, true) or "-") -- costs of lures, food, potions
     end
     GreyOut(parts.reset, s and true or false)
 end
