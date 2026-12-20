@@ -14,7 +14,7 @@ fm.extras = extras
 
 local GAP = 14 -- between the fish window and this one
 local OUTSET = 6 -- the bronze frame of fm.ApplyWindowStyle sits this far outside the window
-local LEFT, RIGHT = 13, 8 -- how far the art of the fish window reaches past its frame: this window's frame art lines up with it
+local LEFT, RIGHT = 0, -18 -- how far the outer edge of the art of the fish window is past its frame, measured from a screenshot (right: its frame is wider than the art)
 local HEAD_H = 44 -- the bar with the icons: thick, a heading bar of the fish window
 local PAD, TOP, BTN, STEP, ROW_Y = 22, 60, 32, 46, -14 -- the pages start under the bar
 local CLOSED_H = 60 -- with no page: the bar
