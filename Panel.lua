@@ -19,8 +19,8 @@ local BUTTON_X = 64                -- the mode and immersion buttons start besid
 local HALF = math.floor((WIDTH - BUTTON_X - PAD - 4) / 2)
 local GREY = "|cff999999"
 local PLUS, MINUS = "Interface/Buttons/UI-PlusButton-Up", "Interface/Buttons/UI-MinusButton-Up"
-local CHIP_W = math.floor((BODY - 3 * 4) / 4)
-local CHIP_H = 16                    -- height of the sort chips above the caught list
+local SORT_X, SORT_W, TOGGLE_W = 32, 54, 62 -- the row above the list: "Sort", three joined chips, a check box at the right end
+local CHIP_H = 16                    -- height of the chips above the caught list
 local ROW_H = 18                     -- height of a line in the caught list (a 14 px icon plus air)
 local MIN_LINES, MAX_LINES = 5, 20     -- lines of the caught list shown at once (setting catchLines); more rows scroll with the mouse wheel
 local function Lines()
@@ -367,17 +367,32 @@ local function BuildWindow()
     parts.open = fm.boxes.CreateButton(panel, 0, 0, BODY) -- only shown when there is something to open
     -- the chips above the list: the order (value, amount, name) and the groups
     parts.chips = {}
-    local function Chip(label, tip, isOn, onClick)
+    parts.sortLabel = Text(SORT_X - 4)
+    parts.sortLabel:SetText(GREY .. L("Sort") .. "|r")
+    parts.sortLabel:SetWordWrap(false)
+    local function Chip(label, tip, isOn, onClick, toggle)
         local b = CreateFrame("Button", nil, panel)
-        b:SetSize(CHIP_W, CHIP_H)
-        b.back = b:CreateTexture(nil, "BACKGROUND")
-        b.back:SetAllPoints()
-        b.line = b:CreateTexture(nil, "ARTWORK") -- the underline of the chip that is on
-        b.line:SetPoint("BOTTOMLEFT")
-        b.line:SetPoint("BOTTOMRIGHT")
-        b.line:SetHeight(1)
+        b.toggle = toggle
         b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        b.label:SetPoint("CENTER")
+        if toggle then -- a check box with its text: it is no sort order
+            b:SetSize(TOGGLE_W, CHIP_H)
+            b.back = b:CreateTexture(nil, "BACKGROUND") -- the frame of the box
+            b.back:SetSize(11, 11)
+            b.back:SetPoint("LEFT")
+            b.fill = b:CreateTexture(nil, "ARTWORK") -- its tick
+            b.fill:SetSize(7, 7)
+            b.fill:SetPoint("CENTER", b.back, "CENTER")
+            b.label:SetPoint("LEFT", b.back, "RIGHT", 4, 0)
+        else
+            b:SetSize(SORT_W, CHIP_H)
+            b.back = b:CreateTexture(nil, "BACKGROUND")
+            b.back:SetAllPoints()
+            b.line = b:CreateTexture(nil, "ARTWORK") -- the underline of the chip that is on
+            b.line:SetPoint("BOTTOMLEFT")
+            b.line:SetPoint("BOTTOMRIGHT")
+            b.line:SetHeight(1)
+            b.label:SetPoint("CENTER")
+        end
         b.title = label
         FlatHighlight(b)
         b.isOn = isOn
@@ -391,7 +406,7 @@ local function BuildWindow()
     Chip("Amount", "Biggest pile first.", function() return fm.db.catchSort == "count" or fm.db.catchSort == nil end, Sort("count"))
     Chip("Name", "A to Z.", function() return fm.db.catchSort == "name" end, Sort("name"))
     Chip("Groups", "Fish, containers and other catches under their own heads.", function() return fm.db.catchGroups and true or false end,
-        function() fm.db.catchGroups = not fm.db.catchGroups end)
+        function() fm.db.catchGroups = not fm.db.catchGroups end, true)
 
     panel:SetScript("OnShow", function() fm.Redraw() end)
     parts.built = true
@@ -539,8 +554,10 @@ local function Layout(session, zoneInfo, zoneHasBar)
     local chips = not folded and parts.hasItems and true or false
     for i, chip in ipairs(parts.chips) do
         chip:SetShown(chips)
-        if chips then Place(chip, top, PAD + INSET + (i - 1) * (CHIP_W + 4)) end
+        if chips then Place(chip, top, PAD + INSET + (chip.toggle and BODY - TOGGLE_W or SORT_X + (i - 1) * (SORT_W + 1))) end
     end
+    parts.sortLabel:SetShown(chips)
+    if chips then Place(parts.sortLabel, top + 2) end
     if chips then top = top + CHIP_H + 4 end
     for i, cell in ipairs(parts.cells) do
         local on = i <= lines
@@ -682,9 +699,15 @@ end
 local function UpdateChips()
     for _, chip in ipairs(parts.chips or {}) do
         local on = chip.isOn()
-        chip.back:SetColorTexture(on and 0.35 or 0, on and 0.27 or 0, 0, on and 0.55 or 0.35)
-        chip.line:SetColorTexture(1, 0.82, 0, on and 0.9 or 0.1)
-        chip.label:SetText((on and "|cffffd100" or "|cff9d9d9d") .. L(chip.title) .. "|r")
+        if chip.toggle then
+            chip.back:SetColorTexture(0.6, 0.6, 0.6, 0.9)
+            chip.fill:SetColorTexture(1, 0.82, 0, on and 1 or 0)
+            chip.label:SetText((on and "|cffffd100" or "|cff9d9d9d") .. L(chip.title) .. "|r")
+        else
+            chip.back:SetColorTexture(on and 0.35 or 0, on and 0.27 or 0, 0, on and 0.55 or 0.35)
+            chip.line:SetColorTexture(1, 0.82, 0, on and 0.9 or 0.1)
+            chip.label:SetText((on and "|cffffd100" or "|cff9d9d9d") .. L(chip.title) .. "|r")
+        end
     end
 end
 

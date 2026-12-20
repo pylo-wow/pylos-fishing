@@ -89,6 +89,7 @@ de["Fish, containers and other catches under their own heads; a click on a head 
 de["Containers"] = "Container"
 de["Other"] = "Sonstiges"
 de["Groups"] = "Gruppen"
+de["Sort"] = "Nach"
 de["Most valuable pile first (price times amount)."] = "Wertvollster Stapel zuerst (Preis mal Menge)."
 de["Biggest pile first."] = "Größter Stapel zuerst."
 de["A to Z."] = "A bis Z."
