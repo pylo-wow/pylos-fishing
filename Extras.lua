@@ -14,8 +14,8 @@ fm.extras = extras
 
 local GAP = 14 -- between the fish window and this one
 local CORNER = 5 -- the left corner of the portrait frame reaches 13 px out, that of the plain frame 8: the art is that much wider
-local PAD, TOP, BTN, STEP, ROW_Y = 14, 62, 24, 30, -32 -- the pages start under the row of icons
-local CLOSED_H, TOP_KEEP, BOTTOM_KEEP = 62, 71, 40 -- with no page: the title and the icons; the corners cut by fm.FoldCorners
+local PAD, TOP, BTN, STEP, ROW_Y = 16, 72, 32, 46, -28 -- the pages start under the row of icons
+local CLOSED_H, TOP_KEEP, BOTTOM_KEEP = 68, 71, 40 -- with no page: the title bar and the icons; the corners cut by fm.FoldCorners
 local mods = {}
 local frame, below, pending
 
@@ -28,20 +28,40 @@ local function Select(module)
     extras.Refresh()
 end
 
+-- The look of an action bar button around the icon of `b` (b.icon): cut rim, black edge, the bronze slot, a pressed look,
+-- and b.rim, a gold glow for "chosen" (hidden at first). Shared by the icons here and the use buttons of the pages.
+function extras.Dress(b, size)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local edge = b:CreateTexture(nil, "BACKGROUND")
+    edge:SetColorTexture(0, 0, 0, 1)
+    edge:SetPoint("TOPLEFT", -1, 1)
+    edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    local pad = math.floor(size * 0.375)
+    local slot = b:CreateTexture(nil, "OVERLAY")
+    slot:SetTexture("Interface/Buttons/UI-Quickslot2")
+    slot:SetPoint("TOPLEFT", -pad, pad)
+    slot:SetPoint("BOTTOMRIGHT", pad, -pad)
+    slot:SetAlpha(0.9)
+    b:SetPushedTexture("Interface/Buttons/UI-Quickslot-Depress")
+    b.rim = b:CreateTexture(nil, "OVERLAY", nil, 2)
+    b.rim:SetTexture("Interface/Buttons/UI-ActionButton-Border")
+    b.rim:SetBlendMode("ADD")
+    b.rim:SetPoint("CENTER")
+    b.rim:SetSize(size * 1.6, size * 1.6)
+    b.rim:SetVertexColor(1, 0.82, 0.2, 0.9)
+    b.rim:Hide()
+end
+
 local function MakeButton(module)
     local b = CreateFrame("Button", nil, frame)
     b:SetSize(BTN, BTN)
-    b.sel = b:CreateTexture(nil, "BACKGROUND")
-    b.sel:SetPoint("TOPLEFT", -2, 2)
-    b.sel:SetPoint("BOTTOMRIGHT", 2, -2)
-    b.sel:SetColorTexture(0.95, 0.72, 0.12, 0.45)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
     b.icon:SetTexture(module.icon)
-    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.dot = b:CreateTexture(nil, "OVERLAY")
-    b.dot:SetSize(8, 8)
-    b.dot:SetPoint("TOPRIGHT", 3, 3)
+    extras.Dress(b, BTN)
+    b.dot = b:CreateTexture(nil, "OVERLAY", nil, 3)
+    b.dot:SetSize(10, 10)
+    b.dot:SetPoint("TOPRIGHT", 4, 4)
     b.dot:SetColorTexture(0.9, 0.2, 0.15, 1)
     b:SetHighlightTexture("Interface/Buttons/ButtonHilight-Square", "ADD")
     b:SetScript("OnClick", function() Select(module) end)
@@ -54,7 +74,7 @@ end
 local function Build()
     frame = CreateFrame("Frame", "PylosFishingExtraWindow", fm.Root(), "PortraitFrameTemplate")
     frame:SetFrameStrata("MEDIUM")
-    frame:SetTitle(L("Extras"))
+    frame:SetTitle("") -- no heading: the tooltip of an icon names its page
     if frame.SetBorder then frame:SetBorder("ButtonFrameTemplateNoPortrait") end -- no big icon, as in the journal
     if frame.SetPortraitShown then frame:SetPortraitShown(false) end
     if frame.Bg then frame.Bg:Hide() end -- the template's rock texture is cut for the portrait frame and reaches past the plain edge
@@ -121,7 +141,7 @@ function extras.Refresh()
         local b = module.button
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + (i - 1) * STEP, ROW_Y)
-        b.sel:SetShown(module == chosen)
+        b.rim:SetShown(module == chosen)
         b.dot:SetShown(module ~= chosen and module.attention and module.attention() and true or false)
         b:Show()
     end
@@ -130,7 +150,6 @@ function extras.Refresh()
         chosen.frame:Show()
         height = TOP + chosen.Draw(chosen.frame)
     end
-    frame:SetTitle(L(chosen and chosen.name or "Extras"))
     frame:SetHeight(height)
     fm.FoldCorners(frame, not chosen, TOP_KEEP, BOTTOM_KEEP)
     frame:SetScale(panel:GetScale())

@@ -16,7 +16,7 @@ local ITEMS = {
 camp.ITEMS = ITEMS
 
 local UNKNOWN = "Interface/Icons/INV_Misc_QuestionMark"
-local TOP, ICON, LABEL_H, BOTTOM = 6, 40, 30, 14
+local TOP, ICON, LABEL_H, BOTTOM = 22, 40, 34, 14 -- the slot art reaches 15 px past the icon
 
 -- the item of this entry that is in the bags (the best kit first), and how many; nil when there is none
 local function Pick(entry)
@@ -41,11 +41,11 @@ local function Build(content)
         b.entry = entry
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetAllPoints()
-        b.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+        fm.extras.Dress(b, ICON)
         b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
         b.count:SetPoint("BOTTOMRIGHT", -2, 2)
         b.label = content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        b.label:SetPoint("TOP", b, "BOTTOM", 0, -4)
+        b.label:SetPoint("TOP", b, "BOTTOM", 0, -12)
         b.label:SetText(L(entry.name))
         b:SetScript("OnEnter", function(self)
             local GameTooltip = fm.Tooltip()

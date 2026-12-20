@@ -10,7 +10,7 @@ fm.ItemName = function() return "Name" end
 fm.ItemIcon = function() return nil end
 fm.HideTooltip = function() end
 local module
-fm.extras = { Add = function(m) module = m end }
+fm.extras = { Add = function(m) module = m end, Dress = function() end }
 assert(loadfile(dir .. "/Camping.lua"))("PylosFishing", fm)
 local function eq(a, b, m) assert(a == b, m .. ": got " .. tostring(a) .. ", wanted " .. tostring(b)) end
 
