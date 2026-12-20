@@ -94,4 +94,19 @@ clickTab()
 assert(window.shown == true and cells[1].attrs.macrotext == "/use item:279974", "open again with the new kit")
 window.CloseButton.OnClick()
 assert(fm.db.campOpen == false and window.shown == false, "the close button closes it")
+-- the tooltip: name, the lines of the item data (not the first, that is the name), the hint
+local added = {}
+fm.Tooltip = function()
+    local t = Widget()
+    t.SetOwner = function() end
+    t.SetText = function(_, text) added[#added + 1] = "T:" .. text end
+    t.AddLine = function(_, text) added[#added + 1] = text end
+    t.Show = function() end
+    return t
+end
+C_TooltipInfo = { GetHyperlink = function(link) assert(link == "item:279965", link); return { lines = { { leftText = "Fishing Rack" }, { leftText = "Use: Sets up a rack.", leftColor = { r = 0, g = 1, b = 0 } }, { leftText = "" } } } end }
+for _, f in ipairs(frames) do
+    if f.attrs.type == "macro" and f.entry.ids[1] == 279965 then f.OnEnter(f) end
+end
+assert(added[1] == "T:Name" and added[2] == "Use: Sets up a rack." and added[3] == "Click: use" and #added == 3, table.concat(added, "|"))
 print("camping tests ok")
