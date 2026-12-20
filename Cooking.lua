@@ -103,6 +103,15 @@ end
 
 local function Relevant(id) return fm.data.IS_FISH[id] or fm.data.CLAM_MEAT[id] end
 
+-- Asks the game for the items the kept recipes make (their names and prices are needed for the tooltips), at login and
+-- after every reading.
+function fm.PreloadCooking()
+    for _, r in pairs(fm.char and fm.char.cookRecipes or {}) do
+        if not fm.GetItemInfo(r.out) then fm.ItemLink(r.out) end -- ItemLink asks for the data
+    end
+end
+fm.OnLogin(fm.PreloadCooking)
+
 -- Reads the Cooking window (it must be open): every recipe the character knows with a fish or clam meat among its
 -- reagents, kept per character as { out = item made, min, max, reagents = { { item, quantity }, ... } }.
 local function Snapshot()
@@ -125,6 +134,7 @@ local function Snapshot()
         end
     end
     fm.char.cookRecipes = found
+    fm.PreloadCooking()
 end
 
 -- The kept recipe as a schematic for fm.CraftCost.

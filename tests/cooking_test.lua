@@ -107,7 +107,11 @@ local head, rows = fm.CookLines(1)
 assert(head == "Cooking: profit per craft" and #rows == 1 and rows[1][1] == "Smoked Thing x2", "heading and one row")
 assert(rows[1][2]:find("+|r305", 1, true) and rows[1][2]:find("+|r153 each", 1, true), "profit per craft and per fish: " .. rows[1][2])
 assert(fm.CookLines(2) == nil and fm.CookLines(5) == nil, "other items and clam meat without a recipe: nothing")
-fm.GetItemInfo = function() end; fm.ItemLink = function() end
+fm.GetItemInfo = function() end
+local asked = {}
+fm.ItemLink = function(id) asked[#asked + 1] = id end
+fm.PreloadCooking()
+assert(asked[1] == 9 and #asked == 1, "preload asks for the items the kept recipes make")
 local _, unloaded = fm.CookLines(1)
 assert(unloaded[1][1] == "Recipe 100 x2", "item not loaded: the recipe name stands in, not ...: " .. unloaded[1][1])
 kept[100].name = nil
