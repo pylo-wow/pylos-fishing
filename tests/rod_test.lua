@@ -196,6 +196,11 @@ is(fm.char.usualArmor[1], CAP, "cap noted"); is(fm.char.usualArmor[8], nil, "emp
 rod.Wear(POLE_A); is(fm.char.usualArmor[1], CAP, "second call keeps the cap noted")
 bags = { SWORD, CAP }; fm.char.usualGear = { [16] = SWORD }
 combat = true; rod.SwapBack(); is(worn[1], HAT, "armor stays in combat"); is(fm.char.usualArmor[1], CAP, "note kept")
+-- fishing stopped in the fight: the armor comes back when it ends, not while the pole is in hand again
+fm.mode.on, combat = false, false
+local hand = worn[16]; worn[16] = POLE_A; handlers.PLAYER_REGEN_ENABLED(); step(); is(worn[1], HAT, "pole in hand again: the armor waits")
+worn[16] = hand; handlers.PLAYER_REGEN_ENABLED(); step(); is(worn[1], CAP, "after the fight: cap back"); is(next(fm.char.usualArmor), nil, "note cleared after the fight")
+fm.mode.on = true; fm.char.usualArmor = { [1] = CAP }; worn[1] = HAT
 combat = false; rod.SwapBack(); is(worn[1], CAP, "cap back"); is(worn[16], SWORD, "weapon back"); is(next(fm.char.usualArmor), nil, "note cleared")
 reset(); worn[16] = POLE_A; bags = { HAT }; fm.db.autoGear = false; rod.WearGear(); is(worn[1], nil, "option off: nothing")
 fm.db.autoGear = true; fm.mode.on = false; rod.WearGear(); is(worn[1], nil, "mode off: nothing")

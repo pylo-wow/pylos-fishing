@@ -218,16 +218,22 @@ function rod.Wear(id)
     return true
 end
 
-function rod.SwapBack(quiet)
-    local gear, wants = fm.char.usualGear, {}
-    for _, slot in ipairs({ MAIN, OFF }) do
-        if gear and gear[slot] then wants[#wants + 1] = { slot = slot, id = gear[slot] } end
-    end
+-- the usual armor pieces join `wants`; not in combat (the game refuses armor there, they wait for the end of the fight)
+local function armorBack(wants)
     local armor = fm.char.usualArmor
     if armor and not InCombatLockdown() then
         for slot, id in pairs(armor) do wants[#wants + 1] = { slot = slot, id = id } end
         fm.char.usualArmor = {}
     end
+    return wants
+end
+
+function rod.SwapBack(quiet)
+    local gear, wants = fm.char.usualGear, {}
+    for _, slot in ipairs({ MAIN, OFF }) do
+        if gear and gear[slot] then wants[#wants + 1] = { slot = slot, id = gear[slot] } end
+    end
+    armorBack(wants)
     if #wants > 0 then
         swap(wants)
     elseif not quiet then
@@ -318,3 +324,11 @@ function rod.Offer(always)
         openChooser(list)
     end
 end
+
+-- fishing stopped in a fight: the weapons came back, the armor waited; it comes back now unless the pole is in hand
+-- again (the mode may start once more)
+fm.On("PLAYER_REGEN_ENABLED", function()
+    if fm.mode.on or rod.Held() or not next(fm.char.usualArmor or {}) then return end
+    local wants = armorBack({})
+    if #wants > 0 then swap(wants) end
+end)

@@ -67,7 +67,13 @@ C_Timer = { After = function(_, f) f() end }
 local function world(isReload) events.PLAYER_ENTERING_WORLD(not isReload, isReload) end
 reset(); ns.char.fishing = true
 world(false); assert(not ns.mode.on, "fresh login: stays off")
+world(true); assert(not ns.mode.on, "logged out while fishing: a reload in town later does not start it")
+reset(); ns.char.fishing = true
 world(true); assert(ns.mode.on, "reload: on again")
+-- a reload in combat: on again after the fight
+reset(); ns.char.fishing = true; combat = true
+world(true); assert(not ns.mode.on, "reload in combat: not yet")
+combat = false; EquipModeStart(); assert(ns.mode.on, "reload in combat: on after the fight")
 reset(); ns.char.fishing = false; world(true); assert(not ns.mode.on, "was off before")
 
 print("equipmode tests ok")

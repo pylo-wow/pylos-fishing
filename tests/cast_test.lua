@@ -97,10 +97,12 @@ local was = now; now = now + 9; ns.keys.Bind(); assert(binds.F == "bind:INTERACT
 now = was
 ns.line.BiteSpan = function() return nil, nil, 3 end; ns.keys.Bind(); assert(binds.F == "bind:INTERACTTARGET", "no window yet (too few catches): hook as before")
 -- the soft interact target is not the bobber (a mob, an NPC, another object, nothing): the key never interacts
-for _, state in ipairs({ "covered", "object", "friend", "far" }) do
+for _, state in ipairs({ "covered", "object", "far" }) do
     ns.line.bobber = state; ns.keys.Bind()
     assert(binds.F == "click:PylosFishingKey", state .. ": the key casts, no interact with a mob")
 end
+ns.line.bobber = "friend"; ns.keys.Bind()
+assert(binds.F == "click:PylosFishingClear", "friendly target: the key only clears it, no new cast")
 ns.line.bobber = "flying"; ns.keys.Bind(); assert(binds.F == "click:PylosFishingIdle", "landing: guard")
 ns.line.bobber = "unknown"; ns.keys.Bind(); assert(binds.F == "bind:INTERACTTARGET", "state unreadable: hook as before")
 ns.line.bobber = "reached"; ns.keys.Bind()
@@ -118,6 +120,9 @@ local line = ns.line.outSince; ns.line.outSince = nil; ns.keys.Bind(); assert(bi
 ns.line.outSince = line
 -- states
 guid = nil; assert(ns.line.Look() == "far", "no soft target after 1.2 s: bobber missing")
+ns.GetCVar = function(name) if name == "SoftTargetInteract" then return "1" end end
+assert(ns.line.Look() == "unknown", "soft targeting off for the keyboard: not far, unknown")
+ns.GetCVar = function() end
 now = now - 1.5; ns.line.outSince = now - 0.3; assert(ns.line.Look() == "flying", "just cast: landing")
 ns.line.outSince = nil; assert(ns.line.Look() == "none", "no line: idle")
 -- combat: bindings wait
@@ -149,4 +154,13 @@ stock[1] = 1; handlers.used()
 assert(used == 1, "lure or meal still counted after a second button: " .. used)
 stock[8827] = 1; handlers.used()
 assert(used == 2, "the draught too: " .. used)
+-- a reload during a cast: the line is out since the channel began
+ns.CastContext = function() return {} end
+ns.Fire = function(event, ...) if listens[event] then listens[event](...) end end
+ns.line.outSince = nil
+UnitChannelInfo = function() return "Fishing", nil, nil, (now - 5) * 1000, (now + 15) * 1000, nil, nil, 131474 end
+handlers.PLAYER_ENTERING_WORLD(false, true)
+assert(ns.line.outSince == now - 5 and ns.line.cast.start == now - 5, "reload mid-cast: out since the cast began")
+ns.line.outSince = nil; handlers.PLAYER_ENTERING_WORLD(true, false)
+assert(ns.line.outSince == nil, "a fresh login: no cast taken over")
 print("cast tests ok")

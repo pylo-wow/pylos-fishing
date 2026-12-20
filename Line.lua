@@ -52,18 +52,30 @@ local function settle(cast)
     finish(cast, result)
 end
 
-fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
-    if unit ~= "player" or not line.IsOut() then return end
-    local now = GetTime()
+-- the line went out at `since` (GetTime)
+local function Begin(since)
     local _, _, _, startMs, endMs = UnitChannelInfo("player")
     serial = serial + 1
-    local cast = { id = serial, start = now, ctx = fm.CastContext() }
+    local cast = { id = serial, start = since, ctx = fm.CastContext() }
     if startMs and endMs and not fm.IsHidden(startMs) and not fm.IsHidden(endMs) and endMs > startMs then
         cast.start, cast.ends = startMs / 1000, endMs / 1000
         cast.duration = cast.ends - cast.start
     end
-    line.outSince, line.bobber, line.cast = now, "flying", cast
+    line.outSince, line.bobber, line.cast = since, "flying", cast
     fm.Fire("LINE_OUT", cast)
+end
+
+fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
+    if unit ~= "player" or not line.IsOut() then return end
+    Begin(GetTime())
+end)
+
+-- A /reload during a cast: no CHANNEL_START comes, but the line is out. It went out when the channel started (not
+-- now: the key would cast again "too early" instead of reeling in).
+fm.On("PLAYER_ENTERING_WORLD", function(_, isReload)
+    if not isReload or line.outSince or not line.IsOut() then return end
+    local _, _, _, startMs = UnitChannelInfo("player")
+    Begin(startMs and not fm.IsHidden(startMs) and startMs / 1000 or GetTime())
 end)
 
 fm.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)
@@ -125,6 +137,10 @@ function line.Look()
     local age = GetTime() - line.outSince
     if age < 0.4 then return "flying" end
     if UnitExists("target") and not UnitCanAttack("player", "target") then return "friend" end
+    -- soft targeting off for the keyboard (the game's setting, kept when the key does not reel in): "softinteract"
+    -- is always empty, so the bobber cannot be told and is not "far"
+    local soft = tonumber(fm.GetCVar("SoftTargetInteract") or "")
+    if soft and soft < 2 then return "unknown" end
     local ok, guid = pcall(UnitGUID, "softinteract")
     if not ok or fm.IsHidden(guid) then return "unknown" end
     if not guid then return age < 1.2 and "flying" or "far" end

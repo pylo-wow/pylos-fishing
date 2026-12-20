@@ -20,6 +20,11 @@ local castButton = newButton("PylosFishingKey", "SecureActionButtonTemplate", "A
 local mouseButton = newButton("PylosFishingMouse", "SecureActionButtonTemplate", "AnyUp")
 mouseButton:SetAttribute("useOnKeyDown", false)
 newButton("PylosFishingIdle", nil, "AnyUp", "AnyDown") -- a second press right after the cast must not cancel it
+-- a friendly target while the line is out: the key only clears it, the next press reels in (the cast button would cast
+-- again and lose the fish)
+local clearButton = newButton("PylosFishingClear", "SecureActionButtonTemplate", "AnyUp", "AnyDown")
+clearButton:SetAttribute("type", "macro")
+clearButton:SetAttribute("macrotext", "/cleartarget")
 local cancelButton = newButton("PylosFishingCancel", "SecureActionButtonTemplate", "AnyUp", "AnyDown")
 cancelButton:SetAttribute("type", "macro")
 cancelButton:SetAttribute("macrotext", "/stopcasting")
@@ -220,6 +225,8 @@ function keys.Bind()
             click(key, "PylosFishingIdle")
         elseif reach and db.keyReels and not early then
             action(key, "INTERACTTARGET")
+        elseif out and line.bobber == "friend" and not early then
+            click(key, "PylosFishingClear")
         else
             click(key, "PylosFishingKey")
         end

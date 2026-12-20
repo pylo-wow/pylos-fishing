@@ -7,6 +7,7 @@ mode.on = false
 
 local poleHeld = false     -- whether a pole was in the main hand at the last equipment change
 local pendingStart = false -- a pole was put on in combat; the mode starts afterwards
+local resume = false       -- a reload in combat: the mode comes back after the fight
 
 function mode.Set(on, opts)
     on = on and true or false
@@ -52,10 +53,14 @@ function mode.Toggle()
     mode.Set(not mode.on)
 end
 
--- after a reload the mode comes back by itself when the player wants that
-fm.On("PLAYER_ENTERING_WORLD", function(_, isReload)
+-- After a reload the mode comes back by itself when the player wants that; not after a new login (logged out while
+-- fishing, the mode would start by itself at the next reload in town).
+fm.On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
+    if isLogin then fm.char.fishing = false end
     if isReload and fm.char.fishing then
-        C_Timer.After(1, function() mode.Set(true) end)
+        C_Timer.After(1, function()
+            if InCombatLockdown() then resume = true else mode.Set(true) end
+        end)
     end
 end)
 
@@ -103,6 +108,10 @@ fm.On("PLAYER_REGEN_DISABLED", function()
 end)
 
 fm.On("PLAYER_REGEN_ENABLED", function()
+    if resume then
+        resume = false
+        if fm.char.fishing then mode.Set(true) end
+    end
     if pendingStart then
         pendingStart = false
         if fm.db.equipMode and fm.rod.Held() then mode.Set(true, { keepGear = true }) end
