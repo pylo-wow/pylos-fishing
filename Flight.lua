@@ -48,6 +48,7 @@ local MAX_SPARKS = 180           -- sparks alive at once
 local EMIT = 110                 -- sparks per second thrown off by the light
 local BURST = 45                 -- sparks when it lands
 local GRAVITY = 140              -- units per second squared the sparks fall
+local ABOVE_BAR = 18              -- the whole catch display stands this far above the cast bar (its buff icons hang under it)
 local FALLBACK = { 0, -140 }     -- offset from the screen center when there is no cast bar
 
 local stage                      -- frame holding everything; shown only while something moves
@@ -209,7 +210,7 @@ local function NeedsSum(b) return #b.cards + b.more > 1 end
 -- Where a catch stands: the cast bar, and the older ones above the newer. A catch and an opened container stand alike.
 local function Origin(b)
     local x, y = Base()
-    return x, y + (b.lift or 0)
+    return x, y + ABOVE_BAR + (b.lift or 0)
 end
 
 -- Room a catch still needs above the cast bar: its lines that have not left yet (0 when none).
