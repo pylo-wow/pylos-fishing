@@ -15,8 +15,9 @@ fm.extras = extras
 local GAP = 14 -- between the fish window and this one
 local OUTSET = 6 -- the bronze frame of fm.ApplyWindowStyle sits this far outside the window
 local LEFT, RIGHT = 13, 8 -- how far the art of the fish window reaches past its frame: this window's frame art lines up with it
-local PAD, TOP, BTN, STEP, ROW_Y = 18, 58, 32, 46, -16 -- the pages start under the row of icons
-local CLOSED_H = 64 -- with no page: the row of icons
+local HEAD_H = 44 -- the bar with the icons: thick, a heading bar of the fish window
+local PAD, TOP, BTN, STEP, ROW_Y = 22, 60, 32, 46, -14 -- the pages start under the bar
+local CLOSED_H = 60 -- with no page: the bar
 local mods = {}
 local frame, below, pending
 
@@ -71,14 +72,24 @@ local function MakeButton(module)
     return b
 end
 
--- Stone and bronze without a title bar (the look of the cast timer), hung to the width of the fish window. No heading:
--- the tooltip of an icon names its page.
+-- Stone and bronze (the look of the cast timer), hung to the width of the fish window, with a thick bar on top like
+-- the heading bars of the fish window that holds the icons. No heading text: the tooltip of an icon names its page.
 local function Build()
     frame = CreateFrame("Frame", "PylosFishingExtraWindow", fm.Root())
     frame:SetFrameStrata("MEDIUM")
     fm.ApplyWindowStyle(frame, OUTSET)
+    local bar = CreateFrame("Button", nil, frame, "SkillsHeaderTemplate")
+    bar:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -8)
+    bar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -8)
+    bar:SetHeight(HEAD_H)
+    fm.StretchArt(bar)
+    bar.Name:SetText("")
+    if bar.StateIcon then bar.StateIcon:Hide() end
+    bar:EnableMouse(false) -- the icons on it take the clicks; its own click acts on your skills
+    bar:SetScript("OnClick", function() end)
     for _, module in ipairs(mods) do
         module.button = MakeButton(module)
+        module.button:SetFrameLevel(bar:GetFrameLevel() + 2) -- above the bar
         module.frame = CreateFrame("Frame", nil, frame)
         module.frame:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -TOP)
         module.frame:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -TOP)
