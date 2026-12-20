@@ -12,6 +12,7 @@ local WIDTH, PAD = 300, 14
 local INNER = WIDTH - 2 * PAD
 local INSET = 3-- the art of the heading bars ends inside their width
 local BODY = INNER - 2 * INSET     -- what stands under a bar
+local BAR_INSET = 5                -- the skill bar stands this much further in on both sides, in line with the heading bars
 local HEAD_H = 24                  -- height of a block heading (a category bar)
 local GAP = 6                      -- space between two blocks
 local TOP = 62                     -- the blocks start under the portrait
@@ -286,7 +287,7 @@ local function BuildWindow()
     parts.zoneTitle = Text(INNER - 80, "LEFT", nil, parts.zoneHead) -- on the bar, so its child
     parts.zoneTitle:SetPoint("LEFT", parts.zoneHead.Name, "RIGHT", 8, 0)
     parts.zoneTitle:SetWordWrap(false) -- one line, the bar is not higher
-    parts.bar = fm.CreateZoneBar(panel, BODY)
+    parts.bar = fm.CreateZoneBar(panel, BODY - 2 * BAR_INSET)
     parts.zone = Text(BODY)
 
     parts.sessionHead = FoldHead("Session", "sessionCollapsed", "session")
@@ -546,7 +547,7 @@ local function Layout(session, zoneInfo, zoneHasBar)
     if not folded then
         local textY = y + HEAD_H + 4
         if zoneHasBar then
-            Place(parts.bar, y + HEAD_H + 22) -- room above the bar for the marker values
+            Place(parts.bar, y + HEAD_H + 22, PAD + INSET + BAR_INSET) -- room above the bar for the marker values
             textY = y + HEAD_H + 22 + 16 + 28 -- the bar, then room for its tick marks
         end
         Place(parts.zone, textY)
