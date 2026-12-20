@@ -22,7 +22,7 @@ local function Toggle(field, label)
     local db = fm.db
     db[field] = not db[field]
     fm.Print(L(label) .. ": " .. L(db[field] and "on" or "off"))
-    if fm.mode.on and not InCombatLockdown() then fm.keys.Bind() end
+    if fm.mode.on then fm.keys.Bind() end -- in a fight Bind waits for its end by itself
     if fm.tuning then fm.tuning.Reapply() end
     fm.Redraw()
 end
@@ -43,7 +43,15 @@ local function PadCommand(field, rest, label)
         fm.pad.Clear(field)
         fm.Print(LF("%s cleared.", L(label)))
     else
-        fm.pad.Assign(field, rest:upper())
+        local combo = rest:upper()
+        local clash = fm.keys.Clash(nil, combo) -- a key of the keyboard ("F") is not a controller button of its own
+        if not fm.keys.Valid(combo) then
+            fm.Print(LF("The game knows no button called %s. Write it like PAD1 or PADLSTICK.", rest))
+        elseif clash then
+            fm.Print(LF("%s is the %s already.", combo, L(clash)))
+        else
+            fm.pad.Assign(field, combo)
+        end
     end
     fm.Redraw()
 end

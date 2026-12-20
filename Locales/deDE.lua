@@ -196,6 +196,7 @@ de["Your cast key: %s. Pick one with /pf key F."] = "Deine Wurftaste: %s. Wähle
 de["none"] = "keine"
 de["No cast key any more."] = "Keine Wurftaste mehr."
 de["The game knows no key called %s. Write it like F, SHIFT-F, BUTTON4 or NUMPAD0."] = "Das Spiel kennt keine Taste namens %s. Schreibe sie wie F, SHIFT-F, BUTTON4 oder NUMPAD0."
+de["The game knows no button called %s. Write it like PAD1 or PADLSTICK."] = "Das Spiel kennt keinen Knopf namens %s. Schreibe ihn wie PAD1 oder PADLSTICK."
 de["%s fishes for you as long as fishing mode is on."] = "%s angelt für dich, solange der Angelmodus an ist."
 de["Meanwhile the key does not do its usual job:"] = "Solange erfüllt die Taste ihre sonstige Aufgabe nicht:"
 de["Every catch and session would be gone for good. If you mean it: /pf wipe yes"] = "Jeder Fang und jede Sitzung wäre endgültig weg. Wenn du das wirklich willst: /pf wipe yes"

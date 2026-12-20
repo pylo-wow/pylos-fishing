@@ -151,6 +151,14 @@ cmd("wipe"); assert(next(ns.db.zoneStats), "wipe needs yes")
 cmd("wipe yes"); assert(not next(ns.db.zoneStats) and not next(ns.db.pace), "wiped")
 assert(not next(ns.db.boxContents) and not next(ns.db.containerHits) and not next(ns.db.catchHours), "container statistics and catch hours wiped too")
 cmd("dbl"); assert(ns.db.rightClickCast == true)
+-- /pf pad: a name the game does not know is refused, a valid one is assigned
+local assigned
+ns.pad = ns.pad or {}
+ns.pad.Assign = function(_, combo) assigned = combo end
+cmd("pad pad 1"); assert(assigned == nil, "PAD 1 refused")
+cmd("pad pad1"); assert(assigned == "PAD1", "PAD1 assigned")
+-- a switch changed in a fight still reaches the bindings: Bind waits by itself
+calls.bind = nil; ns.mode.on, combat = true, true; cmd("dbl"); assert(calls.bind, "Bind asked in combat too"); ns.mode.on, combat = false, false
 printed = {}; cmd("nonsense"); assert(#printed >= 5, "help printed")
 
 -- caught list: more rows than lines scroll with the mouse wheel, clamped at both ends
