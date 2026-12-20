@@ -108,6 +108,8 @@ data.FISH = {
 data.IS_FISH = Set(data.FISH)
 -- the clam meat of the clams (cooking reagents, checked in the client data)
 data.CLAM_MEAT = Set({ 4655, 5503, 5504, 7974, 15924 })
+-- the fish an alchemy recipe is read for (Oily Blackmouth, Firefin Snapper, Stonescale Eel): oils
+data.ALCHEMY_FISH = Set({ 6358, 13754, 13422 })
 
 -- What can be fished up and opened (checked in the client data, build 1.60.1.70790, and on the web; none of these has
 -- a lock): clams, crates, chests and trunks, bloated fish. The cast key and the Open button take only these.

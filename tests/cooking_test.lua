@@ -24,7 +24,7 @@ EventUtil = { ContinueOnAddOnLoaded = function(_, fn) attach = fn end }
 hooksecurefunc = function(_, _, fn) hook = fn end
 
 local fm = {
-    OnLogin = function() end,
+    OnLogin = function(fn) fm_login = fn end,
     Money = function(c) return tostring(math.floor(c + 0.5)) end,
     worth = { Auctionator = function() return false end, Of = function(id) if id == 9 then return 1000, "AH" elseif id == 8 then return 500, "vendor" end return 0 end },
     
@@ -86,7 +86,14 @@ assert(#texts == 0, "other professions: nothing shown")
 -- the known recipes with a fish are read once per opening and shown for the fish
 local hide
 ProfessionsFrame.HookScript = function(_, _, fn) hide = fn end
-fm.data, fm.char = { IS_FISH = { [1] = true }, CLAM_MEAT = { [5] = true } }, {}
+UnitName = function() return "Pylo" end
+GetRealmName = function() return "Realm" end
+fm.data, fm.char, fm.db = { IS_FISH = { [1] = true, [3] = true }, CLAM_MEAT = { [5] = true }, ALCHEMY_FISH = { [3] = true } }, {}, {}
+fm.GetItemInfo, fm.ItemLink = function() return "x" end, function() end
+fm.char.cookRecipes = { [700] = { out = 9, min = 1, max = 1, reagents = { { 1, 1 } } } } -- kept the old way
+fm_login()
+assert(fm.char.cookRecipes == nil and fm.db.knownRecipes["Pylo-Realm"].recipes[700].prof == "cooking", "old recipes move to the account data")
+fm.db.knownRecipes["Pylo-Realm"].recipes[700] = nil
 fm.GetItemInfo = function(id) return id == 9 and "Smoked Thing" or nil end
 local known = { [100] = true, [102] = true }
 local schematics = {
@@ -100,7 +107,7 @@ C_TradeSkillUI.GetRecipeSchematic = function(id) return schematics[id] end
 attach(); profession = 5
 hide()
 hook(form, { recipeID = 1 })
-local kept = fm.char.cookRecipes
+local kept = fm.db.knownRecipes["Pylo-Realm"].recipes
 assert(kept and kept[100] and not kept[101] and not kept[102], "only learned recipes with a fish are kept")
 -- 1 craft: 1.2 pieces (Master Chef 2/5) x 1000, 5 % cut = 1140; mats 2 x 400 + 35 = 835
 local head, rows = fm.CookLines(1)
@@ -118,6 +125,31 @@ kept[100].name = nil
 C_Spell = { GetSpellName = function(id) return "Spell " .. id end }
 _, unloaded = fm.CookLines(1)
 assert(unloaded[1][1] == "Spell 100 x2", "recipes kept without a name: the spell name stands in: " .. unloaded[1][1])
+-- another character knows a recipe too: shown with its name while this one does not
+fm.db.knownRecipes["Alt-Realm"] = { name = "Alt", recipes = { [100] = kept[100], [105] = { prof = "cooking", out = 9, name = "Only Alt", min = 1, max = 1, reagents = { { 1, 1 } } } } }
+kept[100] = nil
+_, rows = fm.CookLines(1)
+assert(#rows == 2 and rows[1][1]:find("(Alt)", 1, true) and rows[2][1]:find("(Alt)", 1, true), "others are named: " .. rows[1][1])
+kept[100] = fm.db.knownRecipes["Alt-Realm"].recipes[100]
+_, rows = fm.CookLines(1)
+assert(#rows == 2 and rows[1][1]:find("(Alt)", 1, true) and not rows[2][1]:find("(Alt)", 1, true), "known by this one too: no names, one row per recipe")
+fm.db.knownRecipes["Alt-Realm"] = nil
+-- alchemy: read once per opening too, its own recipes only replace the alchemy ones; no Master Chef
+profession = 1
+schematics[200] = { outputItemID = 8, quantityMin = 1, quantityMax = 1, reagentSlotSchematics = { Slot(3, 2), Slot(2, 1) } }
+schematics[201] = { outputItemID = 8, reagentSlotSchematics = { Slot(1, 1) } } -- cooking fish, not an alchemy fish
+known[200], known[201] = true, true
+C_TradeSkillUI.GetAllRecipeIDs = function() return { 200, 201 } end
+hide()
+hook(form, { recipeID = 1 })
+assert(kept[200] and kept[200].prof == "alchemy" and not kept[201] and kept[100], "alchemy: only the three fish, cooking stays")
+local head3, rows3 = fm.CookLines(3)
+assert(head3 == "Alchemy: profit per craft" and #rows3 == 1 and rows3[1][1] == "Recipe 200 x2", "alchemy heading and row: " .. tostring(head3))
+profession = 5
+kept[300] = { prof = "alchemy", out = 8, name = "Oil", min = 1, max = 1, reagents = { { 1, 1 } } }
+head3 = fm.CookLines(1)
+assert(head3 == "Crafting: profit per craft", "cooking and alchemy mixed: " .. head3)
+kept[300] = nil
 kept[100] = nil
 assert(fm.CookLines(1) == nil, "no recipe: nothing")
 print("cooking tests ok")
