@@ -28,6 +28,10 @@ fm.extras.Add{ key = "a", name = "Page A", icon = "iconA", visible = function() 
 fm.extras.Add{ key = "b", name = "Page B", icon = "iconB", visible = function() return bVisible end, attention = function() return bDot end,
     Build = function() end, Draw = function() drawn.b = drawn.b + 1; return 80 end }
 
+local cOn, token = false, nil -- a page that opens by itself, once for each token
+fm.extras.Add{ key = "c", name = "Page C", icon = "iconC", visible = function() return cOn end, autoOpen = function() return token end,
+    Build = function() end, Draw = function() return 30 end }
+
 local window
 local made = CreateFrame
 CreateFrame = function(kind, name, ...)
@@ -44,7 +48,7 @@ eq(folds[#folds], true, "closed: the corners cut")
 eq(drawn.a + drawn.b, 0, "no page drawn")
 local buttons = {}
 for _, f in ipairs(ALL_FRAMES) do if f.scripts and f.scripts.OnClick and f.scripts.OnEnter then buttons[#buttons + 1] = f end end
-eq(#buttons, 2, "one icon per module")
+eq(#buttons, 3, "one icon per module")
 assert(buttons[1].shown and buttons[2].shown, "both icons shown")
 
 buttons[1].scripts.OnClick()
@@ -92,6 +96,16 @@ eq(w.set, before, "the window does not change in a fight")
 combat = false
 H.emit(fm, "PLAYER_REGEN_ENABLED")
 eq(w.set, 62 + 50, "after the fight the page opens")
+
+-- the page that opens by itself: once for each token, closing it keeps it closed
+fm.db.extrasPage = nil; cOn = true; token = nil
+fm.extras.Refresh(); eq(fm.db.extrasPage, nil, "no token: closed")
+token = "monday"; fm.extras.Refresh(); eq(fm.db.extrasPage, "c", "the token opens it")
+eq(w.set, 62 + 30, "and draws it")
+buttons[3].scripts.OnClick(); eq(fm.db.extrasPage, nil, "closed by hand")
+fm.extras.Refresh(); eq(fm.db.extrasPage, nil, "the same token does not open it again")
+token = "tuesday"; fm.extras.Refresh(); eq(fm.db.extrasPage, "c", "a new token does")
+cOn = false; fm.db.extrasPage = nil
 
 -- placement
 w.GetHeight = function() return 150 end

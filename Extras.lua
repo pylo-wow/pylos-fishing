@@ -2,7 +2,9 @@
 -- top, one per module; a click on an icon opens that module's page under the row, a second click closes it, and with
 -- no icon chosen only the row is there. Modules (Camping.lua, ExtraWindow.lua) add themselves:
 --   fm.extras.Add{ key, name, icon, visible = function() return bool end, attention = function() return bool end (optional: a
---                  dot on the icon), Build = function(content) end, Draw = function(content) return height end }
+--                  dot on the icon), autoOpen = function() return token end (optional: the page opens by itself once for each
+--                  token, a string such as the day; nil = not now), Build = function(content) end,
+--                  Draw = function(content) return height end }
 -- `content` is the frame of the module under the row; Draw fills it and says how high it needs to be.
 -- The window may hold secure buttons (use buttons): size, place and what is shown change only out of combat.
 local _, fm = ...
@@ -103,6 +105,12 @@ function extras.Refresh()
     for _, module in ipairs(mods) do
         if module.visible() then
             list[#list + 1] = module
+            local token = module.autoOpen and module.autoOpen()
+            fm.db.extrasAuto = fm.db.extrasAuto or {}
+            if token and fm.db.extrasAuto[module.key] ~= token then -- once for each token: closing it again keeps it closed
+                fm.db.extrasAuto[module.key] = token
+                fm.db.extrasPage = module.key
+            end
             if module.key == fm.db.extrasPage then chosen = module end
         end
         module.button:SetShown(false)

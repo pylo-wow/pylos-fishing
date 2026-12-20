@@ -199,4 +199,5 @@ end
 fm.extras.Add{ key = "extravaganza", name = "STV Fishing Extravaganza", icon = "Interface/Icons/Trade_Fishing",
     visible = function() return win.Status() ~= nil end,
     attention = function() local s = win.Status(); return s ~= nil and s.bar ~= nil and s.phase ~= "over" end, -- it is on
+    autoOpen = function() local s = win.Status(); return s and s.phase == "running" and date("%Y-%m-%d", time()) or nil end, -- the start
     Build = Build, Draw = function() local s = win.Status(); return s and Draw(s) or 0 end }

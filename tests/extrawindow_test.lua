@@ -59,10 +59,12 @@ cal.weekday = 1; cal.hour, cal.minute = 14, 30; win.Status(); H.now = H.now + 60
 eq(module.Draw(content), 28 + 29 + 16 + 34 + 20, "running: heading, bar, rare fish")
 assert(Seen("Ends in") and Seen("Tastyfish 3"), "running: heading and bar text")
 assert(module.attention(), "the dot while it runs")
+eq(module.autoOpen(), date("%Y-%m-%d", time()), "it opens by itself when it starts, once for the day")
 cal.hour, cal.minute = 13, 0; win.Status(); H.now = H.now + 60
 eq(module.Draw(content), 28 + 30 + 20, "before: heading and the hearthstone row")
 assert(Seen("Starts in") and Seen("|cffffd100Hearthstone: Orgrimmar. Set it to Booty Bay.|r"), "before: heading and the hearthstone note")
 assert(not module.attention(), "no dot before the start")
+eq(module.autoOpen(), nil, "not before the start")
 cal.weekday = 2; assert(not module.visible(), "Monday: no page")
 cal.weekday = 1
 print("page ok")
