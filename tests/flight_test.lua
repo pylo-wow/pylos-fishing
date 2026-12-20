@@ -109,7 +109,8 @@ Run(5); assert(not stage.shown)
 listeners.CATCH({ { id = 21, qty = 1 } })
 Run(0.5); listeners.CATCH({ { id = 22, qty = 1 } }); Run(0.8)
 local older, newer = Card("icon21"), Card("icon22")
-assert(older and newer and older.body.alpha == 1 and older.alpha == 1, "the first one stays when a second comes")
+assert(older and newer and older.body.alpha == 1 and older.alpha > 0.7, "the first one stays when a second comes, a little fainter")
+assert(older.alpha < newer.alpha, "the older one is the fainter")
 assert(older.y > newer.y + 20, "and slides up above the new one")
 Run(1.6) -- the first one has its time (2.8 s) and leaves; the second is still there and takes the place at the cast bar
 assert(older.body.alpha < 1 and Card("icon22").body.alpha == 1, "each one ends on its own time")
@@ -161,7 +162,7 @@ local shaking = 0
 for _, fr in ipairs(made) do if fr.art and fr.shown then shaking = shaking + 1 end end
 assert(shaking == 2, "two containers on screen at once: " .. shaking)
 Run(1.0)
-assert(Card("icon4") and Card("icon4").alpha == 1 and Card("icon5") and Card("icon5").alpha == 1, "both contents out")
+assert(Card("icon4") and Card("icon4").alpha > 0.7 and Card("icon5") and Card("icon5").alpha > 0.7, "both contents out")
 assert(Card("icon4").y > Card("icon5").y, "the older one above")
 Run(8); assert(not stage.shown)
 -- an opened container stands higher above the cast bar than a catch
@@ -171,6 +172,78 @@ Run(5)
 listeners.CONTAINER_OPENED(5003, { { id = 4, qty = 1 } }); Run(1.6)
 assert(math.abs(Card("icon4").y - catchY - 34) < 0.01, "opened: 34 higher than a catch: " .. Card("icon4").y - catchY)
 Run(8); assert(not stage.shown)
+
+-- layout simulation: whatever follows what, all lines stand in ONE column (same left edge), none on top of another,
+-- the total lines in the middle of it; set FLIGHT_DUMP=1 to see the positions
+local function Standing()
+    local list = {}
+    for _, fr in ipairs(made) do
+        if fr.icon and fr.count and fr.shown and fr.x and fr.body.alpha == 1 and fr.alpha > 0.4 then list[#list + 1] = fr end
+    end
+    table.sort(list, function(p, q) return p.y > q.y end)
+    return list
+end
+local function Dump(what)
+    if not os.getenv("FLIGHT_DUMP") then return end
+    print("-- " .. what)
+    for _, fr in ipairs(Standing()) do
+        print(("  %-8s left %7.2f  y %7.2f  w %5.1f  alpha %.2f"):format(fr.icon.tex, fr.x - fr.w / 2, fr.y, fr.w, fr.alpha))
+    end
+end
+local function CheckColumn(what, want, barX)
+    local list = Standing()
+    Dump(what)
+    assert(#list == want, what .. ": " .. #list .. " lines standing, wanted " .. want)
+    local left = list[1].x - list[1].w / 2
+    for i, fr in ipairs(list) do
+        assert(math.abs(fr.x - fr.w / 2 - left) < 0.5, what .. ": line " .. i .. " is off the common left edge")
+        if i > 1 then assert(list[i - 1].y - fr.y >= 24 - 0.01, what .. ": lines " .. (i - 1) .. " and " .. i .. " overlap") end
+    end
+    for _, fr in ipairs(made) do
+        if fr.text and fr.text.text and fr.shown and fr.x and fr.y then assert(math.abs(fr.x - (barX or 500)) < 0.5, what .. ": a total line is off the middle") end
+    end
+    return list
+end
+ns.mode.on = true
+-- a catch, then a container opened under its eyes
+listeners.CATCH({ { id = 1, qty = 1 }, { id = 2, qty = 3 } })
+Run(0.6); listeners.CONTAINER_OPENED(5010, { { id = 4, qty = 2 }, { id = 5, qty = 1 } })
+Run(1.6); local list = CheckColumn("catch, then a container", 4)
+assert(list[1].alpha < list[#list].alpha, "the older catch is the fainter")
+Run(8); assert(not stage.shown)
+-- a container, then another, then a catch, each one right on the heels of the one before
+listeners.CONTAINER_OPENED(5011, { { id = 4, qty = 1 } })
+Run(0.3); listeners.CONTAINER_OPENED(5012, { { id = 5, qty = 1 }, { id = 2, qty = 4 } })
+Run(0.3); listeners.CATCH({ { id = 600, qty = 1 } })
+Run(1.4); CheckColumn("container, container, catch", 4)
+Run(8); assert(not stage.shown)
+-- a wide line (a treasure) and a narrow one: the column is as wide as the widest, everything sits on its edge
+listeners.CATCH({ { id = 600, qty = 1 } })
+Run(0.5); listeners.CATCH({ { id = 1, qty = 1 } })
+Run(1.0); CheckColumn("wide, then narrow", 2)
+Run(2.5); CheckColumn("the wide one gone, the narrow one stays in a column of its own", 1)
+Run(8); assert(not stage.shown)
+-- more catches than room: the oldest goes, the rest stay lined up
+for id = 41, 46 do listeners.CATCH({ { id = id, qty = 1 } }); Run(0.1) end
+Run(0.8); CheckColumn("six catches quickly", 4)
+Run(8); assert(not stage.shown)
+-- an older catch slides up smoothly when a newer one arrives: no frame moves it more than a part of the way
+listeners.CATCH({ { id = 1, qty = 1 }, { id = 2, qty = 2 } }); Run(0.6)
+local line = Card("icon1")
+local from, prev, jump = line.y, line.y, 0
+listeners.CATCH({ { id = 21, qty = 1 } })
+for _ = 1, 24 do Run(0.05); jump = math.max(jump, math.abs(line.y - prev)); prev = line.y end
+assert(line.y > from + 40, "the older catch made room: " .. (line.y - from))
+assert(jump < 0.45 * (line.y - from), "it slid, it did not jump: " .. jump)
+Run(8); assert(not stage.shown)
+-- the cast bar moves while it all stands: the column follows
+listeners.CATCH({ { id = 1, qty = 1 }, { id = 2, qty = 2 } }); Run(0.5)
+listeners.CONTAINER_OPENED(5013, { { id = 4, qty = 1 } }); Run(1.2)
+meter.GetCenter = function() return 300, 140 end
+Run(0.5); CheckColumn("cast bar moved", 3, 300)
+meter.GetCenter = function() return 500, 100 end
+Run(8); assert(not stage.shown)
+ns.mode.on = nil
 ns.mode.on = nil
 
 -- no window to land in: the icon fades, no error
