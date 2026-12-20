@@ -56,7 +56,6 @@ fm.DEFAULTS.account = {
     windowScale = 100,         -- size of the fish window and the cast timer in percent, 60 to 150
     extraFolded = false,       -- the extra window shows only the label and the clock
     sessionCollapsed = false,
-    caughtCollapsed = false,
     zoneCollapsed = false,
     itemsCollapsed = false,
     boxContents = {},        -- [container id] = { opened, [item id] = amount }

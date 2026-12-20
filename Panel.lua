@@ -319,10 +319,6 @@ local function BuildWindow()
     end, "New session", "Ends the current session and starts a new one.")
     parts.reset:SetFrameLevel(parts.sessionHead:GetFrameLevel() + 2) -- on the bar
 
-    parts.caughtHead = FoldHead("Caught", "caughtCollapsed", "caught list")
-    parts.caughtValue = Text(INNER - 100, "LEFT", nil, parts.caughtHead)
-    parts.caughtValue:SetPoint("LEFT", parts.caughtHead.Name, "RIGHT", 8, 0)
-    parts.caughtValue:SetWordWrap(false) -- one line, the bar is not higher
     -- every line of the list is a cell of its own at a fixed pitch: three texts with several lines would drift apart
     -- as soon as the name lines (with icons) are taller than the others
     parts.cells = {}
@@ -452,7 +448,7 @@ end
 
 -- The slim bar right of the caught list: shows how far the list is scrolled; only when it scrolls at all.
 local function PlaceScrollbar()
-    local show = parts.listTop and not fm.db.windowFolded and not fm.db.caughtCollapsed and parts.total > Lines()
+    local show = parts.listTop and not fm.db.windowFolded and not fm.db.sessionCollapsed and parts.total > Lines()
     parts.track:SetShown(show and true or false)
     parts.thumb:SetShown(show and true or false)
     if not show then return end
@@ -558,8 +554,9 @@ local function Layout(session, zoneInfo, zoneHasBar)
     end
     NextBlock(bottom)
 
-    -- session: no session means only the heading row
-    folded = (db.sessionCollapsed or not session) and true or false
+    -- session and caught in one block: no session means only the heading row. Under the heading come the figures,
+    -- the Open button (right under them, so it stays where it is when the list grows), the chips and the list.
+    local folded = (db.sessionCollapsed or not session) and true or false
     Arrow(parts.sessionHead, folded and session ~= nil)
     Place(parts.sessionHead, y, PAD)
     Place(parts.reset, y + 4, PAD + INNER + parts.reset.x - 44) -- left of the bar's +/-
@@ -569,28 +566,22 @@ local function Layout(session, zoneInfo, zoneHasBar)
         parts["statLabel" .. i]:SetShown(not folded)
         parts["statValue" .. i]:SetShown(not folded)
     end
+    local lines, top, bottom = folded and 0 or (parts.rows or 0), y + HEAD_H + 4, y + HEAD_H
     if not folded then
-        local top = y + HEAD_H + 4
         Place(parts.sessionBox, top, PAD + INSET)
         for i = 1, 3 do
             Place(parts["statLabel" .. i], top + 5, PAD + INSET + STAT_X[i])
             Place(parts["statValue" .. i], top + 17, PAD + INSET + STAT_X[i])
         end
         Place(parts.sessionFoot, top + 36, PAD + INSET + STAT_X[1])
+        bottom = top + SESSION_H
+        top = bottom + 4
     end
-    bottom = y + HEAD_H + (folded and 0 or 4 + SESSION_H)
-    NextBlock(bottom)
-
-    -- caught
-    folded = db.caughtCollapsed and true or false
-    Arrow(parts.caughtHead, folded)
-    Place(parts.caughtHead, y, PAD)
-    local lines, top = folded and 0 or (parts.rows or 0), y + HEAD_H + 4
-    -- the Open button sits right under the heading, so it stays where it is when the list grows
     local openShown = parts.open:IsShown()
     if openShown then
         Place(parts.open, top)
-        top = top + 22 + 4
+        bottom = top + 22
+        top = bottom + 4
     end
     -- the chips sit under the Open button, only for a list with items
     local chips = not folded and parts.hasItems and true or false
@@ -605,6 +596,7 @@ local function Layout(session, zoneInfo, zoneHasBar)
         Place(parts.sortLabel, top)
         Place(parts.strip, top, PAD + INSET + SORT_X)
         Place(parts.rule, top + CHIP_H + 3)
+        bottom = top + CHIP_H + 4
         top = top + CHIP_H + 8
     end
     for i, cell in ipairs(parts.cells) do
@@ -619,7 +611,7 @@ local function Layout(session, zoneInfo, zoneHasBar)
             Place(cell.count, rowY, PAD + INNER - INSET - 36)
         end
     end
-    bottom = lines > 0 and top + lines * ROW_H or (openShown and top or y + HEAD_H)
+    if lines > 0 then bottom = top + lines * ROW_H end
     parts.listBox:SetShown(not folded)
     Place(parts.listBox, top)
     parts.listTop = top
@@ -666,25 +658,23 @@ local function UpdateSession(s)
         parts.sessionTime:SetText(GREY .. L("No session") .. "|r")
         for i = 1, 3 do parts["statValue" .. i]:SetText("") end
         parts.sessionFoot:SetText("")
-        parts.caughtValue:SetText("")
     else
         local value, perHour, fishHour = fm.worth.PerHour()
         local now = GetTime()
         if parts.perHourFor ~= s or not parts.perHourAt or now - parts.perHourAt >= PER_HOUR_SECONDS then
             parts.perHourFor, parts.perHourAt, parts.perHour, parts.fishHour = s, now, perHour, fishHour
         end
-        parts.sessionTime:SetText(LF("%s %sfishing|r", Clock(fm.FishingTime(s)), GREY)
+        -- the bar: what the session is worth and how long it has been fishing
+        parts.sessionTime:SetText(fm.ShortMoney(value, true) .. "  " .. GREY .. Clock(fm.FishingTime(s)) .. "|r"
             .. (s.realSince and "" or ("  |cffff9933" .. L("paused") .. "|r")))
         local cost = fm.worth and fm.worth.Spent(s) or 0
         parts.statValue1:SetText(s.catches)
         parts.statValue2:SetText(s.casts)
-        -- the share of the fishing time with a line in the water (the gold per hour stands in the caught bar)
+        -- the share of the fishing time with a line in the water
         local fishing = fm.FishingTime(s)
         parts.statValue3:SetText(fishing >= 60 and (math.floor(fm.CastSeconds(s) / fishing * 100 + 0.5) .. "%") or "-")
-        parts.sessionFoot:SetText(GREY .. LF("Total %s", Clock(fm.RealSeconds(s)))
+        parts.sessionFoot:SetText(LF("%s per hour", fm.ShortMoney(parts.perHour, true)) .. GREY .. "   " .. LF("Total %s", Clock(fm.RealSeconds(s)))
             .. (cost > 0 and ("   " .. LF("used up %s", fm.ShortMoney(cost, true))) or "") .. "|r") -- costs of lures, food, potions
-        parts.caughtValue:SetText(LF("%s   %s%s per hour|r", fm.ShortMoney(value, true), GREY,
-            fm.ShortMoney(parts.perHour, true)))
     end
     GreyOut(parts.reset, s and true or false)
 end
@@ -882,14 +872,14 @@ end
 -- Where the icon of item `id` sits in the caught list, in UIParent coordinates; the list heading when the row is
 -- scrolled out of sight. nil while the window is hidden or the list folded (the icon then just fades out).
 function fm.CaughtTarget(id)
-    if not (panel and parts.built and panel:IsShown()) or fm.db.caughtCollapsed then return nil end
+    if not (panel and parts.built and panel:IsShown()) or fm.db.sessionCollapsed then return nil end
     local k = panel:GetEffectiveScale() / UIParent:GetEffectiveScale()
     local row = parts.rowOf and parts.rowOf[id]
     local cell = row and parts.cells[row - parts.scroll] -- a row scrolled out of sight lands on the heading
     if cell and cell.name:IsShown() and cell.name:GetLeft() then
         return (cell.name:GetLeft() + 7) * k, (cell.name:GetTop() - ROW_H / 2) * k
     end
-    local x, y = parts.caughtHead:GetCenter()
+    local x, y = parts.sessionHead:GetCenter()
     if x then return x * k, y * k end
 end
 
