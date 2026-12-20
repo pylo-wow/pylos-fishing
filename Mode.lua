@@ -118,8 +118,9 @@ fm.On("PLAYER_REGEN_ENABLED", function()
     end
     if mode.on and fm.db.fightSwap and not fm.rod.Held() then
         C_Timer.After(0.5, function()
-            if mode.on and fm.db.fightSwap and not fm.rod.Held() and not InCombatLockdown() then
-                fm.rod.Offer()
+            -- the fight also ends with death: a dead character equips nothing (the key offers the pole later)
+            if mode.on and fm.db.fightSwap and not fm.rod.Held() and not InCombatLockdown() and not UnitIsDeadOrGhost("player")
+                and fm.rod.Offer() then
                 fm.Print("Your fishing pole is back in your hand.")
             end
         end)

@@ -44,7 +44,7 @@ end
 -- The Legacy talent Master Chef: each rank is a 10 % chance of an extra result. Found by its spell, the node IDs
 -- are not known. Returns rank and max rank; nil when the tree cannot be read.
 local MASTER_CHEF, CHANCE_PER_RANK = 1225457, 0.1
-function fm.MasterChef()
+local function ReadMasterChef()
     if not (C_Traits and C_Traits.GetConfigIDByTreeID) then return nil end
     local tree = Constants and Constants.LegacyConsts and Constants.LegacyConsts.LEGACY_TREE_PROFESSIONS_ID or 1187
     local config = C_Traits.GetConfigIDByTreeID(tree)
@@ -62,6 +62,11 @@ function fm.MasterChef()
         end
     end
     return rank, max
+end
+-- the C_Traits calls can throw (as in Session.lua): a tooltip must not break over it
+function fm.MasterChef()
+    local ok, rank, max = pcall(ReadMasterChef)
+    if ok then return rank, max end
 end
 
 -- The costs of a recipe schematic; nil without required reagents. A missing price leaves cost, perPiece and profit
@@ -107,7 +112,11 @@ end
 
 local function Relevant(id) return fm.data.IS_FISH[id] or fm.data.CLAM_MEAT[id] end
 
-local function CharKey() return UnitName("player") .. "-" .. GetRealmName() end
+-- name-realm; the name alone where the realm is empty (Forever: GetRealmName() is "")
+local function CharKey()
+    local name, realm = UnitName("player"), GetRealmName()
+    return (realm and realm ~= "") and (name .. "-" .. realm) or name
+end
 
 -- the record of this character
 local function Mine()
@@ -131,8 +140,15 @@ function fm.PreloadCooking()
     end)
 end
 
--- Cooking recipes kept per character before the account data existed move over.
+-- Cooking recipes kept per character before the account data existed move over; records kept as "Name-" (empty
+-- realm) move to the name.
 function fm.MoveCookRecipes()
+    for key, c in pairs(fm.db and fm.db.knownRecipes or {}) do
+        local bare = key:match("^(.+)%-$")
+        if bare and not fm.db.knownRecipes[bare] then
+            fm.db.knownRecipes[bare], fm.db.knownRecipes[key] = c, nil
+        end
+    end
     local old = fm.char and fm.char.cookRecipes
     if not old then return end
     local mine = Mine()

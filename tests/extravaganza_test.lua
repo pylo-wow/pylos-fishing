@@ -4,7 +4,7 @@ local H = dofile(dir .. "/tests/harness.lua")
 local fm = H.newFm()
 local wall = 1797771550 -- a Sunday, 2026-12-20 (UTC)
 time = function() return wall end
-date = function(fmt, t) return os.date("!" .. fmt, t) end
+date = function(fmt, t) return os.date(fmt:sub(1, 1) == "!" and fmt or "!" .. fmt, t) end
 fm.db = { extravaganza = {}, extraDone = {}, catchLog = {}, castLog = {} }
 fm.ItemCount = function(id) return id == 19972 and 1 or 0 end
 assert(loadfile(dir .. "/Extravaganza.lua"))("PylosFishing", fm)
@@ -81,3 +81,7 @@ eq(sunday.bought[19971], 1, "the first hand-in of a rare fish notes its reward")
 H.emit(fm, "QUEST_TURNED_IN", 8224)
 eq(sunday.bought[19971], 1, "a second hand-in of the same fish adds nothing")
 print("coin ok")
+-- the week is the server's day: a US server (UTC-8) seen from a PC whose date is already Monday
+fm.db.serverOffset = -8 * 3600
+local monday = math.floor(1797771550 / 86400) * 86400 + 86400 + 1800 -- Monday 00:30 UTC
+eq(ex.Week(monday).day, os.date("!%Y-%m-%d", monday - 86400), "still Sunday on the server")

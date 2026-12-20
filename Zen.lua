@@ -20,10 +20,13 @@ local CATCH_ALPHA = 0.6 -- the catch display, only slightly
 
 local root
 local onWorld, homePending = false, false
+local rootPending = false -- scale or showing asked for in combat: the root holds protected buttons, it waits
 
 -- Same rectangle and same scale as UIParent, so numbers (positions, offsets, sizes) mean the same under both.
 local function FitRoot()
-    if root then root:SetScale(onWorld and UIParent:GetEffectiveScale() / WorldFrame:GetEffectiveScale() or 1) end
+    if not root then return end
+    if InCombatLockdown() then rootPending = true; return end
+    root:SetScale(onWorld and UIParent:GetEffectiveScale() / WorldFrame:GetEffectiveScale() or 1)
 end
 
 -- the root hangs on UIParent and moves to WorldFrame only for immersion mode. Under
@@ -40,7 +43,9 @@ local function HomeRoot()
 end
 
 local function FollowUIParent()
-    if root then root:SetShown(UIParent:IsShown() or fm.zenActive and true or false) end
+    if not root then return end
+    if InCombatLockdown() then rootPending = true; return end
+    root:SetShown(UIParent:IsShown() or fm.zenActive and true or false)
 end
 
 -- Parent for the windows that stay in immersion mode. Follows UIParent (cinematics, Alt+Z) except in immersion mode.
@@ -86,7 +91,13 @@ function fm.PlaceWindows()
 end
 
 fm.On("PLAYER_REGEN_ENABLED", function() -- what had to wait for the end of combat
+    if escPending then EscBinding(false) end
     if homePending then HomeRoot() end
+    if rootPending then
+        rootPending = false
+        FitRoot()
+        FollowUIParent()
+    end
     if placePending then fm.PlaceWindows() end
 end)
 
@@ -170,20 +181,35 @@ end
 -- Esc ends zen first (before the casting step of the game takes the key while the line is out). Not with
 -- RegisterGameMenuEscHandler: registering from an addon taints the game's list of Esc handlers, and the game menu
 -- then ran tainted ("PylosFishing has been blocked from an action only available to the Blizzard UI"). A frame that
--- listens to the keyboard only while immersion mode runs does the same without touching the game's code: Esc is
--- taken, every other key goes on to the game.
-local keys
+-- listens to the keyboard only while immersion mode runs does the same without touching the game's code.
+-- Every key goes on to the game: passing a key on is set before keys come, set in OnKeyDown it only counts for the
+-- next key (in game, dev doc), and the first key after the start was swallowed (the cast key, W).
+-- Esc is taken by an override binding on a button of our own while immersion runs. Should this client not let ESCAPE
+-- be bound, the key frame ends immersion a moment later (then the game sees Esc too). Bindings change only out of
+-- combat: one left in a fight is cleared after it.
+local keys, escPending
+
+local function EscBinding(on)
+    if InCombatLockdown() then escPending = not on or nil; return end
+    escPending = nil
+    if on then SetOverrideBindingClick(keys, true, "ESCAPE", "PylosFishingZenEsc") else ClearOverrideBindings(keys) end
+end
 
 local function ListenForEsc(on)
     if on and not keys then
         keys = CreateFrame("Frame", "PylosFishingZenKeys", WorldFrame)
-        keys:SetScript("OnKeyDown", function(self, key)
-            local esc = key == "ESCAPE" and not InCombatLockdown()
-            pcall(self.SetPropagateKeyboardInput, self, not esc)
-            if esc then fm.Immerse(false) end
+        pcall(keys.SetPropagateKeyboardInput, keys, true)
+        keys:SetScript("OnKeyDown", function(_, key)
+            if key == "ESCAPE" and not InCombatLockdown() then
+                C_Timer.After(0, function() if fm.zenActive then fm.Immerse(false) end end)
+            end
         end)
+        local esc = CreateFrame("Button", "PylosFishingZenEsc", keys)
+        esc:SetScript("OnClick", function() fm.Immerse(false) end)
     end
-    if keys then keys:EnableKeyboard(on) end
+    if not keys then return end
+    keys:EnableKeyboard(on)
+    EscBinding(on)
 end
 
 -- The interface is back (by us or by anything else): drop the state.

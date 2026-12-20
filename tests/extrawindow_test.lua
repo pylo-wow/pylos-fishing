@@ -8,7 +8,7 @@ C_DateAndTime = { GetCurrentCalendarTime = function() return cal end }
 local bind, map, bags = "Booty Bay", 1434, 0
 GetBindLocation = function() return bind end
 time = function() return 1797771550 end
-date = function(f, t) return os.date("!" .. f, t) end
+date = function(f, t) return os.date(f:sub(1, 1) == "!" and f or "!" .. f, t) end
 fm.Whereabouts = function() return map end
 fm.ItemCount = function() return bags end
 fm.ItemName = function(id) return "item" .. id end

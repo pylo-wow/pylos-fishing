@@ -163,10 +163,11 @@ S.food, S.foodOn = 4, false; expect("food", 4, "food before open"); S.food = nil
 H.now = 3000
 steps.step, steps.item = "open", 5
 steps.Pressed()
-eq(used[#used], "Container:5", "container use counted at once")
-eq(used[#used - 1], "remember:5", "container remembered")
+eq(used[#used], "remember:5", "container remembered, not counted at the press")
 H.advance(11.9); expect(nil, nil, "same container 11.9 s after the press")
+H.emit(fm, "BAG_UPDATE_DELAYED"); eq(used[#used], "remember:5", "still in the bags (full bags): not counted")
 S.counts[5] = 2; expect("open", 5, "count went down: guard dropped")
+H.emit(fm, "BAG_UPDATE_DELAYED"); eq(used[#used], "Container:5", "counted once it left the bags")
 S.counts[5] = 3
 steps.Pressed()
 S.container = nil; S.counts[5] = 2

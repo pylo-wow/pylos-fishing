@@ -168,7 +168,7 @@ function fm.CastContext()
     local realm = GetRealmName and Text(GetRealmName()) or nil
     lastContext = {
         gear = Number(fm.rod.bonus), lureLeft = Number(fm.supply.lureSeconds), pole = Call(GetInventoryItemID, "player", 16),
-        level = Call(UnitLevel, "player"), char = name and (realm and (name .. "-" .. realm) or name) or nil,
+        level = Call(UnitLevel, "player"), char = name and (realm and realm ~= "" and (name .. "-" .. realm) or name) or nil,
         session = session and Number(session.id) or nil, group = Call(GetNumGroupMembers), free = FreeSlots(),
         latency = latency, facing = Call(GetPlayerFacing), weekday = Number(calendar.weekday), month = Number(calendar.month),
         monthDay = Number(calendar.monthDay), year = Number(calendar.year),

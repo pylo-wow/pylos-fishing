@@ -188,7 +188,7 @@ C_Item.GetItemInfoInstant = function(id) return id, "Armor", "Misc", equipLoc[id
 local function bonus(id, n) stats["[" .. id .. "]"] = { ITEM_MOD_FISHING_SHORT = n } end
 bonus(HAT, 5); bonus(HAT2, 3); bonus(BOOTS, 5); bonus(RING, 9)
 fm.mode, fm.db = { on = true }, { autoGear = true }
-fm.ItemName = function(id) return id == 19979 and "Hook of the Master Angler" or "Item" .. id end
+fm.ItemName = function(id) return id == 19979 and "Angelhaken des Anglermeisters" or "Item" .. id end -- found by id, any language
 reset(); worn[16], worn[1] = SWORD, CAP; bags = { POLE_A, HAT, HAT2, BOOTS, RING }
 rod.Wear(POLE_A)
 is(worn[1], HAT, "best hat on"); is(worn[8], BOOTS, "boots on, empty slot"); is(worn[16], POLE_A, "pole on"); is(worn[11], nil, "ring left alone")

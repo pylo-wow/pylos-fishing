@@ -25,6 +25,9 @@ GameMenuEscPriority = { Menu = 2 }
 -- registering a game menu Esc handler taints the game menu (blocked-action error): the addon must not do it
 RegisterGameMenuEscHandler = function() error("Zen.lua must not register a game menu Esc handler") end
 
+local escBind
+SetOverrideBindingClick = function(_, _, key, button) escBind = key .. ":" .. button end
+ClearOverrideBindings = function() escBind = nil end
 local panel
 local ns = { castBar = {},
     db = { zenFade = true }, char = {}, Print = function() end, Redraw = function() end,
@@ -98,11 +101,14 @@ local kb, prop = nil, nil
 keys.EnableKeyboard = function(_, on) kb = on end
 keys.SetPropagateKeyboardInput = function(_, p) prop = p end
 ns.Immerse(true)
-assert(kb == true, "listening to the keyboard while immersion runs")
-keys.scripts.OnKeyDown(keys, "W"); assert(prop == true and ns.zenActive, "other keys go on to the game")
-keys.scripts.OnKeyDown(keys, "ESCAPE")
-assert(prop == false and not ns.zenActive and UIParent.shown, "Esc is taken and ends immersion mode")
+assert(kb == true and escBind == "ESCAPE:PylosFishingZenEsc", "listening, Esc bound to our button")
+keys.scripts.OnKeyDown(keys, "W"); assert(ns.zenActive and prop == nil, "other keys go on to the game: nothing changed per key")
+frame_PylosFishingZenEsc.scripts.OnClick()
+assert(not ns.zenActive and UIParent.shown and escBind == nil, "Esc ends immersion mode, binding gone")
 assert(kb == false, "not listening any more")
+-- a client that does not let ESCAPE be bound: the key frame ends it a moment later
+ns.Immerse(true); keys.scripts.OnKeyDown(keys, "ESCAPE"); assert(ns.zenActive, "not at once")
+RunTimers(); assert(not ns.zenActive and UIParent.shown, "a moment later")
 
 -- not in combat; combat start ends it
 combat = true; ns.Immerse(true); assert(not ns.zenActive, "no start in combat")
@@ -160,5 +166,12 @@ ns.db.zenOwnPos = true; ns.Immerse(true); combat = true; placed = 0
 ns.PlaceWindows(); assert(placed == 0, "combat: wait")
 combat = false; events.PLAYER_REGEN_ENABLED(); assert(placed == 2, "after combat: moved")
 ns.Immerse(false)
+
+-- the root holds protected buttons: no showing, hiding or scaling in a fight, it catches up after
+local r = frame_PylosFishingRoot
+r.shown = true; combat = true
+UIParent.shown = false; UIParent.scripts.OnHide(); assert(r.shown == true, "combat: the root is not hidden")
+combat = false; events.PLAYER_REGEN_ENABLED(); assert(r.shown == false, "after the fight it follows UIParent")
+UIParent.shown = true; UIParent.scripts.OnShow(); assert(r.shown == true, "shown again with UIParent")
 
 print("zen tests ok")

@@ -60,6 +60,10 @@ C_Traits = {
     GetDefinitionInfo = function(id) return { spellID = id == 21 and 1225457 or 1 } end,
 }
 assert(fm.MasterChef() == 2, "rank of the Master Chef node only")
+local nodes = C_Traits.GetNodeInfo
+C_Traits.GetNodeInfo = function() error("trait tree not ready") end
+assert(fm.MasterChef() == nil, "a throwing trait call gives no rank, no error")
+C_Traits.GetNodeInfo = nodes
 b = fm.CraftCost({ outputItemID = 9, reagentSlotSchematics = { Slot(1, 3) } })
 assert(math.abs(b.perPiece - 1000) < 0.001 and b.output == 1.2 and math.abs(b.sale - 1140) < 0.001, "20 % more output")
 local slot = Widget()
@@ -152,4 +156,10 @@ assert(head3 == "Crafting: profit per craft", "cooking and alchemy mixed: " .. h
 kept[300] = nil
 kept[100] = nil
 assert(fm.CookLines(1) == nil, "no recipe: nothing")
+-- Forever has no realm name: the key is the name, records kept as "Name-" move over
+GetRealmName = function() return "" end
+fm.db.knownRecipes = { ["Theo-"] = { name = "Theo", recipes = {} } }
+fm.char.cookRecipes = nil
+fm.MoveCookRecipes()
+assert(fm.db.knownRecipes.Theo and fm.db.knownRecipes["Theo-"] == nil, "Theo- becomes Theo")
 print("cooking tests ok")

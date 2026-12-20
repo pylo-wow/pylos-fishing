@@ -141,7 +141,7 @@ function steps.Pressed()
     elseif step == "open" then
         opened = { id = item, at = now, count = fm.ItemCount(item) }
         fm.RememberContainer(item)
-        fm.CountItemUse(item, "Container")
+        steps.WhenUsed(item, "Container") -- counted when it left the bags: full bags keep it, every retry would count
     elseif step == "lure" then
         lureAt = now
         fm.supply.lureID, fm.char.lureID = item, item

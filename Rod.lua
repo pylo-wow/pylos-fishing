@@ -141,7 +141,7 @@ end
 
 -- worn whenever carried: Lucky Fishing Hat, Nat Pagle's Extreme Anglin' Boots, Hook of the Master Angler (second trinket slot)
 local ALWAYS = { [19972] = 1, [19969] = 8 }
-local HOOK_NAME = "Hook of the Master Angler" -- by name: the item id is not confirmed
+local HOOK = 19979 -- Hook of the Master Angler (client data; by its English name it was never found on a German client)
 local FISHING_ENCHANT = 846 -- Enchant Gloves - Fishing
 
 local function enchantOf(link)
@@ -169,7 +169,7 @@ function rod.GearWants(keepPole)
     end
     fm.EachBagItem(function(id, bag, bagSlot)
         if ALWAYS[id] then return offer(ALWAYS[id], id, math.huge) end
-        if fm.ItemName(id) == HOOK_NAME then return offer(14, id, math.huge) end
+        if id == HOOK then return offer(14, id, math.huge) end
         local slot = gearSlot(id)
         if not slot then return end
         if slot == 10 and enchantOf(bagLink(bag, bagSlot)) == FISHING_ENCHANT then return offer(10, id, math.huge, true) end
@@ -319,7 +319,7 @@ function rod.Offer(always)
     if #list == 0 then
         fm.Print("You carry no fishing pole.")
     elseif favourite and (not always or #list == 1) then
-        rod.Wear(favourite)
+        return rod.Wear(favourite) -- true: the pole is on its way
     else
         openChooser(list)
     end
