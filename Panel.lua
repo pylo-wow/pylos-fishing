@@ -20,6 +20,8 @@ local HALF = math.floor((WIDTH - BUTTON_X - PAD - 4) / 2)
 local GREY = "|cff999999"
 local PLUS, MINUS = "Interface/Buttons/UI-PlusButton-Up", "Interface/Buttons/UI-MinusButton-Up"
 local SORT_X, SORT_W, TOGGLE_W = 32, 54, 62 -- the row above the list: "Sort", three joined chips, a check box at the right end
+local SESSION_H = 50                 -- the session figures: three columns (label, figure) and a line of times under them
+local STAT_X, STAT_W = { 8, 80, 140 }, { 66, 56, 118 }
 local CHIP_H = 16                    -- height of the chips above the caught list
 local ROW_H = 18                     -- height of a line in the caught list (a 14 px icon plus air)
 local MIN_LINES, MAX_LINES = 5, 20     -- lines of the caught list shown at once (setting catchLines); more rows scroll with the mouse wheel
@@ -294,8 +296,23 @@ local function BuildWindow()
     parts.sessionTime = Text(178, "LEFT", nil, parts.sessionHead)
     parts.sessionTime:SetPoint("LEFT", parts.sessionHead.Name, "RIGHT", 8, 0)
     parts.sessionTime:SetWordWrap(false) -- one line, the bar is not higher
-    parts.session = Text(BODY, "LEFT", 4)
-    parts.session:SetHeight(28) -- counts, and the rate per fishing time under them
+    -- the figures of the session sit on a dark plate: caught, casts, gold per fishing hour, and under them the total
+    -- time and what the supplies cost
+    parts.sessionBox = panel:CreateTexture(nil, "BACKGROUND")
+    parts.sessionBox:SetSize(BODY, SESSION_H)
+    parts.sessionBox:SetColorTexture(0, 0, 0, 0.28)
+    for i, label in ipairs({ "Caught", "Casts", "Gold per hour" }) do
+        parts["statLabel" .. i] = Text(STAT_W[i])
+        parts["statLabel" .. i]:SetText(GREY .. L(label) .. "|r")
+        parts["statLabel" .. i]:SetWordWrap(false)
+        local value = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        value:SetSize(STAT_W[i], 16)
+        value:SetJustifyH("LEFT")
+        value:SetWordWrap(false)
+        parts["statValue" .. i] = value
+    end
+    parts.sessionFoot = Text(BODY - 16)
+    parts.sessionFoot:SetWordWrap(false)
     parts.reset = SessionButton("Interface/TimeManager/ResetButton", 0, function()
         fm.NewSession() -- the old session ends
         fm.Redraw()
@@ -546,9 +563,22 @@ local function Layout(session, zoneInfo, zoneHasBar)
     Arrow(parts.sessionHead, folded and session ~= nil)
     Place(parts.sessionHead, y, PAD)
     Place(parts.reset, y + 4, PAD + INNER + parts.reset.x - 44) -- left of the bar's +/-
-    parts.session:SetShown(not folded)
-    if not folded then Place(parts.session, y + HEAD_H + 4) end
-    bottom = y + HEAD_H + (folded and 0 or 4 + 28)
+    parts.sessionBox:SetShown(not folded)
+    parts.sessionFoot:SetShown(not folded)
+    for i = 1, 3 do
+        parts["statLabel" .. i]:SetShown(not folded)
+        parts["statValue" .. i]:SetShown(not folded)
+    end
+    if not folded then
+        local top = y + HEAD_H + 4
+        Place(parts.sessionBox, top, PAD + INSET)
+        for i = 1, 3 do
+            Place(parts["statLabel" .. i], top + 5, PAD + INSET + STAT_X[i])
+            Place(parts["statValue" .. i], top + 17, PAD + INSET + STAT_X[i])
+        end
+        Place(parts.sessionFoot, top + 36, PAD + INSET + STAT_X[1])
+    end
+    bottom = y + HEAD_H + (folded and 0 or 4 + SESSION_H)
     NextBlock(bottom)
 
     -- caught
@@ -634,7 +664,8 @@ end
 local function UpdateSession(s)
     if not s then
         parts.sessionTime:SetText(GREY .. L("No session") .. "|r")
-        parts.session:SetText("")
+        for i = 1, 3 do parts["statValue" .. i]:SetText("") end
+        parts.sessionFoot:SetText("")
         parts.caughtValue:SetText("")
     else
         local value, perHour, fishHour = fm.worth.PerHour()
@@ -642,12 +673,14 @@ local function UpdateSession(s)
         if parts.perHourFor ~= s or not parts.perHourAt or now - parts.perHourAt >= PER_HOUR_SECONDS then
             parts.perHourFor, parts.perHourAt, parts.perHour, parts.fishHour = s, now, perHour, fishHour
         end
-        parts.sessionTime:SetText(LF("%s %sfishing|r  %s %stotal|r", Clock(fm.FishingTime(s)), GREY,
-            Clock(fm.RealSeconds(s)), GREY) .. (s.realSince and "" or (GREY .. "  " .. L("paused") .. "|r")))
+        parts.sessionTime:SetText(LF("%s %sfishing|r", Clock(fm.FishingTime(s)), GREY)
+            .. (s.realSince and "" or ("  |cffff9933" .. L("paused") .. "|r")))
         local cost = fm.worth and fm.worth.Spent(s) or 0
-        parts.session:SetText(LF("|cffffffff%d|r caught   %s%d casts%s\n%s per hour fishing|r", s.catches, GREY, s.casts,
-            cost > 0 and ("   " .. LF("used up %s", fm.ShortMoney(cost, true))) or "", -- costs of lures, food, potions
-            fm.ShortMoney(parts.fishHour, true)))
+        parts.statValue1:SetText(s.catches)
+        parts.statValue2:SetText(s.casts)
+        parts.statValue3:SetText(fm.ShortMoney(parts.fishHour, true))
+        parts.sessionFoot:SetText(GREY .. LF("Total %s", Clock(fm.RealSeconds(s)))
+            .. (cost > 0 and ("   " .. LF("used up %s", fm.ShortMoney(cost, true))) or "") .. "|r") -- costs of lures, food, potions
         parts.caughtValue:SetText(LF("%s   %s%s per hour|r", fm.ShortMoney(value, true), GREY,
             fm.ShortMoney(parts.perHour, true)))
     end
