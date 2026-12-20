@@ -21,7 +21,7 @@ local HALF = math.floor((WIDTH - BUTTON_X - PAD - 4) / 2)
 local GREY = "|cff999999"
 local PLUS, MINUS = "Interface/Buttons/UI-PlusButton-Up", "Interface/Buttons/UI-MinusButton-Up"
 local SORT_X, SORT_W, TOGGLE_W = 32, 54, 62 -- the row above the list: "Sort", three joined chips, a check box at the right end
-local SESSION_H = 50                 -- the session figures: three columns (label, figure) and a line of times under them
+local SESSION_H = 56                 -- the session figures: three columns (label, figure) and a line of times under them
 local STAT_W = math.floor(BODY / 3)           -- the three figures share the width evenly, each centred in its third
 local CHIP_H = 16                    -- height of the chips above the caught list
 local ROW_H = 18                     -- height of a line in the caught list (a 14 px icon plus air)
@@ -566,7 +566,7 @@ local function Layout(session, zoneInfo, zoneHasBar)
             Place(parts["statLabel" .. i], top + 5, PAD + INSET + (i - 1) * STAT_W)
             Place(parts["statValue" .. i], top + 17, PAD + INSET + (i - 1) * STAT_W)
         end
-        Place(parts.sessionFoot, top + 36, PAD + INSET + 0)
+        Place(parts.sessionFoot, top + 42, PAD + INSET + 0)
         bottom = top + SESSION_H
         top = bottom + 4
     end
