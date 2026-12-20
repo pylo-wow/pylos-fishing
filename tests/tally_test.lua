@@ -24,7 +24,7 @@ LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %s.", "You receive 
 LOOT_ITEM_PUSHED_SELF, LOOT_ITEM_PUSHED_SELF_MULTIPLE = "You receive item: %s.", "You receive item: %sx%d."
 
 local function link(id) return "|cff1eff00|Hitem:" .. id .. "::::|h[Item" .. id .. "]|h|r" end
-local loot, lootSource, gameFishing, looted = {}, "GameObject-0-1", false, {}
+local loot, lootSource, gameFishing, looted = {}, "GameObject-0-1-2-3-35591-4", false, {}
 GetNumLootItems = function() return #loot end
 GetLootSlotLink = function(slot) return loot[slot] and link(loot[slot].id) end
 GetLootSlotInfo = function(slot) return nil, nil, loot[slot].qty end
@@ -126,12 +126,13 @@ local function ignored(why, setup, undo)
     undo()
 end
 ignored("container window", function() kind = "container" end, function() kind = "fishing" end)
-ignored("mob", function() lootSource = "Creature-0-1" end, function() lootSource = "GameObject-0-1" end)
+ignored("mob", function() lootSource = "Creature-0-1" end, function() lootSource = "GameObject-0-1-2-3-35591-4" end)
+ignored("herb", function() lootSource = "GameObject-0-1-2-3-9999-4" end, function() lootSource = "GameObject-0-1-2-3-35591-4" end)
 -- a hidden source is read as no source: the catch counts, nothing is noted
 H.advance(5); H.emit(fm, "LOOT_CLOSED"); cast(); stopLine()
 lootSource = H.SECRET; loot = { { id = 2001, qty = 1 } }
 window("LOOT_READY")
-lootSource = "GameObject-0-1"
+lootSource = "GameObject-0-1-2-3-35591-4"
 H.eq(count("CATCH"), 3, "hidden source read as no source")
 H.eq(#sources, 2, "no source to note")
 ignored("container loot without the game's word", function() containerNow = true end, function() containerNow = false end)
@@ -234,7 +235,7 @@ containerNow = false
 H.advance(5); cast(); stopLine()
 lootSource = "Creature-0-1"; loot = { { id = 2001, qty = 1 } }
 window("LOOT_READY")
-lootSource = "GameObject-0-1"
+lootSource = "GameObject-0-1-2-3-35591-4"
 before = count("CATCH")
 H.emit(fm, "CHAT_MSG_LOOT", "You receive loot: " .. link(2001) .. ".")
 H.advance(1)

@@ -56,19 +56,19 @@ v, src = worth.Of(99); is(v, 0, "unknown"); is(src, nil, "no source")
 local auction = {}
 TSM_API.GetCustomPriceValue = function(_, item) return auction[item] end
 auction["i:10"] = 100; worth.Reset(); v, src = worth.Of(10); is(src, "vendor", "equal is not higher")
-auction["i:10"] = 101; worth.Reset(); v, src = worth.Of(10); is(v, 101, "higher wins with threshold 0"); is(src, "AH", "AH")
+auction["i:10"] = 110; worth.Reset(); v, src = worth.Of(10); is(v, 104, "higher wins with threshold 0"); is(src, "AH", "AH")
 fm.db.ahMinOverVendor = 20
-auction["i:10"] = 119; worth.Reset(); v, src = worth.Of(10); is(src, "vendor", "just below 20 percent over"); is(v, 100, "vendor value")
-auction["i:10"] = 120; worth.Reset(); v, src = worth.Of(10); is(src, "AH", "exactly at the threshold"); is(v, 120, "AH value")
-auction["i:10"] = 121; worth.Reset(); is(select(2, worth.Of(10)), "AH", "above")
+auction["i:10"] = 126; worth.Reset(); v, src = worth.Of(10); is(src, "vendor", "just below 20 percent over"); is(v, 100, "vendor value")
+auction["i:10"] = 127; worth.Reset(); v, src = worth.Of(10); is(src, "AH", "exactly at the threshold"); is(v, 120, "AH value")
+auction["i:10"] = 128; worth.Reset(); is(select(2, worth.Of(10)), "AH", "above")
 fm.db.ahMinOverVendor = 0; auction["i:10"] = 100; worth.Reset(); is(select(2, worth.Of(10)), "vendor", "threshold 0 still needs higher")
-vendor[11] = nil; auction["i:11"] = 7; worth.Reset(); v, src = worth.Of(11); is(v, 7, "no vendor price, only AH"); is(src, "AH", "AH source")
+vendor[11] = nil; auction["i:11"] = 7; worth.Reset(); v, src = worth.Of(11); is(v, 6, "no vendor price, only AH (5 % cut)"); is(src, "AH", "AH source")
 
 -- kept 5 seconds
-fm.db.ahMinOverVendor = nil; auction["i:10"] = 300; worth.Reset(); is(worth.Of(10), 300, "first look")
-auction["i:10"] = 400; now = now + 4.9; is(worth.Of(10), 300, "kept for 5 seconds")
-now = now + 0.1; is(worth.Of(10), 400, "looked up again after 5 seconds")
-auction["i:10"] = 500; worth.Reset(); is(worth.Of(10), 500, "Reset forgets")
+fm.db.ahMinOverVendor = nil; auction["i:10"] = 300; worth.Reset(); is(worth.Of(10), 285, "first look")
+auction["i:10"] = 400; now = now + 4.9; is(worth.Of(10), 285, "kept for 5 seconds")
+now = now + 0.1; is(worth.Of(10), 380, "looked up again after 5 seconds")
+auction["i:10"] = 500; worth.Reset(); is(worth.Of(10), 475, "Reset forgets")
 worth.Of(99); auction["i:99"] = 8; is(worth.Of(99), 0, "unknown value is kept too")
 
 -- Sum
@@ -91,9 +91,9 @@ is(worth.Session({}), 0, "empty session")
 -- Spend / Spent
 vendor[2] = 100; worth.Reset()
 worth.Spend(1); active = { }; worth.Spend(1); worth.Spend(1); worth.Spend(2)
-is(active.costs[1].n, 2, "two used"); is(active.costs[1].spent, 20, "at the present price"); is(active.costs[2].n, 1, "other item")
-vendor[1] = 15; worth.Reset(); worth.Spend(1); is(active.costs[1].spent, 35, "new price added"); is(active.costs[1].n, 3, "count")
-is(worth.Spent(active), 35 + 100, "total spent"); is(worth.Spent(nil), 0, "nil session"); is(worth.Spent({}), 0, "no costs")
+is(active.costs[1].n, 2, "two used"); is(active.costs[1].spent, 80, "at the present price (vendor: sell price times four)"); is(active.costs[2].n, 1, "other item")
+vendor[1] = 15; worth.Reset(); worth.Spend(1); is(active.costs[1].spent, 140, "new price added"); is(active.costs[1].n, 3, "count")
+is(worth.Spent(active), 140 + 400, "total spent"); is(worth.Spent(nil), 0, "nil session"); is(worth.Spent({}), 0, "no costs")
 active = nil; worth.Spend(1) -- must not fail without a session
 
 -- PerHour

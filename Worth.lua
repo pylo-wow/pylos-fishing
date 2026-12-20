@@ -55,6 +55,7 @@ function worth.Of(id)
     local value, source = vendor, vendor > 0 and "vendor" or nil
     local auction = worth.Auction(id)
     local margin = 1 + (tonumber(fm.db.ahMinOverVendor) or 0) / 100
+    auction = auction and math.floor(auction * 0.95) -- the auction house keeps 5 %
     if auction and auction > vendor and auction >= vendor * margin then value, source = auction, "AH" end
     kept[id] = { value = value, source = source, at = now }
     return value, source
@@ -87,7 +88,9 @@ function worth.Spend(id)
     s.costs = s.costs or {}
     local cost = s.costs[id] or { n = 0, spent = 0 }
     cost.n = cost.n + 1
-    cost.spent = cost.spent + worth.Of(id)
+    local value, source = worth.Of(id)
+    -- without an auction price the vendor's sell price is a quarter of what the lure or the meal cost
+    cost.spent = cost.spent + (source == "AH" and value or value * 4)
     s.costs[id] = cost
 end
 

@@ -8,6 +8,8 @@ local stopTime   -- time the line stopped, nil after a new cast or a mob
 local lastCatch  -- time of the last recorded catch
 local window     -- the last recorded loot window
 local chatLines  -- loot lines being collected for a catch the window did not show
+local chatStop   -- the stop those lines belong to (a quick recast clears stopTime)
+local castSession -- the session the running cast was counted in (the mode may go off before the fish lands)
 
 ---------------------------------------------------------------- counting
 
@@ -51,6 +53,7 @@ local function recordCatch(items)
     if #items == 0 then return end
     local record = tally.Zone()
     local session = fm.RunningSession()
+    if not session and castStart and GetTime() - castStart < 60 then session = castSession end
     local firstOfZone = (record.catches or 0) == 0
     for _, item in ipairs(items) do
         item.isNew = not firstOfZone and (record.items[item.id] or 0) == 0
@@ -98,6 +101,7 @@ fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
     if not fm.line.IsOut() then castStart = nil return end -- another channel: its end says nothing about fish
     castStart, stopTime = GetTime(), nil
     count("casts")
+    castSession = fm.RunningSession()
 end)
 
 fm.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)
@@ -151,6 +155,8 @@ local function onLootWindow(event, byGame)
     end
     if not tally.IsFishingLoot() then return end
     if not gameSaysFishing() and fm.ContainerLootNow() then return end
+    -- a herb, an ore or a chest right after a lost fish is no catch: only the bobber (or no source) may follow the cast
+    if source and not gameSaysFishing() and source:find("^GameObject%-") and not source:find("%-" .. ((fm.data and fm.data.BOBBER_ENTRY) or "35591") .. "%-") then return end
 
     local now = GetTime()
     local items, total, read = readSlots()
@@ -218,7 +224,8 @@ local function flushChat()
     local lines = chatLines
     chatLines = nil
     -- a window recorded the catch meanwhile
-    if not stopTime or (lastCatch and lastCatch >= stopTime) then return end
+    local stop = chatStop
+    if not stop or (lastCatch and lastCatch >= stop) then return end
     local items, byID = {}, {}
     for _, line in ipairs(lines) do
         if byID[line.id] then
@@ -233,10 +240,11 @@ end
 
 fm.On("CHAT_MSG_LOOT", function(text)
     if not stopTime or GetTime() - stopTime >= 4 or fm.ContainerLootNow() then return end
+    if MerchantFrame and MerchantFrame:IsShown() then return end -- a purchase is no catch
     local id, amount, link = tally.ReadChat(text)
     if not id then return end
     local now = GetTime()
-    if window and now - window.time < 3 then
+    if window and now - window.time < 3 and window.time >= stopTime - 1 then -- (an older window is a former catch)
         window.chat[id] = (window.chat[id] or 0) + amount
         local extra = window.chat[id] - (window.counted[id] or 0)
         if extra > 0 then
@@ -245,7 +253,7 @@ fm.On("CHAT_MSG_LOOT", function(text)
         end
     elseif not lastCatch or lastCatch < stopTime then
         if not chatLines then
-            chatLines = {}
+            chatLines, chatStop = {}, stopTime
             C_Timer.After(0.4, flushChat)
         end
         chatLines[#chatLines + 1] = { id = id, qty = amount, link = link }

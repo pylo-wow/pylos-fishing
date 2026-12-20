@@ -36,7 +36,7 @@ end
 function fm.ZoneInfo()
     local _, mapID, zoneName = fm.tally.Zone(true)
     local info = { title = zoneName or "?" }
-    if fm.JournalRate then info.goldPerHour, info.goldSeconds = fm.JournalRate(mapID) end -- from the journal
+    if fm.JournalRate and mapID then info.goldPerHour, info.goldSeconds = fm.JournalRate(mapID) end -- from the journal
     info.bites = fm.bites and fm.bites.ForZone(mapID) -- fish of the night, the day or one season caught here
     local base, noMiss = fm.skill.ZoneNeeds(mapID)
     local skill, rank, maxRank, mod = fm.skill.Total()

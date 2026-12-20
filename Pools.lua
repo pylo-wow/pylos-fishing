@@ -544,6 +544,7 @@ end
 local function Answer(answer, pick)
     local ctx, why = popup.ctx, popup.why
     if not ctx then return end
+    if answer == "none" then lastTrack = GetTime() end -- no answer: the next catch must not count this one's time too
     popup.ctx = nil
     popup:Hide()
     local detected = ctx.hoverPool
@@ -712,7 +713,7 @@ local function Ask(ctx)
     if not ask then
         -- a sure catch is a pool catch, so its loot counts for the pool too
         if Sure(ctx) then LearnLoot(ctx.hoverPool, ctx) end
-        if ctx.hoverPool or not fm.CurrentPool() then Track(ctx, ctx.hoverPool) end
+        if ctx.hoverPool or not fm.CurrentPool() or (state and not state.hover) then Track(ctx, ctx.hoverPool or (state and state.name)) end
         Write(ctx, why, "skipped")
         return
     end
