@@ -87,13 +87,18 @@ function boxes.CreateButton(parent, x, y, width)
     return button
 end
 
+-- The key opens containers itself while fishing mode is on (Steps.lua): the button is only for the rest of the time.
+local function KeyOpens()
+    return fm.db.keyPrepares and fm.db.autoOpen ~= false and fm.mode and fm.mode.on and true or false
+end
+
 function boxes.Update()
     dirty = true
     if not button then return end
     if InCombatLockdown() then buttonDirty = true return end
     buttonDirty = false
     local entry, count = boxes.Next()
-    if entry and not fm.panelFolded then
+    if entry and not fm.panelFolded and not KeyOpens() then
         button.containerID = entry.id
         button:SetAttribute("macrotext", "/use " .. entry.bag .. " " .. entry.slot)
         button:SetText(LF("Open (%d)", count))
@@ -108,6 +113,7 @@ function boxes.Update()
 end
 
 fm.On("BAG_UPDATE_DELAYED", boxes.Update)
+fm.WhenMode(function() boxes.Update() end) -- the button comes back when fishing mode ends
 fm.On("PLAYER_REGEN_ENABLED", function()
     if buttonDirty then boxes.Update() end
 end)

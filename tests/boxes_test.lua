@@ -38,6 +38,7 @@ local tip = { SetOwner = function() end, AddLine = function() end, Show = functi
 function fm.Tooltip() return tip end
 function fm.HideTooltip() end
 
+fm.WhenMode = function() end
 local boxes = (function() loadfile(dir .. "/Boxes.lua")("PylosFishing", fm) return fm.boxes end)()
 
 bags[0][1] = { itemID = 100, hasLoot = true }
@@ -109,6 +110,16 @@ boxes.Update(); H.eq(b.shown, true, "shown again")
 fm.panelFolded = true
 boxes.Update(); H.eq(b.shown, false, "folded")
 fm.panelFolded = false
+-- the key opens containers while fishing mode is on: no button then; mode off or the option off: the button is back
+fm.mode = { on = true }
+boxes.Update(); H.eq(b.shown, true, "key does not prepare: button stays")
+fm.db.keyPrepares = true
+boxes.Update(); H.eq(b.shown, false, "key opens in fishing mode: no button")
+fm.db.autoOpen = false
+boxes.Update(); H.eq(b.shown, true, "auto open off: button")
+fm.db.autoOpen = nil; fm.mode.on = false
+boxes.Update(); H.eq(b.shown, true, "fishing mode off: button back")
+fm.db.keyPrepares, fm.mode = nil, nil
 
 -- a box used by hand
 hooks.UseContainerItem(0, 1)

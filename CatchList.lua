@@ -138,14 +138,14 @@ function fm.CatchCells(row)
         return "|cffffd100" .. (row.folded and "+" or "-") .. "|r  |cffffe9a8" .. fm.L(row.label) .. "|r",
             fm.ShortMoney(row.value), "|cff999999" .. row.count .. "|r"
     elseif row.kind == "coins" then
-        return "    |TInterface/Icons/INV_Misc_Coin_01:14:14:0:0|t |cffffd100" .. fm.L("Coins") .. "|r", fm.ShortMoney(row.value), ""
+        return "    |TInterface/Icons/INV_Misc_Coin_01:14:14:0:-4|t |cffffd100" .. fm.L("Coins") .. "|r", fm.ShortMoney(row.value), ""
     end
     local name, _, quality, _, _, _, _, _, _, icon = fm.GetItemInfo(row.id)
     if not name then fm.ItemLink(row.id) end -- asks the game to load it; the next tick shows the name
     local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
     icon = icon or fm.ItemIcon(row.id)
     local inner = row.kind == "inner"
-    local text = (inner and "    " or "") .. (icon and ("|T" .. icon .. ":14:14:0:0|t ") or "") ..
+    local text = (inner and "    " or "") .. (icon and ("|T" .. icon .. ":14:14:0:-4|t ") or "") ..
         (color and color.hex or "|cffffffff") .. fm.Shorten(name or "...", inner and 19 or row.fold and 20 or 23) .. "|r"
     if row.fold then text = text .. " |cffffd100" .. (row.fold == "plus" and "+" or "-") .. "|r" end
     local count = row.count

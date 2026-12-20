@@ -7,7 +7,12 @@ fm.settings = settings
 
 local function redraw() if fm.Redraw then fm.Redraw() end end
 local function rebind() fm.keys.Bind() end
-local function remacro() fm.keys.Refresh() end
+-- the key's steps changed: its macros, and the Open button (it hides while the key opens containers itself)
+local function remacro()
+    fm.keys.Refresh()
+    if fm.boxes then fm.boxes.Update() end
+    if fm.Redraw then fm.Redraw() end
+end
 local function retune() fm.tuning.Reapply() end
 local function replace() fm.PlaceWindows() end
 local function reprice() fm.worth.Reset(); redraw() end

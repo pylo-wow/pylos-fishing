@@ -39,6 +39,7 @@ local on = ns.On
 ns.On = function() end -- Tally: only its reading of chat lines is needed here
 assert(loadfile(arg[1] .. "/Tally.lua"))("PylosFishing", ns)
 ns.On = on
+ns.WhenMode = ns.WhenMode or function() end
 for _, f in ipairs({ "Boxes", "Items" }) do assert(loadfile(arg[1] .. "/" .. f .. ".lua"))("PylosFishing", ns) end
 assert(useHook, "UseContainerItem hook installed")
 
