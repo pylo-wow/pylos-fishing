@@ -107,3 +107,15 @@ data.FISH = {
     251524,                                               -- Whimsyfin (Forever)
 }
 data.IS_FISH = Set(data.FISH)
+
+-- What can be fished up and opened (checked in the client data, build 1.60.1.70790, and on the web; none of these has
+-- a lock): clams, crates, chests and trunks, bloated fish. The cast key and the Open button take only these.
+-- 6644 and 6646 are in the client data but not confirmed as catches.
+data.CONTAINERS = Set({
+    5523, 5524, 7973,                                                       -- Small Barnacled, Thick-shelled, Big-mouth Clam
+    6307, 6351, 6352, 6357, 13874,                                          -- Message in a Bottle, Dented, Waterlogged, Sealed, Heavy Crate
+    6356, 6353, 20708, 21113, 21150, 21228,                                 -- Battered Chest, Small Chest, four trunks
+    6643, 6644, 6645, 6646, 6647, 8366, 13881, 13891, 21162, 21163, 21164, 21243, -- the bloated fish
+})
+-- Chests with a lock (Lockpicking 1, 70, 175, 250): they are containers in the catch lists, but are never opened.
+data.LOCKED_CHESTS = Set({ 6354, 6355, 13875, 13918 })

@@ -240,8 +240,8 @@ end
 -- Every container with data (opened by the addon or seen in the catches): { id, opens, list }, most opened first.
 function fm.JournalContainers()
     local ids, out = {}, {}
-    for id in pairs(fm.db.containerHits or {}) do ids[id] = true end
-    for id in pairs(fm.db.boxContents or {}) do ids[id] = true end
+    for id in pairs(fm.db.containerHits or {}) do if fm.boxes.Is(id) then ids[id] = true end end
+    for id in pairs(fm.db.boxContents or {}) do if fm.boxes.Is(id) then ids[id] = true end end
     for _, zone in pairs(fm.db.zoneStats or {}) do -- one caught but not opened yet has its card too
         for id in pairs(zone.items or {}) do if fm.boxes and fm.boxes.Is and fm.boxes.Is(id) then ids[id] = true end end
     end

@@ -20,6 +20,7 @@ local ns = { Trace = function() end,
     }
 local db = { boxContents = {} }
 ns.db = db
+ns.data = { CONTAINERS = { [8001] = true, [8002] = true, [9000] = true }, LOCKED_CHESTS = { [8000] = true } }
 local locked    -- id of the container whose loot window is open (locked bag slot), or nil
 local slotItem  -- the container in bag slot 1 (set by a click)
 NUM_BAG_SLOTS = 0
@@ -161,19 +162,14 @@ set({ id = 7000, t = 1000 }); record(); now = 1005; set({ id = 7000, t = 1005 })
 assert(ns.session.openedN[7000] == 2 and ns.session.opened[7000][4000] == 6, "caught once, opened twice: both count")
 ns.session = { items = Caught() }
 
--- locked containers (tooltip says "Locked") stay out of the lists
+-- only the listed containers are offered; a locked chest (Data.lua LOCKED_CHESTS) and anything else is not
 locked, slotItem = nil, 8000
-local tip = { lines = { { leftText = "Large Battered Chest" }, { leftText = "|cffff2020Locked|r" } } }
-C_TooltipInfo = { GetBagItem = function() return tip end }
 assert(#ns.boxes.Find() == 0, "locked chest: not listed")
 assert(ns.boxes.Next() == nil, "locked chest: not offered to the key")
-slotItem = 8003; C_TooltipInfo = { GetBagItem = function() return nil end }
-assert(#ns.boxes.Find() == 0, "tooltip not readable yet: not listed")
-C_TooltipInfo = { GetBagItem = function() return tip end }
-slotItem = 8001; tip = { lines = { { leftText = "Giant Clam" } } }
-assert(#ns.boxes.Find() == 1, "no Locked line: listed")
-C_TooltipInfo = nil; slotItem = 8002
-assert(#ns.boxes.Find() == 1, "no tooltip API: listed")
+slotItem = 8003
+assert(#ns.boxes.Find() == 0, "not on the list: not listed")
+slotItem = 8001
+assert(#ns.boxes.Find() == 1, "on the list: listed")
 -- the slot is locked while the window is open; the bags are read again when the window closes
 slotItem, locked = nil, 9000
 handlers.BAG_UPDATE_DELAYED()

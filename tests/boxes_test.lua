@@ -3,7 +3,8 @@ local H = dofile(dir .. "/tests/harness.lua")
 dofile(dir .. "/tests/frame_stub.lua")()
 
 local fm = H.newFm()
-fm.db = { boxContents = { [900] = true } }
+fm.db = {}
+fm.data = { CONTAINERS = { [100] = true, [102] = true, [104] = true, [900] = true, [901] = true, [902] = true }, LOCKED_CHESTS = { [103] = true } }
 LOCKED = "Locked"
 
 -- bags: bags[bag][slot] = item; tooltips[id] = lines
@@ -42,7 +43,7 @@ local boxes = (function() loadfile(dir .. "/Boxes.lua")("PylosFishing", fm) retu
 bags[0][1] = { itemID = 100, hasLoot = true }
 bags[0][2] = { itemID = 101, hasLoot = false }
 bags[0][3] = { itemID = 102, hasLoot = true, isLocked = true } -- being looted
-bags[1][1] = { itemID = 103, hasLoot = true }                  -- needs a key
+bags[1][1] = { itemID = 103, hasLoot = true }                  -- a locked chest: not on the open list
 tooltips[103] = { { leftText = "Item" }, { leftText = "|cffff0000Locked|r" } }
 tooltips[100] = { { leftText = "Item" } }
 tooltips[104] = { { leftText = "Item" } }
@@ -52,12 +53,11 @@ local id, loot, locked = boxes.ReadSlot(0, 3)
 H.eq(id .. tostring(loot) .. tostring(locked), "102truetrue", "read slot")
 H.eq(boxes.ReadSlot(0, 4), nil, "empty slot")
 
--- find: no locked slot, no box that needs a key
+-- find: only the listed ones, no locked slot, no locked chest, whatever the item data says
 local found = boxes.All()
 H.eq(#found, 1, "one box")
 H.eq(found[1].id, 100, "the open one")
-H.eq(boxes.known[103] and boxes.known[102] and not boxes.known[101], true, "known")
-H.eq(boxes.Is(900) and boxes.Is(100) and not boxes.Is(101), true, "Is")
+H.eq(boxes.Is(900) and boxes.Is(100) and boxes.Is(103) and not boxes.Is(101), true, "Is: the open list and the locked chests")
 H.eq(boxes.Open(), 102, "window open")
 
 -- the list is read again only after Stale
@@ -68,21 +68,14 @@ H.eq(#boxes.All(), 2, "read again")
 local first, count = boxes.Next()
 H.eq(first.id .. "/" .. count, "100/2", "Next")
 
--- the answer is kept per item id; a tooltip that cannot be read is not kept, and its box is not listed meanwhile
-tooltipCalls = 0
-boxes.Stale(); boxes.All(); boxes.Stale(); boxes.All()
-H.eq(tooltipCalls, 0, "answers kept per item id")
+-- what is not on the list is never offered, with loot or without, and the tooltip is never asked
 bags[0][4] = { itemID = 105, hasLoot = true }
-tooltips[105] = "error"
 tooltipCalls = 0
-boxes.Stale(); H.eq(#boxes.All(), 1, "unreadable: not listed yet")
-boxes.Stale(); boxes.All()
-H.eq(tooltipCalls, 2, "unreadable asked again")
-tooltips[105] = { { leftText = H.SECRET }, { leftText = "Locked" } }
-issecretvalue = function(v) return v == H.SECRET end
-fm.IsHidden = function(v) return v == H.SECRET end
-boxes.Stale()
-H.eq(#boxes.All(), 1 + 0, "key box dropped after hidden line was skipped")
+boxes.Stale(); H.eq(#boxes.All(), 1, "not on the list: not offered")
+H.eq(tooltipCalls, 0, "no tooltip read")
+-- on the list, the item data does not matter: a box the game does not know to hold loot yet is offered
+bags[0][4] = { itemID = 104, hasLoot = false }
+boxes.Stale(); H.eq(#boxes.All(), 2, "on the list without loot data: offered")
 
 -- the button
 local b = boxes.CreateButton(UIParent, 10, -20, 90)
@@ -152,20 +145,26 @@ H.eq(refreshed, 1, "and the retries stop")
 -- not a known box: no retries
 H.listen(fm, "CATCH", { { id = 12345, qty = 1 } })
 H.eq(#H.timers, 0, "other items: no timers")
--- the game learns that an item holds loot only later: item data arrives
-bags[0][1] = nil; boxes.Update()
-bags[0][2] = { itemID = 901, hasLoot = false }
-boxes.Update(); H.eq(b.shown, false, "no loot known yet")
-bags[0][2].hasLoot = true
-H.emit(fm, "GET_ITEM_INFO_RECEIVED"); H.advance(0.31)
-H.eq(b.shown and b.containerID, 901, "item data arrived: listed")
+bags[0][1], bags[0][4] = nil, nil; boxes.Update()
+bags[0][2] = { itemID = 777, hasLoot = true }
+boxes.Update(); H.eq(b.shown, false, "loot but not on the list: not offered")
 -- nothing arrives at all: the once-a-second read finds it
 bags[0][2] = nil; boxes.Update()
+bags[0][2] = nil
 bags[0][3] = { itemID = 902, hasLoot = true }
 H.runAll(fm.ticks)
 H.eq(b.shown and b.containerID, 902, "tick read")
 fm.mode.on = false
 bags[0][3] = nil
 H.runAll(fm.ticks); H.eq(b.shown, true, "mode off: no tick read")
+
+-- the real lists: 26 to open, 4 locked chests, no id in both, the locked ones are never offered
+local real = { OnLogin = function() end }
+assert(loadfile(dir .. "/Data.lua"))("PylosFishing", real)
+local open, shut = 0, 0
+for id in pairs(real.data.CONTAINERS) do open = open + 1; assert(not real.data.LOCKED_CHESTS[id], id .. " is in both lists") end
+for _ in pairs(real.data.LOCKED_CHESTS) do shut = shut + 1 end
+H.eq(open .. "/" .. shut, "26/4", "the fixed lists")
+assert(real.data.CONTAINERS[21228] and real.data.LOCKED_CHESTS[13875] and not real.data.CONTAINERS[15874], "known members")
 
 print("boxes tests ok")

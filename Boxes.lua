@@ -4,11 +4,8 @@ local L, LF = fm.L, fm.LF
 local boxes = {}
 fm.boxes = boxes
 
-boxes.known = {}
-
 local list = {}
 local dirty = true
-local needsKey = {}      -- item id -> true/false, from the tooltip
 local buttonDirty = false -- the button could not be dressed in combat
 
 function boxes.ReadSlot(bag, slot)
@@ -25,40 +22,19 @@ function boxes.ReadSlot(bag, slot)
     end
 end
 
+-- a container by the fixed lists in Data.lua, the locked chests included
 function boxes.Is(id)
-    local saved = fm.db and fm.db.boxContents
-    return boxes.known[id] or (saved ~= nil and saved[id] ~= nil) or false
+    return fm.data.CONTAINERS[id] or fm.data.LOCKED_CHESTS[id] or false
 end
 
--- a box with a lock line in its tooltip needs a key, so the button cannot open it; nil while the tooltip cannot be
--- read yet (a box just caught has no item data for a moment): such a box is not listed, so a locked chest never
--- shows up for a moment and then drops out
-local function lockedByKey(id, bag, slot)
-    if needsKey[id] ~= nil then return needsKey[id] end
-    if not (C_TooltipInfo and C_TooltipInfo.GetBagItem) then return false end
-    local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
-    if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
-    local found = false
-    for _, line in ipairs(data.lines) do
-        local text = line.leftText
-        if type(text) == "string" and not fm.IsHidden(text) then
-            text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-            if text == (LOCKED or "Locked") then found = true break end
-        end
-    end
-    needsKey[id] = found
-    return found
-end
-
--- every box the button and the key may open, read from the bags now
+-- every box the button and the key may open, read from the bags now: only what the list says, nothing is guessed from
+-- the item data or the tooltip
 function boxes.Find()
     local found = {}
     fm.EachBagItem(function(id, bag, slot)
-        local _, hasLoot, locked = boxes.ReadSlot(bag, slot)
-        if not hasLoot then return end
-        boxes.known[id] = true
+        if not fm.data.CONTAINERS[id] then return end
+        local _, _, locked = boxes.ReadSlot(bag, slot)
         if locked then return end -- being looted right now
-        if lockedByKey(id, bag, slot) ~= false then return end
         found[#found + 1] = { id = id, bag = bag, slot = slot }
     end)
     return found
@@ -142,7 +118,6 @@ if hooksecurefunc and C_Container and C_Container.UseContainerItem then
     hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)
         local id, hasLoot = boxes.ReadSlot(bag, slot)
         if id and hasLoot then
-            boxes.known[id] = true
             if fm.RememberContainer then fm.RememberContainer(id) end
         end
     end)
@@ -164,11 +139,10 @@ fm.On("LOOT_CLOSED", later)
 fm.On("ITEM_LOCK_CHANGED", later)
 
 ---------------------------------------------------------------- a box that shows up late
--- a box that just came into the bags can be missed by every event above: its slot is still locked,
--- or the game does not know yet that it holds loot (the item data comes a moment later), and nothing says when that
--- changes. So the bags are read again (1) at short intervals after a known box was caught, until it is there, (2) when
--- item data arrives, and (3) once a second while fishing mode is on. The list is cached; it never waits for the next
--- bag event for more than a second.
+-- a box that just came into the bags can be missed by every event above: its slot is still locked for a moment, and
+-- nothing says when that changes. So the bags are read again (1) at short intervals after a box was caught, until it
+-- is there, and (2) once a second while fishing mode is on. The list is cached; it never waits for the next bag event
+-- for more than a second.
 
 local function Listed(id)
     for _, c in ipairs(boxes.All()) do
@@ -188,10 +162,9 @@ end
 
 fm.Listen("CATCH", function(items)
     for _, item in ipairs(items or {}) do
-        if boxes.Is(item.id) then Watch(item.id, 16) return end -- 4 s
+        if fm.data.CONTAINERS[item.id] then Watch(item.id, 16) return end -- 4 s
     end
 end)
 
 local function fishing() return fm.mode and fm.mode.on end
-fm.On("GET_ITEM_INFO_RECEIVED", function() if fishing() then later() end end)
 fm.OnTick(function() if fishing() then boxes.Update() end end)
