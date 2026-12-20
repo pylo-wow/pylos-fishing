@@ -3,7 +3,6 @@
 -- returned; the fish window scrolls.
 
 local _, fm = ...
-local PLUS, MINUS = "Interface/Buttons/UI-PlusButton-Up", "Interface/Buttons/UI-MinusButton-Up"
 local GROUPS = { { "fish", "Fish" }, { "box", "Containers" }, { "other", "Other" } }
 
 
@@ -136,8 +135,8 @@ end
 -- The three texts of a row: name (icon, colour, a +/- of a head or container), value (total of the row), count.
 function fm.CatchCells(row)
     if row.kind == "group" then
-        return "|T" .. (row.folded and PLUS or MINUS) .. ":12:12:0:-1|t |cffffd100" .. fm.L(row.label) .. "|r",
-            fm.ShortMoney(row.value), tostring(row.count)
+        return "|cffffd100" .. (row.folded and "+" or "-") .. "|r  |cffffe9a8" .. fm.L(row.label) .. "|r",
+            fm.ShortMoney(row.value), "|cff999999" .. row.count .. "|r"
     elseif row.kind == "coins" then
         return "    |TInterface/Icons/INV_Misc_Coin_01:14:14:0:-2|t |cffffd100" .. fm.L("Coins") .. "|r", fm.ShortMoney(row.value), ""
     end
@@ -148,7 +147,7 @@ function fm.CatchCells(row)
     local inner = row.kind == "inner"
     local text = (inner and "    " or "") .. (icon and ("|T" .. icon .. ":14:14:0:-2|t ") or "") ..
         (color and color.hex or "|cffffffff") .. fm.Shorten(name or "...", inner and 19 or row.fold and 20 or 23) .. "|r"
-    if row.fold then text = text .. " |T" .. (row.fold == "plus" and PLUS or MINUS) .. ":12:12:0:-1|t" end
+    if row.fold then text = text .. " |cffffd100" .. (row.fold == "plus" and "+" or "-") .. "|r" end
     local count = row.count
     if row.chest and (row.opened or 0) > 0 then count = row.opened .. "/" .. row.count end -- opened of caught
     return text, fm.ShortMoney(row.value), count

@@ -148,7 +148,7 @@ local g = rowsOf({ [13758] = 1, [5000] = 2, [4000] = 3 }, nil, nil, nil, { group
 assert(#g == 6 and g[1].kind == "group" and g[1].key == "fish" and g[2].id == 13758 and g[3].key == "box" and g[4].id == 5000
     and g[5].key == "other" and g[6].id == 4000, "fish, containers, other")
 assert(g[1].value == 12345 and g[1].count == 1, "head: sum of its rows")
-assert(strip(ns.CatchCells(g[1])):find("^Fish"), "head text")
+assert(strip(ns.CatchCells(g[1])):find("Fish"), "head text")
 local fold = rowsOf({ [13758] = 1, [5000] = 2 }, nil, nil, nil, { groups = true, collapsed = { ["g:fish"] = true } })
 assert(#fold == 3 and fold[1].folded and fold[2].key == "box", "folded head: only the head")
 -- no groups: one flat list
@@ -165,7 +165,7 @@ local kinds = {}
 for _, r in ipairs(c) do kinds[#kinds + 1] = r.kind end
 assert(table.concat(kinds, ",") == "item,coins,inner,inner,item", "inner rows and coins under the container: " .. table.concat(kinds, ","))
 local n1, _, cnt = ns.CatchCells(box)
-assert(cnt == "1/2" and n1:find("UI%-MinusButton"), "opened of caught, a minus to fold")
+assert(cnt == "1/2" and n1:find("%-|r"), "opened of caught, a minus to fold")
 local folded = rowsOf({ [5000] = 2 }, { [5000] = { [4000] = 3 } }, { [5000] = 1 }, nil, { collapsed = { [5000] = true } })
 assert(#folded == 1 and folded[1].fold == "plus", "collapsed container: its rows are gone")
 local innerRow

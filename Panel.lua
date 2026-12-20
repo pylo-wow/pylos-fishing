@@ -306,7 +306,7 @@ local function BuildWindow()
     local function NewBar()
         local bar = panel:CreateTexture(nil, "ARTWORK")
         bar:SetHeight(ROW_H - 2)
-        bar:SetColorTexture(1, 0.82, 0, 0)
+        bar:SetColorTexture(0, 0, 0, 0)
         return bar
     end
     -- the area of a row: click folds a head or container, shift-click links the item, hover shows the tooltip
@@ -364,6 +364,10 @@ local function BuildWindow()
         b:SetSize(CHIP_W, CHIP_H)
         b.back = b:CreateTexture(nil, "BACKGROUND")
         b.back:SetAllPoints()
+        b.line = b:CreateTexture(nil, "ARTWORK") -- the underline of the chip that is on
+        b.line:SetPoint("BOTTOMLEFT")
+        b.line:SetPoint("BOTTOMRIGHT")
+        b.line:SetHeight(1)
         b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         b.label:SetPoint("CENTER")
         b.title = label
@@ -659,11 +663,20 @@ function fm.ReleaseCatchRow(id)
     if held[id] then held[id] = nil; fading[id] = GetTime() end
 end
 
+-- A bar fading out to the right (a plain colour where the client has no gradient); alpha 0 hides it.
+local function Paint(bar, r, g, b, a1, a2)
+    bar:SetColorTexture(r, g, b, a1)
+    if a1 > 0 and bar.SetGradient and CreateColor then
+        pcall(bar.SetGradient, bar, "HORIZONTAL", CreateColor(r, g, b, a1), CreateColor(r, g, b, a2))
+    end
+end
+
 local function UpdateChips()
     for _, chip in ipairs(parts.chips or {}) do
         local on = chip.isOn()
-        chip.back:SetColorTexture(1, 0.82, 0, on and 0.3 or 0.08)
-        chip.label:SetText((on and "|cffffd100" or "|cffcccccc") .. L(chip.title) .. "|r")
+        chip.back:SetColorTexture(on and 0.35 or 0, on and 0.27 or 0, 0, on and 0.55 or 0.35)
+        chip.line:SetColorTexture(1, 0.82, 0, on and 0.9 or 0.1)
+        chip.label:SetText((on and "|cffffd100" or "|cff9d9d9d") .. L(chip.title) .. "|r")
     end
 end
 
@@ -681,10 +694,17 @@ local function UpdateCaught(s)
     parts.rowOf, parts.rows = rowOf, math.min(parts.total, Lines())
     for i, cell in ipairs(parts.cells) do
         local row = rows[parts.scroll + i]
-        local name, value, count, share = "", "", "", 0
+        local name, value, count, share, r, g, b, a = "", "", "", 0, 1, 0.82, 0, 0.3
         if row then
             name, value, count = fm.CatchCells(row)
-            if row.kind == "item" and biggest > 0 then share = row.value / biggest end
+            if row.kind == "group" then share = 1 -- a head has a band over the whole width
+            elseif row.kind == "item" and biggest > 0 and row.value > 0 then
+                share = row.value / biggest
+                local quality = select(3, fm.GetItemInfo(row.id))
+                local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
+                if color then r, g, b = color.r, color.g, color.b end
+                a = 0.32
+            end
         elseif n == 0 and i == 1 then
             name = GREY .. L("The fish are waiting") .. "|r"
         end
@@ -692,7 +712,7 @@ local function UpdateCaught(s)
         cell.value:SetText(value)
         cell.count:SetText(count)
         cell.bar:SetWidth(math.max(1, math.floor(BODY * share)))
-        cell.bar:SetColorTexture(1, 0.82, 0, share > 0 and 0.16 or 0)
+        Paint(cell.bar, r, g, b, share > 0 and a or 0, 0.03)
     end
     UpdateChips()
     PlaceScrollbar()
