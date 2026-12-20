@@ -137,6 +137,17 @@ function fm.JournalTotals(mapID)
     return t
 end
 
+-- The items caught in zone `mapID` so far (journal and the running session): [id] = true.
+function fm.JournalZoneItems(mapID)
+    local out = {}
+    for _, e in ipairs(AllEntries()) do
+        if e.mapID == mapID then
+            for id in pairs(e.items or {}) do out[id] = true end
+        end
+    end
+    return out
+end
+
 -- Gold per hour of a zone and the session time behind it; nil rate while there is too little time.
 function fm.JournalRate(mapID)
     local t = fm.JournalTotals(mapID)
@@ -948,6 +959,8 @@ local function CardTip(card)
             GameTooltip:AddLine(head, 1, 0.82, 0)
             for _, row in ipairs(cook) do GameTooltip:AddDoubleLine(row[1], row[2], 1, 1, 1, 1, 1, 1) end
         end
+        local bite = fm.bites and fm.bites.Line(c.id) -- a fish of the night, the day or one season
+        if bite then GameTooltip:AddLine(bite) end
     end
     GameTooltip:Show()
 end

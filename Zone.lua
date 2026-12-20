@@ -11,6 +11,22 @@ local BAR_H = 16
 local BAND_TEXT = { "<5%", "5-50%", "50-100%", "100%" }
 local BAND_COLORS = { { 0.42, 0.17, 0.14 }, { 0.64, 0.38, 0.17 }, { 0.66, 0.60, 0.16 }, { 0.20, 0.47, 0.20 } }
 local HALF_CHANCE = 45 -- points above the base where the chance reaches 50%
+-- Nat Pagle's quest for Artisan Fishing: Feralas Ahi, Sar'theris Striker, Savage Coast Blue Sailfin, Misty Reed Mahi Mahi
+local QUEST_FISH = { 16967, 16968, 16969, 16970 }
+local EXPERT_BOOK = 16083 -- Expert Fishing - The Bass and You
+
+-- At the cap of a rank: what raises it, the classic way (Forever may differ: not seen in game yet). nil at 300.
+function fm.SkillCapHint(maxRank)
+    if maxRank == 75 then return L("Skill cap: a fishing trainer teaches Journeyman Fishing (up to 150).") end
+    if maxRank == 150 then
+        return LF("Skill cap: the book %s (Booty Bay) teaches Expert Fishing (up to 225).", fm.ItemLink(EXPERT_BOOK))
+    end
+    if maxRank == 225 then
+        local have = 0
+        for _, id in ipairs(QUEST_FISH) do if fm.ItemCount(id) > 0 then have = have + 1 end end
+        return LF("Skill cap: Nat Pagle's quest (Dustwallow Marsh) teaches Artisan Fishing (up to 300), %d of its 4 fish in the bags.", have)
+    end
+end
 
 --------------------------------------------------------------------
 -- Numbers and text
@@ -21,6 +37,7 @@ function fm.ZoneInfo()
     local _, mapID, zoneName = fm.tally.Zone(true)
     local info = { title = zoneName or "?" }
     if fm.JournalRate then info.goldPerHour, info.goldSeconds = fm.JournalRate(mapID) end -- from the journal
+    info.bites = fm.bites and fm.bites.ForZone(mapID) -- fish of the night, the day or one season caught here
     local base, noMiss = fm.skill.ZoneNeeds(mapID)
     local skill, rank, maxRank, mod = fm.skill.Total()
     if rank then
@@ -49,14 +66,18 @@ function fm.ZoneLines(info)
     if info.target then
         lines[#lines + 1] = LF("%sTo %d: ~%d catches, ~%s|r%s, |r%s", GREY, info.target, info.catches,
             fm.Duration(info.sec), GREY, per)
-    elseif not (info.maxRank and info.rank >= info.maxRank) then -- at the cap the skill line goes away
+    elseif not (info.maxRank and info.rank >= info.maxRank) then
         lines[#lines + 1] = per
+    else -- at the cap: what raises it
+        local hint = fm.SkillCapHint(info.maxRank)
+        if hint then lines[#lines + 1] = GREY .. hint .. "|r" end
     end
     if info.goldPerHour then
         lines[#lines + 1] = LF("%s~|r%s%s per hour here|r", GREY, fm.ShortMoney(info.goldPerHour, true), GREY)
     else
         lines[#lines + 1] = GREY .. L("Gold per hour here: measuring...") .. "|r"
     end
+    for _, line in ipairs(info.bites or {}) do lines[#lines + 1] = line end
     return table.concat(lines, "\n")
 end
 

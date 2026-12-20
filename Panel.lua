@@ -827,6 +827,8 @@ function fm.CatchRowTip(owner, idx)
         end
         if row.fold then lines[#lines + 1] = grey(L("Click: show or hide what came out.")) end
         lines[#lines + 1] = grey(L("Shift-click: link in the chat."))
+        local bite = fm.bites and fm.bites.Line(row.id) -- a fish of the night, the day or one season
+        if bite then lines[#lines + 1] = bite end
         local head, cook
         if fm.CookLines then head, cook = fm.CookLines(row.id) end -- (an "and" would keep only the first value)
         if head then -- what cooking it would bring

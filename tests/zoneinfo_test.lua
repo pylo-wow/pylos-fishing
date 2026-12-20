@@ -64,6 +64,16 @@ ns.skill.Forecast = function() return nil end
 ns.skill.ZoneNeeds = function(m) if m == 1 then return 205, 300 end end
 text = Lines(Info())
 assert(not text:find("per point") and not text:find("cap") and text:find("measuring"), "at the cap the skill line is gone, the gold line stays")
+-- at the cap of a rank: what raises it
+ns.ItemLink = function() return "[Book]" end
+ns.ItemCount = function(id) return (id == 16967 or id == 16970) and 1 or 0 end
+skill, maxRank = 75, 75; text = Lines(Info())
+assert(text:find("fishing trainer teaches Journeyman"), "75: the trainer: " .. text)
+skill, maxRank = 150, 150; text = Lines(Info())
+assert(text:find("the book %[Book%] %(Booty Bay%)"), "150: the book")
+skill, maxRank = 225, 225; text = Lines(Info())
+assert(text:find("2 of its 4 fish in the bags"), "225: Nat Pagle and the fish in the bags")
+skill, maxRank = 300, 300
 -- the bar: marks at the right places for the range 190 .. 315 (base - 15 .. no getaways + 15) on 272 px
 local function Obj()
     local o = { pts = {}, scripts = {} }
