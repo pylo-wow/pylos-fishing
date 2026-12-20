@@ -5,7 +5,7 @@
 - Option to hide the cooldown manager while fishing mode is on.
 - Catch lines stand above each other in one aligned column when catches or opened containers follow quickly; a new one no longer ends the older ones, and the older ones fade a little.
 - The two quest fish (Sickly Looking Fish, Darkshore Grouper) are no collector cards any more.
-- Caught list rebuilt: value of the whole pile per row with a bar behind it, groups (Fish, Containers, Other), sort chips, containers that fold their contents, and a tooltip with price, source and share of the session value. New option "Group the caught list"; the order "Price" is now "Value" and the default.
+- Caught list rebuilt: value of the whole pile per row with a bar behind it, groups (Fish, Containers, Other), sort chips (they replace the option for the order), containers that fold their contents, and a tooltip with price, source and share of the session value. New option "Group the caught list"; the order "Price" is now "Value" and the default.
 - Fix: the numbers above the skill bar no longer reach out of the window.
 - Containers come from fixed lists (clams, crates, chests, trunks, bloated fish). Locked chests are never offered, and the option "Include locked boxes" is gone.
 - Fix: no false "lure needed" right after fishing mode starts.

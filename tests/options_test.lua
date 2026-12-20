@@ -68,10 +68,10 @@ local runs = 0
 fm.keys.Refresh = function() runs = runs + 1 end -- six options share this follow-up
 fm.db.castTimer = false
 -- reset: options back to the standard, keys and records stay, changed runs
-fm.db.cardReveal, fm.db.windowScale, fm.db.castKey, fm.db.catchSort, fm.db.zoneStats = false, 130, "F", "name", { a = 1 }
+fm.db.cardReveal, fm.db.windowScale, fm.db.castKey, fm.db.zoneStats = false, 130, "F", { a = 1 }
 local reset = option(nil, "Options").buttons[1]
 reset[3]()
-assert(fm.db.cardReveal == true and fm.db.windowScale == 100 and fm.db.catchSort == "price", "options back to the standard")
+assert(fm.db.cardReveal == true and fm.db.windowScale == 100, "options back to the standard")
 assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
 assert(fm.db.castTimer == true, "the cast timer is back on")
 assert(runs == 1, "the shared follow-up runs once: " .. runs)
