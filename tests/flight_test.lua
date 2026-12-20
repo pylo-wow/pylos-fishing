@@ -142,6 +142,12 @@ assert(cheap == 0 and rich.rays.alpha == 1 and rich.rays.w > 80, "cheap: no rays
 Run(2.8); assert(rich.body.alpha == 1, "a treasure stays longer")
 Run(5); assert(not stage.shown)
 ns.PlayCatch(); Run(1.0); assert(stage.shown, "sample lines"); Run(8); assert(not stage.shown)
+ns.PlayOpen(); Run(2.0); assert(stage.shown and Card("icon6291"), "sample container"); Run(8); assert(not stage.shown)
+local timed = {}
+C_Timer = { After = function(t, fn) timed[#timed + 1] = { t, fn } end }
+ns.PlayStack(); assert(#timed == 4, "the stack sample has four steps")
+for _, step in ipairs(timed) do step[2]() end -- all at once is enough to see that nothing fails
+Run(1.0); assert(stage.shown); Run(10); assert(not stage.shown, "stack sample ends")
 
 -- a container shakes first, then its content shoots out of it
 local function Box() for _, fr in ipairs(made) do if fr.art then return fr end end end

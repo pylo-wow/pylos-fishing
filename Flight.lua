@@ -1200,6 +1200,23 @@ function fm.PlayCatch()
         { id = 13422, qty = 1, price = 8000 }, { id = 13907, qty = 1, price = 90000 } }, CATCH_FX)
 end
 
+-- /pf fx open: a container goes off and its content comes out
+function fm.PlayOpen()
+    ShowItems({ { id = 6291, qty = 4, price = 20 }, { id = 13422, qty = 1, price = 8000 }, { id = 4603, qty = 2, price = 300 } },
+        OPENED_FX, nil, false, 21228)
+end
+
+-- /pf fx stack: a catch, two containers right after each other, another catch: all of it at once on screen
+function fm.PlayStack()
+    local steps = {
+        { 0, function() fm.PlayCatch() end },
+        { 0.6, function() fm.PlayOpen() end },
+        { 1.1, function() fm.PlayOpen() end },
+        { 1.6, function() ShowItems({ { id = 13758, qty = 2, price = 1200 }, { id = 6308, qty = 1, price = 500 } }, CATCH_FX) end },
+    }
+    for _, step in ipairs(steps) do C_Timer.After(step[1], step[2]) end
+end
+
 -- /pf fx: plays the skill-up light and says where the cast bar and the skill bar are (for finding problems).
 function fm.PlayLight()
     local meter = fm.castBar and fm.castBar.Frame()
