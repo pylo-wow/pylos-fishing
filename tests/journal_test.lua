@@ -472,7 +472,7 @@ Click("Bite Bay")
 Click("^Most caught$") -- closed: room for the charts
 assert(Shown("^Time of day %(130 casts counted%)$"), "the section with the casts counted")
 Click("^Time of day")
-assert(Shown("^Chance per cast by hour of the server clock$") and Shown("^Fish$") and Shown("^Catches$"), "what the charts tell, one head over the fish")
+assert(Shown("^Chance per cast by hour of the server clock$") and Shown("^Fish$") and Shown("^Best time$"), "what the charts tell, one head over the fish")
 -- one line per fish that opens to its chart, all closed
 local function Lines() -- the names of the lines that open, top to bottom
     local out = {}
@@ -485,10 +485,14 @@ local function Fold(name) -- opens or closes the line of a fish (its item row un
     end
     error("no line " .. name)
 end
-assert(Lines():find("Time of day %(130 casts counted%),item10,item99,item50,item77"), "the most caught first, the clam too, no trophy fish: " .. Lines())
-assert(Shown("^11$") and not Shown("^By server hour$"), "a line says the catches counted; closed: no chart")
+assert(Lines():find("Time of day %(130 casts counted%),item10,item99,item77,item50"), "the best chance first, the clam too, no trophy fish: " .. Lines())
+-- the best 3 hours (sliding) of 30 casts or more, 3 catches in them: item10 8 of 40 at 2 h, item99 3 of 40 at 14 h, item77
+-- 3 of 40 at 20 h (same chance: more catches first); the clam's 4 catches fell at 8 h, 10 casts only
+assert(Shown("^0%-3 h %(20%%%)$") and Shown("^12%-15 h %(8%%%)$") and Shown("^18%-21 h %(8%%%)$") and Shown("^%-$"),
+    "a line says the best time and the chance then, - while unsure")
+assert(not Shown("^By server hour$"), "closed: no chart")
 for _, row in ipairs(list.rows) do assert(not (row.shown and row.class == "chart"), "no chart while closed") end
-Fold("item77"); Fold("item50"); Fold("item99"); Fold("item10") -- from the bottom: an opened chart pushes the lines under it down
+Fold("item50"); Fold("item77"); Fold("item99"); Fold("item10") -- from the bottom: an opened chart pushes the lines under it down
 local charts, order, heads = {}, {}, {} -- head and name above a chart -> its columns, gathered while scrolling
 for _ = 1, 30 do
     local last, head
@@ -509,7 +513,7 @@ for _ = 1, 30 do
     list.scripts.OnMouseWheel(list, -1)
 end
 assert(heads["By server hour"] and heads["By month"], "heads for the hours and the months")
-assert(table.concat(order, ",") == "item10,item99,item50,item77,month item77", "by hour the most caught first, the clam too; the fish of a season also by month: " .. table.concat(order, ","))
+assert(table.concat(order, ",") == "item10,item99,item77,month item77,item50", "by hour the most caught first, the clam too; the fish of a season also by month: " .. table.concat(order, ","))
 assert(not charts.item88, "no chart for a trophy fish")
 local c10, c50, c77 = charts.item10.cols, charts.item50.cols, charts["month item77"].cols
 assert(#c10 == 24 and c10[3].n == 8 and c10[3].total == 40 and c50[9].n == 4 and c50[9].total == 10, "catches and casts per hour, clams too")
@@ -524,8 +528,15 @@ assert(Tip(c10[1]) == "No casts then", "an hour without casts")
 assert(Tip(c77[12]) == "3 of 10 catches (30%)", "a month: share of the fish caught")
 for _ = 1, 30 do list.scripts.OnMouseWheel(list, 1) end
 GameTooltip.AddLine, ns.Tooltip, ns.HideTooltip = nil, nil, nil
-Fold("item10"); Fold("item99"); Fold("item50"); Fold("item77")
+Fold("item10"); Fold("item99"); Fold("item77"); Fold("item50")
 Click("^Time of day")
+local keepBites = db.zoneBites[4]
+db.zoneBites[4] = { casts = { [2] = 40 }, fish = { [10] = { [2] = 8 } } } -- fished at one time of day only
+Tab("zones").scripts.OnClick()
+Click("^Time of day")
+assert(Shown("^%-$") and not Shown("^0%-3 h"), "the windows of 30 casts reach 5 hours of the day: no best time yet")
+Click("^Time of day")
+db.zoneBites[4] = keepBites
 db.zoneBites[4].fish = { [88] = { [2] = 1 } } -- only a trophy fish counted: no section
 Tab("zones").scripts.OnClick()
 assert(Shown("^Most caught$") and not Shown("^Time of day"), "no time of day without a fish to chart")
