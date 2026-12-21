@@ -269,6 +269,8 @@ local function Click(pattern)
 end
 db.journal = { Entry("Tanaris", 1, 3600, { [10] = 30, [11] = 6 }) }
 db.zoneStats = { ["1"] = { name = "Tanaris", mapID = 1, casts = 20, catches = 10, escapes = 2, junk = 0, items = { [10] = 8, [11] = 2 } } }
+ns.SECRETQ = {}; ns.IsHidden = function(v) return v == ns.SECRETQ end
+ns.ItemQuality = function(id) if id == 12 then return 0 end if id == 14 then return ns.SECRETQ end return 1 end
 db.subFishing, db.campFishing = {}, {}
 db.castLog = { "1|10|24|1|Port|1|1|378|300||18|catch|20|10:2|2580,1280341", "2|10|24|1|Port|1|1|378|300||18|escape|9||1280341,1280342",
     "3|10|24|1|Port|1|1|378|300||18|catch|9|11:1|2580" }
@@ -304,7 +306,8 @@ assert(Shown("Dry Land") and Shown("^%-/h$"), "a zone without measured time: -/h
 db.zoneStats["2"] = nil
 Tab("zones").scripts.OnClick()
 Click("Tanaris")
-assert(Shown("^10 %(50%%%)$") and Shown("^20 casts") and Shown("item10") and Shown("^8 %(80%%%)$") and Shown("Port"), "opened: statistics, fish, sub-zones")
+assert(Shown("^10 %(50%%%)$") and Shown("^20 casts") and Shown("item10") and Shown("^8 %(100%%%)$") and Shown("Port"), "opened: statistics, fish, sub-zones")
+assert(Shown("^Fish$") and Shown("^Containers$") and not Shown("^Junk$"), "heads of the groups; no head without items")
 Click("Port")
 assert(Shown("^3 %(67%%%)$") and Shown("^3$"), "a sub-zone opens to its own numbers")
 Click("Tanaris")
@@ -312,6 +315,15 @@ assert(not Shown("item10") and not Shown("Port"), "closed again")
 Click("Tanaris")
 assert(Shown("^Uncommon Fishing: 2 casts, 50%% caught$") and Shown("^Rare Fishing: 1 casts, 0%% caught$"), "camp buffs of the zone")
 Click("Tanaris")
+-- items under Fish, Containers, Other and Junk (grey), each share within its head; hidden quality counts as Other
+db.zoneStats["3"] = { name = "Grey Lake", mapID = 3, casts = 9, catches = 5, escapes = 0, junk = 3, items = { [12] = 3, [13] = 1, [14] = 1 } }
+Tab("zones").scripts.OnClick()
+Click("Grey Lake")
+assert(Shown("^Other$") and Shown("^Junk$") and not Shown("^Fish$") and not Shown("^Containers$"), "only the heads with items")
+assert(Shown("^3 %(100%%%)$") and Shown("^1 %(50%%%)$"), "junk 3 of 3, the two others 1 of 2 each")
+Click("Grey Lake")
+db.zoneStats["3"] = nil
+Tab("zones").scripts.OnClick()
 -- the last sessions under the zones, the running one in green
 assert(Shown("^Recent sessions$") and not Shown("^01.01"), "recent sessions: closed")
 ns.session = running

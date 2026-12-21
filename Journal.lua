@@ -415,15 +415,39 @@ local function ItemTip(id)
 end
 
 -- Appends the items { [id] = amount } to `rows`, most first: amount, share, price.
+-- The head an item stands under, as in the fish window (CatchList.lua): fish, containers, grey junk (a cast below the
+-- skill of the water) and the rest. The extra catches of a camp buff show in Containers and Other, not mixed with junk.
+local ITEM_GROUPS = { { "fish", "Fish" }, { "box", "Containers" }, { "other", "Other" }, { "junk", "Junk" } }
+
+local function ItemGroup(id)
+    if fm.data and fm.data.IS_FISH and fm.data.IS_FISH[id] then return "fish" end
+    if fm.boxes and fm.boxes.Is(id) then return "box" end
+    local quality = fm.ItemQuality(id)
+    if quality ~= nil and not fm.IsHidden(quality) and quality == 0 then return "junk" end
+    return "other"
+end
+
 local function ItemRows(rows, items)
-    local list, total = {}, 0
-    for id, n in pairs(items or {}) do list[#list + 1], total = { id = id, n = n }, total + n end
-    if total == 0 then return rows end
-    table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
-    rows[#rows + 1] = { head = { "Fish", "Count (share)" } }
-    for _, item in ipairs(list) do
-        rows[#rows + 1] = { name = ItemLabel(item.id), icon = ItemIconOf(item.id), tip = ItemTip(item.id),
-            text = ("%d (%s)"):format(item.n, Percent(item.n, total)), fill = item.n / list[1].n }
+    local groups, any = {}, false
+    for id, n in pairs(items or {}) do
+        local key = ItemGroup(id)
+        groups[key] = groups[key] or { list = {}, total = 0 }
+        table.insert(groups[key].list, { id = id, n = n })
+        groups[key].total = groups[key].total + n
+        any = true
+    end
+    if not any then return rows end
+    for _, def in ipairs(ITEM_GROUPS) do
+        local g = groups[def[1]]
+        if g then
+            local list = g.list
+            table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
+            rows[#rows + 1] = { head = { def[2], "Count (share)" } }
+            for _, item in ipairs(list) do
+                rows[#rows + 1] = { name = ItemLabel(item.id), icon = ItemIconOf(item.id), tip = ItemTip(item.id),
+                    text = ("%d (%s)"):format(item.n, Percent(item.n, g.total)), fill = item.n / list[1].n }
+            end
+        end
     end
     return rows
 end
