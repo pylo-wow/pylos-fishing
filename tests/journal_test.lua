@@ -466,7 +466,6 @@ db.zoneBites = { [4] = { casts = { [1] = 10, [2] = 40, [3] = 10, [8] = 10, [13] 
     fish = { [10] = { [2] = 8, [8] = 1, [20] = 2 }, [99] = { [2] = 2, [14] = 3 }, [50] = { [8] = 4 }, [88] = { [2] = 1 },
         [77] = { [20] = 3 } },
     months = { [77] = { [12] = 3 }, [10] = { [12] = 7, [6] = 1 }, [50] = { [12] = 9 } } } }
-ns.bites = { SEASON = { [77] = true }, HOURS = { [99] = { 6, 24 } }, Line = function(id) if id == 99 then return "Bites now" end end }
 Tab("zones").scripts.OnClick()
 Click("Bite Bay")
 Click("^Most caught$") -- closed: room for the charts
@@ -532,12 +531,12 @@ for _ = 1, 30 do
     end
     list.scripts.OnMouseWheel(list, -1)
 end
-assert(heads["By server hour"] and heads["By month"], "heads for the hours and the months")
-assert(table.concat(order, ",") == "item10,item99,item50,item77,month item77", "by hour the most caught first, the clam too; the fish of a season also by month: " .. table.concat(order, ","))
+assert(not heads["By month"], "no chart by month: no fixed seasons (months are counted, Stats.lua)")
+assert(table.concat(order, ",") == "item10,item99,item50,item77", "by hour the most caught first, the clam too: " .. table.concat(order, ","))
 assert(not charts.item88, "no chart for a trophy fish")
-local c10, c50, c77 = charts.item10.cols, charts.item50.cols, charts["month item77"].cols
+local c10, c50 = charts.item10.cols, charts.item50.cols
 assert(#c10 == 24 and c10[3].n == 8 and c10[3].total == 40 and c50[9].n == 4 and c50[9].total == 10, "catches and casts per hour, clams too")
-assert(#charts.item77.cols == 24 and charts.item77.cols[21].n == 3 and #c77 == 12 and c77[12].n == 3 and c77[12].total == 10 and c77[6].total == 1, "a season fish by month: of the fish caught then (no clams)")
+assert(#charts.item77.cols == 24 and charts.item77.cols[21].n == 3, "each fish by hour")
 assert(charts.item10.row.top.text:find("^%d+%%$"), "the full height in white, not grey: " .. charts.item10.row.top.text)
 local said = {}
 ns.Tooltip, ns.HideTooltip = function() return GameTooltip end, function() end
@@ -545,7 +544,6 @@ GameTooltip.AddLine = function(_, text) said[#said + 1] = text end
 local function Tip(col) said = {}; charts.item10.row.columns[1].hit.col = col; charts.item10.row.columns[1].hit.scripts.OnEnter(charts.item10.row.columns[1].hit) return said[1] end
 assert(Tip(c10[3]) == "8 catches in 40 casts (20%)", "a column's tip: catches of the casts then")
 assert(Tip(c10[1]) == "No casts then", "an hour without casts")
-assert(Tip(c77[12]) == "3 of 10 catches (30%)", "a month: share of the fish caught")
 for _ = 1, 30 do list.scripts.OnMouseWheel(list, 1) end
 GameTooltip.AddLine, ns.Tooltip, ns.HideTooltip = nil, nil, nil
 Fold("item10"); Fold("item99"); Fold("item50"); Fold("item77")

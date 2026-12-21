@@ -50,7 +50,6 @@ Boosts.lua
 Journal.lua
 Flight.lua
 Cooking.lua
-Bites.lua
 Commands.lua
 Options.lua
 Settings.lua

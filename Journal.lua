@@ -143,17 +143,6 @@ function fm.JournalTotals(mapID)
     return t
 end
 
--- The items caught in zone `mapID` so far (journal and the running session): [id] = true.
-function fm.JournalZoneItems(mapID)
-    local out = {}
-    for _, e in ipairs(AllEntries()) do
-        if e.mapID == mapID then
-            for id in pairs(e.items or {}) do out[id] = true end
-        end
-    end
-    return out
-end
-
 -- Gold per hour of a zone and the session time behind it; nil rate while there is too little time.
 function fm.JournalRate(mapID)
     local t = fm.JournalTotals(mapID)
@@ -417,38 +406,25 @@ local function AveragePrice(id)
     if e and e.n > 0 then return e.sum / e.n, e.n end
 end
 
--- the price when caught, and for a fish of some hours or one half of the year whether it bites now
+-- the price when caught
 local function ItemTip(id)
     local price, n = AveragePrice(id)
     local tip = { title = ItemLabel(id), price and LF("Worth %s on average when caught (%d priced)", Money(price), n)
         or L("No price recorded when caught yet") }
-    local bite = fm.bites and fm.bites.Line(id)
-    if bite then tip[#tip + 1] = bite end
     return tip
 end
 
 -- The section "Time of day" of a zone (db.zoneBites, Stats.lua): one line per fish and clam caught here (not the
 -- trophy or tournament fish, data.TIME_FISH) that opens to a column chart of the catch chance per cast in each hour of
--- the server day; a fish of one half of the year (bites.SEASON) also by month, its share of the fish caught here in
--- each month. The classic hours of the timed fish are not told here: one was caught outside them in Forever. No chart
--- for any fish: from the safe skill on nearly every cast catches something, so it only showed the hours fished.
+-- the server day. No fixed hours or seasons of the classic timed fish anywhere in the addon: one was caught outside
+-- them in Forever, so only what was measured is shown. No chart for any fish: from the safe skill on nearly every cast
+-- catches something, so it only showed the hours fished.
 local function BiteColumns(casts, caught)
     local cols = {}
     for h = 0, 23 do
         local total = casts[h] or 0 -- a cast with two fish counts once: never more than 100%
         cols[h + 1] = { label = ("%02d-%02d h"):format(h, h + 1), tick = h % 6 == 0 and tostring(h) or nil,
             n = math.min(caught(h), total), total = total, unit = "casts" }
-    end
-    return cols
-end
-
--- the share of fish `id` among the fish caught here in each month
-local function MonthColumns(months, id)
-    local cols, fish = {}, fm.data and fm.data.IS_FISH or {}
-    for m = 1, 12 do
-        local total = 0
-        for other, byMonth in pairs(months) do if fish[other] then total = total + (byMonth[m] or 0) end end
-        cols[m] = { label = L("Month") .. " " .. m, tick = tostring(m), n = (months[id] or {})[m] or 0, total = total }
     end
     return cols
 end
@@ -463,7 +439,7 @@ local function TimeSection(key, mapID)
     local zb = mapID and fm.db.zoneBites and fm.db.zoneBites[mapID]
     if not (zb and zb.casts and zb.fish) then return nil end
     local all = Sum(zb.casts)
-    local data, season = fm.data or {}, fm.bites and fm.bites.SEASON or {}
+    local data = fm.data or {}
     local list = {}
     for id, hours in pairs(zb.fish) do
         local n = Sum(hours)
@@ -472,16 +448,11 @@ local function TimeSection(key, mapID)
     if all == 0 or #list == 0 then return nil end
     table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
     -- one line per fish under a head, the most caught first, no bar (what it could say is in the chart); opened it
-    -- shows its chart; a fish of one half of the year also by month, each chart under a grey line that names it
+    -- shows its chart
     local fish = {}
     for i, f in ipairs(list) do
         fish[i] = { key = key .. "#" .. f.id, name = ItemLabel(f.id), icon = ItemIconOf(f.id), tip = ItemTip(f.id),
-            detail = function()
-                local hours = { chart = BiteColumns(zb.casts, function(h) return zb.fish[f.id][h] or 0 end) }
-                if not (season[f.id] and Sum(zb.months and zb.months[f.id]) > 0) then return { hours } end
-                return { { note = L("By server hour") }, hours, { note = L("By month, share of the fish caught here") },
-                    { chart = MonthColumns(zb.months, f.id) } }
-            end }
+            detail = function() return { { chart = BiteColumns(zb.casts, function(h) return zb.fish[f.id][h] or 0 end) } } end }
     end
     -- the casts this counter saw (it started later than the zone's own count)
     return { key = key, name = Counted(L("Time of day"), LF("%d casts counted", all)), children = fish, detail = function()
@@ -1242,8 +1213,6 @@ local function CardTip(card)
             GameTooltip:AddLine(head, 1, 0.82, 0)
             for _, row in ipairs(cook) do GameTooltip:AddDoubleLine(row[1], row[2], 1, 1, 1, 1, 1, 1) end
         end
-        local bite = fm.bites and fm.bites.Line(c.id) -- a fish of the night, the day or one season
-        if bite then GameTooltip:AddLine(bite) end
     end
     GameTooltip:Show()
 end
