@@ -462,7 +462,7 @@ local keepData = ns.data
 ns.data = { FISH = keepData.FISH, IS_FISH = { [10] = true, [99] = true, [77] = true, [88] = true },
     TIME_FISH = { [10] = true, [99] = true, [77] = true }, CLAMS = { [50] = true } }
 db.zoneStats["4"] = { name = "Bite Bay", mapID = 4, casts = 100, catches = 10, escapes = 0, junk = 0, items = { [99] = 5 } }
-db.zoneBites = { [4] = { casts = { [2] = 40, [8] = 10, [14] = 40, [20] = 40 },
+db.zoneBites = { [4] = { casts = { [1] = 10, [2] = 40, [3] = 10, [8] = 10, [13] = 10, [14] = 40, [15] = 10, [19] = 10, [20] = 40, [21] = 10 },
     fish = { [10] = { [2] = 8, [8] = 1, [20] = 2 }, [99] = { [2] = 2, [14] = 3 }, [50] = { [8] = 4 }, [88] = { [2] = 1 },
         [77] = { [20] = 3 } },
     months = { [77] = { [12] = 3 }, [10] = { [12] = 7, [6] = 1 }, [50] = { [12] = 9 } } } }
@@ -470,7 +470,7 @@ ns.bites = { SEASON = { [77] = true }, HOURS = { [99] = { 6, 24 } }, Line = func
 Tab("zones").scripts.OnClick()
 Click("Bite Bay")
 Click("^Most caught$") -- closed: room for the charts
-assert(Shown("^Time of day %(130 casts counted%)$"), "the section with the casts counted")
+assert(Shown("^Time of day %(190 casts counted%)$"), "the section with the casts counted")
 Click("^Time of day")
 assert(Shown("^Chance per cast by hour of the server clock$") and Shown("^Fish$") and Shown("^Best time$"), "what the charts tell, one head over the fish")
 -- one line per fish that opens to its chart, all closed
@@ -485,10 +485,11 @@ local function Fold(name) -- opens or closes the line of a fish (its item row un
     end
     error("no line " .. name)
 end
-assert(Lines():find("Time of day %(130 casts counted%),item10,item99,item77,item50"), "the best chance first, the clam too, no trophy fish: " .. Lines())
--- the best 3 hours (sliding) of 30 casts or more, 3 catches in them: item10 8 of 40 at 2 h, item99 3 of 40 at 14 h, item77
--- 3 of 40 at 20 h (same chance: more catches first); the clam's 4 catches fell at 8 h, 10 casts only
-assert(Shown("^0%-3 h %(20%%%)$") and Shown("^12%-15 h %(8%%%)$") and Shown("^18%-21 h %(8%%%)$") and Shown("^%-$"),
+assert(Lines():find("Time of day %(190 casts counted%),item10,item99,item77,item50"), "the best chance first, the clam too, no trophy fish: " .. Lines())
+-- the best 3 hours (sliding) of 30 casts or more, 3 catches in them, cut to the hours cast in: item10 8 of 50 in 0-3 h
+-- (0 h not cast in: 1-3 h), item99 3 of 50 in 12-15 h, item77 3 of 50 in 18-21 h (same chance: more catches first); the
+-- clam's 4 catches fell at 8 h, 10 casts only. The windows reach 1-3, 13-15 and 19-21 h: 9 hours cast in.
+assert(Shown("^1%-3 h %(16%%%)$") and Shown("^13%-15 h %(6%%%)$") and Shown("^19%-21 h %(6%%%)$") and Shown("^%-$"),
     "a line says the best time and the chance then, - while unsure")
 assert(not Shown("^By server hour$"), "closed: no chart")
 for _, row in ipairs(list.rows) do assert(not (row.shown and row.class == "chart"), "no chart while closed") end
@@ -497,7 +498,8 @@ do -- the chart of item10 (the first one): a grey column behind says how much wa
     local first
     for _, row in ipairs(list.rows) do if row.shown and row.class == "chart" then first = row; break end end
     local h0, h2, h3, h14 = first.columns[1], first.columns[3], first.columns[4], first.columns[15]
-    assert(h0.back.shown and not h0.bar.shown and h0.mark.shown and h0.tick.text ~= "", "no casts at 0 h: a line on the ground, its tick; in the best window 0-3 h")
+    assert(h0.back.shown and not h0.bar.shown and not h0.mark.shown and h0.tick.text ~= "", "no casts at 0 h: a line on the ground, its tick; out of the best window, cut to 1-3 h")
+    assert(first.columns[2].mark.shown, "the gold line under 1-3 h: 1 and 2 h")
     assert(h2.back.shown and h2.bar.shown and h2.mark.shown and not h3.mark.shown, "a catch: column and bar")
     assert(h14.back.shown and not h14.bar.shown, "40 casts, no catch: the column behind without a bar (rare, not never)")
     assert(first.top.text == "100%", "the scale is 100 %: the column behind is all casts")
@@ -557,7 +559,7 @@ local keepBites = db.zoneBites[4]
 db.zoneBites[4] = { casts = { [2] = 40 }, fish = { [10] = { [2] = 8 } } } -- fished at one time of day only
 Tab("zones").scripts.OnClick()
 Click("^Time of day")
-assert(Shown("^%-$") and not Shown("^0%-3 h"), "the windows of 30 casts reach 5 hours of the day: no best time yet")
+assert(Shown("^%-$") and not Shown(" h %("), "the windows of 30 casts reach 1 hour cast in: no best time yet")
 Click("^Time of day")
 db.zoneBites[4] = keepBites
 db.zoneBites[4].fish = { [88] = { [2] = 1 } } -- only a trophy fish counted: no section

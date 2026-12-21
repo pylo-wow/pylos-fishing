@@ -464,7 +464,7 @@ end
 -- catch chance per cast. A window counts from WINDOW_CASTS casts on (one hour alone has too few: at 10 % and 30 casts
 -- it is +-5 points); the counting windows must reach WINDOW_HOURS hours of the day (else the best is only the time
 -- fished), and the fish must have been caught WINDOW_CATCHES times in the best one (else one lucky catch wins).
--- Returns start hour and chance, nil while unsure.
+-- Returns start hour, hours and chance, nil while unsure.
 local WINDOW, WINDOW_CASTS, WINDOW_HOURS, WINDOW_CATCHES = 3, 30, 9, 3
 local function BestWindow(casts, caught)
     local reached, best, chance = {}, nil, 0
@@ -475,13 +475,20 @@ local function BestWindow(casts, caught)
             c, n = c + (casts[h] or 0), n + (caught[h] or 0)
         end
         if c >= WINDOW_CASTS then
-            for k = 0, WINDOW - 1 do reached[(start + k) % 24] = true end
+            for k = 0, WINDOW - 1 do -- only hours cast in count as reached
+                if (casts[(start + k) % 24] or 0) > 0 then reached[(start + k) % 24] = true end
+            end
             if n >= WINDOW_CATCHES and n / c > chance then best, chance = start, n / c end
         end
     end
     local hours = 0
     for _ in pairs(reached) do hours = hours + 1 end
-    if best and hours >= WINDOW_HOURS then return best, chance end
+    if not (best and hours >= WINDOW_HOURS) then return nil end
+    -- the window without its hours not cast in at either end: it tells only what was measured ("9-11 h", not "8-11 h")
+    local first, last = 0, WINDOW - 1
+    while (casts[(best + first) % 24] or 0) == 0 do first = first + 1 end
+    while (casts[(best + last) % 24] or 0) == 0 do last = last - 1 end
+    return (best + first) % 24, last - first + 1, chance
 end
 
 local function TimeSection(key, mapID)
@@ -493,8 +500,8 @@ local function TimeSection(key, mapID)
     for id, hours in pairs(zb.fish) do
         local n = Sum(hours)
         if n > 0 and ((data.TIME_FISH or {})[id] or (data.CLAMS or {})[id]) then
-            local start, chance = BestWindow(zb.casts, hours)
-            list[#list + 1] = { id = id, n = n, start = start, chance = chance or 0 }
+            local start, width, chance = BestWindow(zb.casts, hours)
+            list[#list + 1] = { id = id, n = n, start = start, width = width, chance = chance or 0 }
         end
     end
     if all == 0 or #list == 0 then return nil end
@@ -508,9 +515,9 @@ local function TimeSection(key, mapID)
     local fish = {}
     for i, f in ipairs(list) do
         fish[i] = { key = key .. "#" .. f.id, name = ItemLabel(f.id), icon = ItemIconOf(f.id), tip = ItemTip(f.id),
-            text = f.start and ("%d-%d h (%s)"):format(f.start, (f.start + WINDOW - 1) % 24 + 1, Percent(f.chance, 1)) or "-",
+            text = f.start and ("%d-%d h (%s)"):format(f.start, (f.start + f.width - 1) % 24 + 1, Percent(f.chance, 1)) or "-",
             fill = list[1].chance > 0 and f.chance / list[1].chance or 0, detail = function()
-                local hours = { chart = BiteColumns(zb.casts, function(h) return zb.fish[f.id][h] or 0 end, f.start, WINDOW) }
+                local hours = { chart = BiteColumns(zb.casts, function(h) return zb.fish[f.id][h] or 0 end, f.start, f.width) }
                 if not (season[f.id] and Sum(zb.months and zb.months[f.id]) > 0) then return { hours } end
                 return { { note = L("By server hour") }, hours, { note = L("By month, share of the fish caught here") },
                     { chart = MonthColumns(zb.months, f.id) } }
