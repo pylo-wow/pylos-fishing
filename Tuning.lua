@@ -50,8 +50,34 @@ local function putBack(name, note)
     return false
 end
 
+-- The quest tracker (the game's and Questie's) is hidden while fishing mode is on and the option is set. The frames are no
+-- settings, so they are hidden by hand; a hook hides them again when their addon shows them anew.
+local TRACKERS = { "ObjectiveTrackerFrame", "QuestWatchFrame", "WatchFrame", "Questie_BaseFrame" }
+local hiddenByUs, hooked = {}, {}
+local function questsHidden() return fm.mode.on and fm.db.hideQuests and true or false end
+function tuning.Quests()
+    if InCombatLockdown() then tuning.waiting = true return end
+    local want = questsHidden()
+    for _, name in ipairs(TRACKERS) do
+        local frame = _G[name]
+        if type(frame) == "table" and frame.Hide then
+            if want then
+                if not hooked[name] and frame.HookScript then
+                    hooked[name] = true
+                    frame:HookScript("OnShow", function(self) if questsHidden() and not InCombatLockdown() then self:Hide() end end)
+                end
+                if frame:IsShown() then hiddenByUs[name] = true; frame:Hide() end
+            elseif hiddenByUs[name] then
+                hiddenByUs[name] = nil
+                frame:Show()
+            end
+        end
+    end
+end
+
 function tuning.Apply()
     local db = fm.db
+    tuning.Quests()
     if db.rightClickCast and set("autoInteract", 0) and not told then
         told = true
         fm.Print("Right clicks on the ground do not move you for now: a quick double click would end in the water. After fishing your setting returns.")
@@ -94,6 +120,7 @@ function tuning.Restore(atLogout)
         return
     end
     tuning.waiting = false
+    tuning.Quests()
     local musicBack = false
     for name, note in pairs(tuned) do
         if putBack(name, note) and name == "Sound_MusicVolume" and tonumber(note.ours) == 0

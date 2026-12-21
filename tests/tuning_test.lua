@@ -263,4 +263,18 @@ H.runAll(fm.inits)
 eq(type(fm.char.tuned), "table", "store created")
 eq(fm.db.tunedAtLogout, nil, "no copy without old data")
 
+-- ---- the quest tracker
+local shown, onShow = true, nil
+ObjectiveTrackerFrame = { Hide = function() shown = false end, Show = function() shown = true end,
+    IsShown = function() return shown end, HookScript = function(_, _, fn) onShow = fn end }
+reset(); fm.db = { hideQuests = true }
+fm.mode.on = false; tuning.Apply(); eq(shown, true, "mode off: tracker stays")
+fm.mode.on = true; tuning.Apply(); eq(shown, false, "mode on: tracker hidden")
+shown = true; onShow(ObjectiveTrackerFrame); eq(shown, false, "hidden again when the game shows it")
+tuning.Restore(); fm.mode.on = false; tuning.Restore(); eq(shown, true, "mode off: tracker back")
+fm.db.hideQuests = false; fm.mode.on = true; tuning.Apply(); eq(shown, true, "option off: tracker stays")
+fm.db.hideQuests = true; tuning.Apply(); H.combat = true; fm.mode.on = false; tuning.Restore()
+eq(shown, false, "not touched in a fight"); H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(shown, true, "back after the fight")
+ObjectiveTrackerFrame = nil
+
 print("tuning tests ok")

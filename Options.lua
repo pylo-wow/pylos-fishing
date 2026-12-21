@@ -107,6 +107,8 @@ local function fishing()
               tip = "Attacked: your weapon goes back on, the pole after the fight." },
             { kind = "check", field = "loudSplash", label = "Mute the world around the splash", changed = retune,
               tip = "Music 30%, ambience, voices and pet sounds off; sound effects forced on at full volume. Back afterwards." },
+            { kind = "check", field = "hideQuests", label = "Hide the quest tracker", changed = retune,
+              tip = "The quest tracker (the game's and Questie's) is hidden while fishing mode is on. Back afterwards." },
             { kind = "check", field = "hideCooldowns", label = "Hide the cooldown manager", changed = retune,
               tip = "The game's cooldown manager is switched off while fishing mode is on. Back afterwards." },
             { kind = "check", field = "quickLoot", label = "Loot without asking", changed = retune,
