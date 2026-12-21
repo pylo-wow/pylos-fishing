@@ -226,4 +226,18 @@ orders = {}; bags = { POLE_A }; rod.WearGear(); is(#orders, 0, "all on: nothing 
 reset(); worn[13] = HOOK; bags = { HOOK }; rod.WearGear(); is(worn[14], nil, "hook already in first slot")
 reset(); bags = { POLE_A, POLE_B }; handlers.BAG_UPDATE_DELAYED(); is((rod.Favourite()), POLE_B, "best pole is the favourite")
 fm.db.autoGear = false; fm.char.poleID = POLE_A; is((rod.Favourite()), POLE_A, "option off: own choice")
+GetTime = GetTime or function() return 0 end
+-- every pole and piece of gear with fishing skill, worn and in the bags
+reset(); bonus(HAT, 5); bonus(CAP, 0); stats["[" .. POLE_A .. "]"] = { ITEM_MOD_FISHING_SHORT = 5 }; stats["[" .. POLE_B .. "]"] = { ITEM_MOD_FISHING_SHORT = 20 }
+worn[16] = POLE_A; worn[10] = BOOTS; bonus(BOOTS, 3); bags = { POLE_B, HAT, SWORD, CAP, 19972 }
+handlers.BAG_UPDATE_DELAYED()
+local fi, byId = rod.FishingItems(), {}
+for _, e in ipairs(fi) do byId[e.id] = e end
+is(#fi, 5, "two poles, the boots, the hat, the lucky hat")
+is(byId[POLE_A].worn and byId[POLE_A].kind, "pole", "the pole in the hand: worn")
+is(byId[POLE_B].worn, false, "the other pole in the bags"); is(byId[POLE_B].bonus, 20, "its skill")
+is(byId[BOOTS].worn, true, "boots worn"); is(byId[HAT].worn, false, "hat in the bags"); is(byId[HAT].kind, "gear", "gear")
+is(byId[CAP], nil, "no fishing skill: not listed"); is(byId[19972].bonus, 0, "the lucky hat counts without skill from the game")
+local scansBefore = scans; rod.FishingItems(); is(scans, scansBefore, "kept until a change")
+bags = {}; handlers.BAG_UPDATE_DELAYED(); is(#rod.FishingItems(), 2, "looked up again after a change: pole in hand and boots")
 print("rod gear 2 ok")

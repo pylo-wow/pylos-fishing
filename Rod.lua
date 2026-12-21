@@ -29,9 +29,11 @@ local function statOf(link)
     return ok and type(stats) == "table" and stats[STAT] or 0
 end
 
-fm.On("BAG_UPDATE_DELAYED", function() dirty = true end)
+local itemsAt = -1000 -- when rod.FishingItems last looked; a bag or equipment change resets it
+fm.On("BAG_UPDATE_DELAYED", function() dirty = true; itemsAt = -1000 end)
 fm.On("PLAYER_EQUIPMENT_CHANGED", function()
     dirty = true
+    itemsAt = -1000
     rod.CountBonus()
 end)
 fm.OnLogin(function() rod.CountBonus() end)
@@ -195,6 +197,30 @@ function rod.GearWants(keepPole)
         end
     end
     return wants
+end
+
+-- Every pole and every piece of gear with fishing skill, worn and in the bags: { { id, bonus, worn, kind = "pole" | "gear" } }.
+-- The two always-worn pieces and the hook count even when the game gives no skill for them. Looked up again after a change of
+-- the bags or the equipment, and every 30 s (an item the game had not loaded yet).
+local fishingItems = {}
+function rod.FishingItems()
+    local now = GetTime()
+    if now - itemsAt < 30 then return fishingItems end
+    itemsAt = now
+    local list, seen = {}, {}
+    local function add(id, isWorn)
+        if not id or seen[id] then return end
+        local bonus = statOf(fm.ItemLink(id))
+        local pole = isPole(id)
+        if pole or bonus > 0 or ALWAYS[id] or id == HOOK then
+            seen[id] = true
+            list[#list + 1] = { id = id, bonus = bonus, worn = isWorn, kind = pole and "pole" or "gear" }
+        end
+    end
+    for slot = 1, 18 do add(worn(slot), true) end
+    fm.EachBagItem(function(id) add(id, false) end)
+    fishingItems = list
+    return list
 end
 
 function rod.WearGear()

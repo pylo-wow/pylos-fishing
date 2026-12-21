@@ -42,4 +42,14 @@ fm.supply.FoodOn = function() return true end; fm.supply.FoodTimer = function() 
 eq(state(13930), "active", "food eaten: active"); eq(state(4594), "idle", "bags only: not active")
 fm.supply.foodID = 4594; eq(state(4594), "active", "the one eaten")
 eq(module.Draw(content), 4 + 5 * 34 + 6, "five rows")
+-- poles and gear come first, worn ones are active
+fm.rod = { FishingItems = function() return {
+    { id = 6256, bonus = 5, worn = true, kind = "pole" }, { id = 33820, bonus = 5, worn = false, kind = "gear" },
+    { id = 19972, bonus = 0, worn = true, kind = "gear" } } end }
+local all = fm.boostsPage.List()
+eq(#all, 8, "five of the bags and three of the gear")
+eq(all[1].kind, "pole", "the pole first"); eq(all[2].kind, "gear", "then the gear"); eq(all[2].bonus, 5, "strongest gear first")
+eq(all[1].state, "active", "worn: active"); eq(all[2].state, "idle", "in the bags: not active")
+eq(all[4].kind, "lure", "then the lures")
+eq(module.Draw(content), 4 + 8 * 34 + 6, "eight rows")
 print("boosts tests ok")
