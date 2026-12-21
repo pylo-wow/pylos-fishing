@@ -327,8 +327,20 @@ Click("Tanaris")
 assert(Shown("^3600s$") and Shown("^fishing$") and Shown("^5%.0$") and Shown("^catches / h$"), "tiles: time fished, catches per hour (not the gold of the row again)")
 assert(Shown("^1 / 25$") and Shown("^skill: catch / safe$") and TileText("^1 / 25$"):find("|cffff9933", 1, true), "skill: base under 1 is 1, orange below safe")
 assert(Shown("^2 got away %(17%% of the fish hooked%)$") and not Shown("too early") and not Shown("^Worth "), "what got away; no too early, no worth line")
-assert(Shown("^Most caught$") and Shown("item10") and Shown("^8 %(80%%%)$") and Shown("item11") and Shown("^2 %(20%%%)$"), "the items caught most")
-assert(Shown("^All items$") and Shown("^10$") and Shown("^Camp buffs$") and Shown("^Pools$") and Shown("^Sub%-zones$"), "the sections")
+assert(Shown("^Most caught$").class == "sub" and Shown("^Item$") and Shown("item10") and Shown("^8 %(80%%%)$") and Shown("item11") and Shown("^2 %(20%%%)$"),
+    "the items caught most: a section like the others, open from the start, its head names the columns")
+assert(Shown("^All items %(10%)$") and Shown("^Camp buffs %(2%)$") and Shown("^Pools %(2%)$") and Shown("^Sub%-zones %(1%)$"), "the sections, what they hold behind the name")
+for _, name in ipairs({ "^All items", "^Camp buffs", "^Pools", "^Sub%-zones" }) do
+    local row = Shown(name)
+    assert(row.class == "sub" and not (row.bar and row.bar.shown), "a section line has no bar: " .. name)
+end
+Click("^Most caught$")
+assert(not Shown("item11") and not Shown("^Item$"), "most caught closes")
+Click("Tanaris"); Click("Tanaris")
+assert(not Shown("item11"), "and stays closed")
+Click("^Most caught$")
+assert(Shown("item11"), "opens again")
+Click("^Most caught$") -- closed: room for the sections below
 assert(not Shown("^Fish$") and not Shown("^Uncommon Fishing$") and not Shown("Port") and not Shown("^Time of day"), "sections closed; no time of day without data")
 Click("Tanaris"); rank = 30; Tab("zones").scripts.OnClick(); Click("Tanaris")
 assert(TileText("^1 / 25$"):find("|cff40ff40", 1, true), "green from the safe skill on")
@@ -343,20 +355,20 @@ Tab("zones").scripts.OnClick()
 assert(TileText("^1 / 25%?$"):find("|cffff9933", 1, true), "three fish got away above the safe skill here: a ? and no green")
 db.outcomes = nil
 ns.skill.NeedsOf = function(m) if m == 1 then return -70, 25 end end
-Click("^All items$")
+Click("^All items")
 assert(Shown("^Fish$") and Shown("^Count %(share%)$") and Shown("^Containers$"), "all items under their heads")
-Click("^All items$")
-Click("^Camp buffs$")
+Click("^All items")
+Click("^Camp buffs")
 assert(Shown("^Uncommon Fishing$") and Shown("^2 casts, 50%% caught$") and Shown("^Rare Fishing$") and Shown("^1 casts, 0%% caught$"),
     "both camp buffs in one section, each with its numbers")
-Click("^Camp buffs$")
-Click("^Pools$")
-assert(Shown("^Big Wreckage$") and Shown("^7$") and Shown("^Wreckage$") and not Shown("^3$") and not Shown("^Fishing Bobber$"),
+Click("^Camp buffs")
+Click("^Pools")
+assert(Shown("^Pool$") and Shown("^Big Wreckage$") and Shown("^7$") and Shown("^Wreckage$") and not Shown("^3$") and not Shown("^Fishing Bobber$"),
     "pools by name, catches added; a spot without a pool name is left out")
-Click("^Pools$")
+Click("^Pools")
 db.subFishing[1][""] = { casts = 1, catches = 0, items = {} }
-Click("^Sub%-zones$")
-assert(Shown("^%(no sub%-zone%)$"), "casts outside any sub-zone have their own line")
+Click("^Sub%-zones")
+assert(Shown("^Sub%-zone$") and Shown("^Casts %(catch rate%)$") and Shown("^%(no sub%-zone%)$"), "a head over the sub-zones; casts outside any sub-zone have their own line")
 Click("Port")
 assert(Shown("^3 %(67%%%)$") and Shown("^67%%$"), "a sub-zone opens to its own numbers")
 list.scripts.OnMouseWheel(list, -1); list.scripts.OnMouseWheel(list, -1) -- the lines below
@@ -364,9 +376,9 @@ assert(Shown("^1 got away %(33%% of the fish hooked%)$") and Shown("^Count %(sha
 list.scripts.OnMouseWheel(list, 1); list.scripts.OnMouseWheel(list, 1)
 db.subFishing[1][""] = nil
 Click("Port")
-Click("^Sub%-zones$")
+Click("^Sub%-zones")
 Click("Tanaris")
-assert(not Shown("^All items$") and not Shown("Port"), "closed again")
+assert(not Shown("^All items") and not Shown("Port"), "closed again")
 db.poolSpots, db.zoneStats["1"].early = keepSpots, nil
 -- old saved data: a zone with casts only and no time, a camp record without catches and items, a zone without map id
 db.zoneStats["5"] = { name = "Old Pond", mapID = 5, casts = 3 }
@@ -376,13 +388,13 @@ db.campFishing[1280341][5] = { casts = 1 }
 Tab("zones").scripts.OnClick()
 Click("Old Pond")
 assert(Shown("^casts$") and Shown("^catch rate$") and Shown("^0%%$") and Shown("^%-$") and not Shown("got away"), "no time: casts and catch rate; unknown skill -")
-assert(Shown("^Camp buffs$") and not Shown("^Most caught$") and not Shown("^All items$"), "no items: no list")
-Click("^Camp buffs$")
+assert(Shown("^Camp buffs %(1%)$") and not Shown("^Most caught$") and not Shown("^All items"), "no items: no list")
+Click("^Camp buffs")
 assert(Shown("^1 casts, 0%% caught$") and not Shown("^Count %(share%)$"), "camp buff without catches: its numbers, no empty list head")
-Click("^Camp buffs$")
+Click("^Camp buffs")
 Click("Old Pond")
 Click("The Drowned City")
-assert(Shown("^50%%$") and Shown("^%-$") and not Shown("^Camp buffs$") and not Shown("^Sub%-zones$"), "a zone without map id opens, no skill")
+assert(Shown("^50%%$") and Shown("^%-$") and not Shown("^Camp buffs") and not Shown("^Sub%-zones"), "a zone without map id opens, no skill")
 Click("The Drowned City")
 db.zoneStats["5"], db.zoneStats["Drowned"], db.campFishing[1280341][5] = nil, nil, nil
 -- a zone of base 130: red under it, the pole and gear count, lure and food do not; no fishing: no colour
@@ -409,8 +421,8 @@ Tab("zones").scripts.OnClick()
 Click("Grey Lake")
 assert(Shown("^5 %(25%%%)$") and Shown("^4 %(20%%%)$") and Shown("^3 %(15%%%)$") and not Shown("item12") and not Shown("item13"),
     "the top three without junk, the share of all items caught")
-assert(Shown("^All items$") and Shown("^20$"), "all items: the caught ones, not what came out of containers")
-Click("^All items$")
+assert(Shown("^All items %(20%)$"), "all items: the caught ones, not what came out of containers")
+Click("^All items")
 local function Seen(pattern) -- anywhere in the list, scrolled to; back on top after
     local found = false
     for _ = 1, 20 do
@@ -421,7 +433,7 @@ local function Seen(pattern) -- anywhere in the list, scrolled to; back on top a
     return found
 end
 assert(Seen("item12") and Seen("^Junk$") and not Seen("^From containers$") and not Seen("item15"), "junk under its head; what came out of containers is not listed")
-Click("^All items$")
+Click("^All items")
 Click("Grey Lake")
 db.zoneStats["3"] = nil
 -- Time of day: one chart per fish and clam caught here (no trophy or tournament fish): the catch chance per cast and
@@ -437,8 +449,10 @@ db.zoneBites = { [4] = { casts = { [2] = 40, [8] = 10, [14] = 40, [20] = 40 },
 ns.bites = { SEASON = { [77] = true }, HOURS = { [99] = { 6, 24 } }, Line = function(id) if id == 99 then return "Bites now" end end }
 Tab("zones").scripts.OnClick()
 Click("Bite Bay")
-assert(Shown("^Time of day %(server clock%)$") and Shown("^130 casts counted$"), "the section with the casts counted")
+Click("^Most caught$") -- closed: room for the charts
+assert(Shown("^Time of day %(130 casts counted%)$"), "the section with the casts counted")
 Click("^Time of day")
+assert(Shown("^Chance per cast by hour of the server clock$") and Shown("^Fish$") and Shown("^Catches$"), "what the charts tell, one head over the fish")
 -- one line per fish that opens to its chart, all closed
 local function Lines() -- the names of the lines that open, top to bottom
     local out = {}
@@ -451,7 +465,7 @@ local function Fold(name) -- opens or closes the line of a fish (its item row un
     end
     error("no line " .. name)
 end
-assert(Lines():find("Time of day %(server clock%),item10,item99,item50,item77"), "the most caught first, the clam too, no trophy fish: " .. Lines())
+assert(Lines():find("Time of day %(130 casts counted%),item10,item99,item50,item77"), "the most caught first, the clam too, no trophy fish: " .. Lines())
 assert(Shown("^11$") and not Shown("^By server hour$"), "a line says the catches counted; closed: no chart")
 for _, row in ipairs(list.rows) do assert(not (row.shown and row.class == "chart"), "no chart while closed") end
 Fold("item77"); Fold("item50"); Fold("item99"); Fold("item10") -- from the bottom: an opened chart pushes the lines under it down
@@ -459,7 +473,9 @@ local charts, order, heads = {}, {}, {} -- head and name above a chart -> its co
 for _ = 1, 30 do
     local last, head
     for _, row in ipairs(list.rows) do
-        if row.shown and row.class == "head" then head = Plain(row.name.text); heads[head] = true end
+        if row.shown and row.class ~= "chart" and row.name and row.name.shown and Plain(row.name.text):find("^By ") then
+            head = Plain(row.name.text):match("^By %a+ ?%a*"):gsub(",.*", ""); heads[head] = true
+        end
         if row.shown and row.class == "sub" then last, head = Plain(row.name.text), nil end
         local name = last and ((head == "By month" and "month " or "") .. last)
         if row.shown and row.class == "chart" and name and not charts[name] then
@@ -496,13 +512,13 @@ Click("Bite Bay")
 ns.data = keepData
 db.zoneStats["4"], db.zoneBites, ns.bites, ns.skill, ns.rod = nil, nil, nil, nil, nil
 Tab("zones").scripts.OnClick()
--- the last sessions under the zones, the running one in green
-assert(Shown("^Recent sessions$") and not Shown("^01.01"), "recent sessions: closed")
+-- the last sessions under the zones, a list of their own with its head, the running one in green
+local recentHead = Shown("^Recent sessions$")
+assert(recentHead and recentHead.class == "head", "recent sessions: a head like the zones'")
 ns.session = running
-Click("Recent sessions")
+Tab("zones").scripts.OnClick()
 assert(Count("|cff33ff33") == 1, "running session in green")
 ns.session = nil
-Click("Recent sessions")
 
 Tab("collection").scripts.OnClick()
 assert(not Shown("^Container$"), "no heading: the containers are cards in the grid of the fish")
@@ -581,11 +597,10 @@ local function Part(n) return { id = 9, date = "01.01 part" .. n, zone = "Port",
 db.journal = { Part(1), Part(2) }
 ns.session = nil
 Tab("zones").scripts.OnClick()
-Click("Recent sessions")
 Click("part1")
 local open = 0
 for _, row in ipairs(list.rows) do if row.shown and row.open then open = open + 1 end end
-assert(open == 2, "the heading and one part opened, not both: " .. open)
+assert(open == 1, "one part opened, not both: " .. open)
 
 ns.ToggleJournal(); assert(not j.shown, "closes")
 print("journal tests ok")

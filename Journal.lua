@@ -398,7 +398,8 @@ local function Money(copper) return fm.ShortMoney(math.floor(copper or 0), true)
 -- What the tabs show.
 --   model = { top = tiles or nil, head = { name, bar heading } or nil, empty = text, entries = { entry, ... } }
 --   entry = { key, name, icon, text = in the bar, fill = 0..1, header = a heading like the reputation window's,
---             detail = function() return rows end, children = { entry, ... } }
+--             detail = function() return rows end, children = { entry, ... }, startOpen = open until closed }
+--   model.more = { head, entries }: a second list under the first, with its own head
 --   a row of a detail: { tiles = { { value, label }, ... } }, { note = text }, { head = { name, bar heading } }
 --             or { name, icon, text, fill, tip }; without text it is a plain line
 --------------------------------------------------------------------
@@ -407,6 +408,8 @@ local function ItemLabel(id) return fm.ItemName(id) or (L("item") .. " " .. id) 
 local function ItemIconOf(id) return fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark" end
 local function Percent(part, whole) return ("%.0f%%"):format(whole > 0 and part / whole * 100 or 0) end
 local function Rate(n) return ("%.1f"):format(n) end
+-- a section line: its name and, in grey, what it holds ("All items (576)")
+local function Counted(name, what) return name .. " " .. GREY .. "(" .. what .. ")|r" end
 
 -- The average price of an item when it was caught, nil before one was recorded (pieces caught with a price).
 local function AveragePrice(id)
@@ -469,23 +472,21 @@ local function TimeSection(key, mapID)
     if all == 0 or #list == 0 then return nil end
     table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
     -- one line per fish (the catches counted, the bar against the most), opened it shows its chart; a fish of one half
-    -- of the year also by month
+    -- of the year also by month, each chart under a grey line that names it
     local fish = {}
     for i, f in ipairs(list) do
         fish[i] = { key = key .. "#" .. f.id, name = ItemLabel(f.id), icon = ItemIconOf(f.id), tip = ItemTip(f.id),
             text = tostring(f.n), fill = f.n / list[1].n, detail = function()
-                local rows = { { head = { "By server hour", "Chance per cast" } },
-                    { chart = BiteColumns(zb.casts, function(h) return zb.fish[f.id][h] or 0 end) } }
-                if season[f.id] and Sum(zb.months and zb.months[f.id]) > 0 then
-                    rows[3] = { head = { "By month", "Share of the fish" } }
-                    rows[4] = { chart = MonthColumns(zb.months, f.id) }
-                end
-                return rows
+                local hours = { chart = BiteColumns(zb.casts, function(h) return zb.fish[f.id][h] or 0 end) }
+                if not (season[f.id] and Sum(zb.months and zb.months[f.id]) > 0) then return { hours } end
+                return { { note = L("By server hour") }, hours, { note = L("By month, share of the fish caught here") },
+                    { chart = MonthColumns(zb.months, f.id) } }
             end }
     end
     -- the casts this counter saw (it started later than the zone's own count)
-    return { key = key, name = L("Time of day (server clock)"), text = LF("%d casts counted", all), fill = 0, children = fish,
-        detail = function() return {} end }
+    return { key = key, name = Counted(L("Time of day"), LF("%d casts counted", all)), children = fish, detail = function()
+        return { { note = L("Chance per cast by hour of the server clock") }, { head = { "Fish", "Catches" } } }
+    end }
 end
 
 -- The head an item stands under, as in the fish window (CatchList.lua): fish, containers, the rest, and grey junk (a
@@ -638,22 +639,25 @@ local function Getaways(z)
     end
 end
 
--- the items caught most here (no junk), the share among all items caught
-local function TopRows(rows, items)
+-- the section of the items caught most here (no junk), the share among all items caught; open from the start. nil
+-- without such an item.
+local function TopSection(key, items)
     local list, total = {}, 0
     for id, n in pairs(items or {}) do
         total = total + n
         if ItemGroup(id) ~= "junk" then list[#list + 1] = { id = id, n = n } end
     end
-    if #list == 0 then return rows end
+    if #list == 0 then return nil end
     table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
-    rows[#rows + 1] = { head = { "Most caught", "Count (share)" } }
-    for i = 1, math.min(TOP_ITEMS, #list) do
+    return { key = key, name = L("Most caught"), startOpen = true, detail = function()
+        local rows = { { head = { "Item", "Count (share)" } } }
+        for i = 1, math.min(TOP_ITEMS, #list) do
         local item = list[i]
         rows[#rows + 1] = { name = ItemLabel(item.id), icon = ItemIconOf(item.id), tip = ItemTip(item.id),
             text = ("%d (%s)"):format(item.n, Percent(item.n, total)), fill = item.n / list[1].n }
-    end
-    return rows
+        end
+        return rows
+    end }
 end
 
 local function ZoneRows(z, journal, mapID)
@@ -662,7 +666,7 @@ local function ZoneRows(z, journal, mapID)
         journal and { Rate(journal.catchesPerHour or 0), "catches / h" } or { Percent(z.catches, z.casts), "catch rate" },
         SkillTile(mapID) } } }
     rows[#rows + 1] = Getaways(z)
-    return TopRows(rows, z.items)
+    return rows
 end
 
 -- a flat list of items under one head, the share among them
@@ -696,14 +700,15 @@ local function SubEntry(mapID, name, s)
         end }
 end
 
--- The sections of an opened zone, each a line that opens, only with data: all items, the time of day, the camp buffs,
--- the pools and the sub-zones.
+-- The sections of an opened zone, each a line that opens, only with data: the items caught most, all items, the time
+-- of day, the camp buffs, the pools and the sub-zones. A section line has no bar (it would fill nothing): what it
+-- holds stands in grey behind its name. Inside, a head names the columns of the lines under it.
 local function ZoneSections(z)
     local key, mapID = tostring(z.mapID), tonumber(z.mapID)
-    local out, count = {}, 0 -- the items caught
+    local out, count = { TopSection(key .. "#top", z.items) }, 0 -- the items caught
     for _, n in pairs(z.items) do count = count + n end
     if count > 0 then
-        out[#out + 1] = { key = key .. "#items", name = L("All items"), text = tostring(count), fill = 0,
+        out[#out + 1] = { key = key .. "#items", name = Counted(L("All items"), tostring(count)),
             detail = function() return ItemRows({}, z.items) end }
     end
     out[#out + 1] = TimeSection(key .. "#time", mapID)
@@ -713,7 +718,7 @@ local function ZoneSections(z)
         if c and (c.casts or 0) > 0 then camps[#camps + 1] = { name = buff[2], c = c } end
     end
     if #camps > 0 then
-        out[#out + 1] = { key = key .. "#camp", name = L("Camp buffs"), text = tostring(#camps), fill = 0, detail = function()
+        out[#out + 1] = { key = key .. "#camp", name = Counted(L("Camp buffs"), tostring(#camps)), detail = function()
             local rows = {}
             for _, camp in ipairs(camps) do
                 rows[#rows + 1] = { head = { camp.name, next(camp.c.items or {}) and "Count (share)" or "" } }
@@ -732,8 +737,8 @@ local function ZoneSections(z)
     end
     if #names > 0 then
         table.sort(names, function(a, b) if pools[a] ~= pools[b] then return pools[a] > pools[b] end return a < b end)
-        out[#out + 1] = { key = key .. "#pools", name = L("Pools"), text = tostring(#names), fill = 0, detail = function()
-            local rows = {}
+        out[#out + 1] = { key = key .. "#pools", name = Counted(L("Pools"), tostring(#names)), detail = function()
+            local rows = { { head = { "Pool", "Catches" } } }
             for _, n in ipairs(names) do
                 rows[#rows + 1] = { name = n, text = tostring(pools[n]), fill = pools[names[1] ] > 0 and pools[n] / pools[names[1] ] or 0 }
             end
@@ -744,8 +749,8 @@ local function ZoneSections(z)
     for name, s in pairs((fm.db.subFishing or {})[z.mapID] or {}) do subs[#subs + 1] = SubEntry(z.mapID, name, s) end
     if #subs > 0 then
         table.sort(subs, MostCasts)
-        out[#out + 1] = { key = key .. "#subs", name = L("Sub-zones"), text = tostring(#subs), fill = 0, children = subs,
-            detail = function() return {} end }
+        out[#out + 1] = { key = key .. "#subs", name = Counted(L("Sub-zones"), tostring(#subs)), children = subs,
+            detail = function() return { { head = { "Sub-zone", "Casts (catch rate)" } } } end }
     end
     return out
 end
@@ -783,10 +788,7 @@ function VIEWS.zones()
             children = function() return ZoneSections(z) end } -- built only for an opened zone (the view is built every second)
     end
     local recent = RecentSessions()
-    if #recent > 0 then
-        model.entries[#model.entries + 1] = { key = "recent", name = L("Recent sessions"), header = true, text = tostring(#recent),
-            children = recent, detail = function() return {} end }
-    end
+    if #recent > 0 then model.more = { head = { "Recent sessions", "Gold per hour" }, entries = recent } end
     return model
 end
 
@@ -1032,10 +1034,12 @@ local function TableLines(view, model, perRow)
     if model.prizes then lines[#lines + 1] = { kind = "prizes", items = model.prizes, indent = 0 } end
     local function Put(e, indent)
         local key = view .. ":" .. e.key
+        local isOpen = open[key]
+        if isOpen == nil then isOpen = e.startOpen or false end -- false once closed by a click
         lines[#lines + 1] = { kind = "entry", header = e.header, name = e.name, icon = e.icon, text = e.text, fill = e.fill,
-            tip = e.tip, indent = indent, open = open[key] or false,
-            click = function() open[key] = not open[key] or nil end }
-        if not open[key] then return end
+            tip = e.tip, indent = indent, open = isOpen,
+            click = function() open[key] = not isOpen end }
+        if not isOpen then return end
         for _, row in ipairs(e.detail()) do Add(lines, row, indent + 20) end
         local children = e.children
         if type(children) == "function" then children = children() end -- built only when opened
@@ -1050,6 +1054,7 @@ local function TableLines(view, model, perRow)
         CardLines(lines, view, model, perRow)
     else
         List(model.entries, model.head)
+        if model.more then List(model.more.entries, model.more.head) end
     end
     return lines
 end
