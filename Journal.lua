@@ -769,7 +769,7 @@ local function ZoneSections(z)
     end
     local subs = {}
     for name, s in pairs((fm.db.subFishing or {})[z.mapID] or {}) do subs[#subs + 1] = SubEntry(z.mapID, name, s) end
-    if #subs > 0 then
+    if #subs > 1 then -- one alone repeats the zone
         table.sort(subs, MostCasts)
         out[#out + 1] = { key = key .. "#subs", name = Counted(L("Sub-zones"), tostring(#subs)), children = subs,
             detail = function() return { { head = { "Sub-zone", "Casts (catch rate)" } } } end }

@@ -329,8 +329,9 @@ assert(Shown("^1 / 25$") and Shown("^skill: catch / safe$") and TileText("^1 / 2
 assert(Shown("^2 got away %(17%% of the fish hooked%)$") and not Shown("too early") and not Shown("^Worth "), "what got away; no too early, no worth line")
 assert(Shown("^Most caught$").class == "sub" and Shown("^Item$") and Shown("item10") and Shown("^8 %(80%%%)$") and Shown("item11") and Shown("^2 %(20%%%)$"),
     "the items caught most: a section like the others, open from the start, its head names the columns")
-assert(Shown("^All items %(10%)$") and Shown("^Camp buffs %(2%)$") and Shown("^Pools %(2%)$") and Shown("^Sub%-zones %(1%)$"), "the sections, what they hold behind the name")
-for _, name in ipairs({ "^All items", "^Camp buffs", "^Pools", "^Sub%-zones" }) do
+assert(Shown("^All items %(10%)$") and Shown("^Camp buffs %(2%)$") and Shown("^Pools %(2%)$") and not Shown("^Sub%-zones"),
+    "the sections, what they hold behind the name; no sub-zones while there is one alone (it repeats the zone)")
+for _, name in ipairs({ "^All items", "^Camp buffs", "^Pools" }) do
     local row = Shown(name)
     assert(row.class == "sub" and not (row.bar and row.bar.shown), "a section line has no bar: " .. name)
 end
@@ -377,6 +378,8 @@ assert(Shown("^Pool$") and Shown("^Big Wreckage$") and Shown("^7$") and Shown("^
     "pools by name, catches added; a spot without a pool name is left out")
 Click("^Pools")
 db.subFishing[1][""] = { casts = 1, catches = 0, items = {} }
+Tab("zones").scripts.OnClick()
+assert(Shown("^Sub%-zones %(2%)$") and not (Shown("^Sub%-zones").bar and Shown("^Sub%-zones").bar.shown), "from two sub-zones on")
 Click("^Sub%-zones")
 assert(Shown("^Sub%-zone$") and Shown("^Casts %(catch rate%)$") and Shown("^%(no sub%-zone%)$"), "a head over the sub-zones; casts outside any sub-zone have their own line")
 Click("Port")
@@ -384,9 +387,9 @@ assert(Shown("^3 %(67%%%)$") and Shown("^67%%$"), "a sub-zone opens to its own n
 list.scripts.OnMouseWheel(list, -1); list.scripts.OnMouseWheel(list, -1) -- the lines below
 assert(Shown("^1 got away %(33%% of the fish hooked%)$") and Shown("^Count %(share%)$"), "a sub-zone: what got away, its items under heads")
 list.scripts.OnMouseWheel(list, 1); list.scripts.OnMouseWheel(list, 1)
-db.subFishing[1][""] = nil
 Click("Port")
 Click("^Sub%-zones")
+db.subFishing[1][""] = nil
 Click("Tanaris")
 assert(not Shown("^All items") and not Shown("Port"), "closed again")
 db.poolSpots, db.zoneStats["1"].early = keepSpots, nil
