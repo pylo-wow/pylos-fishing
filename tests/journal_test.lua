@@ -381,9 +381,16 @@ db.subFishing[1][""] = { casts = 1, catches = 0, items = {} }
 Tab("zones").scripts.OnClick()
 assert(Shown("^Sub%-zones %(2%)$") and not (Shown("^Sub%-zones").bar and Shown("^Sub%-zones").bar.shown), "from two sub-zones on")
 Click("^Sub%-zones")
-assert(Shown("^Sub%-zone$") and Shown("^Casts %(catch rate%)$") and Shown("^%(no sub%-zone%)$"), "a head over the sub-zones; casts outside any sub-zone have their own line")
+do -- the bar: the casts against the sub-zone of the most (Port 3, no sub-zone 1), not the catch rate
+    local filled = {}
+    for _, row in ipairs(list.rows) do if row.bar then row.bar.SetFillWidth = function(_, w) filled[Plain(row.name.text)] = w end end end
+    Tab("zones").scripts.OnClick()
+    assert(filled.Port and math.abs(filled["(no sub-zone)"] / filled.Port - 1 / 3) < 1e-6, "sub-zones: the bar is the casts")
+    for _, row in ipairs(list.rows) do if row.bar then row.bar.SetFillWidth = nil end end
+end
+assert(Shown("^Sub%-zone$") and Shown("^Casts$") and not Shown("^3 %(67%%%)$") and Shown("^%(no sub%-zone%)$"), "a head over the sub-zones; casts outside any sub-zone have their own line")
 Click("Port")
-assert(Shown("^3 %(67%%%)$") and Shown("^67%%$"), "a sub-zone opens to its own numbers")
+assert(Shown("^67%%$"), "a sub-zone opens to its own numbers, the catch rate among them")
 list.scripts.OnMouseWheel(list, -1); list.scripts.OnMouseWheel(list, -1) -- the lines below
 assert(Shown("^1 got away %(33%% of the fish hooked%)$") and Shown("^Count %(share%)$"), "a sub-zone: what got away, its items under heads")
 list.scripts.OnMouseWheel(list, 1); list.scripts.OnMouseWheel(list, 1)

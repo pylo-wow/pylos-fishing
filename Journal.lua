@@ -713,7 +713,7 @@ end
 local function SubEntry(mapID, name, s)
     local casts, catches = s.casts or 0, s.catches or 0
     return { key = mapID .. "/" .. name, name = name ~= "" and name or L("(no sub-zone)"), casts = casts,
-        text = ("%d (%s)"):format(casts, Percent(catches, casts)), fill = casts > 0 and catches / casts or 0,
+        text = tostring(casts), -- the bar against the sub-zone of the most casts (ZoneSections)
         detail = function()
             local rows = { { tiles = { { tostring(casts), "casts" }, { Percent(catches, casts), "catch rate" },
                 SkillTile(tonumber(mapID), name) } } }
@@ -771,8 +771,9 @@ local function ZoneSections(z)
     for name, s in pairs((fm.db.subFishing or {})[z.mapID] or {}) do subs[#subs + 1] = SubEntry(z.mapID, name, s) end
     if #subs > 1 then -- one alone repeats the zone
         table.sort(subs, MostCasts)
+        for _, sub in ipairs(subs) do sub.fill = subs[1].casts > 0 and sub.casts / subs[1].casts or 0 end
         out[#out + 1] = { key = key .. "#subs", name = Counted(L("Sub-zones"), tostring(#subs)), children = subs,
-            detail = function() return { { head = { "Sub-zone", "Casts (catch rate)" } } } end }
+            detail = function() return { { head = { "Sub-zone", "Casts" } } } end }
     end
     return out
 end

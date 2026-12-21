@@ -594,4 +594,3 @@ de["Chance per cast by hour of the server clock"] = "Chance pro Wurf je Stunde d
 de["By month, share of the fish caught here"] = "Nach Monat, Anteil an den hier gefangenen Fischen"
 de["Item"] = "Gegenstand"
 de["Sub-zone"] = "Unterzone"
-de["Casts (catch rate)"] = "Würfe (Fangquote)"
