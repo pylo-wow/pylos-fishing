@@ -83,16 +83,36 @@ function worth.Session(s)
     return total
 end
 
-function worth.Spend(id)
-    local s = fm.RunningSession()
-    if not s then return end
+local EARLY_SECONDS = 180 -- what was used this long before the session began counts for it
+local early = {} -- { { id, at, value }, ... }: uses while no session was running
+
+local function AddCost(s, id, value)
     s.costs = s.costs or {}
     local cost = s.costs[id] or { n = 0, spent = 0 }
     cost.n = cost.n + 1
+    cost.spent = cost.spent + value
+    s.costs[id] = cost
+end
+
+function worth.Spend(id)
     local value, source = worth.Of(id)
     -- without an auction price the vendor's sell price is a quarter of what the lure or the meal cost
-    cost.spent = cost.spent + (source == "AH" and value or value * 4)
-    s.costs[id] = cost
+    value = source == "AH" and value or value * 4
+    local s = fm.RunningSession()
+    if s then return AddCost(s, id, value) end
+    local now = GetTime()
+    while early[1] and now - early[1].at > EARLY_SECONDS do table.remove(early, 1) end
+    early[#early + 1] = { id = id, at = now, value = value }
+end
+
+-- A session begins to run (its first cast): the uses of the last 3 minutes before it count as its own.
+function worth.Claim(s)
+    if not early[1] then return end
+    local now = GetTime()
+    for _, use in ipairs(early) do
+        if now - use.at <= EARLY_SECONDS then AddCost(s, use.id, use.value) end
+    end
+    early = {}
 end
 
 function worth.Spent(s)

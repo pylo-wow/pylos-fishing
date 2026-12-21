@@ -95,6 +95,17 @@ is(active.costs[1].n, 2, "two used"); is(active.costs[1].spent, 80, "at the pres
 vendor[1] = 15; worth.Reset(); worth.Spend(1); is(active.costs[1].spent, 140, "new price added"); is(active.costs[1].n, 3, "count")
 is(worth.Spent(active), 140 + 400, "total spent"); is(worth.Spent(nil), 0, "nil session"); is(worth.Spent({}), 0, "no costs")
 active = nil; worth.Spend(1) -- must not fail without a session
+-- uses of the last 3 minutes before the session runs count for it
+worth.Claim({}) -- (clears what the line above kept)
+vendor[1], vendor[2] = 15, 100; worth.Reset(); active = nil
+worth.Spend(1); now = now + 100; worth.Spend(2)     -- no session: kept
+local mine = {}; worth.Claim(mine)
+is(mine.costs[1].spent, 60, "the use 100 s before counts"); is(mine.costs[2].spent, 400, "and the last one")
+local again = {}; worth.Claim(again); is(again.costs, nil, "claimed once")
+worth.Spend(1); now = now + 181; local late = {}; worth.Claim(late)
+is(late.costs, nil, "older than 3 minutes: not counted")
+worth.Spend(1); now = now + 60; active = {}; worth.Spend(2); is(active.costs[2].n, 1, "a running session takes it at once")
+local after = {}; worth.Claim(after); is(after.costs and after.costs[1] and after.costs[1].n, 1, "the earlier one is still waiting for a session"); active = nil
 
 -- PerHour
 local a, b, c = worth.PerHour(); is(a + b + c, 0, "no session")

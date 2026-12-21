@@ -97,7 +97,10 @@ local function Close(s, at)
     s.segSince, s.segKind = nil, nil
 end
 
-local function Open(s, kind) s.segSince, s.segKind = GetTime(), kind end
+local function Open(s, kind)
+    s.segSince, s.segKind = GetTime(), kind
+    if fm.worth then fm.worth.Claim(s) end -- lures and meals used just before the first cast
+end
 
 -- Seconds of fishing: casts and the short gaps between them. Pauses and walks are not counted.
 function fm.FishingTime(s)
