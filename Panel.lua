@@ -297,9 +297,9 @@ local function BuildWindow()
     parts.sessionTime = Text(178, "LEFT", nil, parts.sessionHead)
     parts.sessionTime:SetPoint("LEFT", parts.sessionHead.Name, "RIGHT", 8, 0)
     parts.sessionTime:SetWordWrap(false) -- one line, the bar is not higher
-    -- the figures of the session: caught, casts, share of the line in the water, and under them gold per hour, total
-    -- time and what the supplies cost
-    for i, label in ipairs({ "Caught", "Casts", "Line in water", "Gold per hour", "Total time", "Used up" }) do
+    -- the figures of the session: caught, casts, what the supplies cost, and under them gold per hour, total time and
+    -- the time really spent fishing
+    for i, label in ipairs({ "Caught", "Casts", "Used up", "Gold per hour", "Total time", "Effective time" }) do
         parts["statLabel" .. i] = Text(STAT_W, "CENTER")
         parts["statLabel" .. i]:SetText(GREY .. L(label) .. "|r")
         parts["statLabel" .. i]:SetWordWrap(false)
@@ -633,7 +633,7 @@ function fm.SessionTip(s)
     local lines = { LF(fm.db.sessionCollapsed and "Click to show %s" or "Click to fold %s", L("session")) }
     if not s then return lines end
     local fishing, cast = fm.FishingTime(s), fm.CastSeconds(s)
-    local text = "Fishing time: casts and the gaps between them (up to 8 s each; walks and breaks do not count)."
+    local text = "Effective time: casts and the gaps between them (up to 8 s each; walks and breaks do not count)."
     lines[#lines + 1] = { L(text), 1, 0.82, 0, true }
     lines[#lines + 1] = LF("Line in the water: %s of %s", fm.Duration(cast), fm.Duration(fishing))
     if fishing >= 60 then lines[#lines + 1] = LF("Utilization: %d%%", math.floor(cast / fishing * 100 + 0.5)) end
@@ -657,12 +657,10 @@ local function UpdateSession(s)
         local cost = fm.worth and fm.worth.Spent(s) or 0
         parts.statValue1:SetText(s.catches)
         parts.statValue2:SetText(s.casts)
-        -- the share of the fishing time with a line in the water
-        local fishing = fm.FishingTime(s)
-        parts.statValue3:SetText(fishing >= 60 and (math.floor(fm.CastSeconds(s) / fishing * 100 + 0.5) .. "%") or "-")
+        parts.statValue3:SetText(cost > 0 and fm.ShortMoney(cost, true) or "-") -- costs of lures, food, potions
         parts.statValue4:SetText(fm.ShortMoney(parts.perHour, true))
         parts.statValue5:SetText(Clock(fm.RealSeconds(s)))
-        parts.statValue6:SetText(cost > 0 and fm.ShortMoney(cost, true) or "-") -- costs of lures, food, potions
+        parts.statValue6:SetText(Clock(fm.FishingTime(s))) -- casts and the gaps between them (Session.lua)
     end
     GreyOut(parts.reset, s and true or false)
 end
