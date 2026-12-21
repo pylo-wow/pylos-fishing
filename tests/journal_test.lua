@@ -493,6 +493,27 @@ assert(Shown("^0%-3 h %(20%%%)$") and Shown("^12%-15 h %(8%%%)$") and Shown("^18
 assert(not Shown("^By server hour$"), "closed: no chart")
 for _, row in ipairs(list.rows) do assert(not (row.shown and row.class == "chart"), "no chart while closed") end
 Fold("item50"); Fold("item77"); Fold("item99"); Fold("item10") -- from the bottom: an opened chart pushes the lines under it down
+do -- the chart of item10 (the first one): a grey column behind says how much was measured, gold under the best window
+    local first
+    for _, row in ipairs(list.rows) do if row.shown and row.class == "chart" then first = row; break end end
+    local h0, h2, h3, h14 = first.columns[1], first.columns[3], first.columns[4], first.columns[15]
+    assert(not h0.back.shown and h0.mark.shown and h0.tick.text == "", "no casts at 0 h: nothing behind, no tick; in the best window 0-3 h")
+    assert(h2.back.shown and h2.bar.shown and h2.mark.shown and not h3.mark.shown and not h3.back.shown, "a catch: column and bar")
+    assert(h14.back.shown and not h14.bar.shown, "40 casts, no catch: the column behind without a bar (rare, not never)")
+    local said = {}
+    ns.Tooltip, ns.HideTooltip = function() return GameTooltip end, function() end
+    GameTooltip.AddLine = function(_, text) said[#said + 1] = text end
+    h14.hit.scripts.OnEnter(h14.hit)
+    assert(said[1] == "0 in 40 casts: under 8% per cast", "no catch: the most the chance can be: " .. tostring(said[1]))
+    GameTooltip.AddLine, ns.Tooltip, ns.HideTooltip = nil, nil, nil
+    db.chartData = false -- /pf chart: as before
+    Tab("zones").scripts.OnClick()
+    for _, row in ipairs(list.rows) do if row.shown and row.class == "chart" then first = row; break end end
+    h0, h14 = first.columns[1], first.columns[15]
+    assert(not h0.back.shown and not h0.mark.shown and h0.tick.text ~= "" and h14.bar.shown, "off: no column behind, no mark, every tick, a bar for each hour")
+    db.chartData = nil
+    Tab("zones").scripts.OnClick()
+end
 local charts, order, heads = {}, {}, {} -- head and name above a chart -> its columns, gathered while scrolling
 for _ = 1, 30 do
     local last, head

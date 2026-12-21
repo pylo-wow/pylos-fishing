@@ -15,6 +15,7 @@ local HELP = {
     "pools: are you in a pool, and which ones are near. poolask: may the addon ask when it cannot tell.",
     "log: what is recorded, and what bit under which buff.",
     "fx, fx catch, fx open, fx stack, fx card: see the effects.",
+    "chart: the journal's column charts with or without how much was measured behind each column.",
     "wipe yes: erase every record.",
 }
 
@@ -140,6 +141,10 @@ local COMMANDS = {
         fm.db.minimapButton = not fm.db.minimapButton
         fm.mapButton.Refresh()
         fm.Print(L("minimap button") .. ": " .. L(fm.db.minimapButton and "on" or "off"))
+    end,
+    chart = function()
+        fm.db.chartData = fm.db.chartData == false
+        fm.Print(L("charts: how much was measured") .. ": " .. L(fm.db.chartData and "on" or "off")) -- the journal redraws every second
     end,
     wipe = Wipe,
 }

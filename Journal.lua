@@ -432,12 +432,13 @@ end
 -- the server day; a fish of one half of the year (bites.SEASON) also by month, its share of the fish caught here in
 -- each month. The classic hours of the timed fish are not told here: one was caught outside them in Forever. No chart
 -- for any fish: from the safe skill on nearly every cast catches something, so it only showed the hours fished.
-local function BiteColumns(casts, caught)
+local function BiteColumns(casts, caught, best, width)
     local cols = {}
     for h = 0, 23 do
         local total = casts[h] or 0 -- a cast with two fish counts once: never more than 100%
         cols[h + 1] = { label = ("%02d-%02d h"):format(h, h + 1), tick = h % 6 == 0 and tostring(h) or nil,
-            n = math.min(caught(h), total), total = total, unit = "casts" }
+            n = math.min(caught(h), total), total = total, unit = "casts",
+            best = best and (h - best) % 24 < width or nil } -- in the best window (BestWindow): marked under the column
     end
     return cols
 end
@@ -509,7 +510,7 @@ local function TimeSection(key, mapID)
         fish[i] = { key = key .. "#" .. f.id, name = ItemLabel(f.id), icon = ItemIconOf(f.id), tip = ItemTip(f.id),
             text = f.start and ("%d-%d h (%s)"):format(f.start, (f.start + WINDOW - 1) % 24 + 1, Percent(f.chance, 1)) or "-",
             fill = list[1].chance > 0 and f.chance / list[1].chance or 0, detail = function()
-                local hours = { chart = BiteColumns(zb.casts, function(h) return zb.fish[f.id][h] or 0 end) }
+                local hours = { chart = BiteColumns(zb.casts, function(h) return zb.fish[f.id][h] or 0 end, f.start, WINDOW) }
                 if not (season[f.id] and Sum(zb.months and zb.months[f.id]) > 0) then return { hours } end
                 return { { note = L("By server hour") }, hours, { note = L("By month, share of the fish caught here") },
                     { chart = MonthColumns(zb.months, f.id) } }
@@ -1168,6 +1169,11 @@ end
 -- a column chart: the share of a fish among all catches per hour or month (a card), or the catches per cast in each
 -- hour (a zone, unit "casts"). Columns with a small total are pale and do not set the scale (one of one would be 100%).
 local CHART_H, CHART_LEFT, MIN_SAMPLE = 64, 34, 10
+-- /pf chart switches how a column shows its data (fm.db.chartData, default on): on, a grey column behind it says how
+-- much was measured (pale under MIN_SAMPLE, clear from SURE_SAMPLE; none and no tick without data) and the bar is
+-- always full blue; off, as before: no column behind, a bar pale under MIN_SAMPLE.
+local SURE_SAMPLE = 30
+local function BackAlpha(total) return total >= SURE_SAMPLE and 0.25 or total >= MIN_SAMPLE and 0.15 or 0.07 end
 
 local function ColumnTip(hit)
     local c = hit.col
@@ -1177,6 +1183,8 @@ local function ColumnTip(hit)
     local text = L("Nothing caught then")
     if c.unit == "casts" and c.total == 0 then
         text = L("No casts then")
+    elseif c.unit == "casts" and c.n == 0 and c.total >= MIN_SAMPLE then -- rare, not never: the rule of three (95 %)
+        text = LF("0 in %d casts: under %s per cast", c.total, ("%.0f%%"):format(300 / c.total))
     elseif c.unit == "casts" then -- a column of a zone: catches of all casts then
         text = LF("%d catches in %d casts (%.0f%%)", c.n, c.total, c.n / c.total * 100)
     elseif c.total > 0 then
@@ -1199,7 +1207,8 @@ local function DrawChart(row, cols, w)
     for i = 1, math.max(#cols, #row.columns) do
         local col, c = row.columns[i], cols[i]
         if c and not col then
-            col = { bar = row:CreateTexture(nil, "ARTWORK"), hit = CreateFrame("Frame", nil, row),
+            col = { bar = row:CreateTexture(nil, "ARTWORK"), back = row:CreateTexture(nil, "BACKGROUND"),
+                mark = row:CreateTexture(nil, "ARTWORK"), hit = CreateFrame("Frame", nil, row),
                 tick = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall") }
             col.hit:EnableMouse(true)
             col.hit:SetScript("OnEnter", ColumnTip)
@@ -1217,14 +1226,31 @@ local function DrawChart(row, cols, w)
             col.bar:ClearAllPoints()
             col.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x + 1, 16)
             col.bar:SetSize(math.max(1, step - 2), share > 0 and math.max(2, math.min(1, share / most) * CHART_H) or 1)
-            col.bar:SetColorTexture(0.15, 0.45, 0.85, share == 0 and 0.15 or c.total < MIN_SAMPLE and 0.4 or 1)
-            col.bar:Show()
+            local data = fm.db.chartData ~= false
+            if data then
+                col.bar:SetColorTexture(0.15, 0.45, 0.85, 1)
+                col.bar:SetShown(share > 0)
+                col.back:ClearAllPoints()
+                col.back:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x + 1, 16)
+                col.back:SetSize(math.max(1, step - 2), CHART_H)
+                col.back:SetColorTexture(0.6, 0.6, 0.6, BackAlpha(c.total))
+                col.back:SetShown(c.total > 0)
+            else
+                col.bar:SetColorTexture(0.15, 0.45, 0.85, share == 0 and 0.15 or c.total < MIN_SAMPLE and 0.4 or 1)
+                col.bar:Show()
+                col.back:Hide()
+            end
+            col.mark:ClearAllPoints() -- the best window: a gold line under its columns
+            col.mark:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x, 13)
+            col.mark:SetSize(step, 2)
+            col.mark:SetColorTexture(1, 0.82, 0, 1)
+            col.mark:SetShown(data and c.best or false)
             col.tick:ClearAllPoints()
             col.tick:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x, 2)
-            col.tick:SetText(c.tick and (GREY .. c.tick .. "|r") or "")
+            col.tick:SetText(c.tick and (not data or c.total > 0) and (GREY .. c.tick .. "|r") or "")
             col.tick:Show()
         elseif col then
-            col.bar:Hide(); col.hit:Hide(); col.tick:Hide()
+            col.bar:Hide(); col.back:Hide(); col.mark:Hide(); col.hit:Hide(); col.tick:Hide()
         end
     end
 end

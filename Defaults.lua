@@ -84,7 +84,8 @@ fm.DEFAULTS.account = {
     catchHours = {},           -- [item id] = { server = { [hour] = catches }, pc = { [hour] = catches }, months = { [month] = catches } }; id 0 counts every catch (Stats.lua)
     zoneBites = {},            -- [mapID] = { casts = { [hour] = casts }, fish = { [item id] = { [hour] = catches } }, months = { [item id] = { [month] = catches } } }: when which fish was caught where, server hours (Stats.lua, Journal "Time of day")
     zoneBitesFromLog = false,  -- the cast log was counted into zoneBites once (Stats.lua)
-    zoneBitesClams = false,    -- the clams of the cast log were counted into zoneBites once (Stats.lua)
+    zoneBitesClams = false,
+    chartData = true,          -- journal charts: a grey column behind each says how much was measured (/pf chart)    -- the clams of the cast log were counted into zoneBites once (Stats.lua)
     zoneStats = {},              -- [zone] = statistics
     journal = {},              -- finished sessions, oldest first (Journal.lua)
     campFishing = {},          -- [buff spell id][map id] = { casts, catches, items }: what was caught under camp buffs (Journal.lua)
