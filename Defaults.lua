@@ -82,6 +82,7 @@ fm.DEFAULTS.account = {
     poolAnswersFormat = nil,
     poolSpots = {},                -- [mapID] = { { entry, x, y, n catches, visits, last, name }, ... }: spots where the loot window named a pool (Pools.lua)
     catchHours = {},           -- [item id] = { server = { [hour] = catches }, pc = { [hour] = catches }, months = { [month] = catches } }; id 0 counts every catch (Stats.lua)
+    zoneBites = {},            -- [mapID] = { casts = { [hour] = casts }, fish = { [item id] = { [hour] = catches } }, months = { [item id] = { [month] = catches } } }: when which fish was caught where, server hours (Stats.lua, Journal "Time of day")
     zoneStats = {},              -- [zone] = statistics
     journal = {},              -- finished sessions, oldest first (Journal.lua)
     campFishing = {},          -- [buff spell id][map id] = { casts, catches, items }: what was caught under camp buffs (Journal.lua)

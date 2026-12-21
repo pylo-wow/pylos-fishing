@@ -106,6 +106,19 @@ GetGameTime, date, C_DateAndTime = nil, nil, nil
 IsFishingLoot = function() return true end
 now = 1400; loot = { { link = "item:5", qty = 1 } }; handlers.LOOT_OPENED[1](); handlers["bus:CATCH"](fired[#fired][2])
 assert(ns.db.catchHours[5].server[14] == 1 and ns.db.catchHours[0].server[14] == 1, "no clock functions: nothing recorded, no error")
+GetGameTime = function() return 14, 30 end
+C_DateAndTime = { GetCurrentCalendarTime = function() return { month = 4 } end }
+-- per zone: casts and fish by server hour, fish by month (Journal "Time of day")
+ns.data.IS_FISH = { [5] = true }
+ns.NoteBiteCast(); ns.NoteBiteCast()
+handlers["bus:CATCH"](fired[#fired][2], { mapID = 1 })
+local zb = ns.db.zoneBites[1]
+assert(zb.casts[14] == 2 and zb.fish[5][14] == 1 and zb.months[5][4] == 1, "casts and the fish of the zone by hour and month")
+assert(zb.fish[6] == nil, "an item that is no fish is not counted")
+GetGameTime = function() return (function() end)() end -- hidden clock: nothing counted
+handlers["bus:CATCH"](fired[#fired][2], { mapID = 1 }); ns.NoteBiteCast()
+assert(zb.casts[14] == 2 and zb.fish[5][14] == 1, "no clock: nothing counted")
+GetGameTime, C_DateAndTime = nil, nil
 
 -- the cast log and the outcome counts
 time = function() return 1700000000 end

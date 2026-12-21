@@ -328,6 +328,20 @@ assert(Shown("^From containers$") and Shown("^4 %(80%%%)$") and Shown("^1 %(20%%
 Click("Grey Lake")
 db.zoneStats["3"] = nil
 Tab("zones").scripts.OnClick()
+-- Time of day: casts per window and the share of each fish among the fish of the window; few casts: grey and "?"
+db.zoneStats["4"] = { name = "Bite Bay", mapID = 4, casts = 100, catches = 10, escapes = 0, junk = 0, items = {} }
+db.zoneBites = { [4] = { casts = { [2] = 40, [8] = 10, [14] = 40, [20] = 40 }, months = { [10] = { [6] = 8 } },
+    fish = { [10] = { [2] = 8, [8] = 1, [20] = 2 }, [99] = { [2] = 2, [14] = 3 } } } }
+ns.bites = { SEASON = { [10] = true } }
+Tab("zones").scripts.OnClick()
+Click("Bite Bay")
+assert(Shown("^Time of day %(server clock%)$") and Shown("^0%-6 h$") and Shown("^12%-18 h$"), "the block and its windows")
+assert(Shown("^80%%  100%%%?  0%%  100%%$"), "fish 10: share per window, the thin window grey with ?")
+assert(Shown("^20%%  0%%%?  100%%  0%%$"), "fish 99")
+assert(Shown("^item10, by month: 6:8$"), "a seasonal fish: its months")
+Click("Bite Bay")
+db.zoneStats["4"], db.zoneBites, ns.bites = nil, nil, nil
+Tab("zones").scripts.OnClick()
 -- the last sessions under the zones, the running one in green
 assert(Shown("^Recent sessions$") and not Shown("^01.01"), "recent sessions: closed")
 ns.session = running

@@ -37,6 +37,50 @@ local function NoteHour(caught)
 end
 fm.Listen("CATCH", NoteHour)
 
+-- Per zone: the casts and the fish caught by server hour (and the fish by month), the numbers behind the Journal's
+-- "Time of day" block. Small by design: zones times fish times 24 hours, no log.
+local function ZoneBites(mapID)
+    if not mapID or fm.IsHidden(mapID) then return nil end
+    local all = fm.db.zoneBites
+    if not all then all = {}; fm.db.zoneBites = all end
+    local zb = all[mapID]
+    if not zb then zb = { casts = {}, fish = {}, months = {} }; all[mapID] = zb end
+    return zb
+end
+
+local function ServerHourNow()
+    local hour = GetGameTime and GetGameTime()
+    if hour == nil or fm.IsHidden(hour) then return nil end
+    return hour
+end
+
+-- a cast begins (Tally.lua)
+function fm.NoteBiteCast()
+    local hour = ServerHourNow()
+    local zb = hour and ZoneBites((fm.Whereabouts()))
+    if zb then Bump(zb.casts, hour) end
+end
+
+fm.Listen("CATCH", function(caught, record)
+    local hour = ServerHourNow()
+    local zb = hour and record and ZoneBites(record.mapID)
+    if not zb then return end
+    local calendar = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime()
+    local month = calendar and calendar.month or (date and date("*t").month)
+    local seen = {}
+    for _, c in ipairs(caught) do
+        if fm.data.IS_FISH[c.id] and not seen[c.id] then
+            seen[c.id] = true
+            zb.fish[c.id] = zb.fish[c.id] or {}
+            Bump(zb.fish[c.id], hour)
+            if month then
+                zb.months[c.id] = zb.months[c.id] or {}
+                Bump(zb.months[c.id], month)
+            end
+        end
+    end
+end)
+
 --------------------------------------------------------------------
 -- The cast log
 --------------------------------------------------------------------

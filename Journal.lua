@@ -421,6 +421,61 @@ local function ItemTip(id)
 end
 
 -- Appends the items { [id] = amount } to `rows`, most first: amount, share, price.
+-- The block "Time of day" of a zone: the casts and the share of each fish among the fish caught in four windows of the
+-- server day (db.zoneBites, Stats.lua). A window with few casts is grey with a "?": too few to read anything from it.
+local WINDOWS = { { 0, 5, "0-6 h" }, { 6, 11, "6-12 h" }, { 12, 17, "12-18 h" }, { 18, 23, "18-24 h" } }
+local MIN_BITE_CASTS = 30
+
+local function ByWindow(hours)
+    local out = {}
+    for w, win in ipairs(WINDOWS) do
+        local n = 0
+        for h = win[1], win[2] do n = n + (hours and hours[h] or 0) end
+        out[w] = n
+    end
+    return out
+end
+
+local function BiteRows(rows, mapID)
+    local zb = mapID and fm.db.zoneBites and fm.db.zoneBites[mapID]
+    if not zb then return end
+    local casts, totals, fish = ByWindow(zb.casts), { 0, 0, 0, 0 }, {}
+    for id, hours in pairs(zb.fish or {}) do
+        local per = ByWindow(hours)
+        local sum = 0
+        for w = 1, 4 do totals[w], sum = totals[w] + per[w], sum + per[w] end
+        if sum > 0 then fish[#fish + 1] = { id = id, per = per, sum = sum } end
+    end
+    if #fish == 0 then return end
+    table.sort(fish, function(a, b) if a.sum ~= b.sum then return a.sum > b.sum end return a.id < b.id end)
+    rows[#rows + 1] = { head = { "Time of day (server clock)", "Casts" } }
+    local tiles = {}
+    for w, win in ipairs(WINDOWS) do tiles[w] = { tostring(casts[w]), win[3] } end
+    rows[#rows + 1] = { tiles = tiles }
+    rows[#rows + 1] = { head = { "Fish", "0-6  6-12  12-18  18-24" } }
+    for _, f in ipairs(fish) do
+        local cells = {}
+        for w = 1, 4 do
+            local text = totals[w] > 0 and ("%d%%"):format(math.floor(f.per[w] / totals[w] * 100 + 0.5)) or "-"
+            if casts[w] < MIN_BITE_CASTS then text = "|cff808080" .. text .. "?|r" end
+            cells[w] = text
+        end
+        rows[#rows + 1] = { name = ItemLabel(f.id), icon = ItemIconOf(f.id), tip = ItemTip(f.id),
+            text = table.concat(cells, "  "), fill = f.sum / fish[1].sum }
+    end
+    local seasonal = fm.bites and fm.bites.SEASON or {}
+    for _, f in ipairs(fish) do -- the fish of one half of the year: the months they were caught in
+        local months = zb.months and zb.months[f.id]
+        if seasonal[f.id] and months then
+            local parts = {}
+            for m = 1, 12 do if months[m] then parts[#parts + 1] = m .. ":" .. months[m] end end
+            if #parts > 0 then
+                rows[#rows + 1] = { note = LF("%s, by month: %s", fm.ItemName(f.id) or "...", table.concat(parts, " ")) }
+            end
+        end
+    end
+end
+
 -- The head an item stands under, as in the fish window (CatchList.lua): fish, containers, grey junk (a cast below the
 -- skill of the water) and the rest. The extra catches of a camp buff show in Containers and Other, not mixed with junk.
 local ITEM_GROUPS = { { "fish", "Fish" }, { "box", "Containers" }, { "other", "Other" }, { "junk", "Junk" },
@@ -542,7 +597,9 @@ local function PlaceEntry(key, name, z, journal, mapID, sub)
                     rows[#rows + 1] = { note = LF("%s: %d casts, %s caught", L(buff[2]), c.casts, Percent(c.catches, c.casts)) }
                 end
             end
-            return ItemRows(rows, z.items, z.boxItems)
+            ItemRows(rows, z.items, z.boxItems)
+            if not sub then BiteRows(rows, mapID) end
+            return rows
         end }
 end
 
