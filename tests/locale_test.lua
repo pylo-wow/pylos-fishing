@@ -1,5 +1,5 @@
 -- Offline check: the German texts (Locales/deDE.lua) belong to texts in the code, keep their %s and %d places, and
--- every text given to L(...) or LF(...) has a German one. Also the language choice itself (Locale.lua).
+-- every text given to L(...) or LF(...) has a German one. Also the language itself (Locale.lua).
 local repo = arg[1]
 local function read(path) local f = assert(io.open(path, "rb")); local s = f:read("*a"); f:close(); return s end
 
@@ -65,19 +65,19 @@ end
 table.sort(bad)
 assert(#bad == 0, "German texts:\n" .. table.concat(bad, "\n"))
 
--- the language: the client's, or the choice
-local fm = {}
-GetLocale = function() return "deDE" end
-assert(loadfile(repo .. "/Locale.lua"))("PylosFishing", fm)
-fm.translations.deDE = { ["Yes"] = "Ja", ["%d caught"] = "%d gefangen" }
+-- the language: the client's
+local function load(client)
+    local fm = { db = { language = "en" } } -- the choice of an older version counts no more
+    GetLocale = function() return client end
+    assert(loadfile(repo .. "/Locale.lua"))("PylosFishing", fm)
+    fm.translations.deDE = { ["Yes"] = "Ja", ["%d caught"] = "%d gefangen" }
+    return fm
+end
+local fm = load("deDE")
 assert(fm.Language() == "deDE" and fm.L("Yes") == "Ja" and fm.L("Unknown") == "Unknown", "client language")
-fm.db = { language = "en" }; fm.ResetLanguage()
-assert(fm.Language() == "enUS" and fm.L("Yes") == "Yes", "English chosen")
-fm.db.language = "de"; fm.ResetLanguage()
 assert(fm.LF("%d caught", 3) == "3 gefangen", "format")
-GetLocale = function() return "frFR" end
-fm.db.language = "auto"; fm.ResetLanguage()
-assert(fm.Language() == "enUS", "other languages show English")
+fm = load("frFR")
+assert(fm.Language() == "enUS" and fm.L("Yes") == "Yes", "other languages show English")
 print("locale ok: " .. #de .. " German texts")
 
 -- the real German file, through the real Locale.lua

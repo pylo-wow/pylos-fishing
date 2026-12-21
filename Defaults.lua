@@ -35,7 +35,6 @@ fm.DEFAULTS.account = {
     sessionGapMin = 15,        -- a session ends after this long with fishing mode off or without a cast
     loudSplash = true,          -- loud splash: music at 30%, ambience and dialog muted
     catchLines = 5,            -- lines of the caught list shown at once, 5 to 20 (the rest scrolls)
-    language = "auto",          -- "auto" (the game client), "en" or "de"
     catchSort = "price",        -- order of the caught list: "price" (value of the pile), "count" or "name"
     catchGroups = true,         -- the caught list under the heads Fish, Containers and Other
     catchEffects = true,         -- catch icons after a catch and the light of a skill-up
