@@ -472,7 +472,7 @@ Click("Bite Bay")
 Click("^Most caught$") -- closed: room for the charts
 assert(Shown("^Time of day %(190 casts counted%)$"), "the section with the casts counted")
 Click("^Time of day")
-assert(Shown("^Chance per cast by hour of the server clock$") and Shown("^Fish$") and Shown("^Catches$"), "what the charts tell, one head over the fish")
+assert(Shown("^Chance per cast by hour of the server clock$") and not Shown("^Catches$"), "what the charts tell, no head over the fish")
 -- one line per fish that opens to its chart, all closed
 local function Lines() -- the names of the lines that open, top to bottom
     local out = {}
@@ -486,7 +486,7 @@ local function Fold(name) -- opens or closes the line of a fish (its item row un
     error("no line " .. name)
 end
 assert(Lines():find("Time of day %(190 casts counted%),item10,item99,item50,item77"), "the most caught first, the clam too, no trophy fish: " .. Lines())
-assert(Shown("^11$"), "a line says the catches counted")
+assert(not Shown("^11$") and not (Shown("^item10$").bar and Shown("^item10$").bar.shown), "a fish line has no bar")
 assert(not Shown("^By server hour$"), "closed: no chart")
 for _, row in ipairs(list.rows) do assert(not (row.shown and row.class == "chart"), "no chart while closed") end
 Fold("item77"); Fold("item50"); Fold("item99"); Fold("item10") -- from the bottom: an opened chart pushes the lines under it down
