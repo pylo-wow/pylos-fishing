@@ -514,6 +514,7 @@ assert(not charts.item88, "no chart for a trophy fish")
 local c10, c50, c77 = charts.item10.cols, charts.item50.cols, charts["month item77"].cols
 assert(#c10 == 24 and c10[3].n == 8 and c10[3].total == 40 and c50[9].n == 4 and c50[9].total == 10, "catches and casts per hour, clams too")
 assert(#charts.item77.cols == 24 and charts.item77.cols[21].n == 3 and #c77 == 12 and c77[12].n == 3 and c77[12].total == 10 and c77[6].total == 1, "a season fish by month: of the fish caught then (no clams)")
+assert(charts.item10.row.top.text:find("^%d+%%$"), "the full height in white, not grey: " .. charts.item10.row.top.text)
 local said = {}
 ns.Tooltip, ns.HideTooltip = function() return GameTooltip end, function() end
 GameTooltip.AddLine = function(_, text) said[#said + 1] = text end

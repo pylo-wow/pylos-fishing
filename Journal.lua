@@ -1162,7 +1162,7 @@ local function DrawChart(row, cols, w)
         if c.total >= MIN_SAMPLE then most = math.max(most, share) end
     end
     if most == 0 then most = any end
-    row.top:SetText(GREY .. ("%.0f%%"):format(most * 100) .. "|r")
+    row.top:SetText(("%.0f%%"):format(most * 100)) -- white (the font's own): the full height, to compare charts by
     local step = (w - CHART_LEFT) / #cols
     for i = 1, math.max(#cols, #row.columns) do
         local col, c = row.columns[i], cols[i]
