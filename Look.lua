@@ -77,29 +77,6 @@ function fm.WindowScale() return 0.9 * math.max(0.6, math.min(1.5, (fm.db and fm
 
 -- the look of the game's Skills window, shared by the fish window and the journal:
 -- its dark background on a portrait frame (without the streaks under the title)
--- The look of the fish window for a window without a title (the page of the extra window, Extras.lua): the metal frame
--- of the game's ButtonFrameTemplateNoPortrait (the fish window's frame without its portrait) and the background of
--- fm.SkillsBackground, as a frame just outside `f` like fm.ApplyWindowStyle. Without that frame layout in the game:
--- fm.ApplyWindowStyle. Returns the box.
-function fm.ApplyPanelStyle(f, outset)
-    if not (NineSliceUtil and NineSliceUtil.GetLayout and NineSliceUtil.GetLayout("ButtonFrameTemplateNoPortrait")) then
-        return fm.ApplyWindowStyle(f, outset)
-    end
-    if f.fmBox then return f.fmBox end
-    outset = outset or 6
-    local box = CreateFrame("Frame", nil, f)
-    box:SetPoint("TOPLEFT", f, "TOPLEFT", -outset, outset)
-    box:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", outset, -outset)
-    box:SetFrameLevel(math.max(f:GetFrameLevel() - 1, 0))
-    NineSliceUtil.ApplyLayoutByName(box, "ButtonFrameTemplateNoPortrait")
-    local bg = box:CreateTexture(nil, "BACKGROUND", nil, -5)
-    bg:SetAtlas("UI-Character-Info-General-BG")
-    bg:SetPoint("TOPLEFT", 2, -2)
-    bg:SetPoint("BOTTOMRIGHT", -2, 2)
-    f.fmBox = box
-    return box
-end
-
 function fm.SkillsBackground(frame)
     if frame.TopTileStreaks then frame.TopTileStreaks:Hide() end
     local bg = frame:CreateTexture(nil, "BACKGROUND", nil, -5)
@@ -107,6 +84,42 @@ function fm.SkillsBackground(frame)
     bg:SetPoint("TOPLEFT", 2, -21)
     bg:SetPoint("BOTTOMRIGHT", -2, 2)
     return bg
+end
+
+-- The look of the fish window for a window without a title (the page of the extra window, Extras.lua): the same frame
+-- layout as the fish window, so a frame with the same left and right edge has its bars exactly under those of the fish
+-- window. The upper edge is the lower one turned over, as the game's own has the title bar in it; the corners keep the
+-- CORNER px at the bend, the rest of them is side bar and would overlap on a low page. The metal is a frame of its own at
+-- `level`, so what docks to the page (the tabs) ends under its edge as it does at the fish window. The bars take 10 px of
+-- `f` at the top and the bottom and 5 at the sides. Returns the metal.
+local CORNER = 30
+function fm.ApplyPanelStyle(f, level)
+    local metal = CreateFrame("Frame", nil, f)
+    metal:SetAllPoints()
+    metal:SetFrameLevel(level)
+    NineSliceUtil.ApplyLayoutByName(metal, "PortraitFrameTemplate")
+    for _, side in ipairs({ "Left", "Right" }) do
+        local atlas = "UI-Frame-Metal-CornerBottom" .. side
+        for _, edge in ipairs({ "Top", "Bottom" }) do
+            local tex = metal[edge .. side .. "Corner"]
+            tex:SetTexCoord(0, 1, 0, 1)
+            tex:SetAtlas(atlas, true) -- the whole corner: its own size
+            local w, h = tex:GetSize()
+            local from = 1 - CORNER / h
+            if edge == "Top" then tex:SetTexCoord(0, 1, 1, from) else tex:SetTexCoord(0, 1, from, 1) end
+            tex:SetAtlas(atlas)
+            tex:SetSize(w, CORNER)
+        end
+    end
+    metal.TopLeftCorner:SetPoint("TOPLEFT", -13, 3) -- as far out as the lower corners of the layout
+    metal.TopRightCorner:SetPoint("TOPRIGHT", 4, 3)
+    metal.TopEdge:SetTexCoord(0, 1, 1, 0)
+    metal.TopEdge:SetAtlas("_UI-Frame-Metal-EdgeBottom", true)
+    local bg = f:CreateTexture(nil, "BACKGROUND", nil, -5)
+    bg:SetAtlas("UI-Character-Info-General-BG")
+    bg:SetPoint("TOPLEFT", 2, -7) -- to the middle of the bars
+    bg:SetPoint("BOTTOMRIGHT", -2, 7)
+    return metal
 end
 
 -- Frame art folded lower than its corners (Panel.lua, ExtraWindow.lua): the corners reach past each other and the side bars

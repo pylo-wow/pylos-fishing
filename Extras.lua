@@ -15,14 +15,15 @@ local L = fm.L
 local extras = {}
 fm.extras = extras
 
-local OUTSET = 6 -- the metal frame of fm.ApplyPanelStyle sits this far outside the page window
-local LEFT, RIGHT = 0, 4 -- how far the art of the fish window reaches past its frame; read off screenshots so the page lines up with the heading bars
-local TAB_GAP, TAB_X, OVERLAP = 0, 24, 2 -- a tab reaches OVERLAP px into the fish window (as the side tabs)
-local REACH = 34 -- how far a tab stands out: the art is pressed to this length (it is longer, the tabs were too high)
-local PAGE_IN = 8 -- an open tab reaches this far into the page, over its edge (2 left a gap in the game)
+local TAB_GAP, TAB_X = 0, 24
+local REACH = 34 -- how long a closed tab is: the art is pressed to this length (it is longer, the tabs were too high)
+local OPEN = 38 -- an open tab: from under the edge of the fish window to under the edge of the page, the icon free between them
+-- Where the metal of the frames ends (measured on the art): 4.5 px inside the lower edge of a frame (so does the upper edge
+-- of the page), 3 px outside the upper edge of the fish window. The tabs start just under the metal.
+local DOCK_BELOW, DOCK_ABOVE, DOCK_PAGE = -5, 2, 5
 local ART_W, ART_H = 43, 50 -- the side tab art when the game does not say (it sets the size of the template)
 local ICON = 24
-local PAGE_PAD = 10 -- under the top edge of the page window
+local PAGE_PAD, PAGE_FOOT = 14, 8 -- over and under the content of the page, with the bars of its frame (10 px)
 local mods = {}
 local holder, page, below, pending, layout
 
@@ -69,10 +70,10 @@ local function Mirror(t, down)
 end
 
 -- one piece of the side tab art on `parent`, centred on the tab, docking up or down
-local function Art(b, parent, atlas, layer, down)
+local function Art(b, parent, atlas, layer, down) -- (of an open tab)
     local t = parent:CreateTexture(nil, layer)
     t:SetAtlas(atlas)
-    t:SetSize(REACH, b.wide) -- before the turn: its length is the reach
+    t:SetSize(OPEN, b.wide) -- before the turn: its length comes first
     t:SetPoint("CENTER", b, "CENTER")
     Mirror(t, down)
     t:SetRotation(DOCK_UP)
@@ -88,7 +89,7 @@ local function MakeTab(module, level)
     b:SetFrameLevel(level)
     local w, h = b:GetWidth(), b:GetHeight()
     w, h = (w and w > 0) and w or ART_W, (h and h > 0) and h or ART_H
-    b.reach, b.wide = REACH, h -- how far it stands out from the edge, how much of the edge it takes
+    b.wide = h -- how much of the edge it takes
     b:SetSize(h, REACH) -- lies across: the long side along the edge
     for _, t in ipairs({ b.Background, b.HighlightTexture }) do t:SetSize(REACH, h) end
     b.Icon:Hide()
@@ -100,7 +101,7 @@ local function MakeTab(module, level)
         clip:SetClipsChildren(true)
         clip:SetPoint(i == 1 and "TOPLEFT" or "BOTTOMLEFT")
         clip:SetPoint(i == 1 and "TOPRIGHT" or "BOTTOMRIGHT")
-        clip:SetHeight(REACH / 2)
+        clip:SetHeight(OPEN / 2)
         local art = CreateFrame("Frame", nil, clip)
         art:SetAllPoints(b)
         Art(b, art, "common-sidetab", "BACKGROUND", i == 2)
@@ -113,6 +114,7 @@ local function MakeTab(module, level)
     top:SetFrameLevel(level + 4)
     b.icon = top:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(ICON, ICON)
+    b.icon:SetPoint("CENTER")
     b.icon:SetTexture(module.icon)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.dot = top:CreateTexture(nil, "OVERLAY")
@@ -137,16 +139,14 @@ local function DressTab(b, isBelow, on)
     end
     b.Background:SetShown(not on)
     for _, half in ipairs(b.halves) do half:SetShown(on) end
-    b.icon:ClearAllPoints()
-    -- closed, the visible art sits toward the docking edge (as the template moves its icon 3 px)
-    b.icon:SetPoint("CENTER", 0, on and 0 or (isBelow and 3 or -3))
+    b:SetHeight(on and OPEN or REACH)
 end
 
--- height of the holder: the tabs reach out by `reach`, OVERLAP of it inside the fish window; the box of an open page
--- starts PAGE_IN above the end of the tab
-local function Shift(reach) return reach - OVERLAP - PAGE_IN + OUTSET end
-local function Height(reach, chosen, pageH)
-    return chosen and Shift(reach) + pageH + OUTSET or reach - OVERLAP
+-- from the edge of the fish window: where the tabs start, where the page starts, and the height of the whole
+local function Dock(isBelow) return isBelow and DOCK_BELOW or DOCK_ABOVE end
+local function PageAt(isBelow) return Dock(isBelow) + OPEN - DOCK_PAGE end
+local function Height(isBelow, chosen, pageH)
+    return chosen and PageAt(isBelow) + pageH or Dock(isBelow) + REACH
 end
 
 local function Build(panel)
@@ -156,10 +156,10 @@ local function Build(panel)
     holder:SetFrameLevel(math.max(panel:GetFrameLevel() - 3, 0))
     -- the page: the frame and background of the fish window
     page = CreateFrame("Frame", nil, holder)
-    fm.ApplyPanelStyle(page, OUTSET)
+    fm.ApplyPanelStyle(page, panel:GetFrameLevel() + 8) -- its edges over the tabs, as those of the fish window
     page:Hide()
     for _, module in ipairs(mods) do
-        module.button = MakeTab(module, panel:GetFrameLevel() + 2) -- over the edges of both windows
+        module.button = MakeTab(module, panel:GetFrameLevel() + 2) -- under the metal of both windows
         module.frame = CreateFrame("Frame", nil, page)
         module.frame:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -PAGE_PAD)
         module.frame:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -PAGE_PAD)
@@ -175,21 +175,19 @@ local function Place(panel, isBelow, list, chosen, pageH)
     local key = table.concat({ tostring(isBelow), #list, chosen and chosen.key or "-", pageH }, ",")
     if key == layout then return end
     layout = key
-    local reach = list[1].button.reach
     holder:ClearAllPoints()
-    holder:SetPoint(isBelow and "TOPLEFT" or "BOTTOMLEFT", panel, isBelow and "BOTTOMLEFT" or "TOPLEFT", -LEFT, 0)
-    holder:SetPoint(isBelow and "TOPRIGHT" or "BOTTOMRIGHT", panel, isBelow and "BOTTOMRIGHT" or "TOPRIGHT", RIGHT, 0)
-    holder:SetHeight(Height(reach, chosen, pageH))
-    local corner, y = isBelow and "TOPLEFT" or "BOTTOMLEFT", isBelow and OVERLAP or -OVERLAP
+    holder:SetPoint(isBelow and "TOPLEFT" or "BOTTOMLEFT", panel, isBelow and "BOTTOMLEFT" or "TOPLEFT")
+    holder:SetPoint(isBelow and "TOPRIGHT" or "BOTTOMRIGHT", panel, isBelow and "BOTTOMRIGHT" or "TOPRIGHT")
+    holder:SetHeight(Height(isBelow, chosen, pageH))
+    local corner, out = isBelow and "TOPLEFT" or "BOTTOMLEFT", isBelow and -1 or 1
     for i, module in ipairs(list) do
         local b = module.button
         b:ClearAllPoints()
-        b:SetPoint(corner, holder, corner, TAB_X + (i - 1) * (b.wide + TAB_GAP), y)
+        b:SetPoint(corner, holder, corner, TAB_X + (i - 1) * (b.wide + TAB_GAP), out * Dock(isBelow))
     end
     page:ClearAllPoints()
-    local shift = Shift(reach) -- the box of the page reaches OUTSET past its window
-    page:SetPoint(corner, holder, corner, OUTSET, isBelow and -shift or shift)
-    page:SetPoint(isBelow and "TOPRIGHT" or "BOTTOMRIGHT", holder, isBelow and "TOPRIGHT" or "BOTTOMRIGHT", -OUTSET, isBelow and -shift or shift)
+    page:SetPoint(corner, holder, corner, 0, out * PageAt(isBelow))
+    page:SetPoint(isBelow and "TOPRIGHT" or "BOTTOMRIGHT", holder, isBelow and "TOPRIGHT" or "BOTTOMRIGHT", 0, out * PageAt(isBelow))
     page:SetHeight(pageH)
 end
 
@@ -228,11 +226,11 @@ function extras.Refresh()
     local pageH = 0
     if chosen then
         chosen.frame:Show()
-        pageH = PAGE_PAD + chosen.Draw(chosen.frame)
+        pageH = PAGE_PAD + chosen.Draw(chosen.frame) + PAGE_FOOT
     end
     -- room for the tabs and the page under the fish window, else above it
     local room = panel:GetBottom()
-    local need = Height(list[1].button.reach, chosen, pageH)
+    local need = Height(true, chosen, pageH)
     below = not room or room >= need
     Place(panel, below, list, chosen, pageH)
     -- the page has its width only now: draw once more, or the icons move into place a second later

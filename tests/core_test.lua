@@ -75,14 +75,32 @@ assert(box.level == 6 and box.points[1][4] == -6 and box.points[1][5] == 6, "a l
 assert(not box.layout, "not dressed before it is shown")
 box.scripts.OnShow(box)
 assert(box.layout == "Dialog", "bronze Dialog frame on the first show")
--- the fish window's look for a window without a title: its metal frame, or stone and bronze without that layout
-local plain = { GetFrameLevel = function() return 7 end }
-assert(ns.ApplyPanelStyle(plain, 6) == plain.fmBox and plain.fmBox.layout == nil, "no such layout: the stone and bronze box")
-NineSliceUtil.GetLayout = function(n) return n == "Dialog" or n == "ButtonFrameTemplateNoPortrait" end
-local page = { GetFrameLevel = function() return 7 end }
-local pbox = ns.ApplyPanelStyle(page, 6)
-assert(pbox == page.fmBox and ns.ApplyPanelStyle(page) == pbox and pbox.layout == "ButtonFrameTemplateNoPortrait"
-    and pbox.level == 6 and pbox.points[1][4] == -6, "the metal frame of the fish window, a level below, 6 px outside")
+-- the fish window's look for a window without a title: its frame layout, the lower corners also on top, turned over
+local function Tex()
+    local t = { points = {} }
+    function t:SetTexCoord(...) self.coord = { ... } end
+    function t:SetAtlas(a, own) self.atlas, self.used = a, self.coord; if own then self.w, self.h = 95, 100 end end
+    function t:GetSize() return self.w, self.h end
+    function t:SetSize(w, h) self.w, self.h = w, h end
+    function t:SetPoint(...) self.points[#self.points + 1] = { ... } end
+    return t
+end
+local metal
+CreateFrame = function()
+    metal = { SetAllPoints = function(self) self.all = true end, SetFrameLevel = function(self, l) self.level = l end }
+    return metal
+end
+NineSliceUtil.ApplyLayoutByName = function(box, n)
+    box.layout = n
+    for _, key in ipairs({ "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge" }) do box[key] = Tex() end
+end
+assert(ns.ApplyPanelStyle({ CreateTexture = Tex }, 9) == metal and metal.all and metal.level == 9 and metal.layout == "PortraitFrameTemplate",
+    "the frame layout of the fish window, on the edges of the page")
+local top, bottom = metal.TopLeftCorner, metal.BottomLeftCorner
+assert(top.atlas == "UI-Frame-Metal-CornerBottomLeft" and bottom.atlas == top.atlas and top.h == 30 and bottom.h == 30, "no title bar in the corners")
+assert(top.used[3] == 1 and top.used[4] == 0.7 and bottom.used[3] == 0.7 and bottom.used[4] == 1, "the upper one turned over, both cut to the bend")
+assert(top.points[1][2] == -13 and metal.TopRightCorner.points[1][2] == 4, "as far out as the fish window's at the sides")
+assert(metal.TopEdge.atlas == "_UI-Frame-Metal-EdgeBottom" and metal.TopEdge.used[3] == 1, "no title bar in the upper edge")
 -- immersion mode: the game's tooltip is hidden, an own one stands in
 GameTooltip = { Hide = function() end }
 local own = { shown = true, SetFrameStrata = function() end, Hide = function(self) self.shown = false end }

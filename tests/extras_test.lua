@@ -44,7 +44,7 @@ end
 fm.extras.Refresh()
 local w = window
 assert(w and w.shown, "the window is there with the panel")
-eq(w.set, 32, "no page chosen: only the row of icons")
+eq(w.set, 29, "no page chosen: only the row of icons")
 eq(drawn.a + drawn.b, 0, "no page drawn")
 local buttons = {}
 for _, f in ipairs(ALL_FRAMES) do if f.scripts and f.scripts.OnClick and f.scripts.OnEnter then buttons[#buttons + 1] = f end end
@@ -53,23 +53,23 @@ assert(buttons[1].shown and buttons[2].shown, "both icons shown")
 
 buttons[1].scripts.OnClick()
 eq(fm.db.extrasPage, "a", "the icon chooses the page")
-eq(w.set, 96, "page A: the row and its height")
+eq(w.set, 100, "page A: the row and its height")
 assert(drawn.a > 0 and drawn.b == 0, "only the chosen page is drawn")
 assert(drawn.a % 2 == 0, "drawn again once the page is placed (its width is known then)")
 
 buttons[2].scripts.OnClick()
 eq(fm.db.extrasPage, "b", "another icon switches")
-eq(w.set, 126, "page B")
+eq(w.set, 130, "page B")
 
 buttons[2].scripts.OnClick()
 eq(fm.db.extrasPage, nil, "the same icon closes the page")
-eq(w.set, 32, "only the row again")
+eq(w.set, 29, "only the row again")
 
 -- a module with nothing to say has no icon and no page
 fm.db.extrasPage = "b"; bVisible = false
 fm.extras.Refresh()
 eq(buttons[2].shown, false, "no icon for a page that is not visible")
-eq(w.set, 32, "the chosen page is gone: only the row")
+eq(w.set, 29, "the chosen page is gone: only the row")
 -- an inactive page: its icon is greyed out and faint
 aIdle = true; fm.extras.Refresh()
 eq(buttons[1].icon.alpha, 0.45, "greyed out: faint")
@@ -100,13 +100,13 @@ eq(fm.db.extrasPage, "a", "the choice is kept in a fight")
 eq(w.set, before, "the window does not change in a fight")
 combat = false
 H.emit(fm, "PLAYER_REGEN_ENABLED")
-eq(w.set, 96, "after the fight the page opens")
+eq(w.set, 100, "after the fight the page opens")
 
 -- the page that opens by itself: once for each token, closing it keeps it closed
 fm.db.extrasPage = nil; cOn = true; token = nil
 fm.extras.Refresh(); eq(fm.db.extrasPage, nil, "no token: closed")
 token = "monday"; fm.extras.Refresh(); eq(fm.db.extrasPage, "c", "the token opens it")
-eq(w.set, 76, "and draws it")
+eq(w.set, 80, "and draws it")
 buttons[3].scripts.OnClick(); eq(fm.db.extrasPage, nil, "closed by hand")
 fm.extras.Refresh(); eq(fm.db.extrasPage, nil, "the same token does not open it again")
 token = "tuesday"; fm.extras.Refresh(); eq(fm.db.extrasPage, "c", "a new token does")
