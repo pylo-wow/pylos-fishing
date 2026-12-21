@@ -639,6 +639,27 @@ local function Getaways(z)
     end
 end
 
+-- Under it the skill of each cast a fish got away at, with how many got away then ("at skill: 425 (3), 431 (1)"), all
+-- sub-zones together (db.outcomes, kept since later than the zone's count). Several lines, so it is not cut off.
+local SKILLS_PER_LINE = 7
+local function GetawaySkills(rows, mapID)
+    local by, skills = {}, {}
+    for _, bySkill in pairs(mapID and fm.db.outcomes and fm.db.outcomes[mapID] or {}) do
+        for skill, o in pairs(bySkill) do
+            if type(skill) == "number" and type(o) == "table" and (o[2] or 0) > 0 then
+                if not by[skill] then by[skill] = 0; skills[#skills + 1] = skill end
+                by[skill] = by[skill] + o[2]
+            end
+        end
+    end
+    table.sort(skills)
+    for i = 1, #skills, SKILLS_PER_LINE do
+        local parts = {}
+        for k = i, math.min(i + SKILLS_PER_LINE - 1, #skills) do parts[#parts + 1] = ("%d (%d)"):format(skills[k], by[skills[k] ]) end
+        rows[#rows + 1] = { note = (i == 1 and LF("at skill: %s", table.concat(parts, ", ")) or "    " .. table.concat(parts, ", ")) }
+    end
+end
+
 -- the section of the items caught most here (no junk), the share among all items caught; open from the start. nil
 -- without such an item.
 local function TopSection(key, items)
@@ -666,6 +687,7 @@ local function ZoneRows(z, journal, mapID)
         journal and { Rate(journal.catchesPerHour or 0), "catches / h" } or { Percent(z.catches, z.casts), "catch rate" },
         SkillTile(mapID) } } }
     rows[#rows + 1] = Getaways(z)
+    GetawaySkills(rows, mapID)
     return rows
 end
 

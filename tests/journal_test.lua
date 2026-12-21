@@ -350,6 +350,16 @@ ns.skill.NeedsOf = function(m, sub) if m == 1 and sub == "Deep" then return 205,
 db.outcomes = { [1] = { [""] = { [26] = { 5, 2, 0, 0 }, [20] = { 5, 9, 0, 0 } }, Deep = { [250] = { 1, 5, 0, 0 } } } }
 Tab("zones").scripts.OnClick()
 assert(TileText("^1 / 25$"), "two getaways above it, the rest below it or in a deeper sub-zone: no doubt yet")
+assert(Shown("^at skill: 20 %(9%), 26 %(2%), 250 %(5%)$"), "under what got away: the skills fish got away at, how many, all sub-zones")
+for k = 1, 6 do db.outcomes[1][""][300 + k] = { 0, 1, 0, 0 } end
+Tab("zones").scripts.OnClick()
+assert(Shown("^at skill: 20 %(9%), 26 %(2%), 250 %(5%), 301 %(1%), 302 %(1%), 303 %(1%), 304 %(1%)$") and Shown("^    305 %(1%), 306 %(1%)$"),
+    "seven skills to a line, the rest on the next")
+for k = 1, 6 do db.outcomes[1][""][300 + k] = nil end
+db.outcomes[1][""][40] = { 3, 0, 0, 0 }
+Tab("zones").scripts.OnClick()
+assert(not Shown("40 %("), "a skill without a fish that got away is not listed")
+db.outcomes[1][""][40] = nil
 db.outcomes[1][""][27] = { 1, 1, 0, 0 }
 Tab("zones").scripts.OnClick()
 assert(TileText("^1 / 25%?$"):find("|cffff9933", 1, true), "three fish got away above the safe skill here: a ? and no green")
