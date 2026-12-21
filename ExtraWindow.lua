@@ -219,6 +219,7 @@ end
 fm.extras.Add{ key = "extravaganza", name = "STV Fishing Extravaganza", icon = "Interface/Icons/Trade_Fishing",
     visible = function() return fm.db.extraWindow ~= false end,
     inactive = function() return not Sunday() end,
+    right = true,
     tip = function()
         return { { Sunday() and "Active today" or "Active on Sundays only", Sunday() and 0.25 or 0.6, Sunday() and 1 or 0.6, Sunday() and 0.25 or 0.6 },
             { "Sundays 2 pm to 4 pm server time in Stranglethorn Vale.", 0.8, 0.8, 0.8, true } }

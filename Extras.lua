@@ -4,7 +4,7 @@
 --   fm.extras.Add{ key, name, icon, visible = function() return bool end, attention = function() return bool end (optional: a
 --                  dot on the tab), autoOpen = function() return token end (optional: the page opens by itself once for each
 --                  token, a string such as the day; nil = not now), inactive = function() return bool end (optional: the icon is
---                  greyed out), tip = function() return { line, ... } end (optional: more lines in the tab's tooltip),
+--                  greyed out), right = true (optional: the tab stands at the right end), tip = function() return { line, ... } end (optional: more lines in the tab's tooltip),
 --                  Build = function(content) end,
 --                  Draw = function(content) return height end }
 -- `content` is the frame of the module in the page window; Draw fills it and says how high it needs to be.
@@ -181,10 +181,18 @@ local function Place(panel, isBelow, list, chosen, pageH)
     holder:SetPoint(isBelow and "TOPRIGHT" or "BOTTOMRIGHT", panel, isBelow and "BOTTOMRIGHT" or "TOPRIGHT", RIGHT, 0)
     holder:SetHeight(Height(reach, chosen, pageH))
     local corner, y = isBelow and "TOPLEFT" or "BOTTOMLEFT", isBelow and OVERLAP or -OVERLAP
-    for i, module in ipairs(list) do
+    local left, right = 0, 0 -- tabs with `right` stand at the right end, from there to the left
+    local rightCorner = isBelow and "TOPRIGHT" or "BOTTOMRIGHT"
+    for _, module in ipairs(list) do
         local b = module.button
         b:ClearAllPoints()
-        b:SetPoint(corner, holder, corner, TAB_X + (i - 1) * (b.wide + TAB_GAP), y)
+        if module.right then
+            b:SetPoint(rightCorner, holder, rightCorner, -(TAB_X + right * (b.wide + TAB_GAP)), y)
+            right = right + 1
+        else
+            b:SetPoint(corner, holder, corner, TAB_X + left * (b.wide + TAB_GAP), y)
+            left = left + 1
+        end
     end
     page:ClearAllPoints()
     local shift = Shift(reach) -- the box of the page reaches OUTSET past its window
