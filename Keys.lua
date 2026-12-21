@@ -68,9 +68,7 @@ end
 
 -- Before the first bite is possible the key casts again, to put the bobber elsewhere.
 local function tooEarly(out)
-    if not out or fm.db.recastEarly == false then return false end
-    local first = fm.line.BiteSpan()
-    return first ~= nil and GetTime() - fm.line.outSince < first
+    return out and fm.db.recastEarly ~= false and GetTime() - fm.line.outSince < fm.line.FIRST
 end
 
 function keys.Bound()
@@ -361,8 +359,7 @@ fm.Listen("LINE_OUT", function()
     if not fm.mode.on then return end
     keys.Bind()
     bindLater(LOCK + LATE)
-    local first = fm.line.BiteSpan()
-    if first and first > 0 and fm.db.recastEarly ~= false then bindLater(first + LATE) end
+    if fm.db.recastEarly ~= false then bindLater(fm.line.FIRST + LATE) end
 end)
 
 fm.Listen("LINE_IN", function()

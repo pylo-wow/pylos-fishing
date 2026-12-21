@@ -2,7 +2,8 @@
 local _, fm = ...
 local line = {}
 fm.line = line
-line.NEEDED = 10     -- bite times needed before a bite span is known
+line.FIRST = 3       -- seconds before no fish bites (the earliest of 2170 catches came after 5.7): the key casts again
+line.NEEDED = 10     -- bite times needed before the end of the bite span is known
 line.outSince = nil  -- time the line went out, nil while it is in
 line.bobber = "none" -- none, flying, far, friend, unknown, reached, object, covered
 line.cast = nil      -- record of the latest cast
@@ -109,18 +110,16 @@ fm.On("LOOT_READY", function() looted(true) end)
 fm.On("LOOT_OPENED", function() looted(true) end)
 fm.Listen("CATCH", function() looted(false) end)
 
--- Shortest and longest bite time, less the second needed to reel in. Nothing until enough are known.
+-- The bite span: from line.FIRST to the longest bite time, less the second needed to reel in (nil until enough are known).
 function line.BiteSpan()
     local bites = fm.db.biteTimes
     local count = #bites
-    if count < line.NEEDED then return nil, nil, count end
-    local lo, hi = bites[1], bites[1]
+    if count < line.NEEDED then return line.FIRST, nil, count end
+    local hi = bites[1]
     for _, seconds in ipairs(bites) do
-        if seconds < lo then lo = seconds end
         if seconds > hi then hi = seconds end
     end
-    local first = math.max(lo - 1, 2)
-    return first, math.max(hi - 1, first), count
+    return line.FIRST, math.max(hi - 1, line.FIRST), count
 end
 
 function line.ForgetBites()

@@ -39,7 +39,7 @@ ns.WhenMode = function(fn) ns.modeCb = fn end
 ns.mode = { on = true }
 ns.db, ns.char = { castTimer = true }, {}
 ns.BorderAround, ns.MakeDraggable = function() end, function() end
-ns.line = { BiteSpan = function() return nil, nil, 3 end, NEEDED = 10 }
+ns.line = { BiteSpan = function() return 3, nil, 3 end, NEEDED = 10 }
 ns.keys = { Names = function() end, Refresh = function() end }
 ns.steps = { After = function() end }
 local function fire(ev, ...) for _, fn in ipairs(handlers[ev] or {}) do fn(...) end end

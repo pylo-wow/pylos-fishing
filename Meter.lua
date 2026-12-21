@@ -253,7 +253,7 @@ local function DrawSpan(first, last, duration)
     band:SetShown(first ~= nil)
     if not first then return end
     local perSecond = BAR_WIDTH / duration
-    local from, to = math.min(BAR_WIDTH, first * perSecond), math.min(BAR_WIDTH, last * perSecond)
+    local from, to = math.min(BAR_WIDTH, first * perSecond), math.min(BAR_WIDTH, (last or duration) * perSecond)
     band:SetPoint("LEFT", bar, "LEFT", from, 0)
     band:SetWidth(math.max(2, to - from))
 end
@@ -504,8 +504,8 @@ local function DrawFinishedCast(duration)
 end
 
 local function DrawRunningCast(elapsed, duration, first, last, known)
-    local biting = first and elapsed >= first and elapsed <= last
-    local hint = first and "" or fm.LF("Still learning, %d/%d", known, fm.line.NEEDED)
+    local biting = elapsed >= first and elapsed <= (last or duration)
+    local hint = last and "" or fm.LF("Still learning, %d/%d", known, fm.line.NEEDED)
     Draw("Line is out", ("%.1f s"):format(elapsed), biting and "green" or "blue", math.min(1, elapsed / duration), hint)
 end
 

@@ -78,7 +78,7 @@ local function fishing()
             { kind = "check", field = "rightClickCast", label = "Cast with the right mouse button", changed = function() rebind(); retune() end,
               tip = "Double right click throws the line, one right click reels in. The game's right click move is off while fishing." },
             { kind = "check", field = "recastEarly", label = "Recast while it is too early", changed = rebind,
-              tip = "A press before a bite is likely throws again instead of reeling in. Needs 10 catches to learn the bite times." },
+              tip = "A press in the first 3 seconds throws again instead of reeling in. No fish bites that early." },
             { kind = "check", field = "keyReels", label = "Reel in with interact", changed = function() rebind(); retune() end,
               tip = "Reels in with the game's interact action, which also reaches far bobbers. Raises the soft interact settings while fishing." },
             { kind = "key", field = "keyMount", label = "Mount key",

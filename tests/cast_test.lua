@@ -81,21 +81,25 @@ handlers.UNIT_SPELLCAST_SUCCEEDED("player", nil, 8087); assert(binds.PAD2 == nil
 ns.db.padStop = nil; ns.pad.Active = function() return false end
 
 -- line out and bobber known: the key hooks
-channel = "Fishing"; ns.line.outSince = now; now = now + 2; guid = "GameObject-0-1-2-3-35591-00AB"
+channel = "Fishing"; ns.line.outSince = now; now = now + 4; guid = "GameObject-0-1-2-3-35591-00AB"
 assert(ns.line.Look() == "reached", "own bobber")
 ns.line.bobber = "reached"; ns.keys.Bind()
 assert(binds.F == "bind:INTERACTTARGET", "line out: hook")
 ns.db.keyReels = false; ns.keys.Bind(); assert(binds.F == "click:PylosFishingKey", "hook option off: cast button")
 ns.db.keyReels = true
--- before the bite window the key casts again, from its start on it hooks
-ns.line.BiteSpan = function() return 10, 30, 12 end
-ns.keys.Bind(); assert(binds.F == "click:PylosFishingKey", "2 s into a window that starts at 10 s: cast again")
+-- in the first 3 s the key casts again, then it hooks, from the first cast of a new player on
+local first, last, known = ns.line.BiteSpan()
+assert(first == 3 and last == nil and known == 0, "nothing caught yet: the start is fixed, the end not known")
+local was = now; now = now - 1.1
+ns.keys.Bind(); assert(binds.F == "click:PylosFishingKey", "2.9 s: cast again")
 ns.keys.Bind(); assert(binds.BUTTON2 == "bind:INTERACTTARGET", "right click reels in before the bite window too")
 ns.db.recastEarly = false; ns.keys.Bind(); assert(binds.F == "bind:INTERACTTARGET", "option off: hook")
 ns.db.recastEarly = true
-local was = now; now = now + 9; ns.keys.Bind(); assert(binds.F == "bind:INTERACTTARGET", "11 s: the window is open, hook")
+now = was - 0.9; ns.keys.Bind(); assert(binds.F == "bind:INTERACTTARGET", "3.1 s: hook")
 now = was
-ns.line.BiteSpan = function() return nil, nil, 3 end; ns.keys.Bind(); assert(binds.F == "bind:INTERACTTARGET", "no window yet (too few catches): hook as before")
+ns.db.biteTimes = { 9, 12, 14, 9, 9, 9, 9, 9, 20, 9 }; first, last = ns.line.BiteSpan()
+assert(first == 3 and last == 19, "late first catches do not move the start; the end is learned")
+ns.db.biteTimes = {}; ns.keys.Bind()
 -- the soft interact target is not the bobber (a mob, an NPC, another object, nothing): the key never interacts
 for _, state in ipairs({ "covered", "object", "far" }) do
     ns.line.bobber = state; ns.keys.Bind()
