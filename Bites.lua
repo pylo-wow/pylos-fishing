@@ -1,6 +1,7 @@
 -- Bites.lua: fish that bite only at some hours of the server day or in one half of the year. The cycles are the
 -- classic ones as vmangos has them (docs row 137); whether Forever keeps them is not seen yet (the catch hours are
--- recorded, Stats.lua). Shown in the zone block for the timed fish caught in that zone, and in the tooltips of them.
+-- recorded, Stats.lua). Shown in the zone block for the timed fish caught in that zone, and in the tooltips of them
+-- (the game's item tooltip and the journal's item rows).
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local bites = {}

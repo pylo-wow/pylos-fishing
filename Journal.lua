@@ -414,66 +414,47 @@ local function AveragePrice(id)
     if e and e.n > 0 then return e.sum / e.n, e.n end
 end
 
+-- the price when caught, and for a fish of some hours or one half of the year whether it bites now
 local function ItemTip(id)
     local price, n = AveragePrice(id)
-    return { title = ItemLabel(id), price and LF("Worth %s on average when caught (%d priced)", Money(price), n)
+    local tip = { title = ItemLabel(id), price and LF("Worth %s on average when caught (%d priced)", Money(price), n)
         or L("No price recorded when caught yet") }
+    local bite = fm.bites and fm.bites.Line(id)
+    if bite then tip[#tip + 1] = bite end
+    return tip
 end
 
--- The section "Time of day" of a zone: the casts and the share of each fish among the fish caught in four windows of the
--- server day (db.zoneBites, Stats.lua). A window with few casts is grey with a "?": too few to read anything from it.
-local WINDOWS = { { 0, 5 }, { 6, 11 }, { 12, 17 }, { 18, 23 } }
-local MIN_BITE_CASTS = 30
-
-local function ByWindow(hours)
-    local out = {}
-    for w, win in ipairs(WINDOWS) do
-        local n = 0
-        for h = win[1], win[2] do n = n + (hours and hours[h] or 0) end
-        out[w] = n
+-- The section "Time of day" of a zone (db.zoneBites, Stats.lua): column charts of the catch chance per cast in each hour
+-- of the server day, for any fish and for each fish of fixed hours (bites.HOURS, classic hours: one of them was caught
+-- outside its hours in Forever, so they are measured here, not told). nil while no fish was counted.
+local function BiteColumns(casts, caught)
+    local cols = {}
+    for h = 0, 23 do
+        local total = casts[h] or 0 -- a cast with two fish counts once: never more than 100%
+        cols[h + 1] = { label = ("%02d-%02d h"):format(h, h + 1), tick = h % 6 == 0 and tostring(h) or nil,
+            n = math.min(caught(h), total), total = total, unit = "casts" }
     end
-    return out
+    return cols
 end
 
--- nil while no fish of the zone has a time
-local function BiteSection(key, mapID)
+local function TimeSection(key, mapID)
     local zb = mapID and fm.db.zoneBites and fm.db.zoneBites[mapID]
-    if not zb then return nil end
-    local casts, totals, fish = ByWindow(zb.casts), { 0, 0, 0, 0 }, {}
-    for id, hours in pairs(zb.fish or {}) do
-        local per = ByWindow(hours)
-        local sum = 0
-        for w = 1, 4 do totals[w], sum = totals[w] + per[w], sum + per[w] end
-        if sum > 0 then fish[#fish + 1] = { id = id, per = per, sum = sum } end
-    end
-    if #fish == 0 then return nil end
-    table.sort(fish, function(a, b) if a.sum ~= b.sum then return a.sum > b.sum end return a.id < b.id end)
-    local all = casts[1] + casts[2] + casts[3] + casts[4]
-    return { key = key, name = L("Time of day (server clock)"), text = LF("%d casts", all), fill = 0, detail = function()
-        local rows = { { head = { "Server hours", "0-6  6-12  12-18  18-24" } } }
-        local counts = {}
-        for w = 1, 4 do counts[w] = tostring(casts[w]) end
-        rows[2] = { name = L("Casts"), text = table.concat(counts, "  ") }
-        for _, f in ipairs(fish) do
-            local cells = {}
-            for w = 1, 4 do
-                local text = totals[w] > 0 and ("%d%%"):format(math.floor(f.per[w] / totals[w] * 100 + 0.5)) or "-"
-                if casts[w] < MIN_BITE_CASTS then text = "|cff808080" .. text .. "?|r" end
-                cells[w] = text
-            end
-            rows[#rows + 1] = { name = ItemLabel(f.id), icon = ItemIconOf(f.id), tip = ItemTip(f.id),
-                text = table.concat(cells, "  "), fill = f.sum / fish[1].sum }
-        end
-        local seasonal = fm.bites and fm.bites.SEASON or {}
-        for _, f in ipairs(fish) do -- the fish of one half of the year: the months they were caught in
-            local months = zb.months and zb.months[f.id]
-            if seasonal[f.id] and months then
-                local parts = {}
-                for m = 1, 12 do if months[m] then parts[#parts + 1] = m .. ":" .. months[m] end end
-                if #parts > 0 then
-                    rows[#rows + 1] = { note = LF("%s, by month: %s", fm.ItemName(f.id) or "...", table.concat(parts, " ")) }
-                end
-            end
+    if not (zb and zb.casts and zb.fish) then return nil end
+    local all, timed, fixed = 0, {}, fm.bites and fm.bites.HOURS or {}
+    for _, n in pairs(zb.casts) do all = all + n end
+    if all == 0 or not next(zb.fish) then return nil end
+    for id in pairs(zb.fish) do if fixed[id] then timed[#timed + 1] = id end end
+    table.sort(timed)
+    -- the casts this counter saw (it started later than the zone's own count)
+    return { key = key, name = L("Time of day (server clock)"), text = LF("%d casts counted", all), fill = 0, detail = function()
+        local rows = { { head = { "Any fish", "Chance per cast" } }, { chart = BiteColumns(zb.casts, function(h)
+            local n = 0
+            for _, hours in pairs(zb.fish) do n = n + (hours[h] or 0) end
+            return n
+        end) } }
+        for _, id in ipairs(timed) do
+            rows[#rows + 1] = { name = ItemLabel(id), icon = ItemIconOf(id), tip = ItemTip(id) }
+            rows[#rows + 1] = { chart = BiteColumns(zb.casts, function(h) return zb.fish[id][h] or 0 end) }
         end
         return rows
     end }
@@ -532,24 +513,6 @@ local function ItemRows(rows, items, fromBoxes)
     return rows
 end
 
--- the groups as sections of a zone that open to their items: "Fish  134 (62%)", the share among the catches (what came
--- out of containers is no catch: a count only)
-local function GroupSections(out, key, items, fromBoxes)
-    local groups = GroupItems(items, fromBoxes)
-    local caught = 0
-    for k, g in pairs(groups) do if k ~= "inside" then caught = caught + g.total end end
-    for _, def in ipairs(ITEM_GROUPS) do
-        local g = groups[def[1]]
-        if g then
-            local inside = def[1] == "inside"
-            out[#out + 1] = { key = key .. "#" .. def[1], name = L(def[2]),
-                text = inside and tostring(g.total) or ("%d (%s)"):format(g.total, Percent(g.total, caught)),
-                fill = (not inside and caught > 0) and g.total / caught or 0,
-                detail = function() return GroupRows({ { head = { def[2], "Count (share)" } } }, g) end }
-        end
-    end
-    return out
-end
 
 -- The bars of a list of entries are filled against its largest weight.
 local function Fill(entries)
@@ -597,33 +560,89 @@ local function RecentSessions()
     return out
 end
 
--- A zone counts everything since the start (db.zoneStats, times and gold from the journal); a sub-zone only what the
--- cast log knows (db.subFishing).
-local function PlaceEntry(key, name, z, journal, mapID, sub)
-    local perHour = journal and Money(journal.goldPerHour) or ""
-    local rate = ("%d (%s)"):format(z.casts, Percent(z.catches, z.casts))
-    return { key = key, name = name, casts = z.casts, text = journal and (perHour .. "/h") or rate,
-        fill = z.casts > 0 and z.catches / z.casts or 0,
-        detail = function()
-            -- what matters most on top: one strip of tiles and three grey lines; a zone's catches are in its sections,
-            -- a sub-zone shows its items here
-            local value = fm.worth.Sum(z.items)
-            local rows = {}
-            if journal then
-                rows[1] = { tiles = { { perHour, "per hour" }, { ("%d (%s)"):format(z.catches, Percent(z.catches, z.casts)), "catches" },
-                    { fm.Duration(journal.seconds), "fishing" } } }
-            else
-                rows[1] = { tiles = { { tostring(z.casts), "casts" }, { tostring(z.catches), "catches" },
-                    { Percent(z.catches, z.casts), "catch rate" } } }
+-- Zones. The list: one heading per zone with its gold per hour. An opened zone shows on top what decides a trip (time
+-- fished, catches, the skill the water asks for, what got away, what it gives most), the rest in sections that open.
+-- A zone counts everything since the start (db.zoneStats, times from the journal); a sub-zone what db.subFishing knows.
+local TOP_ITEMS = 3
+local RED, ORANGE, GREEN = "|cffff4040", "|cffff9933", "|cff40ff40" -- as the loss, "Not biting now" and "Bites now"
+local DOUBT_ESCAPES = 3 -- getaways at or above the safe skill before it is doubted (one could be a stray count)
+
+-- Whether hooked fish got away here at the safe skill or more (db.outcomes, Stats.lua): then the classic "no getaways
+-- from base + 95" does not hold for this water (seen in Deadwind Pass). A sub-zone with a base of its own
+-- (data.SUBZONE_BASE) is measured against its own safe skill.
+local function GotAwayAbove(mapID, sub, safe)
+    local escapes = 0
+    for name, bySkill in pairs(mapID and fm.db.outcomes and fm.db.outcomes[mapID] or {}) do
+        if sub == nil or sub == name then
+            local _, own = fm.skill.NeedsOf(mapID, name)
+            for skill, o in pairs(bySkill) do
+                if type(skill) == "number" and skill >= (own or safe) and type(o) == "table" then escapes = escapes + (o[2] or 0) end
             end
-            rows[2] = { note = LF("%d casts, %d got away, %d too early", z.casts, z.escapes or 0, z.early or 0) }
-            rows[3] = { note = LF("Worth %s, %s per catch", Money(value), Money(z.catches > 0 and value / z.catches or 0)) }
-            local base, safe = nil, nil -- the fishing skill the water asks for (data.ZONE_BASE)
-            if mapID and fm.skill and fm.skill.NeedsOf then base, safe = fm.skill.NeedsOf(mapID, sub) end
-            if base then rows[#rows + 1] = { note = LF("Fishing skill: %d to catch, %d for no getaways", base, safe) } end
-            if sub then ItemRows(rows, z.items, z.boxItems) end
-            return rows
-        end }
+        end
+    end
+    return escapes >= DOUBT_ESCAPES
+end
+
+-- The tile of the fishing skill a water asks for: "130 / 225" (to catch / no getaways; data.ZONE_BASE, base + 95; a
+-- base under 1 is 1), "225?" when a fish got away above it here. Its colour is your skill with pole and gear (not lure
+-- or food: they run out): red under the base, orange while fish can get away, green from there.
+local SKILL_LABEL = "skill: catch / safe"
+
+local function SkillTile(mapID, sub)
+    local base, safe
+    if mapID and fm.skill and fm.skill.NeedsOf then base, safe = fm.skill.NeedsOf(mapID, sub) end
+    if not base then return { "-", SKILL_LABEL } end
+    local doubt = GotAwayAbove(mapID, sub, safe)
+    local text = ("%d / %d%s"):format(math.max(1, base), safe, doubt and "?" or "")
+    local rank = fm.skill.Rank and fm.skill.Rank()
+    local color
+    if rank then
+        local mine = rank + (fm.rod and fm.rod.bonus or 0)
+        color = mine < base and RED or (mine < safe or doubt) and ORANGE or GREEN
+    end
+    return { text, SKILL_LABEL, color }
+end
+
+-- "7 got away (1% of the fish hooked)", nil while none did
+local function Getaways(z)
+    local escapes = z.escapes or 0
+    if escapes > 0 then
+        return { note = LF("%d got away (%s of the fish hooked)", escapes, Percent(escapes, (z.catches or 0) + escapes)) }
+    end
+end
+
+-- the items caught most here (no junk), the share among all items caught
+local function TopRows(rows, items)
+    local list, total = {}, 0
+    for id, n in pairs(items or {}) do
+        total = total + n
+        if ItemGroup(id) ~= "junk" then list[#list + 1] = { id = id, n = n } end
+    end
+    if #list == 0 then return rows end
+    table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
+    rows[#rows + 1] = { head = { "Most caught", "Count (share)" } }
+    for i = 1, math.min(TOP_ITEMS, #list) do
+        local item = list[i]
+        rows[#rows + 1] = { name = ItemLabel(item.id), icon = ItemIconOf(item.id), tip = ItemTip(item.id),
+            text = ("%d (%s)"):format(item.n, Percent(item.n, total)), fill = item.n / list[1].n }
+    end
+    return rows
+end
+
+local function ZoneRows(z, journal, mapID)
+    local rows = { { tiles = {
+        journal and { fm.Duration(journal.seconds), "fishing" } or { tostring(z.casts), "casts" },
+        journal and { Rate(journal.catchesPerHour or 0), "catches / h" } or { Percent(z.catches, z.casts), "catch rate" },
+        SkillTile(mapID) } } }
+    rows[#rows + 1] = Getaways(z)
+    return TopRows(rows, z.items)
+end
+
+-- a flat list of items under one head, the share among them
+local function Grouped(items)
+    local g = { list = {}, total = 0 }
+    for id, n in pairs(items or {}) do g.list[#g.list + 1] = { id = id, n = n }; g.total = g.total + n end
+    return g
 end
 
 local function MostCasts(a, b)
@@ -638,23 +657,45 @@ local function MostGold(a, b)
     return MostCasts(a, b)
 end
 
--- The sections of a zone, each a line that opens: the item groups, the time of day, the camp buffs, the pools caught
--- from and the sub-zones. Only sections with data.
-local function ZoneSections(z, subs)
+local function SubEntry(mapID, name, s)
+    local casts, catches = s.casts or 0, s.catches or 0
+    return { key = mapID .. "/" .. name, name = name ~= "" and name or L("(no sub-zone)"), casts = casts,
+        text = ("%d (%s)"):format(casts, Percent(catches, casts)), fill = casts > 0 and catches / casts or 0,
+        detail = function()
+            local rows = { { tiles = { { tostring(casts), "casts" }, { Percent(catches, casts), "catch rate" },
+                SkillTile(tonumber(mapID), name) } } }
+            rows[#rows + 1] = Getaways(s)
+            return ItemRows(rows, s.items)
+        end }
+end
+
+-- The sections of an opened zone, each a line that opens, only with data: all items, the time of day, the camp buffs,
+-- the pools and the sub-zones.
+local function ZoneSections(z)
     local key, mapID = tostring(z.mapID), tonumber(z.mapID)
-    local out = GroupSections({}, key, z.items, z.boxItems)
-    local bites = BiteSection(key .. "#time", mapID)
-    if bites then out[#out + 1] = bites end
-    for _, buff in ipairs(CAMP_BUFFS) do -- what the camp buffs gave here
+    local out, count = {}, 0 -- the items caught and those out of containers, as many as the section lists
+    for _, n in pairs(z.items) do count = count + n end
+    for _, n in pairs(z.boxItems or {}) do count = count + n end
+    if count > 0 then
+        out[#out + 1] = { key = key .. "#items", name = L("All items"), text = tostring(count), fill = 0,
+            detail = function() return ItemRows({}, z.items, z.boxItems) end }
+    end
+    out[#out + 1] = TimeSection(key .. "#time", mapID)
+    local camps = {} -- what the camp buffs gave here, both in one section
+    for _, buff in ipairs(CAMP_BUFFS) do
         local c = mapID and ((fm.db.campFishing or {})[buff[1] ] or {})[mapID]
-        if c and (c.casts or 0) > 0 then
-            local caught = c.catches or 0
-            out[#out + 1] = { key = key .. "#camp" .. buff[1], name = L(buff[2]),
-                text = LF("%d casts", c.casts), fill = caught / c.casts, -- the bar: the catch rate under the buff
-                detail = function()
-                    return ItemRows({ { note = LF("%s: %d casts, %s caught", L(buff[2]), c.casts, Percent(caught, c.casts)) } }, c.items)
-                end }
-        end
+        if c and (c.casts or 0) > 0 then camps[#camps + 1] = { name = buff[2], c = c } end
+    end
+    if #camps > 0 then
+        out[#out + 1] = { key = key .. "#camp", name = L("Camp buffs"), text = tostring(#camps), fill = 0, detail = function()
+            local rows = {}
+            for _, camp in ipairs(camps) do
+                rows[#rows + 1] = { head = { camp.name, next(camp.c.items or {}) and "Count (share)" or "" } }
+                rows[#rows + 1] = { note = LF("%d casts, %s caught", camp.c.casts, Percent(camp.c.catches or 0, camp.c.casts)) }
+                GroupRows(rows, Grouped(camp.c.items))
+            end
+            return rows
+        end }
     end
     local pools, names = {}, {} -- catches per pool name (Pools.lua saves the spots by zone)
     for _, spot in ipairs(mapID and (fm.db.poolSpots or {})[mapID] or {}) do
@@ -673,7 +714,10 @@ local function ZoneSections(z, subs)
             return rows
         end }
     end
+    local subs = {}
+    for name, s in pairs((fm.db.subFishing or {})[z.mapID] or {}) do subs[#subs + 1] = SubEntry(z.mapID, name, s) end
     if #subs > 0 then
+        table.sort(subs, MostCasts)
         out[#out + 1] = { key = key .. "#subs", name = L("Sub-zones"), text = tostring(#subs), fill = 0, children = subs,
             detail = function() return {} end }
     end
@@ -690,8 +734,7 @@ function VIEWS.zones()
     end
     for key, c in pairs(fm.db.zoneStats or {}) do
         local z = Zone(c.mapID or tonumber(key) or key, c.name)
-        z.casts, z.catches, z.escapes, z.items = c.casts or 0, c.catches or 0, c.escapes, c.items or {}
-        z.boxItems, z.early = c.boxItems, c.early
+        z.casts, z.catches, z.escapes, z.items, z.boxItems = c.casts or 0, c.catches or 0, c.escapes, c.items or {}, c.boxItems
     end
     for _, j in ipairs(fm.JournalZones()) do
         if j.mapID then Zone(j.mapID, j.name).journal = j end
@@ -706,25 +749,12 @@ function VIEWS.zones()
         model.top = { { Money(t.goldPerHour), "per hour" }, { Rate(t.catchesPerHour or 0), "catches / h" }, { tostring(t.n), "sessions" } }
     end
     for i, z in ipairs(list) do
-        local entry = PlaceEntry(tostring(z.mapID), z.name, z, z.journal, tonumber(z.mapID))
-        -- the sections are built only for an opened zone (the view is built again every second)
-        entry.header = true
-        entry.children = function()
-            local subs = {}
-            for name, s in pairs((fm.db.subFishing or {})[z.mapID] or {}) do
-                subs[#subs + 1] = PlaceEntry(z.mapID .. "/" .. name, name ~= "" and name or L("(no sub-zone)"), s, nil, tonumber(z.mapID), name)
-            end
-            table.sort(subs, MostCasts)
-            return ZoneSections(z, subs)
-        end
+        local j = z.journal
         -- the bar shows what its text says: gold per hour against the best zone; without measured time "-/h" and no bar
-        -- (the catch rate is in the detail)
-        if z.journal then
-            entry.fill = best > 0 and (z.journal.goldPerHour or 0) / best or 0
-        else
-            entry.text, entry.fill = "-/h", 0
-        end
-        model.entries[i] = entry
+        model.entries[i] = { key = tostring(z.mapID), name = z.name, header = true,
+            text = j and (Money(j.goldPerHour) .. "/h") or "-/h", fill = j and best > 0 and (j.goldPerHour or 0) / best or 0,
+            detail = function() return ZoneRows(z, j, tonumber(z.mapID)) end,
+            children = function() return ZoneSections(z) end } -- built only for an opened zone (the view is built every second)
     end
     local recent = RecentSessions()
     if #recent > 0 then
@@ -927,7 +957,7 @@ local function Add(lines, row, indent)
         lines[#lines + 1] = { kind = "chart", cols = row.chart, indent = indent }
     elseif row.tiles then
         local tiles = {}
-        for i, tile in ipairs(row.tiles) do tiles[i] = { tile[1], L(tile[2]) } end
+        for i, tile in ipairs(row.tiles) do tiles[i] = { tile[1], L(tile[2]), tile[3] } end -- [3]: colour of the value
         lines[#lines + 1] = { kind = "values", tiles = tiles, indent = indent }
         lines[#lines + 1] = { kind = "labels", tiles = tiles, indent = indent }
     elseif row.note then
@@ -1049,8 +1079,8 @@ local function Click(row)
     if row.click then row.click(); Refresh() end
 end
 
--- a column chart: the share of a fish among all catches per hour or month. Hours with
--- few catches are pale and do not set the scale (one catch of one would be 100%).
+-- a column chart: the share of a fish among all catches per hour or month (a card), or the catches per cast in each
+-- hour (a zone, unit "casts"). Columns with a small total are pale and do not set the scale (one of one would be 100%).
 local CHART_H, CHART_LEFT, MIN_SAMPLE = 64, 34, 10
 
 local function ColumnTip(hit)
@@ -1058,8 +1088,15 @@ local function ColumnTip(hit)
     local GameTooltip = fm.Tooltip()
     GameTooltip:SetOwner(hit, "ANCHOR_TOP")
     GameTooltip:SetText(c.label, 1, 1, 1)
-    GameTooltip:AddLine(c.total > 0 and LF("%d of %d catches (%.0f%%)", c.n, c.total, c.n / c.total * 100)
-        or L("Nothing caught then"), 0.8, 0.8, 0.8)
+    local text = L("Nothing caught then")
+    if c.unit == "casts" and c.total == 0 then
+        text = L("No casts then")
+    elseif c.unit == "casts" then -- a column of a zone: catches of all casts then
+        text = LF("%d catches in %d casts (%.0f%%)", c.n, c.total, c.n / c.total * 100)
+    elseif c.total > 0 then
+        text = LF("%d of %d catches (%.0f%%)", c.n, c.total, c.n / c.total * 100)
+    end
+    GameTooltip:AddLine(text, 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end
 
@@ -1318,7 +1355,7 @@ local function DrawText(row, line, w)
             local tile = line.tiles[i]
             if tile then
                 Cell(cell, (i - 1) * third + 2, third - 4, "CENTER",
-                    kind == "values" and (GOLD .. tile[1] .. "|r") or (GREY .. tile[2] .. "|r"))
+                    kind == "values" and ((tile[3] or GOLD) .. tile[1] .. "|r") or (GREY .. tile[2] .. "|r"))
             end
         end
         if kind == "values" then

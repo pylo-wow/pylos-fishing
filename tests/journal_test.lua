@@ -312,21 +312,44 @@ local keepSpots = db.poolSpots
 db.poolSpots = { [1] = { { name = "Big Wreckage", n = 5 }, { name = "Big Wreckage", n = 2 }, { name = "Wreckage", n = 1 }, { n = 3 },
     { name = "Fishing Bobber", n = 6 } } }
 db.zoneStats["1"].early = 4
+-- the skill a water asks for: base -70 shows as 1, safe from 25; your skill (rank and gear, no lure) colours it
+local rank = 20
+ns.skill = { NeedsOf = function(m) if m == 1 then return -70, 25 end end, Rank = function() return rank end }
+ns.rod = { bonus = 0 }
+local function TileText(pattern) -- the raw text of a tile cell, colours kept
+    for _, row in ipairs(list.rows) do
+        for _, cell in ipairs(row.shown and row.cells or {}) do if cell.shown and Plain(cell.text):find(pattern) then return cell.text end end
+    end
+end
 Tab("zones").scripts.OnClick()
 Click("Tanaris")
--- on top: tiles and three grey lines; the rest in sections that open
-assert(Shown("^10 %(50%%%)$") and Shown("^20 casts, 2 got away, 4 too early$") and Shown("^Worth "), "opened: tiles and lines on top")
-assert(Shown("^Fish$") and Shown("^8 %(80%%%)$") and Shown("^Containers$") and Shown("^2 %(20%%%)$") and not Shown("^Junk$"),
-    "item groups as sections with count and share of the catches; no section without items")
-assert(not Shown("item10") and not Shown("Port"), "items and sub-zones closed")
-assert(Shown("^Uncommon Fishing$") and Shown("^2 casts$") and Shown("^Rare Fishing$") and Shown("^1 casts$"), "camp buffs: casts, the bar the catch rate")
-assert(Shown("^Pools$") and Shown("^Sub%-zones$") and not Shown("^Time of day"), "pools and sub-zones; no time of day without data")
-Click("^Fish$")
-assert(Shown("item10") and Shown("^8 %(100%%%)$") and Shown("^Count %(share%)$"), "the fish section opens to its items, the share within the group under its head")
-Click("^Fish$")
-Click("^Uncommon Fishing$")
-assert(Shown("^Uncommon Fishing: 2 casts, 50%% caught$"), "a camp buff opens to its numbers and items")
-Click("^Uncommon Fishing$")
+-- on top: three tiles, what got away, the items caught most; the rest in sections that open
+assert(Shown("^3600s$") and Shown("^fishing$") and Shown("^5%.0$") and Shown("^catches / h$"), "tiles: time fished, catches per hour (not the gold of the row again)")
+assert(Shown("^1 / 25$") and Shown("^skill: catch / safe$") and TileText("^1 / 25$"):find("|cffff9933", 1, true), "skill: base under 1 is 1, orange below safe")
+assert(Shown("^2 got away %(17%% of the fish hooked%)$") and not Shown("too early") and not Shown("^Worth "), "what got away; no too early, no worth line")
+assert(Shown("^Most caught$") and Shown("item10") and Shown("^8 %(80%%%)$") and Shown("item11") and Shown("^2 %(20%%%)$"), "the items caught most")
+assert(Shown("^All items$") and Shown("^10$") and Shown("^Camp buffs$") and Shown("^Pools$") and Shown("^Sub%-zones$"), "the sections")
+assert(not Shown("^Fish$") and not Shown("^Uncommon Fishing$") and not Shown("Port") and not Shown("^Time of day"), "sections closed; no time of day without data")
+Click("Tanaris"); rank = 30; Tab("zones").scripts.OnClick(); Click("Tanaris")
+assert(TileText("^1 / 25$"):find("|cff40ff40", 1, true), "green from the safe skill on")
+-- getaways at or above the safe skill: "?" and no green, from 3 on; below the safe skill or in a sub-zone with a base
+-- of its own (measured against its own safe skill) they do not count
+ns.skill.NeedsOf = function(m, sub) if m == 1 and sub == "Deep" then return 205, 300 end if m == 1 then return -70, 25 end end
+db.outcomes = { [1] = { [""] = { [26] = { 5, 2, 0, 0 }, [20] = { 5, 9, 0, 0 } }, Deep = { [250] = { 1, 5, 0, 0 } } } }
+Tab("zones").scripts.OnClick()
+assert(TileText("^1 / 25$"), "two getaways above it, the rest below it or in a deeper sub-zone: no doubt yet")
+db.outcomes[1][""][27] = { 1, 1, 0, 0 }
+Tab("zones").scripts.OnClick()
+assert(TileText("^1 / 25%?$"):find("|cffff9933", 1, true), "three fish got away above the safe skill here: a ? and no green")
+db.outcomes = nil
+ns.skill.NeedsOf = function(m) if m == 1 then return -70, 25 end end
+Click("^All items$")
+assert(Shown("^Fish$") and Shown("^Count %(share%)$") and Shown("^Containers$"), "all items under their heads")
+Click("^All items$")
+Click("^Camp buffs$")
+assert(Shown("^Uncommon Fishing$") and Shown("^2 casts, 50%% caught$") and Shown("^Rare Fishing$") and Shown("^1 casts, 0%% caught$"),
+    "both camp buffs in one section, each with its numbers")
+Click("^Camp buffs$")
 Click("^Pools$")
 assert(Shown("^Big Wreckage$") and Shown("^7$") and Shown("^Wreckage$") and not Shown("^3$") and not Shown("^Fishing Bobber$"),
     "pools by name, catches added; a spot without a pool name is left out")
@@ -335,54 +358,106 @@ db.subFishing[1][""] = { casts = 1, catches = 0, items = {} }
 Click("^Sub%-zones$")
 assert(Shown("^%(no sub%-zone%)$"), "casts outside any sub-zone have their own line")
 Click("Port")
-assert(Shown("^3 %(67%%%)$") and Shown("^3 casts, 1 got away, 0 too early$"), "a sub-zone opens to its own numbers")
+assert(Shown("^3 %(67%%%)$") and Shown("^67%%$"), "a sub-zone opens to its own numbers")
 list.scripts.OnMouseWheel(list, -1); list.scripts.OnMouseWheel(list, -1) -- the lines below
-assert(Shown("^Count %(share%)$"), "a sub-zone lists its items under heads")
+assert(Shown("^1 got away %(33%% of the fish hooked%)$") and Shown("^Count %(share%)$"), "a sub-zone: what got away, its items under heads")
 list.scripts.OnMouseWheel(list, 1); list.scripts.OnMouseWheel(list, 1)
 db.subFishing[1][""] = nil
 Click("Port")
 Click("^Sub%-zones$")
 Click("Tanaris")
-assert(not Shown("^Fish$") and not Shown("Port"), "closed again")
+assert(not Shown("^All items$") and not Shown("Port"), "closed again")
 db.poolSpots, db.zoneStats["1"].early = keepSpots, nil
--- old saved data: a zone with casts only, a camp record without catches and items
+-- old saved data: a zone with casts only and no time, a camp record without catches and items, a zone without map id
 db.zoneStats["5"] = { name = "Old Pond", mapID = 5, casts = 3 }
+db.zoneStats["Drowned"] = { name = "The Drowned City", casts = 2, catches = 1 }
 db.campFishing[1280341] = db.campFishing[1280341] or {}
 db.campFishing[1280341][5] = { casts = 1 }
 Tab("zones").scripts.OnClick()
 Click("Old Pond")
-assert(Shown("^3 casts, 0 got away, 0 too early$") and Shown("^Uncommon Fishing$") and Shown("^1 casts$"), "old data: zeros, no error")
-Click("^Uncommon Fishing$"); assert(Shown("^Uncommon Fishing: 1 casts, 0%% caught$"), "camp buff without catches"); Click("^Uncommon Fishing$")
+assert(Shown("^casts$") and Shown("^catch rate$") and Shown("^0%%$") and Shown("^%-$") and not Shown("got away"), "no time: casts and catch rate; unknown skill -")
+assert(Shown("^Camp buffs$") and not Shown("^Most caught$") and not Shown("^All items$"), "no items: no list")
+Click("^Camp buffs$")
+assert(Shown("^1 casts, 0%% caught$") and not Shown("^Count %(share%)$"), "camp buff without catches: its numbers, no empty list head")
+Click("^Camp buffs$")
 Click("Old Pond")
-db.zoneStats["5"], db.campFishing[1280341][5] = nil, nil
--- items under Fish, Containers, From containers, Other and Junk (grey); hidden quality counts as Other
-db.zoneStats["3"] = { name = "Grey Lake", mapID = 3, casts = 9, catches = 5, escapes = 0, junk = 3, items = { [12] = 3, [13] = 1, [14] = 1 }, boxItems = { [12] = 1, [15] = 4 } }
+Click("The Drowned City")
+assert(Shown("^50%%$") and Shown("^%-$") and not Shown("^Camp buffs$") and not Shown("^Sub%-zones$"), "a zone without map id opens, no skill")
+Click("The Drowned City")
+db.zoneStats["5"], db.zoneStats["Drowned"], db.campFishing[1280341][5] = nil, nil, nil
+-- a zone of base 130: red under it, the pole and gear count, lure and food do not; no fishing: no colour
+db.zoneStats["6"] = { name = "High Lake", mapID = 6, casts = 4, catches = 2, items = {} }
+db.zoneBites = { [6] = { casts = { [1] = 5 } } } -- old counter data without fish: no time of day
+ns.skill.NeedsOf = function(m) if m == 6 then return 130, 225 end end
+rank = 120
+Tab("zones").scripts.OnClick()
+Click("High Lake")
+assert(TileText("^130 / 225$"):find("|cffff4040", 1, true) and not Shown("^Time of day"), "red under the base")
+rank, ns.rod.bonus = 200, 30
+Tab("zones").scripts.OnClick()
+assert(TileText("^130 / 225$"):find("|cff40ff40", 1, true), "skill 200 and 30 from the pole: green")
+ns.skill.Rank = function() end
+Tab("zones").scripts.OnClick()
+assert(TileText("^130 / 225$"):find("|cffffcc00", 1, true), "fishing not learned: the plain tile colour")
+ns.skill.Rank, ns.rod.bonus = function() return rank end, 0
+Click("High Lake")
+db.zoneStats["6"], db.zoneBites = nil, nil
+-- "Most caught": the three caught most, no junk (grey), even when it is the most; all items with their groups
+db.zoneStats["3"] = { name = "Grey Lake", mapID = 3, casts = 30, catches = 20, items = { [10] = 5, [99] = 4, [11] = 3, [13] = 2, [12] = 6 },
+    boxItems = { [15] = 4 } }
 Tab("zones").scripts.OnClick()
 Click("Grey Lake")
-assert(Shown("^Other$") and Shown("^2 %(40%%%)$") and Shown("^Junk$") and Shown("^3 %(60%%%)$") and not Shown("^Fish$"), "only the sections with items")
-assert(Shown("^From containers$") and Shown("^5$"), "what came out of containers: a count, no share of the catches")
-Click("^Junk$"); assert(Shown("^3 %(100%%%)$"), "junk 3 of 3"); Click("^Junk$")
-Click("^Other$"); assert(Shown("^1 %(50%%%)$"), "the two others 1 of 2 each"); Click("^Other$")
-Click("^From containers$"); assert(Shown("^4 %(80%%%)$") and Shown("^1 %(20%%%)$"), "greys out of containers too"); Click("^From containers$")
+assert(Shown("^5 %(25%%%)$") and Shown("^4 %(20%%%)$") and Shown("^3 %(15%%%)$") and not Shown("item12") and not Shown("item13"),
+    "the top three without junk, the share of all items caught")
+assert(Shown("^All items$") and Shown("^24$"), "all items: the caught ones and those out of containers")
+Click("^All items$")
+local function Seen(pattern) -- anywhere in the list, scrolled to; back on top after
+    local found = false
+    for _ = 1, 20 do
+        if Shown(pattern) then found = true; break end
+        list.scripts.OnMouseWheel(list, -1)
+    end
+    for _ = 1, 20 do list.scripts.OnMouseWheel(list, 1) end
+    return found
+end
+assert(Seen("item12") and Seen("^Junk$") and Seen("^From containers$") and Seen("item15"), "junk and what came out of containers under their heads")
+Click("^All items$")
 Click("Grey Lake")
 db.zoneStats["3"] = nil
-Tab("zones").scripts.OnClick()
--- Time of day: casts per window and the share of each fish among the fish of the window; few casts: grey and "?"
-db.zoneStats["4"] = { name = "Bite Bay", mapID = 4, casts = 100, catches = 10, escapes = 0, junk = 0, items = {} }
-db.zoneBites = { [4] = { casts = { [2] = 40, [8] = 10, [14] = 40, [20] = 40 }, months = { [10] = { [6] = 8 } },
+-- Time of day: the catch chance per cast and server hour, for any fish and for each fish of fixed hours
+db.zoneStats["4"] = { name = "Bite Bay", mapID = 4, casts = 100, catches = 10, escapes = 0, junk = 0, items = { [99] = 5 } }
+db.zoneBites = { [4] = { casts = { [2] = 40, [8] = 10, [14] = 40, [20] = 40 },
     fish = { [10] = { [2] = 8, [8] = 1, [20] = 2 }, [99] = { [2] = 2, [14] = 3 } } } }
-ns.bites = { SEASON = { [10] = true } }
+ns.bites = { HOURS = { [99] = { 6, 24 } }, Line = function(id) if id == 99 then return "Bites now" end end }
 Tab("zones").scripts.OnClick()
 Click("Bite Bay")
-assert(Shown("^Time of day %(server clock%)$") and Shown("^130 casts$"), "the section with all casts")
+assert(Shown("^Time of day %(server clock%)$") and Shown("^130 casts counted$"), "the section with the casts counted")
 Click("^Time of day")
-assert(Shown("^Server hours$") and Shown("^Casts$") and Shown("^40  10  40  40$"), "the casts per window in one line (all four, a strip of tiles holds three)")
-assert(Shown("^80%%  100%%%?  0%%  100%%$"), "fish 10: share per window, the thin window grey with ?")
-assert(Shown("^20%%  0%%%?  100%%  0%%$"), "fish 99")
-assert(Shown("^item10, by month: 6:8$"), "a seasonal fish: its months")
+list.scripts.OnMouseWheel(list, -1); list.scripts.OnMouseWheel(list, -1) -- the charts are tall
+local charts = {}
+for _, row in ipairs(list.rows) do if row.shown and row.class == "chart" then charts[#charts + 1] = row end end
+assert(Shown("^Any fish$") and Shown("^Chance per cast$") and #charts == 2 and Shown("item99") and not Shown("item10"),
+    "a chart for any fish and one for the fish of fixed hours only")
+local any, fixed = charts[1].columns[3].hit.col, charts[2].columns[15].hit.col
+assert(#charts[1].columns == 24 and any.n == 10 and any.total == 40 and fixed.n == 3 and fixed.total == 40, "catches and casts per hour")
+local said = {}
+ns.Tooltip, ns.HideTooltip = function() return GameTooltip end, function() end
+GameTooltip.AddLine = function(_, text) said[#said + 1] = text end
+charts[1].columns[3].hit.scripts.OnEnter(charts[1].columns[3].hit)
+assert(said[1] == "10 catches in 40 casts (25%)", "a column's tip: catches of the casts then")
+said = {}
+charts[1].columns[1].hit.scripts.OnEnter(charts[1].columns[1].hit)
+assert(said[1] == "No casts then", "an hour without casts")
+said = {}
+Shown("item99").scripts.OnEnter(Shown("item99"))
+local bites = false
+for _, line in ipairs(said) do if line == "Bites now" then bites = true end end
+assert(bites, "the tip of a fish of fixed hours says whether it bites now")
+GameTooltip.AddLine, ns.Tooltip, ns.HideTooltip = nil, nil, nil
+list.scripts.OnMouseWheel(list, 1); list.scripts.OnMouseWheel(list, 1)
 Click("^Time of day")
 Click("Bite Bay")
-db.zoneStats["4"], db.zoneBites, ns.bites = nil, nil, nil
+db.zoneStats["4"], db.zoneBites, ns.bites, ns.skill, ns.rod = nil, nil, nil, nil, nil
 Tab("zones").scripts.OnClick()
 -- the last sessions under the zones, the running one in green
 assert(Shown("^Recent sessions$") and not Shown("^01.01"), "recent sessions: closed")
