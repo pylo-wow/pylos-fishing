@@ -646,13 +646,14 @@ local function UpdateSession(s)
         parts.sessionTime:SetText(GREY .. L("No session") .. "|r")
         for i = 1, 6 do parts["statValue" .. i]:SetText("") end
     else
-        local _, perHour, fishHour = fm.worth.PerHour()
+        local value, perHour, fishHour = fm.worth.PerHour()
         local now = GetTime()
         if parts.perHourFor ~= s or not parts.perHourAt or now - parts.perHourAt >= PER_HOUR_SECONDS then
             parts.perHourFor, parts.perHourAt, parts.perHour, parts.fishHour = s, now, perHour, fishHour
         end
-        -- the bar says only whether the session is paused: its time and gold per hour are in the numbers below
-        parts.sessionTime:SetText(s.realSince and "" or ("|cffff9933" .. L("paused") .. "|r"))
+        -- the bar: the gold caught in the session (containers by what was inside) and whether it is paused; its time
+        -- and gold per hour are in the numbers below
+        parts.sessionTime:SetText(fm.ShortMoney(value, true) .. (s.realSince and "" or ("  |cffff9933" .. L("paused") .. "|r")))
         local cost = fm.worth and fm.worth.Spent(s) or 0
         parts.statValue1:SetText(s.catches)
         parts.statValue2:SetText(s.casts)
