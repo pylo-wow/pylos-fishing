@@ -54,6 +54,7 @@ buttons[1].scripts.OnClick()
 eq(fm.db.extrasPage, "a", "the icon chooses the page")
 eq(w.set, 96, "page A: the row and its height")
 assert(drawn.a > 0 and drawn.b == 0, "only the chosen page is drawn")
+assert(drawn.a % 2 == 0, "drawn again once the page is placed (its width is known then)")
 
 buttons[2].scripts.OnClick()
 eq(fm.db.extrasPage, "b", "another icon switches")

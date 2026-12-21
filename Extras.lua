@@ -225,6 +225,8 @@ function extras.Refresh()
     local need = Height(list[1].button.reach, chosen, pageH)
     below = not room or room >= need
     Place(panel, below, list, chosen, pageH)
+    -- the page has its width only now: draw once more, or the icons move into place a second later
+    if chosen then chosen.Draw(chosen.frame) end
     for _, module in ipairs(list) do
         local b = module.button
         local on = module == chosen
