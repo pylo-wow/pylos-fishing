@@ -439,18 +439,35 @@ Tab("zones").scripts.OnClick()
 Click("Bite Bay")
 assert(Shown("^Time of day %(server clock%)$") and Shown("^130 casts counted$"), "the section with the casts counted")
 Click("^Time of day")
+-- one line per fish that opens to its chart, all closed
+local function Lines() -- the names of the lines that open, top to bottom
+    local out = {}
+    for _, row in ipairs(list.rows) do if row.shown and row.class == "sub" then out[#out + 1] = Plain(row.name.text) end end
+    return table.concat(out, ",")
+end
+local function Fold(name) -- opens or closes the line of a fish (its item row under "Most caught" does not open)
+    for _, row in ipairs(list.rows) do
+        if row.shown and row.class == "sub" and Plain(row.name.text) == name then return row.scripts.OnClick(row) end
+    end
+    error("no line " .. name)
+end
+assert(Lines():find("Time of day %(server clock%),item10,item99,item50,item77"), "the most caught first, the clam too, no trophy fish: " .. Lines())
+assert(Shown("^11$") and not Shown("^By server hour$"), "a line says the catches counted; closed: no chart")
+for _, row in ipairs(list.rows) do assert(not (row.shown and row.class == "chart"), "no chart while closed") end
+Fold("item77"); Fold("item50"); Fold("item99"); Fold("item10") -- from the bottom: an opened chart pushes the lines under it down
 local charts, order, heads = {}, {}, {} -- head and name above a chart -> its columns, gathered while scrolling
 for _ = 1, 30 do
     local last, head
     for _, row in ipairs(list.rows) do
         if row.shown and row.class == "head" then head = Plain(row.name.text); heads[head] = true end
-        if row.shown and row.class ~= "chart" and row.class ~= "head" and row.name and row.name.shown then
-            last = (head == "By month" and "month " or "") .. Plain(row.name.text)
-        end
-        if row.shown and row.class == "chart" and last and not charts[last] then
+        if row.shown and row.class == "sub" then last, head = Plain(row.name.text), nil end
+        local name = last and ((head == "By month" and "month " or "") .. last)
+        if row.shown and row.class == "chart" and name and not charts[name] then
+            last = name
             local cols = {}
             for i, col in ipairs(row.columns) do if col.hit.shown ~= false then cols[i] = col.hit.col end end
-            charts[last], order[#order + 1] = { cols = cols, row = row }, last
+            charts[name], order[#order + 1] = { cols = cols, row = row }, name
+            last = name:gsub("^month ", "")
         end
     end
     list.scripts.OnMouseWheel(list, -1)
@@ -470,6 +487,7 @@ assert(Tip(c10[1]) == "No casts then", "an hour without casts")
 assert(Tip(c77[12]) == "3 of 10 catches (30%)", "a month: share of the fish caught")
 for _ = 1, 30 do list.scripts.OnMouseWheel(list, 1) end
 GameTooltip.AddLine, ns.Tooltip, ns.HideTooltip = nil, nil, nil
+Fold("item10"); Fold("item99"); Fold("item50"); Fold("item77")
 Click("^Time of day")
 db.zoneBites[4].fish = { [88] = { [2] = 1 } } -- only a trophy fish counted: no section
 Tab("zones").scripts.OnClick()

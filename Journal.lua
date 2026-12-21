@@ -424,11 +424,11 @@ local function ItemTip(id)
     return tip
 end
 
--- The section "Time of day" of a zone (db.zoneBites, Stats.lua), one column chart per fish and clam caught here (not
--- the trophy or tournament fish, data.TIME_FISH): the catch chance per cast in each hour of the server day; a fish of
--- one half of the year (bites.SEASON) also by month, its share of the fish caught here in each month. The classic hours of the
--- timed fish are not told here: one was caught outside them in Forever. No chart for any fish: from the safe skill on
--- nearly every cast catches something, so it only showed the hours fished.
+-- The section "Time of day" of a zone (db.zoneBites, Stats.lua): one line per fish and clam caught here (not the
+-- trophy or tournament fish, data.TIME_FISH) that opens to a column chart of the catch chance per cast in each hour of
+-- the server day; a fish of one half of the year (bites.SEASON) also by month, its share of the fish caught here in
+-- each month. The classic hours of the timed fish are not told here: one was caught outside them in Forever. No chart
+-- for any fish: from the safe skill on nearly every cast catches something, so it only showed the hours fished.
 local function BiteColumns(casts, caught)
     local cols = {}
     for h = 0, 23 do
@@ -461,34 +461,31 @@ local function TimeSection(key, mapID)
     if not (zb and zb.casts and zb.fish) then return nil end
     local all = Sum(zb.casts)
     local data, season = fm.data or {}, fm.bites and fm.bites.SEASON or {}
-    local hourly, monthly = {}, {}
+    local list = {}
     for id, hours in pairs(zb.fish) do
         local n = Sum(hours)
-        if n > 0 and ((data.TIME_FISH or {})[id] or (data.CLAMS or {})[id]) then
-            hourly[#hourly + 1] = { id = id, n = n }
-            -- a fish of one half of the year also by month
-            if season[id] and Sum(zb.months and zb.months[id]) > 0 then monthly[#monthly + 1] = { id = id, n = n } end
-        end
+        if n > 0 and ((data.TIME_FISH or {})[id] or (data.CLAMS or {})[id]) then list[#list + 1] = { id = id, n = n } end
     end
-    if all == 0 or #hourly + #monthly == 0 then return nil end
-    local function Most(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end
-    table.sort(hourly, Most)
-    table.sort(monthly, Most)
+    if all == 0 or #list == 0 then return nil end
+    table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
+    -- one line per fish (the catches counted, the bar against the most), opened it shows its chart; a fish of one half
+    -- of the year also by month
+    local fish = {}
+    for i, f in ipairs(list) do
+        fish[i] = { key = key .. "#" .. f.id, name = ItemLabel(f.id), icon = ItemIconOf(f.id), tip = ItemTip(f.id),
+            text = tostring(f.n), fill = f.n / list[1].n, detail = function()
+                local rows = { { head = { "By server hour", "Chance per cast" } },
+                    { chart = BiteColumns(zb.casts, function(h) return zb.fish[f.id][h] or 0 end) } }
+                if season[f.id] and Sum(zb.months and zb.months[f.id]) > 0 then
+                    rows[3] = { head = { "By month", "Share of the fish" } }
+                    rows[4] = { chart = MonthColumns(zb.months, f.id) }
+                end
+                return rows
+            end }
+    end
     -- the casts this counter saw (it started later than the zone's own count)
-    return { key = key, name = L("Time of day (server clock)"), text = LF("%d casts counted", all), fill = 0, detail = function()
-        local rows = {}
-        if #hourly > 0 then rows[1] = { head = { "By server hour", "Chance per cast" } } end
-        for _, f in ipairs(hourly) do
-            rows[#rows + 1] = { name = ItemLabel(f.id), icon = ItemIconOf(f.id), tip = ItemTip(f.id) }
-            rows[#rows + 1] = { chart = BiteColumns(zb.casts, function(h) return zb.fish[f.id][h] or 0 end) }
-        end
-        if #monthly > 0 then rows[#rows + 1] = { head = { "By month", "Share of the fish" } } end
-        for _, f in ipairs(monthly) do
-            rows[#rows + 1] = { name = ItemLabel(f.id), icon = ItemIconOf(f.id), tip = ItemTip(f.id) }
-            rows[#rows + 1] = { chart = MonthColumns(zb.months, f.id) }
-        end
-        return rows
-    end }
+    return { key = key, name = L("Time of day (server clock)"), text = LF("%d casts counted", all), fill = 0, children = fish,
+        detail = function() return {} end }
 end
 
 -- The head an item stands under, as in the fish window (CatchList.lua): fish, containers, the rest, and grey junk (a
@@ -1036,7 +1033,7 @@ local function TableLines(view, model, perRow)
     local function Put(e, indent)
         local key = view .. ":" .. e.key
         lines[#lines + 1] = { kind = "entry", header = e.header, name = e.name, icon = e.icon, text = e.text, fill = e.fill,
-            indent = indent, open = open[key] or false,
+            tip = e.tip, indent = indent, open = open[key] or false,
             click = function() open[key] = not open[key] or nil end }
         if not open[key] then return end
         for _, row in ipairs(e.detail()) do Add(lines, row, indent + 20) end
