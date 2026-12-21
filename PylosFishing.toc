@@ -50,6 +50,7 @@ Journal.lua
 Flight.lua
 Cooking.lua
 Bites.lua
+Pages.lua
 Commands.lua
 Options.lua
 Settings.lua
