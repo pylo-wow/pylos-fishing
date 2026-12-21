@@ -34,7 +34,7 @@ local windowBorder -- it alone grows to the left for the next column; icon and t
 local Flying, Origin
 local buffAt, flyIn = {}, nil -- where the lure and food buff icons stand; the small icon on its way from there
 
-local frame, icon, iconEdge, keyText, small, nextMark, ghost, bar, fill, band, title, value, statusText
+local frame, icon, iconEdge, keyText, small, nextMark, ghost, bar, fill, band, recast, title, value, statusText
 local buffIcons    -- active fishing buffs under the bar
 local BUFF_SIZE, BUFF_GAP = 20, 12
 local buffTip      -- own tooltip: the game's one is hidden with the interface in immersion mode
@@ -173,6 +173,10 @@ local function BuildFrame()
     band = frame:CreateTexture(nil, "ARTWORK", nil, 1)
     band:SetHeight(8)
     band:SetColorTexture(0.2, 0.9, 0.3, 0.35)
+    recast = frame:CreateTexture(nil, "ARTWORK", nil, 1)
+    recast:SetPoint("LEFT", bar)
+    recast:SetHeight(8)
+    recast:SetColorTexture(1, 0.82, 0.1, 0.35)
     fill = frame:CreateTexture(nil, "ARTWORK", nil, 2)
     fill:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
     fill:SetHeight(8)
@@ -248,14 +252,16 @@ local function Paint(colorName)
     fill:SetColorTexture(c[1], c[2], c[3], 1)
 end
 
--- The pale stretch of the bar where a bite can come; none without `first`.
+-- The pale stretches of the bar: green where a bite can come, yellow before it, where the key casts again. None without `first`.
 local function DrawSpan(first, last, duration)
     band:SetShown(first ~= nil)
+    recast:SetShown(first ~= nil and fm.db.recastEarly ~= false)
     if not first then return end
     local perSecond = BAR_WIDTH / duration
     local from, to = math.min(BAR_WIDTH, first * perSecond), math.min(BAR_WIDTH, (last or duration) * perSecond)
     band:SetPoint("LEFT", bar, "LEFT", from, 0)
     band:SetWidth(math.max(2, to - from))
+    recast:SetWidth(from)
 end
 
 -- One picture of the window: title, the value on the right, bar color and how full (0 to 1), the line below.
@@ -310,7 +316,7 @@ end
 local STEPS = { pole = "Equip %s", choose = "Choose a pole", lure = "Apply %s", food = "Eat %s", open = "Open %s",
     eating = "Eating" }
 local function DrawIdle()
-    band:Hide()
+    DrawSpan()
     local step, id = fm.steps.step, fm.steps.item
     local text = step and STEPS[step] or ""
     if text:find("%s", 1, true) then text = fm.LF(text, ItemName(id) or fm.L("it")) end

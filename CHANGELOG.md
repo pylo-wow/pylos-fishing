@@ -5,6 +5,7 @@
 ### Fish window
 - Caught list rebuilt: value of the whole pile per row with a bar behind it, groups (Fish, Containers, Other), sort chips, containers that fold their contents, and a tooltip with price, source and share of the session value.
 - Session rebuilt: gold in the heading bar; below it Caught, Casts, Used up, Gold per hour, Total time and Effective time (the time really spent fishing).
+- Cast timer: the first 3 seconds are marked yellow. A press there throws the line again, from the green part on it reels in. This holds from the first cast on and no longer has to be learned, so new players lose no early bites.
 - At the skill cap of a rank a hint says what raises it.
 - Fix: the numbers above the skill bar no longer reach out of the window.
 

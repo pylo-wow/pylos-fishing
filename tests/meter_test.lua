@@ -4,10 +4,14 @@ local now, auras, casting = 100, {}, nil
 GetTime = function() return now end
 InCombatLockdown = function() return false end
 local texts, dimmed, drawn, textured = {}, false, {}, {}
+local yellow -- the stretch of the bar where the key casts again
 local function Obj(name)
     local o = { shown = false }
     return setmetatable(o, { __index = function(t, k)
         if k == "SetTexture" then return function(self, v) if v then drawn[v] = true end rawset(self, "tex", v); textured[self] = true end end
+        if k == "SetColorTexture" then return function(self, red, green) if red == 1 and green == 0.82 then yellow = self end end end
+        if k == "SetShown" then return function(self, on) rawset(self, "visible", on) end end
+        if k == "SetWidth" then return function(self, w) rawset(self, "wide", w) end end
         if k == "SetText" then return function(self, s) texts[self] = s end end
         if k == "Show" then return function(self) self.shown = true end end
         if k == "Hide" then return function(self) self.shown = false end end
@@ -133,6 +137,8 @@ UnitChannelInfo = function() return "Fishing", nil, nil, now * 1000, (now + 30) 
 ns.line.IsOut = function() return true end
 LineOut(); texts = {}; tick()
 assert(not has("fish now"), "fishing owns meter")
+assert(yellow.visible and math.abs(yellow.wide - 16.3) < 0.01, "the first 3 of 30 s are marked yellow")
+ns.db.recastEarly = false; tick(); assert(not yellow.visible, "option off: no yellow stretch"); ns.db.recastEarly = nil
 auras[1127] = nil; fire("UNIT_AURA", "player") -- meal cancelled while fishing: ignored
 -- fishing mode off: the meter goes away and does not come back for a meal
 assert(frames.PylosFishingCastBar.shown, "meter was up")
