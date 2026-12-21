@@ -107,6 +107,11 @@ is(late.costs, nil, "older than 3 minutes: not counted")
 worth.Spend(1); now = now + 60; active = {}; worth.Spend(2); is(active.costs[2].n, 1, "a running session takes it at once")
 local after = {}; worth.Claim(after); is(after.costs and after.costs[1] and after.costs[1].n, 1, "the earlier one is still waiting for a session"); active = nil
 
+-- with a buy price known (vendor or auction house, the cheaper one): that, not the sell price times four
+fm.MatPrice = function(id) if id == 1 then return 25, "vendor" end end
+active = {}; worth.Spend(1); worth.Spend(2)
+is(active.costs[1].spent, 25, "the cheapest buy price"); is(active.costs[2].spent, 400, "no buy price: as before")
+fm.MatPrice, active = nil, nil
 -- PerHour
 local a, b, c = worth.PerHour(); is(a + b + c, 0, "no session")
 vendor = { [1] = 100 }; worth.Reset()

@@ -95,9 +95,13 @@ local function AddCost(s, id, value)
 end
 
 function worth.Spend(id)
-    local value, source = worth.Of(id)
-    -- without an auction price the vendor's sell price is a quarter of what the lure or the meal cost
-    value = source == "AH" and value or value * 4
+    -- what buying one costs: the cheaper of vendor and auction house (fm.MatPrice, Cooking.lua); without either price
+    -- the auction value, else the vendor's sell price times four (a quarter of what the lure or the meal cost)
+    local value = fm.MatPrice and fm.MatPrice(id)
+    if not value then
+        local of, source = worth.Of(id)
+        value = source == "AH" and of or of * 4
+    end
     local s = fm.RunningSession()
     if s then return AddCost(s, id, value) end
     local now = GetTime()
