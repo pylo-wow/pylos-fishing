@@ -425,8 +425,9 @@ local function ItemTip(id)
 end
 
 -- The section "Time of day" of a zone (db.zoneBites, Stats.lua): column charts of the catch chance per cast in each hour
--- of the server day, for any fish and for each fish of fixed hours (bites.HOURS, classic hours: one of them was caught
--- outside its hours in Forever, so they are measured here, not told). nil while no fish was counted.
+-- of the server day, for each fish of fixed hours caught here (bites.HOURS, classic hours: one of them was caught
+-- outside its hours in Forever, so they are measured here, not told). nil without one. No chart for any fish: from the
+-- safe skill on nearly every cast catches something, so it only showed the hours fished.
 local function BiteColumns(casts, caught)
     local cols = {}
     for h = 0, 23 do
@@ -442,16 +443,12 @@ local function TimeSection(key, mapID)
     if not (zb and zb.casts and zb.fish) then return nil end
     local all, timed, fixed = 0, {}, fm.bites and fm.bites.HOURS or {}
     for _, n in pairs(zb.casts) do all = all + n end
-    if all == 0 or not next(zb.fish) then return nil end
     for id in pairs(zb.fish) do if fixed[id] then timed[#timed + 1] = id end end
+    if all == 0 or #timed == 0 then return nil end
     table.sort(timed)
     -- the casts this counter saw (it started later than the zone's own count)
     return { key = key, name = L("Time of day (server clock)"), text = LF("%d casts counted", all), fill = 0, detail = function()
-        local rows = { { head = { "Any fish", "Chance per cast" } }, { chart = BiteColumns(zb.casts, function(h)
-            local n = 0
-            for _, hours in pairs(zb.fish) do n = n + (hours[h] or 0) end
-            return n
-        end) } }
+        local rows = {}
         for _, id in ipairs(timed) do
             rows[#rows + 1] = { name = ItemLabel(id), icon = ItemIconOf(id), tip = ItemTip(id) }
             rows[#rows + 1] = { chart = BiteColumns(zb.casts, function(h) return zb.fish[id][h] or 0 end) }

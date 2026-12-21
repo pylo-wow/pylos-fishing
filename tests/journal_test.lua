@@ -436,15 +436,15 @@ Click("^Time of day")
 list.scripts.OnMouseWheel(list, -1); list.scripts.OnMouseWheel(list, -1) -- the charts are tall
 local charts = {}
 for _, row in ipairs(list.rows) do if row.shown and row.class == "chart" then charts[#charts + 1] = row end end
-assert(Shown("^Any fish$") and Shown("^Chance per cast$") and #charts == 2 and Shown("item99") and not Shown("item10"),
-    "a chart for any fish and one for the fish of fixed hours only")
-local any, fixed = charts[1].columns[3].hit.col, charts[2].columns[15].hit.col
-assert(#charts[1].columns == 24 and any.n == 10 and any.total == 40 and fixed.n == 3 and fixed.total == 40, "catches and casts per hour")
+assert(not Shown("^Any fish$") and #charts == 1 and Shown("item99") and not Shown("item10"),
+    "a chart for each fish of fixed hours, none for any fish or other fish")
+local early, fixed = charts[1].columns[3].hit.col, charts[1].columns[15].hit.col
+assert(#charts[1].columns == 24 and early.n == 2 and early.total == 40 and fixed.n == 3 and fixed.total == 40, "catches and casts per hour")
 local said = {}
 ns.Tooltip, ns.HideTooltip = function() return GameTooltip end, function() end
 GameTooltip.AddLine = function(_, text) said[#said + 1] = text end
 charts[1].columns[3].hit.scripts.OnEnter(charts[1].columns[3].hit)
-assert(said[1] == "10 catches in 40 casts (25%)", "a column's tip: catches of the casts then")
+assert(said[1] == "2 catches in 40 casts (5%)", "a column's tip: catches of the casts then")
 said = {}
 charts[1].columns[1].hit.scripts.OnEnter(charts[1].columns[1].hit)
 assert(said[1] == "No casts then", "an hour without casts")
@@ -456,6 +456,9 @@ assert(bites, "the tip of a fish of fixed hours says whether it bites now")
 GameTooltip.AddLine, ns.Tooltip, ns.HideTooltip = nil, nil, nil
 list.scripts.OnMouseWheel(list, 1); list.scripts.OnMouseWheel(list, 1)
 Click("^Time of day")
+ns.bites.HOURS = {} -- fish counted, none of fixed hours: no section
+Tab("zones").scripts.OnClick()
+assert(Shown("^Most caught$") and not Shown("^Time of day"), "no time of day without a fish of fixed hours")
 Click("Bite Bay")
 db.zoneStats["4"], db.zoneBites, ns.bites, ns.skill, ns.rod = nil, nil, nil, nil, nil
 Tab("zones").scripts.OnClick()
