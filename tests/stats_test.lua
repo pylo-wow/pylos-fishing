@@ -119,6 +119,16 @@ GetGameTime = function() return (function() end)() end -- hidden clock: nothing 
 handlers["bus:CATCH"](fired[#fired][2], { mapID = 1 }); ns.NoteBiteCast()
 assert(zb.casts[14] == 2 and zb.fish[5][14] == 1, "no clock: nothing counted")
 GetGameTime, C_DateAndTime = nil, nil
+-- the cast log counts into zoneBites once, at login
+ns.db.zoneBites, ns.db.zoneBitesFromLog = {}, false
+ns.db.castLog = { "1|3|10|9|Pond|0|0|1|2||0|catch|5.0|5:1,6:2|1", "1|3|10|9|Pond|0|0|1|2||0|missed|5.0||1",
+    (function() local t = {}; for i = 1, 30 do t[i] = "" end; t[2], t[4], t[12], t[14], t[28] = 15, 9, "catch", "5:1", 7; return table.concat(t, "|") end)() }
+ns.FillBitesFromLog()
+local from = ns.db.zoneBites[9]
+assert(from.casts[3] == 2 and from.casts[15] == 1 and from.fish[5][3] == 1 and from.fish[5][15] == 1 and from.fish[6] == nil, "casts and fish of the log lines")
+assert(from.months[5][7] == 1 and from.months[5][4] == nil, "the month of the newer lines")
+ns.FillBitesFromLog(); assert(from.casts[3] == 2, "only once")
+ns.db.zoneBites = {}; ns.db.castLog = {}
 
 -- the cast log and the outcome counts
 time = function() return 1700000000 end

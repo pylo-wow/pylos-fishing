@@ -61,6 +61,40 @@ function fm.NoteBiteCast()
     if zb then Bump(zb.casts, hour) end
 end
 
+-- Once: the casts the cast log already holds (written before the logs were switched off) count into zoneBites, so the
+-- Journal block has numbers from the start. A line: time|server hour|minute|mapID|sub-zone|x|y|skill|rank|lure|food|
+-- result|seconds|items id:amount,...|...; the server month is field 28 (older lines lack it).
+function fm.FillBitesFromLog()
+    local db = fm.db
+    if not db or db.zoneBitesFromLog then return end
+    db.zoneBitesFromLog = true
+    local isFish = fm.data and fm.data.IS_FISH or {}
+    for _, line in ipairs(db.castLog or {}) do
+        local parts, n = {}, 0
+        for piece in (line .. "|"):gmatch("([^|]*)|") do n = n + 1; parts[n] = piece end
+        local hour, map = tonumber(parts[2]), tonumber(parts[4])
+        local zb = hour and hour >= 0 and hour <= 23 and ZoneBites(map)
+        if zb then
+            Bump(zb.casts, hour)
+            local month = tonumber(parts[28])
+            local seen = {}
+            for id in (parts[14] or ""):gmatch("(%d+):%d+") do
+                id = tonumber(id)
+                if isFish[id] and not seen[id] then
+                    seen[id] = true
+                    zb.fish[id] = zb.fish[id] or {}
+                    Bump(zb.fish[id], hour)
+                    if month and month >= 1 and month <= 12 then
+                        zb.months[id] = zb.months[id] or {}
+                        Bump(zb.months[id], month)
+                    end
+                end
+            end
+        end
+    end
+end
+fm.OnLogin(fm.FillBitesFromLog)
+
 fm.Listen("CATCH", function(caught, record)
     local hour = ServerHourNow()
     local zb = hour and record and ZoneBites(record.mapID)
