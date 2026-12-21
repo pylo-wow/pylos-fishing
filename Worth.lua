@@ -8,6 +8,7 @@ worth.SOURCES = {
     { "DBRegionSaleAvg", "Region sale avg" },
     { "DBMarket", "Market value" },
     { "DBMinBuyout", "Min buyout" },
+    { "DBRecent", "Recent value" },
     { "DBHistorical", "Historical" },
     { "DBRegionMarketAvg", "Region market avg" },
     { "DBRegionHistorical", "Region historical" },

@@ -15,8 +15,8 @@ local worth = fm.worth
 local function is(a, b, msg) assert(a == b, msg .. " (got " .. tostring(a) .. ", wanted " .. tostring(b) .. ")") end
 
 -- SOURCES
-is(#worth.SOURCES, 8, "eight sources"); is(worth.SOURCES[1][1], "chain", "default first"); is(worth.SOURCES[1][2], "Default", "its label")
-is(worth.SOURCES[8][1], "DBRegionMinBuyoutAvg", "last value"); is(worth.SOURCES[8][2], "Region min buyout", "last label")
+is(#worth.SOURCES, 9, "nine sources"); is(worth.SOURCES[1][1], "chain", "default first"); is(worth.SOURCES[1][2], "Default", "its label")
+is(worth.SOURCES[9][1], "DBRegionMinBuyoutAvg", "last value"); is(worth.SOURCES[9][2], "Region min buyout", "last label"); is(worth.SOURCES[5][1], "DBRecent", "recent value"); is(worth.SOURCES[5][2], "Recent value", "its label")
 
 -- Auctionator / TSM access
 is(worth.Auctionator(), false, "no Auctionator"); is(worth.Auction(1), nil, "no price source")
