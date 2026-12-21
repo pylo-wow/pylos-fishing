@@ -4,7 +4,7 @@
 --   fm.extras.Add{ key, name, icon, visible = function() return bool end, attention = function() return bool end (optional: a
 --                  dot on the tab), autoOpen = function() return token end (optional: the page opens by itself once for each
 --                  token, a string such as the day; nil = not now), inactive = function() return bool end (optional: the icon is
---                  greyed out), last = true (optional: the tab stands last in the row), tip = function() return { line, ... } end (optional: more lines in the tab's tooltip),
+--                  greyed out), last = true (optional: the tab stands last in the row), item = item id (optional: the tab shows its icon, `icon` until it is known), tip = function() return { line, ... } end (optional: more lines in the tab's tooltip),
 --                  Build = function(content) end,
 --                  Draw = function(content) return height end }
 -- `content` is the frame of the module in the page window; Draw fills it and says how high it needs to be.
@@ -241,6 +241,7 @@ function extras.Refresh()
         local b = module.button
         local on = module == chosen
         DressTab(b, below, on)
+        if module.item then b.icon:SetTexture(fm.ItemIcon(module.item) or module.icon) end -- the icon of an item, once the game knows it
         local idle = module.inactive and module.inactive() and true or false -- greyed out: nothing to do now
         if b.icon.SetDesaturated then b.icon:SetDesaturated(idle) end
         b.icon:SetAlpha(idle and 0.45 or on and 1 or 0.8)

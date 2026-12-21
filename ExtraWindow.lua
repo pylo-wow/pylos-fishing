@@ -217,6 +217,7 @@ local function DrawIdle()
 end
 
 fm.extras.Add{ key = "extravaganza", name = "STV Fishing Extravaganza", icon = "Interface/Icons/Trade_Fishing",
+    item = 19970, -- the icon of the Arcanite Fishing Pole, as in the Journal
     visible = function() return fm.db.extraWindow ~= false end,
     inactive = function() return not Sunday() end,
     last = true,
