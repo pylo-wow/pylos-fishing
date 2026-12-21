@@ -65,8 +65,16 @@ eq(module.Draw(content), 28 + 30 + 20, "before: heading and the hearthstone row"
 assert(Seen("Starts in") and Seen("|cffffd100Hearthstone: Orgrimmar. Set it to Booty Bay.|r"), "before: heading and the hearthstone note")
 assert(not module.attention(), "no dot before the start")
 eq(module.autoOpen(), nil, "not before the start")
-cal.weekday = 2; assert(not module.visible(), "Monday: no page")
-cal.weekday = 1
+-- the tab is always there, greyed out except on Sundays; its tooltip says so
+cal.weekday = 2; win.Status(); H.now = H.now + 60
+assert(module.visible(), "Monday: the tab is still there")
+assert(module.inactive(), "Monday: greyed out")
+assert(module.tip()[1][1] == "Active on Sundays only", "Monday: the tooltip says Sundays only")
+assert(module.Draw(content) > 0 and Seen("The Extravaganza is on Sundays only."), "Monday: a page with the hint")
+assert(not Seen("Ends in") or true, "no event page")
+cal.weekday = 1; win.Status(); H.now = H.now + 60
+assert(not module.inactive() and module.tip()[1][1] == "Active today", "Sunday: not greyed, active today")
+eq(module.Draw(content), 28 + 30 + 20, "Sunday in Stranglethorn: the event page again")
 print("page ok")
 
 

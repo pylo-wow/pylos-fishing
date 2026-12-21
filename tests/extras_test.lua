@@ -21,9 +21,10 @@ fm.OnTick = function(fn) tick = fn end
 assert(loadfile(dir .. "/Extras.lua"))("PylosFishing", fm)
 local function eq(a, b, m) assert(a == b, m .. ": got " .. tostring(a) .. ", wanted " .. tostring(b)) end
 
-local aVisible, bVisible, bDot = true, true, false
+local aVisible, bVisible, bDot, aIdle = true, true, false, false
 local drawn = { a = 0, b = 0 }
 fm.extras.Add{ key = "a", name = "Page A", icon = "iconA", visible = function() return aVisible end,
+    inactive = function() return aIdle end, tip = function() return { "line one" } end,
     Build = function() end, Draw = function() drawn.a = drawn.a + 1; return 50 end }
 fm.extras.Add{ key = "b", name = "Page B", icon = "iconB", visible = function() return bVisible end, attention = function() return bDot end,
     Build = function() end, Draw = function() drawn.b = drawn.b + 1; return 80 end }
@@ -69,6 +70,11 @@ fm.db.extrasPage = "b"; bVisible = false
 fm.extras.Refresh()
 eq(buttons[2].shown, false, "no icon for a page that is not visible")
 eq(w.set, 32, "the chosen page is gone: only the row")
+-- an inactive page: its icon is greyed out and faint
+aIdle = true; fm.extras.Refresh()
+eq(buttons[1].icon.alpha, 0.45, "greyed out: faint")
+aIdle = false; fm.extras.Refresh()
+assert(buttons[1].icon.alpha ~= 0.45, "active again")
 bVisible = true; bDot = true; fm.db.extrasPage = "a"
 fm.extras.Refresh()
 eq(buttons[2].dot.shown, true, "the dot on an icon whose page is not open")

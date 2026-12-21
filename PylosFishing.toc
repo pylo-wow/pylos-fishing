@@ -46,6 +46,7 @@ Flyout.lua
 Extras.lua
 ExtraWindow.lua
 Camping.lua
+Boosts.lua
 Journal.lua
 Flight.lua
 Cooking.lua

@@ -3,7 +3,9 @@
 -- closes it, and with no tab chosen only the tabs are there. Modules (Camping.lua, ExtraWindow.lua) add themselves:
 --   fm.extras.Add{ key, name, icon, visible = function() return bool end, attention = function() return bool end (optional: a
 --                  dot on the tab), autoOpen = function() return token end (optional: the page opens by itself once for each
---                  token, a string such as the day; nil = not now), Build = function(content) end,
+--                  token, a string such as the day; nil = not now), inactive = function() return bool end (optional: the icon is
+--                  greyed out), tip = function() return { line, ... } end (optional: more lines in the tab's tooltip),
+--                  Build = function(content) end,
 --                  Draw = function(content) return height end }
 -- `content` is the frame of the module in the page window; Draw fills it and says how high it needs to be.
 -- Under the fish window when the screen has room there, else the same turned over above it. The page may hold secure
@@ -118,7 +120,11 @@ local function MakeTab(module, level)
     b.dot:SetPoint("TOPRIGHT", -6, -6)
     b.dot:SetColorTexture(0.9, 0.2, 0.15, 1)
     b:SetCustomOnMouseUpHandler(function(_, _, upInside) if upInside ~= false then Select(module) end end)
-    b:SetScript("OnEnter", function(self) fm.ShowTip(self, below and "ANCHOR_BOTTOM" or "ANCHOR_TOP", { L(module.name) }) end)
+    b:SetScript("OnEnter", function(self)
+        local lines = { L(module.name) }
+        for _, line in ipairs(module.tip and module.tip() or {}) do lines[#lines + 1] = line end
+        fm.ShowTip(self, below and "ANCHOR_BOTTOM" or "ANCHOR_TOP", lines)
+    end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
     return b
 end
@@ -231,7 +237,9 @@ function extras.Refresh()
         local b = module.button
         local on = module == chosen
         DressTab(b, below, on)
-        b.icon:SetAlpha(on and 1 or 0.8)
+        local idle = module.inactive and module.inactive() and true or false -- greyed out: nothing to do now
+        if b.icon.SetDesaturated then b.icon:SetDesaturated(idle) end
+        b.icon:SetAlpha(idle and 0.45 or on and 1 or 0.8)
         b.dot:SetShown(not on and module.attention and module.attention() and true or false)
         b:Show()
     end
