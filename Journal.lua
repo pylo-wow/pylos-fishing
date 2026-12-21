@@ -357,7 +357,7 @@ end
 
 -- Items the addon used for you (the key put on a lure, ate food, opened a container, equipped a pole; a click on
 -- a potion), counted for later: db.itemUses[id] = { n, kind, last }.
-local COST_KINDS = { Lure = true, ["Fishing food"] = true, Potion = true }
+local COST_KINDS = { Lure = true, ["Fishing food"] = true, Potion = true, Camping = true }
 function fm.CountItemUse(id, kind)
     local uses = fm.db.itemUses
     if not uses then uses = {}; fm.db.itemUses = uses end

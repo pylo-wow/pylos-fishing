@@ -65,6 +65,10 @@ local function Build(content)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() fm.HideTooltip() end)
+        -- the click uses the item: counted when it has left the bags (what the session used up)
+        b:HookScript("PostClick", function(self)
+            if self.id and fm.steps then fm.steps.WhenUsed(self.id, "Camping") end
+        end)
         cells[i] = b
     end
 end

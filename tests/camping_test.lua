@@ -45,6 +45,14 @@ eq(cells[1].attrs.macrotext, "/use item:279981", "unchanged until drawn")
 module.Draw(content)
 eq(cells[1].attrs.macrotext, "/use item:279974", "the new kit after the draw")
 
+-- a click counts the item as used (when it has left the bags)
+local used = {}
+fm.steps = { WhenUsed = function(id, kind) used[#used + 1] = id .. ":" .. kind end }
+cells[2].scripts.PostClick(cells[2])
+eq(table.concat(used, ","), "279965:Camping", "click: counted as camping")
+cells[2].id = nil; cells[2].scripts.PostClick(cells[2])
+eq(#used, 1, "nothing in the bags: nothing counted"); cells[2].id = 279965
+
 -- the tooltip: name, the lines of the item data (not the first, that is the name), the hint
 local added = {}
 fm.Tooltip = function()
