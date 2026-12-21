@@ -471,12 +471,12 @@ local function TimeSection(key, mapID)
     end
     if all == 0 or #list == 0 then return nil end
     table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
-    -- one line per fish (the catches counted, the bar against the most), opened it shows its chart; a fish of one half
-    -- of the year also by month, each chart under a grey line that names it
+    -- one line per fish under a head, the most caught first, no bar (what it could say is in the chart); opened it
+    -- shows its chart; a fish of one half of the year also by month, each chart under a grey line that names it
     local fish = {}
     for i, f in ipairs(list) do
         fish[i] = { key = key .. "#" .. f.id, name = ItemLabel(f.id), icon = ItemIconOf(f.id), tip = ItemTip(f.id),
-            text = tostring(f.n), fill = f.n / list[1].n, detail = function()
+            detail = function()
                 local hours = { chart = BiteColumns(zb.casts, function(h) return zb.fish[f.id][h] or 0 end) }
                 if not (season[f.id] and Sum(zb.months and zb.months[f.id]) > 0) then return { hours } end
                 return { { note = L("By server hour") }, hours, { note = L("By month, share of the fish caught here") },
@@ -485,7 +485,7 @@ local function TimeSection(key, mapID)
     end
     -- the casts this counter saw (it started later than the zone's own count)
     return { key = key, name = Counted(L("Time of day"), LF("%d casts counted", all)), children = fish, detail = function()
-        return { { head = { "Fish", "Catches" } } }
+        return { { head = { "Fish", "" } } }
     end }
 end
 
