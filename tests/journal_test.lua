@@ -424,42 +424,58 @@ assert(Seen("item12") and Seen("^Junk$") and not Seen("^From containers$") and n
 Click("^All items$")
 Click("Grey Lake")
 db.zoneStats["3"] = nil
--- Time of day: the catch chance per cast and server hour, for any fish and for each fish of fixed hours
+-- Time of day: one chart per fish and clam caught here (no trophy or tournament fish): the catch chance per cast and
+-- server hour; a fish of one half of the year by month, its share of the fish caught here
+local keepData = ns.data
+ns.data = { FISH = keepData.FISH, IS_FISH = { [10] = true, [99] = true, [77] = true, [88] = true },
+    TIME_FISH = { [10] = true, [99] = true, [77] = true }, CLAMS = { [50] = true } }
 db.zoneStats["4"] = { name = "Bite Bay", mapID = 4, casts = 100, catches = 10, escapes = 0, junk = 0, items = { [99] = 5 } }
 db.zoneBites = { [4] = { casts = { [2] = 40, [8] = 10, [14] = 40, [20] = 40 },
-    fish = { [10] = { [2] = 8, [8] = 1, [20] = 2 }, [99] = { [2] = 2, [14] = 3 } } } }
-ns.bites = { HOURS = { [99] = { 6, 24 } }, Line = function(id) if id == 99 then return "Bites now" end end }
+    fish = { [10] = { [2] = 8, [8] = 1, [20] = 2 }, [99] = { [2] = 2, [14] = 3 }, [50] = { [8] = 4 }, [88] = { [2] = 1 },
+        [77] = { [20] = 3 } },
+    months = { [77] = { [12] = 3 }, [10] = { [12] = 7, [6] = 1 }, [50] = { [12] = 9 } } } }
+ns.bites = { SEASON = { [77] = true }, HOURS = { [99] = { 6, 24 } }, Line = function(id) if id == 99 then return "Bites now" end end }
 Tab("zones").scripts.OnClick()
 Click("Bite Bay")
 assert(Shown("^Time of day %(server clock%)$") and Shown("^130 casts counted$"), "the section with the casts counted")
 Click("^Time of day")
-list.scripts.OnMouseWheel(list, -1); list.scripts.OnMouseWheel(list, -1) -- the charts are tall
-local charts = {}
-for _, row in ipairs(list.rows) do if row.shown and row.class == "chart" then charts[#charts + 1] = row end end
-assert(not Shown("^Any fish$") and #charts == 1 and Shown("item99") and not Shown("item10"),
-    "a chart for each fish of fixed hours, none for any fish or other fish")
-local early, fixed = charts[1].columns[3].hit.col, charts[1].columns[15].hit.col
-assert(#charts[1].columns == 24 and early.n == 2 and early.total == 40 and fixed.n == 3 and fixed.total == 40, "catches and casts per hour")
+local charts, order, heads = {}, {}, {} -- head and name above a chart -> its columns, gathered while scrolling
+for _ = 1, 30 do
+    local last, head
+    for _, row in ipairs(list.rows) do
+        if row.shown and row.class == "head" then head = Plain(row.name.text); heads[head] = true end
+        if row.shown and row.class ~= "chart" and row.class ~= "head" and row.name and row.name.shown then
+            last = (head == "By month" and "month " or "") .. Plain(row.name.text)
+        end
+        if row.shown and row.class == "chart" and last and not charts[last] then
+            local cols = {}
+            for i, col in ipairs(row.columns) do if col.hit.shown ~= false then cols[i] = col.hit.col end end
+            charts[last], order[#order + 1] = { cols = cols, row = row }, last
+        end
+    end
+    list.scripts.OnMouseWheel(list, -1)
+end
+assert(heads["By server hour"] and heads["By month"], "heads for the hours and the months")
+assert(table.concat(order, ",") == "item10,item99,item50,item77,month item77", "by hour the most caught first, the clam too; the fish of a season also by month: " .. table.concat(order, ","))
+assert(not charts.item88, "no chart for a trophy fish")
+local c10, c50, c77 = charts.item10.cols, charts.item50.cols, charts["month item77"].cols
+assert(#c10 == 24 and c10[3].n == 8 and c10[3].total == 40 and c50[9].n == 4 and c50[9].total == 10, "catches and casts per hour, clams too")
+assert(#charts.item77.cols == 24 and charts.item77.cols[21].n == 3 and #c77 == 12 and c77[12].n == 3 and c77[12].total == 10 and c77[6].total == 1, "a season fish by month: of the fish caught then (no clams)")
 local said = {}
 ns.Tooltip, ns.HideTooltip = function() return GameTooltip end, function() end
 GameTooltip.AddLine = function(_, text) said[#said + 1] = text end
-charts[1].columns[3].hit.scripts.OnEnter(charts[1].columns[3].hit)
-assert(said[1] == "2 catches in 40 casts (5%)", "a column's tip: catches of the casts then")
-said = {}
-charts[1].columns[1].hit.scripts.OnEnter(charts[1].columns[1].hit)
-assert(said[1] == "No casts then", "an hour without casts")
-said = {}
-Shown("item99").scripts.OnEnter(Shown("item99"))
-local bites = false
-for _, line in ipairs(said) do if line == "Bites now" then bites = true end end
-assert(bites, "the tip of a fish of fixed hours says whether it bites now")
+local function Tip(col) said = {}; charts.item10.row.columns[1].hit.col = col; charts.item10.row.columns[1].hit.scripts.OnEnter(charts.item10.row.columns[1].hit) return said[1] end
+assert(Tip(c10[3]) == "8 catches in 40 casts (20%)", "a column's tip: catches of the casts then")
+assert(Tip(c10[1]) == "No casts then", "an hour without casts")
+assert(Tip(c77[12]) == "3 of 10 catches (30%)", "a month: share of the fish caught")
+for _ = 1, 30 do list.scripts.OnMouseWheel(list, 1) end
 GameTooltip.AddLine, ns.Tooltip, ns.HideTooltip = nil, nil, nil
-list.scripts.OnMouseWheel(list, 1); list.scripts.OnMouseWheel(list, 1)
 Click("^Time of day")
-ns.bites.HOURS = {} -- fish counted, none of fixed hours: no section
+db.zoneBites[4].fish = { [88] = { [2] = 1 } } -- only a trophy fish counted: no section
 Tab("zones").scripts.OnClick()
-assert(Shown("^Most caught$") and not Shown("^Time of day"), "no time of day without a fish of fixed hours")
+assert(Shown("^Most caught$") and not Shown("^Time of day"), "no time of day without a fish to chart")
 Click("Bite Bay")
+ns.data = keepData
 db.zoneStats["4"], db.zoneBites, ns.bites, ns.skill, ns.rod = nil, nil, nil, nil, nil
 Tab("zones").scripts.OnClick()
 -- the last sessions under the zones, the running one in green

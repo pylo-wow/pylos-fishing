@@ -106,8 +106,14 @@ data.FISH = {
     251524,                                               -- Whimsyfin (Forever)
 }
 data.IS_FISH = Set(data.FISH)
+-- the fish of the Journal's "Time of day" (charts per zone): the common and special ones and Whimsyfin, not the trophy
+-- fish by weight (one or two catches each) or the tournament fish
+data.TIME_FISH = Set({ 6291, 6303, 6289, 6317, 6308, 6358, 6359, 6522, 6361, 21071, 6362, 4603, 8365, 21153, 8959, 13422,
+    13758, 13754, 13759, 13760, 13756, 13755, 13889, 13757, 13888, 13890, 13893, 251524 })
 -- the clam meat of the clams (cooking reagents, checked in the client data)
 data.CLAM_MEAT = Set({ 4655, 5503, 5504, 7974, 15924 })
+-- the clams (Small Barnacled, Thick-shelled, Big-mouth Clam): counted by hour like the fish (Journal "Time of day")
+data.CLAMS = Set({ 5523, 5524, 7973 })
 -- the fish an alchemy recipe is read for (Oily Blackmouth, Firefin Snapper, Stonescale Eel): oils
 data.ALCHEMY_FISH = Set({ 6358, 13754, 13422 })
 

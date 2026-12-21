@@ -424,10 +424,11 @@ local function ItemTip(id)
     return tip
 end
 
--- The section "Time of day" of a zone (db.zoneBites, Stats.lua): column charts of the catch chance per cast in each hour
--- of the server day, for each fish of fixed hours caught here (bites.HOURS, classic hours: one of them was caught
--- outside its hours in Forever, so they are measured here, not told). nil without one. No chart for any fish: from the
--- safe skill on nearly every cast catches something, so it only showed the hours fished.
+-- The section "Time of day" of a zone (db.zoneBites, Stats.lua), one column chart per fish and clam caught here (not
+-- the trophy or tournament fish, data.TIME_FISH): the catch chance per cast in each hour of the server day; a fish of
+-- one half of the year (bites.SEASON) also by month, its share of the fish caught here in each month. The classic hours of the
+-- timed fish are not told here: one was caught outside them in Forever. No chart for any fish: from the safe skill on
+-- nearly every cast catches something, so it only showed the hours fished.
 local function BiteColumns(casts, caught)
     local cols = {}
     for h = 0, 23 do
@@ -438,20 +439,53 @@ local function BiteColumns(casts, caught)
     return cols
 end
 
+-- the share of fish `id` among the fish caught here in each month
+local function MonthColumns(months, id)
+    local cols, fish = {}, fm.data and fm.data.IS_FISH or {}
+    for m = 1, 12 do
+        local total = 0
+        for other, byMonth in pairs(months) do if fish[other] then total = total + (byMonth[m] or 0) end end
+        cols[m] = { label = L("Month") .. " " .. m, tick = tostring(m), n = (months[id] or {})[m] or 0, total = total }
+    end
+    return cols
+end
+
+local function Sum(counts)
+    local n = 0
+    for _, c in pairs(counts or {}) do n = n + c end
+    return n
+end
+
 local function TimeSection(key, mapID)
     local zb = mapID and fm.db.zoneBites and fm.db.zoneBites[mapID]
     if not (zb and zb.casts and zb.fish) then return nil end
-    local all, timed, fixed = 0, {}, fm.bites and fm.bites.HOURS or {}
-    for _, n in pairs(zb.casts) do all = all + n end
-    for id in pairs(zb.fish) do if fixed[id] then timed[#timed + 1] = id end end
-    if all == 0 or #timed == 0 then return nil end
-    table.sort(timed)
+    local all = Sum(zb.casts)
+    local data, season = fm.data or {}, fm.bites and fm.bites.SEASON or {}
+    local hourly, monthly = {}, {}
+    for id, hours in pairs(zb.fish) do
+        local n = Sum(hours)
+        if n > 0 and ((data.TIME_FISH or {})[id] or (data.CLAMS or {})[id]) then
+            hourly[#hourly + 1] = { id = id, n = n }
+            -- a fish of one half of the year also by month
+            if season[id] and Sum(zb.months and zb.months[id]) > 0 then monthly[#monthly + 1] = { id = id, n = n } end
+        end
+    end
+    if all == 0 or #hourly + #monthly == 0 then return nil end
+    local function Most(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end
+    table.sort(hourly, Most)
+    table.sort(monthly, Most)
     -- the casts this counter saw (it started later than the zone's own count)
     return { key = key, name = L("Time of day (server clock)"), text = LF("%d casts counted", all), fill = 0, detail = function()
         local rows = {}
-        for _, id in ipairs(timed) do
-            rows[#rows + 1] = { name = ItemLabel(id), icon = ItemIconOf(id), tip = ItemTip(id) }
-            rows[#rows + 1] = { chart = BiteColumns(zb.casts, function(h) return zb.fish[id][h] or 0 end) }
+        if #hourly > 0 then rows[1] = { head = { "By server hour", "Chance per cast" } } end
+        for _, f in ipairs(hourly) do
+            rows[#rows + 1] = { name = ItemLabel(f.id), icon = ItemIconOf(f.id), tip = ItemTip(f.id) }
+            rows[#rows + 1] = { chart = BiteColumns(zb.casts, function(h) return zb.fish[f.id][h] or 0 end) }
+        end
+        if #monthly > 0 then rows[#rows + 1] = { head = { "By month", "Share of the fish" } } end
+        for _, f in ipairs(monthly) do
+            rows[#rows + 1] = { name = ItemLabel(f.id), icon = ItemIconOf(f.id), tip = ItemTip(f.id) }
+            rows[#rows + 1] = { chart = MonthColumns(zb.months, f.id) }
         end
         return rows
     end }

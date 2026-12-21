@@ -115,6 +115,10 @@ handlers["bus:CATCH"](fired[#fired][2], { mapID = 1 })
 local zb = ns.db.zoneBites[1]
 assert(zb.casts[14] == 2 and zb.fish[5][14] == 1 and zb.months[5][4] == 1, "casts and the fish of the zone by hour and month")
 assert(zb.fish[6] == nil, "an item that is no fish is not counted")
+ns.data.CLAMS = { [6] = true }
+handlers["bus:CATCH"]({ { id = 6, qty = 1 } }, { mapID = 1 })
+assert(zb.fish[6][14] == 1 and zb.months[6][4] == 1 and zb.casts[14] == 2, "a clam is counted like a fish")
+ns.data.CLAMS = nil; zb.fish[6], zb.months[6] = nil, nil
 GetGameTime = function() return (function() end)() end -- hidden clock: nothing counted
 handlers["bus:CATCH"](fired[#fired][2], { mapID = 1 }); ns.NoteBiteCast()
 assert(zb.casts[14] == 2 and zb.fish[5][14] == 1, "no clock: nothing counted")
@@ -128,6 +132,12 @@ local from = ns.db.zoneBites[9]
 assert(from.casts[3] == 2 and from.casts[15] == 1 and from.fish[5][3] == 1 and from.fish[5][15] == 1 and from.fish[6] == nil, "casts and fish of the log lines")
 assert(from.months[5][7] == 1 and from.months[5][4] == nil, "the month of the newer lines")
 ns.FillBitesFromLog(); assert(from.casts[3] == 2, "only once")
+-- the clams came later: one more pass over the log adds them, without counting the casts again
+ns.db.zoneBitesClams, ns.data.CLAMS = false, { [6] = true }
+ns.FillBitesFromLog()
+assert(from.fish[6][3] == 1 and from.casts[3] == 2 and from.fish[5][3] == 1 and ns.db.zoneBitesClams, "clams of the log, casts and fish not twice")
+ns.FillBitesFromLog(); assert(from.fish[6][3] == 1, "the clams only once")
+ns.data.CLAMS = nil
 ns.db.zoneBites = {}; ns.db.castLog = {}
 
 -- the cast log and the outcome counts
