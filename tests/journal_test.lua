@@ -500,6 +500,7 @@ do -- the chart of item10 (the first one): a grey column behind says how much wa
     assert(h0.back.shown and not h0.bar.shown and h0.mark.shown and h0.tick.text ~= "", "no casts at 0 h: a line on the ground, its tick; in the best window 0-3 h")
     assert(h2.back.shown and h2.bar.shown and h2.mark.shown and not h3.mark.shown, "a catch: column and bar")
     assert(h14.back.shown and not h14.bar.shown, "40 casts, no catch: the column behind without a bar (rare, not never)")
+    assert(first.top.text == "100%", "the scale is 100 %: the column behind is all casts")
     local said = {}
     ns.Tooltip, ns.HideTooltip = function() return GameTooltip end, function() end
     GameTooltip.AddLine = function(_, text) said[#said + 1] = text end
@@ -511,6 +512,7 @@ do -- the chart of item10 (the first one): a grey column behind says how much wa
     for _, row in ipairs(list.rows) do if row.shown and row.class == "chart" then first = row; break end end
     h0, h14 = first.columns[1], first.columns[15]
     assert(not h0.back.shown and not h0.mark.shown and h0.tick.text ~= "" and h14.bar.shown, "off: no column behind, no mark, every tick, a bar for each hour")
+    assert(first.top.text == "20%", "off: the scale is the highest share (8 of 40)")
     db.chartData = nil
     Tab("zones").scripts.OnClick()
 end

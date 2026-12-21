@@ -1171,7 +1171,8 @@ end
 local CHART_H, CHART_LEFT, MIN_SAMPLE = 64, 34, 10
 -- /pf chart switches how a column shows its data (fm.db.chartData, default on): on, a grey column behind it says how
 -- much was measured (pale under MIN_SAMPLE, clear from SURE_SAMPLE; without data only a thin line on the ground, so
--- the day stays whole) and the bar is always full blue; off, as before: no column behind, a bar pale under MIN_SAMPLE.
+-- the day stays whole) and the bar is always full blue, against 100 % (the column behind); off, as before: no column
+-- behind, a bar pale under MIN_SAMPLE, the scale the highest share of a column of MIN_SAMPLE or more.
 local SURE_SAMPLE = 30
 local function BackAlpha(total) return total >= SURE_SAMPLE and 0.25 or total >= MIN_SAMPLE and 0.15 or 0.07 end
 
@@ -1202,6 +1203,8 @@ local function DrawChart(row, cols, w)
         if c.total >= MIN_SAMPLE then most = math.max(most, share) end
     end
     if most == 0 then most = any end
+    local data = fm.db.chartData ~= false
+    if data then most = 1 end -- the grey column is all casts: the blue part of it is the share, 100 % at the top
     row.top:SetText(("%.0f%%"):format(most * 100)) -- white (the font's own): the full height, to compare charts by
     local step = (w - CHART_LEFT) / #cols
     for i = 1, math.max(#cols, #row.columns) do
@@ -1226,7 +1229,6 @@ local function DrawChart(row, cols, w)
             col.bar:ClearAllPoints()
             col.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x + 1, 16)
             col.bar:SetSize(math.max(1, step - 2), share > 0 and math.max(2, math.min(1, share / most) * CHART_H) or 1)
-            local data = fm.db.chartData ~= false
             if data then
                 col.bar:SetColorTexture(0.15, 0.45, 0.85, 1)
                 col.bar:SetShown(share > 0)
