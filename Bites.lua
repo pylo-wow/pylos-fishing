@@ -19,7 +19,6 @@ local SEASON = {
     [13755] = { 9, 20, 3, 20 }, -- Raw Winter Squid
 }
 bites.HOURS, bites.SEASON = HOURS, SEASON
-bites.ORDER = { 13759, 13890, 13760, 13757, 13756, 13755 } -- night, day, summer, winter: the order of the page
 
 local function Within(now, from, to)
     if from < to then return now >= from and now < to end
