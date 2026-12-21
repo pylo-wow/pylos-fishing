@@ -11,14 +11,14 @@ local count = 0
 local fired = {} -- events the addon sent: { name, args... }
 -- every container counts as caught 99 times in the test sessions
 local function Caught() return setmetatable({}, { __index = function() return 99 end }) end
-local ns = { Trace = function() end, Collecting = function() return true end,
+local ns = { Trace = function() end, Collecting = function() return true end, Whereabouts = function() return 1, "Zone" end,
     MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, BagSize = function() return 1 end, session = { items = Caught() }, ItemCount = function() return count end,
     LinkID = function(l) return l and tonumber(l:match("item:(%d+)")) end, OnLogin = function() end,
     EachBagItem = function(fn) local i = C_Container.GetContainerItemInfo(0, 1); if i then fn(i.itemID, 0, 1) end end,
     On = function(ev, fn) local before = handlers[ev]; handlers[ev] = before and function(...) before(...); fn(...) end or fn end, OnInit = function() end, OnTick = function() end, Listen = function() end,
     Fire = function(ev, ...) fired[#fired + 1] = { ev, ... } end,
     }
-local db = { boxContents = {} }
+local db = { boxContents = {}, zoneStats = { ["1"] = { name = "Zone", mapID = 1, casts = 0, catches = 0, items = {} } } }
 ns.db = db
 ns.data = { CONTAINERS = { [8001] = true, [8002] = true, [9000] = true }, LOCKED_CHESTS = { [8000] = true } }
 local locked    -- id of the container whose loot window is open (locked bag slot), or nil
@@ -64,6 +64,7 @@ local function record() handlers.LOOT_OPENED(); close() end
 set({ id = 5000, t = 100 }); record()
 assert(ns.session.opened[5000][4000] == 3 and ns.session.opened[5000][13758] == 1, "contents tracked in the session")
 assert(db.boxContents[5000].opened == 1 and db.boxContents[5000][4000] == 3, "account log unchanged")
+assert(ns.session.boxItems[4000] == 3 and db.zoneStats["1"].boxItems[4000] == 3, "what came out is kept apart in the session and the zone")
 local ev = fired[#fired]
 assert(ev[1] == "CONTAINER_OPENED" and ev[2] == 5000 and #ev[3] == 2 and ev[3][1].id == 4000 and ev[3][1].qty == 3, "event with the contents")
 set({ id = 5000, t = 100 }); record()

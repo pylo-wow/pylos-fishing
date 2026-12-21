@@ -31,8 +31,10 @@ local function Entry(s)
     for id, count in pairs(s.items or {}) do items[id] = count end -- a copy, Current() takes the parts off it
     local costs = {}
     for id, c in pairs(s.costs or {}) do costs[id] = { n = c.n, spent = c.spent } end
+    local boxItems = {}
+    for id, count in pairs(s.boxItems or {}) do boxItems[id] = count end -- what came out of containers
     return {
-        costs = costs, cost = fm.worth and fm.worth.Spent(s) or 0,
+        costs = costs, boxItems = boxItems, cost = fm.worth and fm.worth.Spent(s) or 0,
         legacy = s.legacy or (fm.LegacyTalents and fm.LegacyTalents()), -- picked legacy talents (nodes) while it ran
         id = s.id, date = s.date, zone = s.zone or ZoneName(s.mapID), mapID = s.mapID, seconds = fm.FishingTime(s), real = fm.RealSeconds(s),
         casts = s.casts or 0, catches = s.catches or 0, escapes = s.escapes or 0, junk = s.junk or 0,
@@ -51,6 +53,10 @@ local function Current(s)
         for id, n in pairs(p.items) do
             e.items[id] = (e.items[id] or 0) - n
             if e.items[id] <= 0 then e.items[id] = nil end
+        end
+        for id, n in pairs(p.boxItems or {}) do
+            e.boxItems[id] = (e.boxItems[id] or 0) - n
+            if e.boxItems[id] <= 0 then e.boxItems[id] = nil end
         end
         for id, c in pairs(p.costs) do
             local mine = e.costs[id]
@@ -417,7 +423,8 @@ end
 -- Appends the items { [id] = amount } to `rows`, most first: amount, share, price.
 -- The head an item stands under, as in the fish window (CatchList.lua): fish, containers, grey junk (a cast below the
 -- skill of the water) and the rest. The extra catches of a camp buff show in Containers and Other, not mixed with junk.
-local ITEM_GROUPS = { { "fish", "Fish" }, { "box", "Containers" }, { "other", "Other" }, { "junk", "Junk" } }
+local ITEM_GROUPS = { { "fish", "Fish" }, { "box", "Containers" }, { "other", "Other" }, { "junk", "Junk" },
+    { "inside", "From containers" } }
 
 local function ItemGroup(id)
     if fm.data and fm.data.IS_FISH and fm.data.IS_FISH[id] then return "fish" end
@@ -427,8 +434,15 @@ local function ItemGroup(id)
     return "other"
 end
 
-local function ItemRows(rows, items)
+-- fromBoxes: what came out of opened containers (grey items too), apart from what was fished
+local function ItemRows(rows, items, fromBoxes)
     local groups, any = {}, false
+    for id, n in pairs(fromBoxes or {}) do
+        groups.inside = groups.inside or { list = {}, total = 0 }
+        table.insert(groups.inside.list, { id = id, n = n })
+        groups.inside.total = groups.inside.total + n
+        any = true
+    end
     for id, n in pairs(items or {}) do
         local key = ItemGroup(id)
         groups[key] = groups[key] or { list = {}, total = 0 }
@@ -491,7 +505,7 @@ local function RecentSessions()
                         left >= 0 and Money(left) or ("|cffff4040-|r" .. Money(-left))) }
                     for id, c in pairs(e.costs or {}) do rows[#rows + 1] = { note = ("  %d x %s"):format(c.n, ItemLabel(id)) } end
                 end
-                return ItemRows(rows, e.items)
+                return ItemRows(rows, e.items, e.boxItems)
             end }
     end
     Fill(out)
@@ -528,7 +542,7 @@ local function PlaceEntry(key, name, z, journal, mapID, sub)
                     rows[#rows + 1] = { note = LF("%s: %d casts, %s caught", L(buff[2]), c.casts, Percent(c.catches, c.casts)) }
                 end
             end
-            return ItemRows(rows, z.items)
+            return ItemRows(rows, z.items, z.boxItems)
         end }
 end
 
@@ -555,6 +569,7 @@ function VIEWS.zones()
     for key, c in pairs(fm.db.zoneStats or {}) do
         local z = Zone(c.mapID or tonumber(key) or key, c.name)
         z.casts, z.catches, z.escapes, z.items = c.casts or 0, c.catches or 0, c.escapes, c.items or {}
+        z.boxItems = c.boxItems
     end
     for _, j in ipairs(fm.JournalZones()) do
         if j.mapID then Zone(j.mapID, j.name).journal = j end

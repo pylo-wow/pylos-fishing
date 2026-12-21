@@ -74,11 +74,13 @@ do
     map, mapName = 100, "Tanaris"; ns.mode.on = true; ns.NewSession()
     local z = ns.session
     z.casts, z.catches, z.value, z.items = 10, 4, 400, { [1] = 3 }
+    z.boxItems = { [7] = 2 }
     z.elapsed, z.segSince = 250, nil; z.segSince, z.segKind = now, "gap" -- 250 s of fishing, then the last cast ended
     now = now + 300; z.realAtCast, z.fishAtCast = ns.RealSeconds(z), 250
     now = now + 100; ns.ClosePart(z) -- the gap since the last cast (8 s) is not part of the first zone
     z.mapID, z.zone = 200, "Feralas"
     z.casts, z.catches, z.value, z.items = 15, 6, 700, { [1] = 3, [2] = 2 }
+    z.boxItems = { [7] = 5, [8] = 1 }
     now = now + 200
     assert(ns.JournalTotals(100).value == 400 and ns.JournalTotals(200).value == 300, "running: split by zone")
     z.value = 300 -- prices fell: the whole session is now worth less than the closed part was
@@ -87,6 +89,7 @@ do
     ns.NewSession()
     local a, b = db.journal[1], db.journal[2]
     assert(#db.journal == 2 and a.zone == "Tanaris" and a.real == 300 and a.seconds == 250 and a.casts == 10 and a.items[1] == 3, "first zone")
+    assert(a.boxItems[7] == 2 and b.boxItems[7] == 3 and b.boxItems[8] == 1, "what came out of containers is split by zone too")
     assert(b.zone == "Feralas" and b.real == 300 and b.casts == 5 and b.value == 300 and b.items[1] == nil and b.items[2] == 2,
         "second zone, with the walk there")
     db.journal, ns.session = keep, running
@@ -316,11 +319,12 @@ Click("Tanaris")
 assert(Shown("^Uncommon Fishing: 2 casts, 50%% caught$") and Shown("^Rare Fishing: 1 casts, 0%% caught$"), "camp buffs of the zone")
 Click("Tanaris")
 -- items under Fish, Containers, Other and Junk (grey), each share within its head; hidden quality counts as Other
-db.zoneStats["3"] = { name = "Grey Lake", mapID = 3, casts = 9, catches = 5, escapes = 0, junk = 3, items = { [12] = 3, [13] = 1, [14] = 1 } }
+db.zoneStats["3"] = { name = "Grey Lake", mapID = 3, casts = 9, catches = 5, escapes = 0, junk = 3, items = { [12] = 3, [13] = 1, [14] = 1 }, boxItems = { [12] = 1, [15] = 4 } }
 Tab("zones").scripts.OnClick()
 Click("Grey Lake")
 assert(Shown("^Other$") and Shown("^Junk$") and not Shown("^Fish$") and not Shown("^Containers$"), "only the heads with items")
 assert(Shown("^3 %(100%%%)$") and Shown("^1 %(50%%%)$"), "junk 3 of 3, the two others 1 of 2 each")
+assert(Shown("^From containers$") and Shown("^4 %(80%%%)$") and Shown("^1 %(20%%%)$"), "what came out of containers has its own head, greys too")
 Click("Grey Lake")
 db.zoneStats["3"] = nil
 Tab("zones").scripts.OnClick()
