@@ -497,8 +497,8 @@ do -- the chart of item10 (the first one): a grey column behind says how much wa
     local first
     for _, row in ipairs(list.rows) do if row.shown and row.class == "chart" then first = row; break end end
     local h0, h2, h3, h14 = first.columns[1], first.columns[3], first.columns[4], first.columns[15]
-    assert(not h0.back.shown and h0.mark.shown and h0.tick.text == "", "no casts at 0 h: nothing behind, no tick; in the best window 0-3 h")
-    assert(h2.back.shown and h2.bar.shown and h2.mark.shown and not h3.mark.shown and not h3.back.shown, "a catch: column and bar")
+    assert(h0.back.shown and not h0.bar.shown and h0.mark.shown and h0.tick.text ~= "", "no casts at 0 h: a line on the ground, its tick; in the best window 0-3 h")
+    assert(h2.back.shown and h2.bar.shown and h2.mark.shown and not h3.mark.shown, "a catch: column and bar")
     assert(h14.back.shown and not h14.bar.shown, "40 casts, no catch: the column behind without a bar (rare, not never)")
     local said = {}
     ns.Tooltip, ns.HideTooltip = function() return GameTooltip end, function() end
