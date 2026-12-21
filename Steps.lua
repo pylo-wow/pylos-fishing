@@ -8,6 +8,7 @@ steps.item = nil
 
 local RETRY = 12     -- seconds before the same lure, meal or container is tried again
 local LOW = 30       -- a buff with less time left than this is renewed
+local LURE_LOW = 25  -- a lure is renewed later: with less than this left
 local USE_WINDOW = 15 -- seconds in which the bag count must drop for a use to count
 local CAUGHT_FOR = 3 -- seconds a just caught container is announced before it shows up in the bags
 
@@ -22,7 +23,7 @@ local function lureStep()
     if fm.db.autoLure == false then return nil end
     fm.supply.RefreshLure()
     local left = fm.supply.lureSeconds
-    if fm.IsHidden(left) or (left and left >= LOW) then return nil end
+    if fm.IsHidden(left) or (left and left >= LURE_LOW) then return nil end
     if lureAt and GetTime() - lureAt <= RETRY then return nil end
     return fm.supply.Lure()
 end
@@ -130,7 +131,7 @@ end
 local function checkEnchant()
     local has, expires = GetWeaponEnchantInfo()
     if fm.IsHidden(has) or fm.IsHidden(expires) then return end
-    if not has or (expires and expires / 1000 < LOW) then forgetLure() end
+    if not has or (expires and expires / 1000 < LURE_LOW) then forgetLure() end
 end
 
 function steps.Pressed()

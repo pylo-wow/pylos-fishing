@@ -79,8 +79,9 @@ expect("lure", 3, "pole held, mode on")
 reset()
 S.lure = 3
 S.lureSecs = nil; expect("lure", 3, "no lure on the pole")
-S.lureSecs = 29.9; expect("lure", 3, "29.9 s left")
-S.lureSecs = 30; expect(nil, nil, "30 s left")
+S.lureSecs = 24.9; expect("lure", 3, "24.9 s left")
+S.lureSecs = 25; expect(nil, nil, "25 s left")
+S.lureSecs = 30; expect(nil, nil, "30 s left: not yet")
 S.lureSecs = H.SECRET; expect(nil, nil, "hidden time left: unknown")
 S.lureSecs = nil; S.lure = nil; expect(nil, nil, "no lure in the bags")
 S.lure = 3; fm.db.autoLure = false; expect(nil, nil, "autoLure false")
@@ -119,11 +120,11 @@ expect("lure", 3, "interrupted lure spell forgets")
 -- enchant check one second after the press
 H.timers = {}
 steps.Pressed()
-enchant = { true, 31000 }
+enchant = { true, 26000 }
 H.advance(0.99); expect(nil, nil, "not checked before 1 s")
-H.advance(0.02); expect(nil, nil, "enchant with 31 s: kept")
-H.timers = {}; steps.Pressed(); enchant = { true, 29000 }; H.advance(1.01)
-expect("lure", 3, "enchant under 30 s: forgotten")
+H.advance(0.02); expect(nil, nil, "enchant with 26 s: kept")
+H.timers = {}; steps.Pressed(); enchant = { true, 24000 }; H.advance(1.01)
+expect("lure", 3, "enchant under 25 s: forgotten")
 H.timers = {}; steps.Pressed(); enchant = { false, 0 }; casting = "Lure"; H.advance(1.01)
 expect(nil, nil, "no enchant but a cast is running: kept")
 casting = nil

@@ -80,10 +80,10 @@ ns.db.autoFood = false
 assert(step() == "nil:nil", "both off: plain cast")
 ns.db.autoLure, ns.db.autoFood = nil, nil
 assert(step() == "lure:6529", "options unset = on")
-ns.supply.lureSeconds = 30
-assert(step() == "food:13930", "30 s left: the lure still holds")
-ns.supply.lureSeconds = 29
-assert(step() == "lure:6529", "under 30 s: renewed before the next cast")
+ns.supply.lureSeconds = 25
+assert(step() == "food:13930", "25 s left: the lure still holds")
+ns.supply.lureSeconds = 24
+assert(step() == "lure:6529", "under 25 s: renewed before the next cast")
 ns.supply.lureSeconds = nil
 -- picks from the fish window menu: the choice wins while the bags hold it, an empty choice falls back to auto
 level = 40
@@ -162,7 +162,7 @@ assert(select(2, ns.steps.After(nil)) == 5523, "but announced as the next step")
 ns.db.autoLure, ns.db.autoFood = nil, nil
 ns.supply.lureSeconds = 45
 assert(ns.steps.After(nil) ~= "lure", "45 s left: not announced yet")
-ns.supply.lureSeconds = 29
+ns.supply.lureSeconds = 24
 assert(ns.steps.After(nil) == "lure", "under 30 s: next")
 assert(ns.steps.After("lure") ~= "lure", "not the current one again")
 ns.supply.lureSeconds = 600
