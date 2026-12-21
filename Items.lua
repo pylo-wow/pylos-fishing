@@ -123,8 +123,9 @@ local function Add(log, sess, id, qty)
     qty = math.max(1, qty or 1)
     log[id] = (log[id] or 0) + qty
     if sess then sess[id] = (sess[id] or 0) + qty end
-    -- the zone and the session also keep what came out, apart from the catches (Journal: "From containers"); a zone
-    -- nobody has fished in has no record, so an opening in town counts for the session only
+    -- the zone and the session also keep what came out, apart from the catches (not shown: the journal lists the
+    -- containers, their value counts what was inside); a zone nobody has fished in has no record, so an opening in town
+    -- counts for the session only
     local zone = fm.tally and fm.tally.Zone and fm.tally.Zone(true)
     if zone then zone.boxItems = zone.boxItems or {}; zone.boxItems[id] = (zone.boxItems[id] or 0) + qty end
     local s = fm.session

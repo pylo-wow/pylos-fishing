@@ -409,7 +409,7 @@ Tab("zones").scripts.OnClick()
 Click("Grey Lake")
 assert(Shown("^5 %(25%%%)$") and Shown("^4 %(20%%%)$") and Shown("^3 %(15%%%)$") and not Shown("item12") and not Shown("item13"),
     "the top three without junk, the share of all items caught")
-assert(Shown("^All items$") and Shown("^24$"), "all items: the caught ones and those out of containers")
+assert(Shown("^All items$") and Shown("^20$"), "all items: the caught ones, not what came out of containers")
 Click("^All items$")
 local function Seen(pattern) -- anywhere in the list, scrolled to; back on top after
     local found = false
@@ -420,7 +420,7 @@ local function Seen(pattern) -- anywhere in the list, scrolled to; back on top a
     for _ = 1, 20 do list.scripts.OnMouseWheel(list, 1) end
     return found
 end
-assert(Seen("item12") and Seen("^Junk$") and Seen("^From containers$") and Seen("item15"), "junk and what came out of containers under their heads")
+assert(Seen("item12") and Seen("^Junk$") and not Seen("^From containers$") and not Seen("item15"), "junk under its head; what came out of containers is not listed")
 Click("^All items$")
 Click("Grey Lake")
 db.zoneStats["3"] = nil

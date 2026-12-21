@@ -460,11 +460,11 @@ local function TimeSection(key, mapID)
     end }
 end
 
--- The head an item stands under, as in the fish window (CatchList.lua): fish, containers, what came out of containers
--- (grey items too, apart from what was fished), the rest, and grey junk (a cast below the skill of the water). The
--- extra catches of a camp buff show in Containers and Other, not mixed with junk.
-local ITEM_GROUPS = { { "fish", "Fish" }, { "box", "Containers" }, { "inside", "From containers" }, { "other", "Other" },
-    { "junk", "Junk" } }
+-- The head an item stands under, as in the fish window (CatchList.lua): fish, containers, the rest, and grey junk (a
+-- cast below the skill of the water). The extra catches of a camp buff show in Containers and Other, not mixed with
+-- junk. What came out of containers is not listed: the containers are, and their gold per hour counts what was inside
+-- (worth.Session).
+local ITEM_GROUPS = { { "fish", "Fish" }, { "box", "Containers" }, { "other", "Other" }, { "junk", "Junk" } }
 
 local function ItemGroup(id)
     if fm.data and fm.data.IS_FISH and fm.data.IS_FISH[id] then return "fish" end
@@ -475,7 +475,7 @@ local function ItemGroup(id)
 end
 
 -- { [group key] = { list = { { id, n }, ... }, total } }, and whether there is anything
-local function GroupItems(items, fromBoxes)
+local function GroupItems(items)
     local groups, any = {}, false
     local function Put(key, id, n)
         groups[key] = groups[key] or { list = {}, total = 0 }
@@ -483,7 +483,6 @@ local function GroupItems(items, fromBoxes)
         groups[key].total = groups[key].total + n
         any = true
     end
-    for id, n in pairs(fromBoxes or {}) do Put("inside", id, n) end
     for id, n in pairs(items or {}) do Put(ItemGroup(id), id, n) end
     return groups, any
 end
@@ -500,8 +499,8 @@ local function GroupRows(rows, g)
 end
 
 -- all groups one under the other, each under its head (a sub-zone, a session)
-local function ItemRows(rows, items, fromBoxes)
-    local groups, any = GroupItems(items, fromBoxes)
+local function ItemRows(rows, items)
+    local groups, any = GroupItems(items)
     if not any then return rows end
     for _, def in ipairs(ITEM_GROUPS) do
         local g = groups[def[1]]
@@ -553,7 +552,7 @@ local function RecentSessions()
                         left >= 0 and Money(left) or ("|cffff4040-|r" .. Money(-left))) }
                     for id, c in pairs(e.costs or {}) do rows[#rows + 1] = { note = ("  %d x %s"):format(c.n, ItemLabel(id)) } end
                 end
-                return ItemRows(rows, e.items, e.boxItems)
+                return ItemRows(rows, e.items)
             end }
     end
     Fill(out)
@@ -673,12 +672,11 @@ end
 -- the pools and the sub-zones.
 local function ZoneSections(z)
     local key, mapID = tostring(z.mapID), tonumber(z.mapID)
-    local out, count = {}, 0 -- the items caught and those out of containers, as many as the section lists
+    local out, count = {}, 0 -- the items caught
     for _, n in pairs(z.items) do count = count + n end
-    for _, n in pairs(z.boxItems or {}) do count = count + n end
     if count > 0 then
         out[#out + 1] = { key = key .. "#items", name = L("All items"), text = tostring(count), fill = 0,
-            detail = function() return ItemRows({}, z.items, z.boxItems) end }
+            detail = function() return ItemRows({}, z.items) end }
     end
     out[#out + 1] = TimeSection(key .. "#time", mapID)
     local camps = {} -- what the camp buffs gave here, both in one section
@@ -734,7 +732,7 @@ function VIEWS.zones()
     end
     for key, c in pairs(fm.db.zoneStats or {}) do
         local z = Zone(c.mapID or tonumber(key) or key, c.name)
-        z.casts, z.catches, z.escapes, z.items, z.boxItems = c.casts or 0, c.catches or 0, c.escapes, c.items or {}, c.boxItems
+        z.casts, z.catches, z.escapes, z.items = c.casts or 0, c.catches or 0, c.escapes, c.items or {}
     end
     for _, j in ipairs(fm.JournalZones()) do
         if j.mapID then Zone(j.mapID, j.name).journal = j end
