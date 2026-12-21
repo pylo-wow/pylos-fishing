@@ -308,23 +308,62 @@ Tab("zones").scripts.OnClick()
 assert(Shown("Dry Land") and Shown("^%-/h$"), "a zone without measured time: -/h, not the catch rate")
 db.zoneStats["2"] = nil
 Tab("zones").scripts.OnClick()
+local keepSpots = db.poolSpots
+db.poolSpots = { [1] = { { name = "Big Wreckage", n = 5 }, { name = "Big Wreckage", n = 2 }, { name = "Wreckage", n = 1 }, { n = 3 },
+    { name = "Fishing Bobber", n = 6 } } }
+db.zoneStats["1"].early = 4
+Tab("zones").scripts.OnClick()
 Click("Tanaris")
-assert(Shown("^10 %(50%%%)$") and Shown("^20 casts") and Shown("item10") and Shown("^8 %(100%%%)$") and Shown("Port"), "opened: statistics, fish, sub-zones")
-assert(Shown("^Fish$") and Shown("^Containers$") and not Shown("^Junk$"), "heads of the groups; no head without items")
+-- on top: tiles and three grey lines; the rest in sections that open
+assert(Shown("^10 %(50%%%)$") and Shown("^20 casts, 2 got away, 4 too early$") and Shown("^Worth "), "opened: tiles and lines on top")
+assert(Shown("^Fish$") and Shown("^8 %(80%%%)$") and Shown("^Containers$") and Shown("^2 %(20%%%)$") and not Shown("^Junk$"),
+    "item groups as sections with count and share of the catches; no section without items")
+assert(not Shown("item10") and not Shown("Port"), "items and sub-zones closed")
+assert(Shown("^Uncommon Fishing$") and Shown("^2 casts$") and Shown("^Rare Fishing$") and Shown("^1 casts$"), "camp buffs: casts, the bar the catch rate")
+assert(Shown("^Pools$") and Shown("^Sub%-zones$") and not Shown("^Time of day"), "pools and sub-zones; no time of day without data")
+Click("^Fish$")
+assert(Shown("item10") and Shown("^8 %(100%%%)$") and Shown("^Count %(share%)$"), "the fish section opens to its items, the share within the group under its head")
+Click("^Fish$")
+Click("^Uncommon Fishing$")
+assert(Shown("^Uncommon Fishing: 2 casts, 50%% caught$"), "a camp buff opens to its numbers and items")
+Click("^Uncommon Fishing$")
+Click("^Pools$")
+assert(Shown("^Big Wreckage$") and Shown("^7$") and Shown("^Wreckage$") and not Shown("^3$") and not Shown("^Fishing Bobber$"),
+    "pools by name, catches added; a spot without a pool name is left out")
+Click("^Pools$")
+db.subFishing[1][""] = { casts = 1, catches = 0, items = {} }
+Click("^Sub%-zones$")
+assert(Shown("^%(no sub%-zone%)$"), "casts outside any sub-zone have their own line")
 Click("Port")
-assert(Shown("^3 %(67%%%)$") and Shown("^3$"), "a sub-zone opens to its own numbers")
+assert(Shown("^3 %(67%%%)$") and Shown("^3 casts, 1 got away, 0 too early$"), "a sub-zone opens to its own numbers")
+list.scripts.OnMouseWheel(list, -1); list.scripts.OnMouseWheel(list, -1) -- the lines below
+assert(Shown("^Count %(share%)$"), "a sub-zone lists its items under heads")
+list.scripts.OnMouseWheel(list, 1); list.scripts.OnMouseWheel(list, 1)
+db.subFishing[1][""] = nil
+Click("Port")
+Click("^Sub%-zones$")
 Click("Tanaris")
-assert(not Shown("item10") and not Shown("Port"), "closed again")
-Click("Tanaris")
-assert(Shown("^Uncommon Fishing: 2 casts, 50%% caught$") and Shown("^Rare Fishing: 1 casts, 0%% caught$"), "camp buffs of the zone")
-Click("Tanaris")
--- items under Fish, Containers, Other and Junk (grey), each share within its head; hidden quality counts as Other
+assert(not Shown("^Fish$") and not Shown("Port"), "closed again")
+db.poolSpots, db.zoneStats["1"].early = keepSpots, nil
+-- old saved data: a zone with casts only, a camp record without catches and items
+db.zoneStats["5"] = { name = "Old Pond", mapID = 5, casts = 3 }
+db.campFishing[1280341] = db.campFishing[1280341] or {}
+db.campFishing[1280341][5] = { casts = 1 }
+Tab("zones").scripts.OnClick()
+Click("Old Pond")
+assert(Shown("^3 casts, 0 got away, 0 too early$") and Shown("^Uncommon Fishing$") and Shown("^1 casts$"), "old data: zeros, no error")
+Click("^Uncommon Fishing$"); assert(Shown("^Uncommon Fishing: 1 casts, 0%% caught$"), "camp buff without catches"); Click("^Uncommon Fishing$")
+Click("Old Pond")
+db.zoneStats["5"], db.campFishing[1280341][5] = nil, nil
+-- items under Fish, Containers, From containers, Other and Junk (grey); hidden quality counts as Other
 db.zoneStats["3"] = { name = "Grey Lake", mapID = 3, casts = 9, catches = 5, escapes = 0, junk = 3, items = { [12] = 3, [13] = 1, [14] = 1 }, boxItems = { [12] = 1, [15] = 4 } }
 Tab("zones").scripts.OnClick()
 Click("Grey Lake")
-assert(Shown("^Other$") and Shown("^Junk$") and not Shown("^Fish$") and not Shown("^Containers$"), "only the heads with items")
-assert(Shown("^3 %(100%%%)$") and Shown("^1 %(50%%%)$"), "junk 3 of 3, the two others 1 of 2 each")
-assert(Shown("^From containers$") and Shown("^4 %(80%%%)$") and Shown("^1 %(20%%%)$"), "what came out of containers has its own head, greys too")
+assert(Shown("^Other$") and Shown("^2 %(40%%%)$") and Shown("^Junk$") and Shown("^3 %(60%%%)$") and not Shown("^Fish$"), "only the sections with items")
+assert(Shown("^From containers$") and Shown("^5$"), "what came out of containers: a count, no share of the catches")
+Click("^Junk$"); assert(Shown("^3 %(100%%%)$"), "junk 3 of 3"); Click("^Junk$")
+Click("^Other$"); assert(Shown("^1 %(50%%%)$"), "the two others 1 of 2 each"); Click("^Other$")
+Click("^From containers$"); assert(Shown("^4 %(80%%%)$") and Shown("^1 %(20%%%)$"), "greys out of containers too"); Click("^From containers$")
 Click("Grey Lake")
 db.zoneStats["3"] = nil
 Tab("zones").scripts.OnClick()
@@ -335,10 +374,13 @@ db.zoneBites = { [4] = { casts = { [2] = 40, [8] = 10, [14] = 40, [20] = 40 }, m
 ns.bites = { SEASON = { [10] = true } }
 Tab("zones").scripts.OnClick()
 Click("Bite Bay")
-assert(Shown("^Time of day %(server clock%)$") and Shown("^0%-6 h$") and Shown("^12%-18 h$"), "the block and its windows")
+assert(Shown("^Time of day %(server clock%)$") and Shown("^130 casts$"), "the section with all casts")
+Click("^Time of day")
+assert(Shown("^Server hours$") and Shown("^Casts$") and Shown("^40  10  40  40$"), "the casts per window in one line (all four, a strip of tiles holds three)")
 assert(Shown("^80%%  100%%%?  0%%  100%%$"), "fish 10: share per window, the thin window grey with ?")
 assert(Shown("^20%%  0%%%?  100%%  0%%$"), "fish 99")
 assert(Shown("^item10, by month: 6:8$"), "a seasonal fish: its months")
+Click("^Time of day")
 Click("Bite Bay")
 db.zoneStats["4"], db.zoneBites, ns.bites = nil, nil, nil
 Tab("zones").scripts.OnClick()
