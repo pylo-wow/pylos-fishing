@@ -26,6 +26,8 @@ local function lookup(name, ...)
     return data, true
 end
 
+local CAMPER = 291005 -- Camper's Lure (free from camping)
+
 local function usableLure(id)
     local rank = fm.skill.Rank()
     return fm.ItemCount(id) > 0 and (not rank or rank >= (LURE_MIN[id] or 1))
@@ -81,6 +83,8 @@ function supply.Lure(strongest)
     local list = ranked(LURES, lureBonus, usableLure)
     if #list == 0 then return end
     local gap = not strongest and lureGap()
+    -- the Camper's Lure costs nothing: when it is enough, it comes before the cheapest of the paid ones
+    if gap and LURES[CAMPER] and usableLure(CAMPER) and LURES[CAMPER] >= gap then return CAMPER, LURES[CAMPER] end
     for _, candidate in ipairs(list) do
         if gap and LURES[candidate] >= gap then return candidate, LURES[candidate] end
     end

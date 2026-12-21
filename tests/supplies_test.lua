@@ -11,7 +11,7 @@ local macro, init = 0, nil
 
 local fm = { mode = {},
     data = {
-        LURES = { [BAUBLE] = 25, [WORM] = 50, [BRIGHT] = 75 }, LURE_MIN_SKILL = { [WORM] = 50, [BRIGHT] = 100 },
+        LURES = { [BAUBLE] = 25, [WORM] = 50, [BRIGHT] = 75, [291005] = 60 }, LURE_MIN_SKILL = { [WORM] = 50, [BRIGHT] = 100, [291005] = 50 },
         FOODS = { [FOOD_HI] = { 10, 18233 }, [FOOD_LO] = { 5, 18234 } }, FOOD_BUFF = BUFF,
     },
     db = { keyPrepares = true }, modeOn = false,
@@ -80,6 +80,16 @@ total = 125; is(supply.Lure(), WORM, "gap 50 is closed by exactly 50"); total = 
 total = 100; is(supply.Lure(), BRIGHT, "gap 75"); total = 99; is(supply.Lure(), BRIGHT, "nothing closes it: strongest")
 total = 200; is(supply.Lure(), BAUBLE, "no gap at all: weakest")
 total = 149; is(supply.Lure(true), BRIGHT, "strongest flag skips the gap")
+-- the free Camper's Lure (+60) comes before a cheaper paid one when it is enough
+local CAMPER = 291005
+bags = { [BAUBLE] = 1, [WORM] = 1, [BRIGHT] = 1, [CAMPER] = 1 }
+total = 150; is(supply.Lure(), CAMPER, "gap 25: the free one is enough")
+total = 125; is(supply.Lure(), CAMPER, "gap 50: still enough (60)")
+total = 100; is(supply.Lure(), BRIGHT, "gap 75: the free one is too weak, the paid one that closes it")
+total = 200; is(supply.Lure(), CAMPER, "no gap: the free one")
+total = 150; is(supply.Lure(true), BRIGHT, "strongest flag: no preference")
+combatRank = 40; is(supply.Lure(), BAUBLE, "rank 40: the free one is not usable yet (needs 50)")
+combatRank = 100; bags = { [BAUBLE] = 1, [WORM] = 1, [BRIGHT] = 1 }
 -- a lure on the pole is part of the total
 supply.lureSeconds = 10; fm.supply.lureID = BAUBLE; total = 150; is(supply.Lure(), WORM, "total 150 holds a 25 lure: gap 50")
 fm.supply.lureID = WORM; is(supply.Lure(), BRIGHT, "total without a 50 lure is 100: gap 75 needs bright")
