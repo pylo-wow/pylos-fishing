@@ -75,6 +75,14 @@ assert(box.level == 6 and box.points[1][4] == -6 and box.points[1][5] == 6, "a l
 assert(not box.layout, "not dressed before it is shown")
 box.scripts.OnShow(box)
 assert(box.layout == "Dialog", "bronze Dialog frame on the first show")
+-- the fish window's look for a window without a title: its metal frame, or stone and bronze without that layout
+local plain = { GetFrameLevel = function() return 7 end }
+assert(ns.ApplyPanelStyle(plain, 6) == plain.fmBox and plain.fmBox.layout == nil, "no such layout: the stone and bronze box")
+NineSliceUtil.GetLayout = function(n) return n == "Dialog" or n == "ButtonFrameTemplateNoPortrait" end
+local page = { GetFrameLevel = function() return 7 end }
+local pbox = ns.ApplyPanelStyle(page, 6)
+assert(pbox == page.fmBox and ns.ApplyPanelStyle(page) == pbox and pbox.layout == "ButtonFrameTemplateNoPortrait"
+    and pbox.level == 6 and pbox.points[1][4] == -6, "the metal frame of the fish window, a level below, 6 px outside")
 -- immersion mode: the game's tooltip is hidden, an own one stands in
 GameTooltip = { Hide = function() end }
 local own = { shown = true, SetFrameStrata = function() end, Hide = function(self) self.shown = false end }

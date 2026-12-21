@@ -15,7 +15,7 @@ local L = fm.L
 local extras = {}
 fm.extras = extras
 
-local OUTSET = 6 -- the bronze frame of fm.ApplyWindowStyle sits this far outside the page window
+local OUTSET = 6 -- the metal frame of fm.ApplyPanelStyle sits this far outside the page window
 local LEFT, RIGHT = 0, 4 -- how far the art of the fish window reaches past its frame; read off screenshots so the page lines up with the heading bars
 local TAB_GAP, TAB_X, OVERLAP = 0, 24, 2 -- a tab reaches OVERLAP px into the fish window (as the side tabs)
 local REACH = 34 -- how far a tab stands out: the art is pressed to this length (it is longer, the tabs were too high)
@@ -154,9 +154,9 @@ local function Build(panel)
     -- under the fish window; the tabs have their own level over both windows
     holder:SetFrameStrata(panel:GetFrameStrata())
     holder:SetFrameLevel(math.max(panel:GetFrameLevel() - 3, 0))
-    -- the page: stone and bronze (the look of the cast timer)
+    -- the page: the frame and background of the fish window
     page = CreateFrame("Frame", nil, holder)
-    fm.ApplyWindowStyle(page, OUTSET)
+    fm.ApplyPanelStyle(page, OUTSET)
     page:Hide()
     for _, module in ipairs(mods) do
         module.button = MakeTab(module, panel:GetFrameLevel() + 2) -- over the edges of both windows

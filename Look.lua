@@ -77,6 +77,29 @@ function fm.WindowScale() return 0.9 * math.max(0.6, math.min(1.5, (fm.db and fm
 
 -- the look of the game's Skills window, shared by the fish window and the journal:
 -- its dark background on a portrait frame (without the streaks under the title)
+-- The look of the fish window for a window without a title (the page of the extra window, Extras.lua): the metal frame
+-- of the game's ButtonFrameTemplateNoPortrait (the fish window's frame without its portrait) and the background of
+-- fm.SkillsBackground, as a frame just outside `f` like fm.ApplyWindowStyle. Without that frame layout in the game:
+-- fm.ApplyWindowStyle. Returns the box.
+function fm.ApplyPanelStyle(f, outset)
+    if not (NineSliceUtil and NineSliceUtil.GetLayout and NineSliceUtil.GetLayout("ButtonFrameTemplateNoPortrait")) then
+        return fm.ApplyWindowStyle(f, outset)
+    end
+    if f.fmBox then return f.fmBox end
+    outset = outset or 6
+    local box = CreateFrame("Frame", nil, f)
+    box:SetPoint("TOPLEFT", f, "TOPLEFT", -outset, outset)
+    box:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", outset, -outset)
+    box:SetFrameLevel(math.max(f:GetFrameLevel() - 1, 0))
+    NineSliceUtil.ApplyLayoutByName(box, "ButtonFrameTemplateNoPortrait")
+    local bg = box:CreateTexture(nil, "BACKGROUND", nil, -5)
+    bg:SetAtlas("UI-Character-Info-General-BG")
+    bg:SetPoint("TOPLEFT", 2, -2)
+    bg:SetPoint("BOTTOMRIGHT", -2, 2)
+    f.fmBox = box
+    return box
+end
+
 function fm.SkillsBackground(frame)
     if frame.TopTileStreaks then frame.TopTileStreaks:Hide() end
     local bg = frame:CreateTexture(nil, "BACKGROUND", nil, -5)

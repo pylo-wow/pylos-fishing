@@ -10,7 +10,7 @@ fm.Root = function() return UIParent end
 fm.SkillsBackground = function() end
 fm.ShowTip = function() end
 fm.HideTooltip = function() end
-fm.ApplyWindowStyle = function() end
+fm.ApplyWindowStyle, fm.ApplyPanelStyle = function() end, function() end
 fm.StretchArt = function() end
 local panel = Frame("panel"); panel.shown = true
 panel.GetScale = function() return 1 end
