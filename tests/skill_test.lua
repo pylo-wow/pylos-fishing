@@ -47,6 +47,9 @@ local base, safe = skill.ZoneNeeds(10); is(base, 100, "zone base"); is(safe, 195
 sub = "Pond"; base, safe = skill.ZoneNeeds(10); is(base, 150, "sub-zone first"); is(safe, 245, "sub-zone certain")
 sub = "Elsewhere"; is(skill.ZoneNeeds(10), 100, "unknown sub-zone: zone"); sub = ""
 is(skill.ZoneNeeds(99), nil, "no data"); is(skill.ZoneNeeds(nil), nil, "no map")
+-- NeedsOf: the same by name, without asking the game where you stand
+base, safe = skill.NeedsOf(10, "Pond"); is(base, 150, "by name: sub-zone"); is(safe, 245, "its certain")
+is(skill.NeedsOf(10, "Elsewhere"), 100, "by name: unknown sub-zone falls back"); is(skill.NeedsOf(10), 100, "without sub-zone"); is(skill.NeedsOf(99, "Pond"), nil, "no data")
 
 -- Odds: 5% at base, 1 point per point, capped (total = 115 here)
 fm.rod.bonus = 0; prof.mod = 0; prof.rank = 99

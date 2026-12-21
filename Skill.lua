@@ -28,11 +28,14 @@ function skill.Total()
     return rank + bonus + (fm.rod.bonus or 0), rank, max, bonus
 end
 
-function skill.ZoneNeeds(mapID)
-    local sub = fm.data.SUBZONE_BASE[mapID]
-    local base = sub and sub[GetSubZoneText()] or fm.data.ZONE_BASE[mapID]
+-- Skill of a zone (and a sub-zone of it by its English name): base, and the skill from which no hooked fish gets away.
+function skill.NeedsOf(mapID, sub)
+    local subs = fm.data.SUBZONE_BASE[mapID]
+    local base = sub and subs and subs[sub] or fm.data.ZONE_BASE[mapID]
     if base then return base, base + SAFE_ABOVE_BASE end
 end
+
+function skill.ZoneNeeds(mapID) return skill.NeedsOf(mapID, GetSubZoneText()) end
 
 function skill.Odds(mapID, extra)
     local base = skill.ZoneNeeds(mapID)

@@ -476,7 +476,7 @@ end
 
 -- A zone counts everything since the start (db.zoneStats, times and gold from the journal); a sub-zone only what the
 -- cast log knows (db.subFishing).
-local function PlaceEntry(key, name, z, journal)
+local function PlaceEntry(key, name, z, journal, mapID, sub)
     local perHour = journal and Money(journal.goldPerHour) or ""
     local rate = ("%d (%s)"):format(z.casts, Percent(z.catches, z.casts))
     return { key = key, name = name, casts = z.casts, text = journal and (perHour .. "/h") or rate,
@@ -495,6 +495,9 @@ local function PlaceEntry(key, name, z, journal)
             end
             rows[#rows + 1] = { note = LF("Worth %s, %s per catch, %d got away", Money(value),
                 Money(z.catches > 0 and value / z.catches or 0), z.escapes or 0) }
+            local base, safe = nil, nil -- the fishing skill the water asks for
+            if mapID and fm.skill and fm.skill.NeedsOf then base, safe = fm.skill.NeedsOf(mapID, sub) end
+            if base then rows[#rows + 1] = { note = LF("Fishing skill: %d to catch, %d for no getaways", base, safe) } end
             for _, buff in ipairs(CAMP_BUFFS) do -- what the camp buffs gave here
                 local c = z.mapID and ((fm.db.campFishing or {})[buff[1] ] or {})[z.mapID]
                 if c and c.casts > 0 then
@@ -542,10 +545,10 @@ function VIEWS.zones()
         model.top = { { Money(t.goldPerHour), "per hour" }, { Rate(t.catchesPerHour or 0), "catches / h" }, { tostring(t.n), "sessions" } }
     end
     for i, z in ipairs(list) do
-        local entry = PlaceEntry(tostring(z.mapID), z.name, z, z.journal)
+        local entry = PlaceEntry(tostring(z.mapID), z.name, z, z.journal, tonumber(z.mapID))
         local subs = {}
         for name, s in pairs((fm.db.subFishing or {})[z.mapID] or {}) do
-            subs[#subs + 1] = PlaceEntry(z.mapID .. "/" .. name, name ~= "" and name or L("(no sub-zone)"), s)
+            subs[#subs + 1] = PlaceEntry(z.mapID .. "/" .. name, name ~= "" and name or L("(no sub-zone)"), s, nil, tonumber(z.mapID), name)
         end
         table.sort(subs, MostCasts)
         entry.children, entry.header = subs, true
