@@ -6,7 +6,6 @@ local L, LF = fm.L, fm.LF
 local check = {}
 fm.check = check
 
-local CAMPER = 291005 -- the Camper's Lure, new in Forever
 local PAD = 14
 local PLACE_H = 34 -- the dropdown with the zone; under it the three numbers, the bar, the verdict, the list
 local NUMBER_H, BAR_H = 16, 10
@@ -306,27 +305,11 @@ end
 
 local parts = { rows = {}, fit = 0 } -- fit: the rows there is room for
 
--- the tooltip of the item, and for a missing one where it comes from
-local function ShowItem(row)
-    local item = row.item
-    if not item then return end
-    local tip = fm.Tooltip()
-    tip:SetOwner(row, "ANCHOR_RIGHT")
-    tip:SetHyperlink("item:" .. item.id)
-    if item.state == "missing" then
-        local source = fm.data.ITEM_SOURCE[item.id]
-        tip:AddLine(item.id == CAMPER and L("Free from camping") or source and LF("Source (Classic): %s", L(source))
-            or L("Source not known"), 1, 0.82, 0, true)
-    end
-    tip:Show()
-end
-
 local function Row(i)
     local row = CreateFrame("Frame", nil, parts.list)
     row:SetHeight(ROW_H)
     row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
     row:SetPoint("TOPRIGHT", -SCROLL_W, -(i - 1) * ROW_H)
-    row:EnableMouse(true)
     row.head = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     row.head:SetPoint("LEFT")
     row.rule = row:CreateTexture(nil, "BACKGROUND")
@@ -350,8 +333,6 @@ local function Row(i)
     row.name:SetPoint("RIGHT", row.state, "LEFT", -6, 0)
     row.name:SetJustifyH("LEFT")
     row.name:SetWordWrap(false)
-    row:SetScript("OnEnter", ShowItem)
-    row:SetScript("OnLeave", function() fm.HideTooltip() end)
     parts.rows[i] = row
     return row
 end
@@ -360,7 +341,6 @@ local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, missing = { 0.55, 0.
 
 local function DrawRow(row, line)
     local item = line.id and line or nil
-    row.item = item
     row.head:SetShown(not item)
     row.rule:SetShown(not item)
     row.icon:SetShown(item ~= nil)
