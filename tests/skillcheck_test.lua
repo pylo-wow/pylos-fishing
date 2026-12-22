@@ -26,6 +26,7 @@ fm.supply.Lure = function() return autoLure end; fm.supply.Food = function() ret
 local gain, pole, items = 0, { id = 6256 }, {}
 fm.rod = { Plan = function() return gain, pole end, FishingItems = function() return items end }
 UnitFactionGroup = function() return "Alliance" end
+fm.worth = { Cost = function(id) return id == 6532 and 250 or 0 end }; fm.ShortMoney = function(c) return c .. "c" end
 assert(loadfile(dir .. "/SkillCheck.lua"))("PylosFishing", fm)
 local check = fm.check
 
@@ -135,7 +136,9 @@ do
     check.Draw()
     eq(Tabs(), "Gear +48|<Lure +75>|Food +18", "the lure open")
     eq(Rows(), "(Item) 6533/-/7 6532/3/-* 7307//* 291005// 6530/20/8 6811// 6529//", "all by their bonus; as strong as the choice: marked")
-    Click("Gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "(Owned) 19970/1/- 6256 (in use)/-/- 19971/1/- 19969/-/1 19972/1/- 1 (in use)/-/- (Not owned) 273495//", "pole, line, gear; no marks: the best is always worn")
+    local function Prices() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.price.text end return table.concat(s, " ") end
+    eq(Prices(), "price - 250c - - - - -", "what one costs")
+    Click("Gear"); assert(not Prices():find("%S"), "no price for gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "(Owned) 19970/1/- 6256 (in use)/-/- 19971/1/- 19969/-/1 19972/1/- 1 (in use)/-/- (Not owned) 273495//", "pole, line, gear; no marks: the best is always worn")
     fm.db.checkSlot = "Pole and line"; check.Draw(); eq(Tabs():match("<(%a+)"), "Lure", "a tab that is no more: the lure")
     -- a low page scrolls
     local all = Rows(); tall = 230; check.Draw(); local first = Rows(); assert(#first < #all and all:sub(1, #first) == first, "not all fit")

@@ -405,7 +405,7 @@ local TAB_SCALE = 1.25 -- the art of the game is low for this window
 local JOIN = 5 -- from the edge of the frame's art to its line, where the tabs end
 local PANEL_X, PANEL_Y = 12, 10 -- from the frame of the panel to the list
 local ITEM_H, ICON = 30, 22 -- a row of the list
-local BONUS, BANK, BAGS, NAME = -8, -54, -102, -162 -- the right ends of the columns
+local COLUMNS, COLUMN_GAP = { "bonus", "price", "bank", "bags" }, 12 -- right of the name, from the right; as wide as their texts
 local TABS = { Gear = true, Lure = true, Food = true }
 
 local function OpenTab() return TABS[fm.db.checkSlot] and fm.db.checkSlot or "Lure" end
@@ -464,6 +464,13 @@ local function DrawTabs(groups, width)
     end
 end
 
+local function Text(frame)
+    local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    fs:SetWordWrap(false)
+    Bigger(fs)
+    return fs
+end
+
 local function Row(i)
     local row = CreateFrame("Frame", nil, parts.list)
     row:SetHeight(ITEM_H)
@@ -485,22 +492,54 @@ local function Row(i)
     row.ring = row:CreateTexture(nil, "OVERLAY")
     row.ring:SetSize(ITEM_H, ITEM_H)
     row.ring:SetPoint("CENTER", row.icon)
-    local function Text(justify, right, width)
-        local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        fs:SetJustifyH(justify)
-        fs:SetWordWrap(false)
-        Bigger(fs)
-        fs:SetPoint("RIGHT", right, 0)
-        if width then fs:SetWidth(width) end
-        return fs
-    end
-    row.bonus, row.bank, row.bags = Text("RIGHT", BONUS, 44), Text("RIGHT", BANK, 46), Text("RIGHT", BAGS, 58)
-    row.name = Text("LEFT", NAME)
+    for _, key in ipairs(COLUMNS) do row[key] = Text(row) end
+    row.name = Text(row)
+    row.name:SetJustifyH("LEFT")
     parts.rows[i] = row
     return row
 end
 
--- a line is { item } or { note = text, head = true: the bar over a part, cols = true: with the titles of the columns }
+-- a line is { item, price = true: with its price } or { note = text, head = true: the bar over a part, cols = true: with the titles of the columns }.
+-- This gives the texts of its columns, by their key.
+local function Cells(line)
+    local item = line.item
+    if not item then
+        if not line.cols then return {} end
+        return { bags = L("bags"), bank = L("bank"), price = line.price and L("price") or "" }
+    end
+    local missing = item.state == "missing"
+    local bags = item.state == "bag" and math.max(1, item.count) or item.count -- a line on a pole in the bags
+    local price = line.price and fm.worth.Cost(item.id) or 0
+    return {
+        bags = missing and "" or bags > 0 and tostring(bags) or "-",
+        bank = missing and "" or item.bank > 0 and tostring(item.bank) or "-",
+        price = price > 0 and fm.ShortMoney(price) or line.price and "-" or "",
+        bonus = "+" .. item.bonus,
+    }
+end
+
+-- The right end of each column from the right edge of a row (parts.ends; name: that of the name), from the widest text of
+-- all lines, so nothing moves while it scrolls.
+local function Measure(lines)
+    local wide = {}
+    for _, line in ipairs(lines) do
+        line.cells = Cells(line)
+        for key, text in pairs(line.cells) do
+            if text ~= "" then
+                parts.ruler:SetText(text)
+                wide[key] = math.max(wide[key] or 0, math.ceil(parts.ruler:GetStringWidth()))
+            end
+        end
+    end
+    local x = 8
+    parts.ends = {}
+    for _, key in ipairs(COLUMNS) do
+        parts.ends[key] = -x
+        if wide[key] then x = x + wide[key] + COLUMN_GAP end
+    end
+    parts.ends.name = -x
+end
+
 local function DrawRow(row, line)
     local item = line.item
     row.mark:SetShown(item ~= nil and item.auto == true)
@@ -509,15 +548,16 @@ local function DrawRow(row, line)
     row.icon:SetShown(item ~= nil)
     row.ring:SetShown(item ~= nil)
     row.name:SetPoint("LEFT", item and 8 + ICON + 12 or 10, 0)
-    row.name:SetPoint("RIGHT", not item and not line.cols and -8 or NAME, 0) -- a note takes the whole line
+    row.name:SetPoint("RIGHT", not item and not line.cols and -8 or parts.ends.name, 0) -- a note takes the whole line
     local c, missing = COLORS[item and item.state or "missing"], item ~= nil and item.state == "missing"
     if line.head then c = { 1, 0.82, 0 } end
-    for _, part in ipairs({ row.name, row.bonus, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
+    for _, part in ipairs({ row.name, row.bonus, row.price, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
+    for _, key in ipairs(COLUMNS) do
+        row[key]:SetPoint("RIGHT", parts.ends[key], 0)
+        row[key]:SetText(line.cells[key] or "")
+    end
     if not item then
         row.name:SetText(line.note or "")
-        row.bags:SetText(line.cols and L("bags") or "")
-        row.bank:SetText(line.cols and L("bank") or "")
-        row.bonus:SetText("")
         return
     end
     SetIcon(row.icon, item.id, missing)
@@ -525,10 +565,6 @@ local function DrawRow(row, line)
     row.ring:SetAlpha(missing and 0.6 or 1)
     if item.state == "bag" or item.state == "bank" then row.bonus:SetTextColor(1, 0.82, 0) end
     row.name:SetText((fm.ItemName(item.id) or "...") .. (item.state == "on" and " (" .. L("in use") .. ")" or ""))
-    local bags = item.state == "bag" and math.max(1, item.count) or item.count -- a line on a pole in the bags
-    row.bags:SetText(missing and "" or bags > 0 and tostring(bags) or "-")
-    row.bank:SetText(missing and "" or item.bank > 0 and tostring(item.bank) or "-")
-    row.bonus:SetText("+" .. item.bonus)
 end
 
 -- the open group: notes, then lures and food all by their bonus; of the gear what is there, then what is missing
@@ -542,9 +578,9 @@ local function Lines(groups)
             if #why > 0 then lines[1] = { note = L("Auto") .. ": " .. table.concat(why, ", ") } end
             for _, item in ipairs(group.items) do
                 local into = not group.auto and item.state == "missing" and missing or there
-                into[#into + 1] = { item = item }
+                into[#into + 1] = { item = item, price = group.auto ~= nil }
             end
-            if #there > 0 then lines[#lines + 1] = { note = L(group.auto and "Item" or "Owned"), head = true, cols = true } end
+            if #there > 0 then lines[#lines + 1] = { note = L(group.auto and "Item" or "Owned"), head = true, cols = true, price = group.auto ~= nil } end
             for _, line in ipairs(there) do lines[#lines + 1] = line end
             if #missing > 0 then lines[#lines + 1] = { note = L("Not owned"), head = true } end
             for _, line in ipairs(missing) do lines[#lines + 1] = line end
@@ -596,6 +632,8 @@ function check.Build(content)
     parts.list = CreateFrame("Frame", nil, parts.panel)
     parts.list:SetPoint("TOPLEFT", PANEL_X, -PANEL_Y)
     parts.list:SetPoint("BOTTOMRIGHT", -PANEL_X, PANEL_Y)
+    parts.ruler = Text(parts.list) -- never shown: measures the columns
+    parts.ruler:Hide()
     parts.scroll = Scroller(parts.list, DrawRows)
     parts.scroll.bar:SetPoint("TOPRIGHT")
     parts.scroll.bar:SetPoint("BOTTOMRIGHT")
@@ -629,6 +667,7 @@ function check.Draw()
     parts.panel:SetPoint("BOTTOMRIGHT", -PAD, 0)
     DrawTabs(groups, width)
     parts.lines = Lines(groups)
+    Measure(parts.lines)
     parts.fit = math.max(1, math.floor((content:GetHeight() - y - 2 * PANEL_Y) / ITEM_H))
     DrawRows()
 end
