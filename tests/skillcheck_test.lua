@@ -78,16 +78,16 @@ local function Show()
 end
 counts, items = {}, {}
 eq(Show(), "Gear+0: 19970? 6367? 6365? 12225? 6256? 19971? 7996? 19969? 19972? 273495?|Lure+0: 6533? 6532? 7307? 291005? 6530? 6811? 6529?"
-    .. "|Food+0: 8957? 13930? 4594? 4593? 5476? 6316?", "nothing there: all there is, no pole of the Horde")
+    .. "|Food+0: 13930? 8957? 4594? 4593? 5476? 6316?", "nothing there: all there is, no pole of the Horde")
 items = { { id = 6367, bonus = 20, total = 20, slot = 16, worn = true, kind = "pole", line = true }, { id = 6256, bonus = 0, total = 0, slot = 16, worn = false, kind = "pole" },
     { id = 7996, bonus = 5, total = 5, slot = 1, worn = true, kind = "gear" }, { id = 19979, bonus = 0, total = 0, worn = false, kind = "gear" } }
 counts = { [6532] = 3, [6529] = 9, [8957] = 2, [13930] = 5 }
 fm.supply.lureID, fm.supply.lureSeconds = 6532, 500
 eq(Show(), "Gear+30: 19970? 6367! 6256x1 19971! 7996! 19969? 273495?|Lure+75: 6533? 6532! 7307? 291005? 6530? 6811? 6529x9"
-    .. "|Food+0: 8957x2 13930x5 4594? 4593? 5476? 6316?", "gear: what is there and what beats it; lures and food: all")
+    .. "|Food+0: 13930x5 8957x2 4594? 4593? 5476? 6316?", "gear: what is there and what beats it; lures and food: all")
 bank = { [6365] = 1, [19969] = 1, [19971] = 2, [6532] = 20, [6530] = 4, [4594] = 6 }
 eq(Show(), "Gear+30: 19970? 6367! 6365b1 6256x1 19971!b2 7996! 19969b1 273495?|Lure+75: 6533? 6532!b20 7307? 291005? 6530b4 6811? 6529x9"
-    .. "|Food+0: 8957x2 13930x5 4594b6 4593? 5476? 6316?", "the bank: in the same line, also the weaker ones, and not missing")
+    .. "|Food+0: 13930x5 8957x2 4594b6 4593? 5476? 6316?", "the bank: in the same line, also the weaker ones, and not missing")
 bank = {}
 fm.supply.lureID = nil; assert(Show():find("Lure+nil: 6533? 6532x3", 1, true), "an unknown lure is on: " .. Show()); fm.supply.lureSeconds = nil
 UnitFactionGroup = function() return "Horde" end; assert(Show():find("19970? 19022? 6367!", 1, true), "the pole of the Horde")
@@ -106,11 +106,11 @@ local function Marked(place)
 end
 local there = { map = 2 }; gain = 12
 eq(Marked(there), "none needed here|nothing usable in the bags", "no lure needed, no food"); eq(askedPlace, there, "asked for the chosen zone"); eq(askedExtra, 12, "with the gear from the bags on")
-skip, autoLure, autoFood = false, 6529, 8957; bank = { [6529] = 3 }; eq(Marked(there), "6529bag|8957bag|13930bag", "the ones it takes, and what is as strong"); bank = {}
+skip, autoLure, autoFood = false, 6529, 8957; bank = { [6529] = 3 }; eq(Marked(there), "6529bag|13930bag|8957bag", "the ones it takes, and what is as strong"); bank = {}
 fm.db.autoGear = false; Marked(there); eq(askedExtra, 12, "also while the automatic gear is off"); fm.db.autoGear = nil
-fm.db.autoLure = false; eq(Marked(), "off|6529bag|8957bag|13930bag", "lures off: still what it would take"); fm.db.autoLure = nil
-fm.db.autoFood = false; eq(Marked(), "6529bag|off|8957bag|13930bag", "food off"); fm.db.autoFood = nil
-fm.db.keyPrepares = false; eq(Marked(), "off|6529bag|off|8957bag|13930bag", "all off")
+fm.db.autoLure = false; eq(Marked(), "off|6529bag|13930bag|8957bag", "lures off: still what it would take"); fm.db.autoLure = nil
+fm.db.autoFood = false; eq(Marked(), "6529bag|off|13930bag|8957bag", "food off"); fm.db.autoFood = nil
+fm.db.keyPrepares = false; eq(Marked(), "off|6529bag|off|13930bag|8957bag", "all off")
 fm.db.keyPrepares = nil
 gain = 0
 

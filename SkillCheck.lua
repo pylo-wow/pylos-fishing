@@ -7,6 +7,7 @@ local check = {}
 fm.check = check
 
 local SECRET_BAIT = 268880 -- "Secret" Bait: only listed when it is there
+local SPINEFIN = 8957 -- Spinefin Halibut: below the Filet of Redgill, which gives the same
 local PAD = 10
 local PLACE_H = 34 -- the dropdown with the zone; under it the catch chance, a hint, the tabs, the list
 local PERCENT_W = 88 -- room of the big number
@@ -160,6 +161,7 @@ function check.Groups(place)
         table.sort(items, function(a, b)
             if a.order ~= b.order then return a.order < b.order end
             if a.bonus ~= b.bonus then return a.bonus > b.bonus end
+            if a.id == SPINEFIN or b.id == SPINEFIN then return b.id == SPINEFIN and a.id ~= SPINEFIN end
             return a.id < b.id
         end)
         groups[#groups + 1] = { name = name, active = active, items = items, reach = reach }
