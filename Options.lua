@@ -150,8 +150,8 @@ local function display()
               tip = "A catch counts at its auction price only when that beats the vendor price by this much." },
         } },
         { name = "Effects and sounds", options = {
-            { kind = "check", field = "catchEffects", label = "Catch icons and skill-up light",
-              tip = "Icons fly into the window; a skill-up lights the cast timer." },
+            { kind = "check", field = "catchEffects", label = "Catch display and skill-up light",
+              tip = "Name, value and total of a catch above the cast timer, then the icons fly into the window; a skill-up lights the cast timer." },
             { kind = "check", field = "cardReveal", label = "Collector card reveal",
               tip = "New cards and tiers appear big on screen. Off: a chat line and a banner." },
             { kind = "check", field = "cardSound", label = "Sound of the card reveal", dep = "cardReveal",

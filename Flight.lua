@@ -6,7 +6,7 @@
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
-local WIDTH = 260                -- of a line and the total: fixed, so names, values and total keep their places
+local WIDTH = 310                -- of a line and the total: fixed, so names, values and total keep their places
 local ICON_SIZE = 24
 local CARD_H, CARD_GAP = 26, 2   -- one line per kind
 local SUM_H = 24                 -- the total under them
@@ -223,10 +223,10 @@ local function Standing(b)
     return n
 end
 
--- Middle of card `c`: the first one on top.
+-- Middle of card `c`: the first one on top (c.at = its height over the total, eased in Stack).
 local function Home(c)
     local x, y = Origin(c.batch)
-    return x, y + SUM_H + (#c.batch.cards - c.slot) * (CARD_H + CARD_GAP) + CARD_H / 2
+    return x, y + SUM_H + c.at + CARD_H / 2
 end
 
 -- Outlined: it stands on the world, without a background.
@@ -371,7 +371,7 @@ local function NewEntry(b, item, now, appear)
     local f = table.remove(pool) or NewCard()
     local container = fm.boxes and fm.boxes.Is(item.id) and true or false
     local c = { f = f, id = item.id, qty = item.qty, price = PriceOf(item), container = container,
-        batch = b, slot = #b.cards + 1, born = now + appear }
+        batch = b, born = now + appear }
     b.live = (b.live or 0) + 1
     -- a caught container flies to the big icon of the cast bar when opening it is next, else into the list
     if container and b.fx == CATCH_FX and fm.castBar then
@@ -567,6 +567,20 @@ local function StepCard(c, now)
     return true
 end
 
+-- What matters on top: containers, then the rarest and most valuable. `list`: items or cards.
+local function Sort(list)
+    local rank = {}
+    for i, item in ipairs(list) do
+        local value = PriceOf(item) * item.qty
+        rank[item] = { fm.boxes and fm.boxes.Is(item.id) and 9 or TierOf(QualityOf(item.id), value), value, -i }
+    end
+    table.sort(list, function(p, q)
+        p, q = rank[p], rank[q]
+        for i = 1, 3 do if p[i] ~= q[i] then return p[i] > q[i] end end
+        return false
+    end)
+end
+
 -- One entry per kind: the same item can sit in two loot slots.
 local function Merge(items)
     local list, at = {}, {}
@@ -579,17 +593,7 @@ local function Merge(items)
             at[item.id] = #list
         end
     end
-    -- what matters on top: containers, then the rarest and most valuable
-    local rank = {}
-    for i, item in ipairs(list) do
-        local value = PriceOf(item) * item.qty
-        rank[item] = { fm.boxes and fm.boxes.Is(item.id) and 9 or TierOf(QualityOf(item.id), value), value, -i }
-    end
-    table.sort(list, function(p, q)
-        p, q = rank[p], rank[q]
-        for i = 1, 3 do if p[i] ~= q[i] then return p[i] > q[i] end end
-        return false
-    end)
+    Sort(list)
     return list
 end
 
@@ -651,6 +655,8 @@ local function ShowItems(items, fx, session, append, boxID)
             b.total = b.total + PriceOf(item) * item.qty
         end
     end
+    Sort(b.cards) -- more of the same window may be worth more than what stands already
+    for i, c in ipairs(b.cards) do c.at = c.at or (#b.cards - i) * (CARD_H + CARD_GAP) end
     local hold = b.fx.hold
     for _, c in ipairs(b.cards) do hold = math.max(hold, b.fx.hold + TIERS[c.tier].hold) end -- a treasure stays longer
     if b.box then hold = hold + SHAKE end
@@ -1140,6 +1146,9 @@ local function Stack(dt)
         local b = batches[i]
         b.lift = b.lift + (up - b.lift) * math.min(1, dt * LIFT_SPEED)
         b.dim = b.dim + (math.max(DIM_MIN, 1 - DIM_STEP * rank) - b.dim) * math.min(1, dt * DIM_SPEED)
+        for k, c in ipairs(b.cards) do
+            c.at = c.at + ((#b.cards - k) * (CARD_H + CARD_GAP) - c.at) * math.min(1, dt * LIFT_SPEED)
+        end
         local n = Standing(b)
         if n > 0 then up = up + n * (CARD_H + CARD_GAP) + BATCH_GAP end
         rank = rank + 1
@@ -1222,10 +1231,10 @@ local function Build()
     end)
 end
 
--- /pf fx catch: one sample line of each tier, to see them without the luck of catching them
+-- /pf fx catch: one sample line of each tier and the longest there is, to see them without the luck of catching them
 function fm.PlayCatch()
     ShowItems({ { id = 6291, qty = 3, price = 20 }, { id = 6308, qty = 1, price = 900 },
-        { id = 13422, qty = 1, price = 8000 }, { id = 13907, qty = 1, price = 90000 } }, CATCH_FX)
+        { id = 13422, qty = 1, price = 8000 }, { id = 13907, qty = 1, price = 90000 }, { id = 4603, qty = 12, price = 10234 } }, CATCH_FX)
 end
 
 -- /pf fx open: a container goes off and its content comes out

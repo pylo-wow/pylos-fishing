@@ -275,6 +275,19 @@ do
         Run(6); assert(not stage.shown and not Total(), "gone with the last line")
     end
 end
+-- a more valuable kind out of the same window later: it takes the top, the others slide
+do
+    listeners.CATCH({ { id = 5, qty = 1 }, { id = 4, qty = 1 } }); Run(0.5)
+    local five, four = Card("icon5"), Card("icon4")
+    local y5, y4, prev = five.y, four.y, four.y
+    listeners.CATCH_MORE({ { id = 600, qty = 1 }, { id = 2, qty = 1 } })
+    for _ = 1, 40 do
+        now = now + 1 / 60; Frame()
+        assert(math.abs(four.y - prev) < 14, "slides: " .. four.y - prev); prev = four.y
+    end
+    assert(Card("icon600").y > five.y and five.y > four.y and four.y > Card("icon2").y and four.y > y4 + 27, "in the order of their value")
+    Run(8); assert(not stage.shown)
+end
 -- a caught container: a copy of its icon flies to the big icon of the cast bar, the line stays to be read
 do
     local keep, target = ns.castBar.Target, nil
@@ -284,7 +297,7 @@ do
     assert(ns.flying[3] and not line.copy.shown, "waits until opening is next")
     target = true; Run(0.2); assert(line.copy.shown and line.copy.x < 500, "the copy flies")
     Run(0.4); assert(not ns.flying[3] and not line.copy.shown and line.alpha == 1 and line.body.alpha == 1, "landed, the line stands")
-    Run(2.6); assert(not stage.shown or line.pic.x == nil or math.abs(line.pic.x - (500 - 130 + 12)) < 1, "and fades where it is")
+    Run(2.6); assert(not stage.shown or line.pic.x == nil or math.abs(line.pic.x - (500 - 155 + 12)) < 1, "and fades where it is")
     Run(6); assert(not stage.shown)
     target = nil; listeners.CATCH({ { id = 3, qty = 1 } }); Run(1.2); assert(not ns.flying[3], "not opened next: the cast bar does not wait for it")
     Run(8); assert(not stage.shown); ns.castBar.Target = keep
