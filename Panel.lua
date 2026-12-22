@@ -297,7 +297,7 @@ local function BuildWindow()
     parts.sessionTime:SetWordWrap(false) -- one line, the bar is not higher
     -- the figures of the session: caught, casts, what the supplies cost, and under them the total time, the time really
     -- spent fishing and its share of the total
-    for i, label in ipairs({ "Caught", "Casts", "Used up", "Total time", "Effective time", "Fishing share" }) do
+    for i, label in ipairs({ "Caught", "Casts", "Used up", "Total time", "Effective time", "Active" }) do
         parts["statLabel" .. i] = Text(STAT_W, "CENTER")
         parts["statLabel" .. i]:SetText(GREY .. L(label) .. "|r")
         parts["statLabel" .. i]:SetWordWrap(false)
@@ -617,7 +617,7 @@ function fm.SessionTip(s)
     lines[#lines + 1] = LF("Line in the water: %s of %s", fm.Duration(cast), fm.Duration(fishing))
     if fishing >= 60 then lines[#lines + 1] = LF("Utilization: %d%%", math.floor(cast / fishing * 100 + 0.5)) end
     lines[#lines + 1] = { "Total: the whole time fishing mode was on.", 0.7, 0.7, 0.7, true }
-    lines[#lines + 1] = { "Fishing share: effective time of the total time.", 0.7, 0.7, 0.7, true }
+    lines[#lines + 1] = { "Active: effective time of the total time.", 0.7, 0.7, 0.7, true }
     return lines
 end
 
