@@ -382,12 +382,21 @@ end
 local parts = { rows = {}, fit = 0 } -- fit: the rows there is room for
 
 local function Row(i)
-    local row = CreateFrame("Frame", nil, parts.list)
+    local row = CreateFrame("Button", nil, parts.list)
     row:SetHeight(ROW_H)
+    row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
+    row:SetScript("OnClick", function() -- only the heads take the mouse
+        local folded = fm.db.checkFolded
+        folded[row.group] = not folded[row.group] or nil
+        check.Draw()
+    end)
+    row.fold = row:CreateTexture(nil, "ARTWORK")
+    row.fold:SetSize(12, 12)
+    row.fold:SetPoint("LEFT")
     row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
     row:SetPoint("TOPRIGHT", -SCROLL_W, -(i - 1) * ROW_H)
     row.head = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    row.head:SetPoint("LEFT")
+    row.head:SetPoint("LEFT", 16, 0)
     row.rule = row:CreateTexture(nil, "BACKGROUND")
     row.rule:SetColorTexture(1, 0.82, 0, 0.25)
     row.rule:SetHeight(1)
@@ -420,6 +429,8 @@ local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, 
 
 local function DrawRow(row, line)
     local item = line.id and line or nil
+    row:EnableMouse(not item)
+    row.fold:SetShown(not item)
     row.head:SetShown(not item)
     row.rule:SetShown(not item)
     row.mark:SetShown(item ~= nil and item.auto == true)
@@ -427,6 +438,8 @@ local function DrawRow(row, line)
     row.name:SetShown(item ~= nil)
     row.state:SetShown(item ~= nil)
     if not item then
+        row.group = line.name
+        row.fold:SetTexture(fm.db.checkFolded[line.name] and "Interface/Buttons/UI-PlusButton-Up" or "Interface/Buttons/UI-MinusButton-Up")
         local notes, auto = {}, line.auto or {}
         if auto.off then notes[1] = L("off") end
         if auto.none then notes[#notes + 1] = L(auto.none) end
@@ -570,7 +583,7 @@ function check.Draw()
     parts.lines = {}
     for _, group in ipairs(learned and check.Groups(check.place) or {}) do
         parts.lines[#parts.lines + 1] = group
-        for _, item in ipairs(group.items) do parts.lines[#parts.lines + 1] = item end
+        for _, item in ipairs(fm.db.checkFolded[group.name] and {} or group.items) do parts.lines[#parts.lines + 1] = item end
     end
     parts.fit = math.max(1, math.floor((content:GetHeight() - y) / ROW_H))
     parts.list:ClearAllPoints()

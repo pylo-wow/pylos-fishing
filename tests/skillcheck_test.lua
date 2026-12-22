@@ -117,6 +117,7 @@ fm.db.keyPrepares = nil
 gain = 0
 
 -- the page: rows, more than fit scroll
+fm.db.checkFolded = {}
 local content = Frame(); content.GetWidth = function() return 300 end
 local tall = 340; content.GetHeight = function() return tall end
 check.Build(content); check.Draw()
@@ -137,6 +138,11 @@ wheel.scripts.OnMouseWheel(wheel, -1); eq(rows[1].state.text, "in use", "scrolle
 wheel.scripts.OnMouseWheel(wheel, 9); eq(rows[1].head.text, "Pole and line", "back to the top, not over it")
 tall = 200; check.Draw(); eq(rows[#rows].shown, false, "a lower page: fewer rows"); eq(rows[1].shown, true, "the first stay"); tall = 340
 total = nil; check.Draw(); eq(rows[1].shown, false, "no rows"); total = 300
+
+-- a click on a head folds its group
+rows[1].scripts.OnClick(); eq(fm.db.checkFolded["Pole and line"], true, "kept"); eq(rows[1].head.text, "Pole and line", "the head stays"); eq(rows[2].head.text, "Gear", "the next group follows")
+rows[2].scripts.OnClick(); eq(rows[3].head.text:find("^Lure") ~= nil, true, "each by itself")
+rows[1].scripts.OnClick(); eq(fm.db.checkFolded["Pole and line"], nil, "open again"); eq(rows[2].name.text, "Item19970", "its items are back"); fm.db.checkFolded = {}; check.Draw()
 
 -- the sum: boxes in lines (50 px a text, 272 px wide), gone when nothing is needed
 local chips = {}
