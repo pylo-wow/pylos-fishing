@@ -41,14 +41,15 @@ local NEAR = 15               -- skill points around yours whose casts say how i
 local DOUBT, ENOUGH = 3, 20   -- getaways and fish hooked before they say more than the table
 
 -- Where the table says that nothing gets away with `total` skill, but fish did (db.outcomes, Stats.lua): the percent caught
--- at about that skill, getaways, fish hooked. nil while the table holds.
+-- at about that skill, getaways, fish hooked. Casts below `need` do not count, there the table expects getaways. nil while
+-- the table holds.
 function skill.Measured(mapID, need, total)
     local caught, away = 0, 0
     for sub, bySkill in pairs(fm.db.outcomes and fm.db.outcomes[mapID] or {}) do
         local _, own = skill.NeedsOf(mapID, sub)
         if own == need then
             for at, o in pairs(bySkill) do
-                if type(at) == "number" and math.abs(at - total) <= NEAR then caught, away = caught + (o[1] or 0), away + (o[2] or 0) end
+                if type(at) == "number" and at >= need and math.abs(at - total) <= NEAR then caught, away = caught + (o[1] or 0), away + (o[2] or 0) end
             end
         end
     end

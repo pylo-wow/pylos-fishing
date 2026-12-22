@@ -703,6 +703,11 @@ for _, row in ipairs(list.rows) do if row.shown and row.open then open = open + 
 assert(open == 1, "one part opened, not both: " .. open)
 
 ns.ToggleJournal(); assert(not j.shown, "closes")
+ns.check.place = { map = 7, name = "Here" }; ns.OpenSkillCheck()
+assert(j.shown and ns.db.journalView == "skill" and ns.check.place == nil, "the zone block opens the skill check of where you stand")
+ns.OpenSkillCheck(); assert(not j.shown, "a second click closes it")
+ns.ToggleJournal(); ns.OpenSkillCheck(); assert(j.shown and ns.db.journalView == "skill", "another page open: it changes to the skill check")
+ns.OpenSkillCheck()
 
 -- open again after a reload as it was
 do

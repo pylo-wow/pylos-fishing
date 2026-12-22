@@ -5,7 +5,9 @@ local Frame = dofile(dir .. "/tests/frame_stub.lua")()
 local look, rank, maxRank, sub, rate = nil, 300, 300, "", nil
 GetSubZoneText = function() return sub end
 local opened, tip, inBags = 0, nil, {}
+local luremaster = false
 local ns = {
+    supply = { Luremaster = function() return luremaster end },
     tally = { Zone = function() return nil, 1, "Tanaris" end },
     data = { SUBZONE_BASE = { [1] = { Pond = 330 } } },
     check = { Look = function(place) assert(place == nil, "where you stand"); local t = {}; for k, v in pairs(look) do t[k] = v end; return t end },
@@ -39,7 +41,7 @@ look.way = { gear = true }; Says("66%/34 points missing: you need better gear", 
 look.way = { gear = false }; Says("66%/34 points missing: raise your fishing skill first", "nothing helps yet")
 -- nothing gets away
 Look({ state = "plain", percent = 100 }); Says("100%/No lure needed", "enough")
-look.lure = 25; Says("100%/Any lure, for Luremaster", "the talent")
+luremaster = true; Says("100%/Any lure, for Luremaster", "the talent, also without a lure in the bags"); luremaster = false
 Look({ state = "full", percent = 100, lure = 75 }); Says("100%/With a lure (+75)", "with a lure")
 look.food = 18; Says("100%/With a lure (+75) and food (+18)", "with both"); look.lure = 0; Says("100%/With food (+18)", "with food")
 -- your own catches against the table

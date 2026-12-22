@@ -69,7 +69,7 @@ function fm.ZoneAdvice(info)
     local m = info.measured
     if m then return GOLD .. LF("%d of %d fish got away at this skill", m.away, m.hooked) .. "|r" end
     if s == "part" then return GOLD .. LF("%d points missing: %s", info.need - info.skill, Missing(info)) .. "|r" end
-    if s == "plain" then return L(lure > 0 and "Any lure, for Luremaster" or "No lure needed") end
+    if s == "plain" then return L(fm.supply.Luremaster() and "Any lure, for Luremaster" or "No lure needed") end
     if food == 0 then return LF("With a lure (+%d)", lure) end
     if lure == 0 then return LF("With food (+%d)", food) end
     return LF("With a lure (+%d) and food (+%d)", lure, food)

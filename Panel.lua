@@ -481,11 +481,6 @@ local function SetBodyHidden(hide)
     end
 end
 
-local function Height(fs, fallback)
-    local h = fs:GetStringHeight()
-    return (type(h) == "number" and h > 0) and h or fallback
-end
-
 local function Arrow(head, folded)
     head.StateIcon:SetAtlas(folded and "common-button-list-plus" or "common-button-list-minus", true)
 end
