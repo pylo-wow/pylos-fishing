@@ -487,6 +487,7 @@ local function Row(i)
     for _, key in ipairs(COLUMNS) do row[key] = RowText(row) end
     row.bonus = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     Bigger(row.bonus) -- as big as the names
+    row.bonus:SetPoint("RIGHT", row, "LEFT", BONUS_W, 0)
     row.name = RowText(row)
     row.name:SetJustifyH("LEFT")
     parts.rows[i] = row
@@ -543,11 +544,9 @@ local function Measure(lines)
 end
 
 -- `first`: the first row in sight, which shows its bonus also in the middle of a group
--- `span`: how many rows from this one on share its bonus, 0 for a row that an earlier one covers
-local function DrawRow(row, line, span)
-    local item, more = line.item, math.max(span - 1, 0) * ITEM_H
+local function DrawRow(row, line, first)
+    local item = line.item
     row.mark:SetShown(item ~= nil and item.auto == true)
-    row.bonus:SetPoint("RIGHT", row, "LEFT", BONUS_W, -more / 2)
     row.head:SetShown(line.head == true)
     row.line:SetShown(line.last == true and not item.auto)
     row.icon:SetShown(item ~= nil)
@@ -567,7 +566,7 @@ local function DrawRow(row, line, span)
         end
         row[key]:SetText(line.cells[key] or "")
     end
-    row.bonus:SetText(span > 0 and "+" .. item.bonus or "")
+    row.bonus:SetText(item and (first or line.first) and "+" .. item.bonus or "")
     if not item then
         row.name:SetText(line.note or "")
         return
@@ -628,12 +627,7 @@ local function DrawRows()
     for i = 1, math.max(parts.fit, #parts.rows) do
         local line = i <= parts.fit and lines[i + parts.scroll.offset] or nil
         local row = parts.rows[i] or Row(i)
-        local span = line and line.item and (i == 1 or line.first) and 1 or 0
-        if span > 0 then
-            local at = i + parts.scroll.offset
-            while i + span <= parts.fit and lines[at + span] and lines[at + span].item and not lines[at + span].first do span = span + 1 end
-        end
-        if line then DrawRow(row, line, span) end
+        if line then DrawRow(row, line, i == 1) end
         row:SetPoint("TOPLEFT", 0, -(i - 1) * ITEM_H)
         row:SetPoint("TOPRIGHT", parts.scroll.last > 0 and -SCROLL_W or 0, -(i - 1) * ITEM_H) -- room for the scroll bar only while there is one
         row:SetShown(line ~= nil)
