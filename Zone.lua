@@ -127,7 +127,8 @@ local GLOSS = "Interface/TargetingFrame/UI-StatusBar"
 local GAUGE_H, BAR_Y, BAR_H, SLOT, SLOT_GAP, EDGE = 111, 80, 16, 28, 8, 2 -- EDGE: room for the frames of icons and bar
 local LURE_ICON, FOOD_ICON = 6532, 13930 -- shown grey while there is none: Bright Baubles, Filet of Redgill
 
--- The parts of the bar, a third of it each in every water: the chance to land a fish, and the colour.
+-- The parts of the bar: the chance to land a fish, and the colour. A third of the bar each; where nothing gets away the first
+-- two are only as wide as their text.
 local BANDS = { { "5-50%", 0.80, 0.34, 0.17 }, { "50-100%", 0.86, 0.66, 0.12 }, { "100%", 0.25, 0.64, 0.25 } }
 local BAG, MISSING = 0.55, 0.22 -- how bright a part is that lure and food from the bags would fill, and one still missing
 
@@ -143,17 +144,34 @@ local function Arrow(bar, r, g, b)
     return arrow
 end
 
--- Where skill `value` stands on the bar in a water that asks for `need`: 5 % at 95 points under it, 50 % at 50 under it. The
--- green part ends 100 points above it.
+-- Where skill `value` stands on the bar in a water that asks for `need`: 5 % at 95 points under it, 50 % at 50 under it. In
+-- the green part 40 points over it are half way, 120 three quarters: far above it the arrow still keeps off the end.
 local function X(gauge, need, value)
     local over = value - need
-    local thirds = over < -50 and (over + 95) / 45 or over < 0 and 2 + over / 50 or 2 + over / 100
-    return math.max(0, math.min(1, thirds / 3)) * gauge.bar.width
+    local i, share = 1, (over + 95) / 45
+    if over >= 0 then i, share = 3, over / (over + 40) elseif over >= -50 then i, share = 2, (over + 50) / 50 end
+    local from, to = gauge.edges[i], gauge.edges[i + 1]
+    return from + math.max(0, share) * (to - from)
 end
 
 local function Half(fs)
     local w = fs:GetStringWidth()
     return type(w) == "number" and w / 2 or 0
+end
+
+-- divides the bar into its three parts
+local function Divide(gauge, short)
+    local width, bands = gauge.bar.width, gauge.bands
+    local red, yellow = width / 3, width / 3
+    if not short then red, yellow = 2 * Half(bands[1].label) + 10, 2 * Half(bands[2].label) + 10 end
+    gauge.edges = { 0, red, red + yellow, width }
+    for i, band in ipairs(bands) do
+        local from, to = gauge.edges[i], gauge.edges[i + 1]
+        Band(band.missing, from, to)
+        band.label:SetPoint("CENTER", gauge.bar, "LEFT", (from + to) / 2, 0)
+        if band.line then band.line:SetPoint("CENTER", gauge.bar, "LEFT", from, 0) end
+    end
+    gauge.need:SetPoint("TOP", gauge.bar, "BOTTOMLEFT", red + yellow, -4)
 end
 
 -- the arrows and the numbers over them; two numbers that would overlap move apart, both stay inside the bar
@@ -192,13 +210,14 @@ local function FillGauge(gauge, info)
     local short = live < need
     -- with what lies in the bags, where it helps; what is on already stays on
     local plan = short and live + math.max(0, info.lure - info.lureOn) + math.max(0, info.food - info.foodOn) or live
+    Divide(gauge, short)
     local now, reach = X(gauge, need, live), X(gauge, need, plan)
-    local third = gauge.bar.width / 3
+    local filled = short and now or gauge.bar.width -- nothing is missing any more: all of it
     for i, band in ipairs(gauge.bands) do
-        local from, to = (i - 1) * third, i * third
-        Band(band.now, from, math.min(to, now))
-        Band(band.bag, math.max(from, now), math.min(to, reach))
-        local shade = (from + to) / 2 <= reach and 1 or 0.55
+        local from, to = gauge.edges[i], gauge.edges[i + 1]
+        Band(band.now, from, math.min(to, filled))
+        Band(band.bag, math.max(from, filled), math.min(to, reach))
+        local shade = (from + to) / 2 <= math.max(filled, reach) and 1 or 0.55
         band.label:SetTextColor(shade, shade, shade)
     end
     gauge.need:SetText(need)
@@ -252,15 +271,11 @@ local function Gauge(parent, width)
             tex:SetVertexColor(c[2] * k, c[3] * k, c[4] * k)
             band[part[1]] = tex
         end
-        local third = bar.width / 3
-        Band(band.missing, (i - 1) * third, i * third)
         band.label = Text(bar, "CENTER")
-        band.label:SetPoint("CENTER", bar, "LEFT", (i - 0.5) * third, 0)
         band.label:SetText(c[1])
         if i > 1 then
-            local line = Colour(bar, "OVERLAY", 1, 0.05, 0.05, 0.05)
-            line:SetSize(1, BAR_H)
-            line:SetPoint("CENTER", bar, "LEFT", (i - 1) * third, 0)
+            band.line = Colour(bar, "OVERLAY", 1, 0.05, 0.05, 0.05)
+            band.line:SetSize(1, BAR_H)
         end
         gauge.bands[i] = band
     end
@@ -269,7 +284,6 @@ local function Gauge(parent, width)
     gauge.value:SetFontObject("GameFontHighlightMedium") -- to be read at a glance
     gauge.plan:SetFontObject("GameFontHighlightMedium")
     gauge.plan:SetTextColor(1, 0.82, 0)
-    gauge.need:SetPoint("TOP", bar, "BOTTOMLEFT", bar.width * 2 / 3, -4)
     gauge.need:SetFontObject("GameFontHighlight")
     gauge.need:SetTextColor(0.5, 0.88, 0.5)
     return gauge
