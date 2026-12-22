@@ -124,13 +124,16 @@ end
 --------------------------------------------------------------------
 
 local GLOSS = "Interface/TargetingFrame/UI-StatusBar"
-local GAUGE_H, BAR_Y, SLOT, SLOT_GAP, EDGE = 102, 75, 28, 8, 2 -- EDGE: room for the frames of icons and bar
+local GAUGE_H, BAR_Y, BAR_H, SLOT, SLOT_GAP, EDGE = 106, 75, 16, 28, 8, 2 -- EDGE: room for the frames of icons and bar
 local LURE_ICON, FOOD_ICON = 6532, 13930 -- shown grey while there is none: Bright Baubles, Filet of Redgill
 
--- A white line across the bar with a dark edge.
+-- the parts of the bar: the chance to land a fish in each, and its colour
+local BANDS = { { "<5%", 0.50, 0.18, 0.14 }, { "5-50%", 0.74, 0.36, 0.16 }, { "50-100%", 0.72, 0.58, 0.12 }, { "100%", 0.22, 0.56, 0.22 } }
+
+-- A white line with a dark edge. It stands on the bar and reaches 3 px into it, so it never covers the chances.
 local function Mark(bar, alpha)
     local mark = CreateFrame("Frame", nil, bar)
-    mark:SetSize(5, 20)
+    mark:SetSize(5, 11)
     mark:SetAlpha(alpha)
     Colour(mark, "ARTWORK", 1, 0.03, 0.03, 0.03):SetAllPoints()
     local line = Colour(mark, "ARTWORK", 2, 1, 1, 1)
@@ -145,7 +148,7 @@ end
 
 local function Place(gauge, mark, value)
     mark:ClearAllPoints()
-    mark:SetPoint("CENTER", gauge.bar, "LEFT", X(gauge, value), 0)
+    mark:SetPoint("BOTTOM", gauge.bar, "TOPLEFT", X(gauge, value), -4)
 end
 
 -- a number centred at x of the bar, kept inside it
@@ -174,12 +177,16 @@ local function FillGauge(gauge, info)
     local plan = math.max(live, info.skill)
     gauge.low = math.max(0, need - 110) -- 15 under the skill at which the first fish is landed
     gauge.high = math.max(need, plan) + 15
-    local half, safe = X(gauge, need - 50), X(gauge, need)
-    Band(gauge.bands[1], 0, half)
-    Band(gauge.bands[2], half, safe)
-    Band(gauge.bands[3], safe, gauge.bar.width)
-    Number(gauge, gauge.need, need, safe, -27)
-    Number(gauge, gauge.value, live, X(gauge, live), 6)
+    local cuts = { gauge.low, need - 95, need - 50, need, gauge.high }
+    for i, band in ipairs(gauge.bands) do
+        local from, to = X(gauge, cuts[i]), X(gauge, cuts[i + 1])
+        Band(band, from, to)
+        local w = band.label:GetStringWidth()
+        band.label:SetPoint("CENTER", gauge.bar, "LEFT", (from + to) / 2, 0)
+        band.label:SetShown(to > from and not (type(w) == "number" and w + 2 > to - from)) -- only where it fits
+    end
+    Number(gauge, gauge.need, need, X(gauge, need), -(BAR_H + 15))
+    Number(gauge, gauge.value, live, X(gauge, live), 8)
     gauge.percent:SetText(fm.ZonePercent(info))
     Place(gauge, gauge.mark, live)
     gauge.ghost:SetShown(plan > live and short)
@@ -219,13 +226,16 @@ local function Gauge(parent, width)
         slot.text:SetPoint("TOP", slot, "BOTTOM", 0, -4)
         gauge.slots[i] = slot
     end
-    local bar = Bar(gauge, width - 2 * EDGE, 12)
+    local bar = Bar(gauge, width - 2 * EDGE, BAR_H)
     bar:SetPoint("TOPLEFT", EDGE, -BAR_Y)
     gauge.bar = bar
-    for i, c in ipairs({ { 0.80, 0.22, 0.16 }, { 0.95, 0.70, 0.12 }, { 0.25, 0.75, 0.25 } }) do
-        gauge.bands[i] = bar:CreateTexture(nil, "ARTWORK")
-        gauge.bands[i]:SetTexture(GLOSS)
-        gauge.bands[i]:SetVertexColor(c[1], c[2], c[3])
+    for i, c in ipairs(BANDS) do
+        local band = bar:CreateTexture(nil, "ARTWORK")
+        band:SetTexture(GLOSS)
+        band:SetVertexColor(c[2], c[3], c[4])
+        band.label = Text(bar, "CENTER")
+        band.label:SetText(c[1])
+        gauge.bands[i] = band
     end
     gauge.ghost, gauge.mark = Mark(bar, 0.45), Mark(bar, 1)
     gauge.mark:SetFrameLevel(gauge.ghost:GetFrameLevel() + 1)
