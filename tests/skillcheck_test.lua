@@ -35,7 +35,7 @@ local function Hint() local _, _, hint = check.Words(check.Look()); return hint 
 items = { { id = 6256, slot = fm.MAIN_HAND, total = 0, bonus = 0, worn = true, kind = "pole" } }
 total = nil; eq(State(), "unlearned nil", "no fishing"); total = 300
 base = nil; eq(State(), "unknown nil", "water not in the table"); base = 205
-eq(State(), "plain 100", "300 of 300: enough without anything"); eq(Hint(), nil, "nothing to add")
+eq(State(), "plain 100", "300 of 300: enough without anything"); eq(Hint(), "No lure and no food needed.", "nothing to add")
 skip, autoLure, autoFood = false, 6532, 8957; local _, words = check.Words(check.Look()); eq(words:find("Skill 300, needed 300", 1, true) ~= nil, true, "the skill without the lure and food it would still take"); skip, autoLure, autoFood = true, nil, nil
 fm.supply.lureID, fm.supply.lureSeconds, total = 6532, 500, 375
 eq(State(), "plain 100", "a lure is on that is not needed")
@@ -116,6 +116,7 @@ gain = 0
 -- the page: rows, more than fit scroll
 fm.db.checkSlot = "Lure"
 local content = Frame(); content.GetWidth = function() return 300 end
+PanelTemplates_SelectTab, PanelTemplates_DeselectTab = function() end, function() end -- the game's
 local tall = 340; content.GetHeight = function() return tall end
 check.Build(content); check.Draw()
 local function Plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
@@ -144,8 +145,8 @@ do
     counts, bank, items, autoLure = {}, {}, {}, nil; check.Draw()
     eq(Rows():sub(1, 44), "(Auto: nothing usable in the bags) () 6533//", "nothing there, and why the key takes none")
     fm.supply.lureID, fm.supply.lureSeconds = nil, 500; check.Draw(); eq(Tabs(), "Gear +0|<Lure ?>|Food +18", "an unknown lure is on"); fm.supply.lureSeconds = nil
-    luremaster, base = true, 205; check.Draw(); assert(Rows():find("(Use the cheapest lure anyway for Luremaster.)", 1, true), "with the talent a lure is still worth it")
-    base = 330; check.Draw(); assert(not Rows():find("Luremaster", 1, true), "only where none is needed"); luremaster = false
+    base = 205; eq(Hint(), "No lure and no food needed.", "enough without them"); luremaster = true; eq(Hint(), "No lure and no food needed. Use the cheapest lure anyway for Luremaster.", "with the talent a lure is still worth it")
+    base = 330; assert(not (Hint() or ""):find("Luremaster", 1, true), "only where none is needed"); luremaster = false
     total = nil; check.Draw(); eq(Rows(), "", "not learned: no list"); total = 300
     items, counts, skip, autoLure, content.GetWidth = unpack(keep, 1, 5); tall = 340; check.Draw()
 end

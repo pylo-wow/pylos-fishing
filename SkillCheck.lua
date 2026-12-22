@@ -9,7 +9,7 @@ fm.check = check
 local SECRET_BAIT = 268880 -- "Secret" Bait: only listed when it is there
 local PAD = 10
 local PLACE_H = 34 -- the dropdown with the zone; under it the catch chance, a hint, the tabs, the list
-local PERCENT_W = 82 -- room of the big number
+local PERCENT_W = 88 -- room of the big number
 local ROW_H, SCROLL_W = 20, 14
 local GREEN, ORANGE, GREY, GOLD = "|cff40ff40", "|cffff9933", "|cff999999", "|cffffd100"
 
@@ -112,13 +112,16 @@ function check.Words(info)
     end
     local color = info.percent == 100 and GREEN or info.percent >= 50 and GOLD or ORANGE
     local hint
-    if info.tip then
+    if s == "plain" then
+        hint = GOLD .. L(fm.supply.Luremaster() and "No lure and no food needed. Use the cheapest lure anyway for Luremaster."
+            or "No lure and no food needed.") .. "|r"
+    elseif info.tip then
         hint = GOLD .. LF("With %s (+%d, %s): %d%%", fm.ItemName(info.tip.id) or "?", info.tip.gain, L(info.tip.bank and "bank" or "bags"),
             math.max(0, math.min(100, 100 - info.missing + info.tip.gain))) .. "|r"
     elseif s == "part" then
         hint = GOLD .. LF("Your items give no more than that. %d missing.", info.missing) .. "|r"
     end
-    local text = s == "part" and "of the fish on the hook are yours." or s == "plain" and "No fish gets away, even without lure and food." or "No fish gets away."
+    local text = s == "part" and "of the fish on the hook are yours." or "No fish gets away."
     local skill = s == "plain" and info.rank + info.gear or info.skill
     return color .. info.percent .. "%|r", L(text) .. "\n" .. GREY .. (skill > info.rank
         and LF("Skill %d + %d = %d, needed %d", info.rank, skill - info.rank, skill, info.need) or LF("Skill %d, needed %d", skill, info.need)) .. "|r", hint
@@ -397,10 +400,13 @@ local function Bigger(fs)
     if file then fs:SetFont(file, size + 1, flags) end
 end
 
-local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, missing = { 0.55, 0.55, 0.55 } }
+local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, missing = { 0.66, 0.66, 0.66 } }
 -- Under the texts a tab for each group (db.checkSlot is the open one), and joined to it a framed panel with its list.
-local TAB_H, TAB_GAP = 26, 4 -- the open one is 3 higher
-local PANEL_X, PANEL_Y = 4, 6 -- from the frame of the panel to the list
+local TAB_H, TAB_X, TAB_GAP = 28, 16, 6 -- above the panel; TAB_X: beside the ornaments in the corners of the frame
+local JOIN = 5 -- from the edge of the frame's art to its line, where the tabs end
+local PANEL_X, PANEL_Y = 12, 10 -- from the frame of the panel to the list
+local ITEM_H, ICON = 30, 22 -- a row of the list
+local BONUS, BANK, BAGS, NAME = -8, -54, -102, -162 -- the right ends of the columns
 local ICONS = { Gear = 6256, Lure = 6529, Food = 4593 } -- on the tab when nothing is taken
 
 local function OpenTab() return ICONS[fm.db.checkSlot] and fm.db.checkSlot or "Lure" end
@@ -411,21 +417,11 @@ local function Solid(frame, layer, sub, r, g, b, a)
     return t
 end
 
--- a back and lines of one pixel at these sides
-local function Framed(frame, sides)
-    frame.back = Solid(frame, "BACKGROUND", 0, 0.14, 0.11, 0.07)
-    frame.back:SetAllPoints()
-    frame.lines = {}
-    for i, side in ipairs(sides) do
-        local line = Solid(frame, "BORDER", 0, 0.54, 0.45, 0.20)
-        line:SetSize(1, 1)
-        line:SetPoint(side[1])
-        line:SetPoint(side[2])
-        frame.lines[i] = line
-    end
+local function Atlas(frame, name, layer, sub)
+    local t = frame:CreateTexture(nil, layer, nil, sub)
+    t:SetAtlas(name)
+    return t
 end
-local TOP, BOTTOM = { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }
-local LEFT, RIGHT = { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" }
 
 local function SetIcon(icon, id, grey)
     icon:SetTexture(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark")
@@ -441,18 +437,14 @@ local function Worth(group)
 end
 
 local function Tab(i)
-    local tab = CreateFrame("Button", nil, parts.panel)
-    tab:SetFrameLevel(parts.panel:GetFrameLevel() + 3) -- the open one covers the upper line of the panel
-    Framed(tab, { TOP, LEFT, RIGHT })
+    local tab = CreateFrame("Button", nil, parts.panel, "PanelTopTabButtonTemplate") -- its own text stays empty: no icon there
+    tab.text = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    tab.text:SetWordWrap(false)
+    Bigger(tab.text)
     tab.icon = tab:CreateTexture(nil, "ARTWORK")
     tab.icon:SetSize(18, 18)
     tab.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    tab.text = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    tab.text:SetWordWrap(false)
-    tab.text:SetPoint("CENTER", 11, 0)
-    Bigger(tab.text)
     tab.icon:SetPoint("RIGHT", tab.text, "LEFT", -5, 0)
-    tab:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
     tab:SetScript("OnClick", function()
         fm.db.checkSlot, parts.scroll.offset = tab.group, 0
         check.Draw()
@@ -462,17 +454,17 @@ local function Tab(i)
 end
 
 local function DrawTabs(groups, width)
-    local w = (width - (#groups - 1) * TAB_GAP) / math.max(1, #groups)
+    local w = (width - 2 * TAB_X - (#groups - 1) * TAB_GAP) / math.max(1, #groups)
+    parts.panel.minTabWidth, parts.panel.maxTabWidth = w, w -- the template sizes the tab by these on each show
     for i, group in ipairs(groups) do
         local tab, open = parts.tabs[i] or Tab(i), group.name == OpenTab()
         tab.group, tab.open = group.name, open
-        tab:SetSize(w, open and TAB_H + 4 or TAB_H)
-        tab:SetPoint("BOTTOMLEFT", parts.panel, "TOPLEFT", (i - 1) * (w + TAB_GAP), open and -1 or 0)
-        if open then tab.back:SetColorTexture(0.14, 0.11, 0.07, 1) else tab.back:SetColorTexture(0.06, 0.05, 0.04, 1) end
-        for _, line in ipairs(tab.lines) do
-            if open then line:SetColorTexture(0.54, 0.45, 0.20, 1) else line:SetColorTexture(0.29, 0.27, 0.24, 1) end
-        end
-        if open then tab.text:SetTextColor(1, 0.82, 0) else tab.text:SetTextColor(0.65, 0.62, 0.57) end
+        tab:SetWidth(w)
+        tab:SetPoint("BOTTOMLEFT", parts.panel, "TOPLEFT", TAB_X + (i - 1) * (w + TAB_GAP), -JOIN)
+        tab:SetFrameLevel(parts.border:GetFrameLevel() + (open and 1 or -1)) -- the open one covers the line of the frame
+        if open then PanelTemplates_SelectTab(tab) else PanelTemplates_DeselectTab(tab) end
+        tab.text:SetPoint("CENTER", 11, open and -1 or -3)
+        if open then tab.text:SetTextColor(1, 1, 1) else tab.text:SetTextColor(1, 0.82, 0) end
         tab.text:SetText(L(group.name) .. " " .. Worth(group))
         SetIcon(tab.icon, group.best[1] or ICONS[group.name], group.best[1] == nil)
     end
@@ -480,19 +472,27 @@ end
 
 local function Row(i)
     local row = CreateFrame("Frame", nil, parts.list)
-    row:SetHeight(ROW_H)
-    row.mark = Solid(row, "BACKGROUND", 0, 1, 0.82, 0, 0.18) -- what the cast key would take
-    row.mark:SetAllPoints()
-    row.rule = Solid(row, "BACKGROUND", 0, 0.54, 0.45, 0.20, 0.5)
-    row.rule:SetHeight(1)
-    row.rule:SetPoint("TOPLEFT", 4, -1)
-    row.rule:SetPoint("TOPRIGHT", -4, -1)
+    row:SetHeight(ITEM_H)
+    row.mark = Atlas(row, "Options_List_Active", "BACKGROUND", 0) -- what the cast key would take
+    row.mark:SetPoint("TOPLEFT", 0, -1)
+    row.mark:SetPoint("BOTTOMRIGHT", 0, 1)
+    row.head = Atlas(row, "common-button-list-collapseExpand", "BACKGROUND", 0) -- the bar of the journal's heads
+    row.head:SetPoint("TOPLEFT", 0, -2)
+    row.head:SetPoint("BOTTOMRIGHT", 0, 2)
+    row.line = Atlas(row, "UI-Character-Info-ScrollLine", "BACKGROUND", 1)
+    row.line:SetHeight(7)
+    row.line:SetPoint("LEFT", row, "BOTTOMLEFT", 4, 0)
+    row.line:SetPoint("RIGHT", row, "BOTTOMRIGHT", -4, 0)
+    row.line:SetAlpha(0.6)
     row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(ROW_H - 3, ROW_H - 3)
-    row.icon:SetPoint("LEFT", 4, 0)
+    row.icon:SetSize(ICON, ICON)
+    row.icon:SetPoint("LEFT", 8, 0)
     row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    row.ring = row:CreateTexture(nil, "OVERLAY")
+    row.ring:SetSize(ITEM_H, ITEM_H)
+    row.ring:SetPoint("CENTER", row.icon)
     local function Text(justify, right, width)
-        local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         fs:SetJustifyH(justify)
         fs:SetWordWrap(false)
         Bigger(fs)
@@ -500,21 +500,24 @@ local function Row(i)
         if width then fs:SetWidth(width) end
         return fs
     end
-    row.bonus, row.bank, row.bags = Text("RIGHT", -5, 36), Text("RIGHT", -45, 44), Text("RIGHT", -93, 52)
-    row.name = Text("LEFT", -148)
+    row.bonus, row.bank, row.bags = Text("RIGHT", BONUS, 44), Text("RIGHT", BANK, 46), Text("RIGHT", BAGS, 58)
+    row.name = Text("LEFT", NAME)
     parts.rows[i] = row
     return row
 end
 
--- a line is { item }, { note = text } or { cols = true }, the titles of the columns
+-- a line is { item }, { note = text, head = true for the title of a part } or { cols = true }, the titles of the columns
 local function DrawRow(row, line)
     local item = line.item
     row.mark:SetShown(item ~= nil and item.auto == true)
-    row.rule:SetShown(line.rule == true)
+    row.head:SetShown(line.head == true)
+    row.line:SetShown(item ~= nil and not item.auto)
     row.icon:SetShown(item ~= nil)
-    row.name:SetPoint("LEFT", item and ROW_H + 6 or 5, 0)
-    row.name:SetPoint("RIGHT", line.note and -5 or -148, 0) -- a note takes the whole line
+    row.ring:SetShown(item ~= nil)
+    row.name:SetPoint("LEFT", item and 8 + ICON + 12 or 10, 0)
+    row.name:SetPoint("RIGHT", line.note and -8 or NAME, 0) -- a note takes the whole line
     local c, missing = COLORS[item and item.state or "missing"], item ~= nil and item.state == "missing"
+    if line.head or line.cols then c = { 1, 0.82, 0 } end
     for _, part in ipairs({ row.name, row.bonus, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
     if not item then
         row.name:SetText(line.note or "")
@@ -524,6 +527,9 @@ local function DrawRow(row, line)
         return
     end
     SetIcon(row.icon, item.id, missing)
+    row.ring:SetAtlas(item.auto and "UI-Character-Info-StatTab-Selected" or "UI-Character-Info-StatTab")
+    row.ring:SetAlpha(missing and 0.6 or 1)
+    if item.state == "bag" or item.state == "bank" then row.bonus:SetTextColor(1, 0.82, 0) end
     row.name:SetText((fm.ItemName(item.id) or "...") .. (item.state == "on" and " (" .. L("in use") .. ")" or ""))
     local bags = item.state == "bag" and math.max(1, item.count) or item.count -- a line on a pole in the bags
     row.bags:SetText(missing and "" or bags > 0 and tostring(bags) or "-")
@@ -532,7 +538,7 @@ local function DrawRow(row, line)
 end
 
 -- the open group: notes, then lures and food all by their bonus; of the gear what is there, then what is missing
-local function Lines(groups, info)
+local function Lines(groups)
     local lines = {}
     for _, group in ipairs(groups) do
         if group.name == OpenTab() then
@@ -540,16 +546,13 @@ local function Lines(groups, info)
             local why = { auto.off and L("off") or nil }
             if auto.none then why[#why + 1] = L(auto.none) end
             if #why > 0 then lines[1] = { note = L("Auto") .. ": " .. table.concat(why, ", ") } end
-            if group.name == "Lure" and info.state == "plain" and fm.supply.Luremaster() then
-                lines[#lines + 1] = { note = L("Use the cheapest lure anyway for Luremaster.") }
-            end
             for _, item in ipairs(group.items) do
                 local into = not group.auto and item.state == "missing" and missing or there
                 into[#into + 1] = { item = item }
             end
             if #there > 0 then lines[#lines + 1] = { cols = true } end
             for _, line in ipairs(there) do lines[#lines + 1] = line end
-            if #missing > 0 then lines[#lines + 1] = { note = L("You do not have"), rule = #lines > 0 } end
+            if #missing > 0 then lines[#lines + 1] = { note = L("You do not have"), head = true } end
             for _, line in ipairs(missing) do lines[#lines + 1] = line end
         end
     end
@@ -563,8 +566,8 @@ local function DrawRows()
         local line = i <= parts.fit and lines[i + parts.scroll.offset] or nil
         local row = parts.rows[i] or Row(i)
         if line then DrawRow(row, line) end
-        row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
-        row:SetPoint("TOPRIGHT", parts.scroll.last > 0 and -SCROLL_W or 0, -(i - 1) * ROW_H) -- room for the scroll bar only while there is one
+        row:SetPoint("TOPLEFT", 0, -(i - 1) * ITEM_H)
+        row:SetPoint("TOPRIGHT", parts.scroll.last > 0 and -SCROLL_W or 0, -(i - 1) * ITEM_H) -- room for the scroll bar only while there is one
         row:SetShown(line ~= nil)
     end
 end
@@ -586,8 +589,16 @@ function check.Build(content)
     parts.percent = Text("GameFontNormalHuge4")
     parts.percent:SetPoint("TOPLEFT", PAD, -PLACE_H)
     parts.text, parts.hint = Text("GameFontHighlight"), Text("GameFontHighlight")
+    parts.text:SetSpacing(4)
+    parts.hint:SetSpacing(2)
     parts.panel = CreateFrame("Frame", nil, content)
-    Framed(parts.panel, { TOP, BOTTOM, LEFT, RIGHT })
+    local back = Solid(parts.panel, "BACKGROUND", 0, 0.094, 0.09, 0.078) -- the color the open tab ends in
+    back:SetPoint("TOPLEFT", JOIN, -JOIN)
+    back:SetPoint("BOTTOMRIGHT", -JOIN, JOIN)
+    parts.border = CreateFrame("Frame", nil, parts.panel) -- over the closed tabs, under the open one
+    parts.border:SetAllPoints()
+    parts.border:SetFrameLevel(parts.panel:GetFrameLevel() + 6)
+    Atlas(parts.border, "common-insideframe", "BORDER", 0):SetAllPoints() -- the frame of the character window
     parts.list = CreateFrame("Frame", nil, parts.panel)
     parts.list:SetPoint("TOPLEFT", PANEL_X, -PANEL_Y)
     parts.list:SetPoint("BOTTOMRIGHT", -PANEL_X, PANEL_Y)
@@ -617,13 +628,13 @@ function check.Draw()
     parts.hint:SetPoint("TOPRIGHT", -PAD, -y)
     if hint then y = y + parts.hint:GetStringHeight() + 8 end
     local groups = learned and check.Groups(check.place) or {}
-    y = y + TAB_H + 5
+    y = y + TAB_H + 4
     parts.panel:SetShown(learned)
     parts.panel:ClearAllPoints()
     parts.panel:SetPoint("TOPLEFT", PAD, -y)
     parts.panel:SetPoint("BOTTOMRIGHT", -PAD, 0)
     DrawTabs(groups, width)
-    parts.lines = Lines(groups, info)
-    parts.fit = math.max(1, math.floor((content:GetHeight() - y - 2 * PANEL_Y) / ROW_H))
+    parts.lines = Lines(groups)
+    parts.fit = math.max(1, math.floor((content:GetHeight() - y - 2 * PANEL_Y) / ITEM_H))
     DrawRows()
 end
