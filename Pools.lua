@@ -58,18 +58,17 @@ local function Learn(ctx, entry)
     local x, y = Landing(ctx.x, ctx.y, ctx.facing, w, h)
     local list = fm.db.poolSpots[ctx.map]
     if not list then list = {}; fm.db.poolSpots[ctx.map] = list end
-    local now = time and time() or 0
     for _, spot in ipairs(list) do
         local dx, dy = (spot.x - x) * w, (spot.y - y) * h
         if spot.entry == entry and dx * dx + dy * dy <= MERGE_YARDS * MERGE_YARDS then
             spot.x, spot.y = (spot.x * spot.n + x) / (spot.n + 1), (spot.y * spot.n + y) / (spot.n + 1)
-            spot.n, spot.last = spot.n + 1, now
+            spot.n = spot.n + 1
             spot.name = spot.name or ctx.hoverPool
             return spot, list, x, y
         end
     end
     if SpotCount() >= MAX_SPOTS then return end
-    local spot = { entry = entry, x = x, y = y, n = 1, visits = 0, last = now, name = ctx.hoverPool }
+    local spot = { entry = entry, x = x, y = y, n = 1, visits = 0, name = ctx.hoverPool }
     list[#list + 1] = spot
     return spot, list, x, y
 end
@@ -152,13 +151,6 @@ local function Hook()
                 if TooltipUtil and TooltipUtil.SurfaceArgs and data then TooltipUtil.SurfaceArgs(data) end
                 local line = data and data.lines and data.lines[1]
                 Hovered(type(line) == "table" and (line.leftText or line.text) or nil)
-            end)
-        end)
-    elseif GameTooltip and GameTooltip.HookScript then
-        GameTooltip:HookScript("OnShow", function(tooltip)
-            pcall(function()
-                local owner = tooltip:GetOwner()
-                if owner == WorldFrame or owner == UIParent then Hovered(GameTooltipTextLeft1 and GameTooltipTextLeft1:GetText()) end
             end)
         end)
     end

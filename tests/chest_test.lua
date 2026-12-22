@@ -64,7 +64,6 @@ local function record() handlers.LOOT_OPENED(); close() end
 set({ id = 5000, t = 100 }); record()
 assert(ns.session.opened[5000][4000] == 3 and ns.session.opened[5000][13758] == 1, "contents tracked in the session")
 assert(db.boxContents[5000].opened == 1 and db.boxContents[5000][4000] == 3, "account log unchanged")
-assert(ns.session.boxItems[4000] == 3 and db.zoneStats["1"].boxItems[4000] == 3, "what came out is kept apart in the session and the zone")
 local ev = fired[#fired]
 assert(ev[1] == "CONTAINER_OPENED" and ev[2] == 5000 and #ev[3] == 2 and ev[3][1].id == 4000 and ev[3][1].qty == 3, "event with the contents")
 set({ id = 5000, t = 100 }); record()

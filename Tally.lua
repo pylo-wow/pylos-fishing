@@ -23,7 +23,7 @@ function tally.Zone(readOnly)
     end
     local record = all and all[key]
     if not record and not readOnly then
-        record = { name = name, mapID = mapID, casts = 0, catches = 0, escapes = 0, junk = 0, items = {} }
+        record = { name = name, mapID = mapID, casts = 0, catches = 0, escapes = 0, items = {} }
         all[key] = record
     elseif record and not readOnly then
         record.name = name
@@ -54,22 +54,10 @@ local function recordCatch(items)
     local record = tally.Zone()
     local session = fm.RunningSession()
     if not session and castStart and GetTime() - castStart < 60 then session = castSession end
-    local firstOfZone = (record.catches or 0) == 0
-    for _, item in ipairs(items) do
-        item.isNew = not firstOfZone and (record.items[item.id] or 0) == 0
-    end
     bump(record, "catches")
     if session then bump(session, "catches") end
     addItems(record, items)
     if session then addItems(session, items) end
-    for _, item in ipairs(items) do
-        local quality = fm.ItemQuality(item.id)
-        if not fm.IsHidden(quality) and quality == 0 then
-            bump(record, "junk")
-            if session then bump(session, "junk") end
-            break
-        end
-    end
     lastCatch = GetTime()
     fm.Fire("CATCH", items, record, session)
     return record, session
@@ -284,9 +272,7 @@ local function messageKind(code, text)
     if type(text) == "string" and not fm.IsHidden(text) then return textKinds[text] end
 end
 
-local function onMessage(first, second)
-    local code, text = first, second
-    if not fm.IsHidden(second) and second == nil then code, text = nil, first end -- older clients send the text only
+local function onMessage(code, text)
     local kind = messageKind(code, text)
     if not kind then return end
     count(kind == "escape" and "escapes" or "early")

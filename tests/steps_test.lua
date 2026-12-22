@@ -41,7 +41,7 @@ fm.boxes.All = function() return S.containers end
 fm.boxes.Is = function(id) return S.caught[id] == true or S.locked[id] == true end
 fm.RememberContainer = function(id) used[#used + 1] = "remember:" .. id end
 fm.ItemCount = function(id) return S.counts[id] or 0 end
-fm.CountItemUse = function(id, kind) used[#used + 1] = kind .. ":" .. id end
+fm.worth = { Spend = function(id) used[#used + 1] = id end }
 fm.keys = { Refresh = function() refreshes = refreshes + 1 end }
 fm.data = { LURE_SPELLS = { [100] = true }, CONTAINERS = setmetatable({}, { __index = function(_, id) return S.caught[id] end }) }
 UnitCastingInfo = function() return casting end
@@ -159,13 +159,8 @@ S.container, S.counts[5] = { id = 5, bag = 1, slot = 2 }, 3
 expect(nil, nil, "a container in the bags: the key casts")
 eq(steps.After(nil), nil, "and none is announced")
 
--- ---- pole counts, food counts
+-- ---- food counts
 reset()
-S.counts[9] = 1
-steps.step, steps.item = "pole", 9
-steps.Pressed()
-eq(used[#used], "Fishing pole:9", "pole use counted at once")
-used = {}
 H.combat = true; steps.step, steps.item = "food", 5; steps.Pressed(); H.combat = false
 eq(#used, 0, "nothing in combat")
 steps.step, steps.item = "choose", nil; steps.Pressed()
@@ -181,31 +176,31 @@ eq(#used, 0, "food not counted before the bags change")
 S.counts[4] = 4
 H.advance(14.9)
 H.emit(fm, "BAG_UPDATE_DELAYED")
-eq(used[1], "Fishing food:4", "food counted when the count went down within 15 s")
+eq(used[1], 4, "food counted when the count went down within 15 s")
 H.emit(fm, "BAG_UPDATE_DELAYED")
 eq(#used, 1, "counted once")
 
 -- ---- WhenUsed: window, replacement, several items
 reset()
 S.counts[1], S.counts[2] = 5, 5
-steps.WhenUsed(1, "Lure")
-steps.WhenUsed(2, "Potion")
+steps.WhenUsed(1)
+steps.WhenUsed(2)
 H.advance(10)
 S.counts[1] = 4
 S.counts[2] = 4
 H.emit(fm, "BAG_UPDATE_DELAYED")
 eq(#used, 2, "several items wait")
 used = {}
-steps.WhenUsed(1, "Lure"); H.advance(15.1); S.counts[1] = 3
+steps.WhenUsed(1); H.advance(15.1); S.counts[1] = 3
 H.emit(fm, "BAG_UPDATE_DELAYED")
 eq(#used, 0, "count went down too late")
-steps.WhenUsed(1, "Lure")
+steps.WhenUsed(1)
 H.advance(1)
-steps.WhenUsed(1, "Lure") -- a repeated press replaces the entry (count 3 now)
+steps.WhenUsed(1) -- a repeated press replaces the entry (count 3 now)
 S.counts[1] = 2
 H.emit(fm, "BAG_UPDATE_DELAYED")
 eq(#used, 1, "replaced entry counts once")
-steps.WhenUsed(1, "Lure"); H.emit(fm, "BAG_UPDATE_DELAYED")
+steps.WhenUsed(1); H.emit(fm, "BAG_UPDATE_DELAYED")
 eq(#used, 1, "no change in the count: no count")
 
 -- ---- WalkDue

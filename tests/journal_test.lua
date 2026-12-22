@@ -56,16 +56,17 @@ assert(ns.ExpireSession() and ns.session == nil and #db.journal == 2, "expired b
 assert(db.journal[2].zone == "Tanaris" and db.journal[2].seconds == 1200, "zone of the start, not of the end")
 
 -- averages: per hour of session time
+local function ZoneTotals(id) for _, z in ipairs(ns.JournalZones()) do if z.mapID == id then return z end end return { n = 0 } end
 local t = ns.JournalTotals()
 assert(t.n == 2 and t.seconds == 1800 and t.value == 1600 and math.abs(t.goldPerHour - 3200) < 1e-6, "total gold per hour: 1600 in 1800 s")
-assert(math.abs(t.catchesPerHour - 24) < 1e-6 and t.avgSeconds == 900 and t.avgValue == 800, "catches per hour, averages per session")
-assert(ns.JournalTotals(100).n == 2 and ns.JournalTotals(999).n == 0, "per zone")
+assert(math.abs(t.catchesPerHour - 24) < 1e-6, "catches per hour")
+assert(ZoneTotals(100).n == 2 and ZoneTotals(999).n == 0, "per zone")
 db.journal[1].seconds, db.journal[2].seconds = 100, 100
 
 -- the running session counts in the averages and tops the list
 ns.NewSession(); ns.session.casts, ns.session.catches, ns.session.value = 5, 2, 100
 now = now + 400
-assert(ns.JournalTotals(200).n == 1 and ns.JournalTotals().n == 3, "running session counts for its zone and for all")
+assert(ZoneTotals(200).n == 1 and ns.JournalTotals().n == 3, "running session counts for its zone and for all")
 
 -- two zones in one session: one line each, the walk belongs to the zone it led to
 do
@@ -74,22 +75,19 @@ do
     map, mapName = 100, "Tanaris"; ns.mode.on = true; ns.NewSession()
     local z = ns.session
     z.casts, z.catches, z.value, z.items = 10, 4, 400, { [1] = 3 }
-    z.boxItems = { [7] = 2 }
     z.elapsed, z.segSince = 250, nil; z.segSince, z.segKind = now, "gap" -- 250 s of fishing, then the last cast ended
     now = now + 300; z.realAtCast, z.fishAtCast = ns.RealSeconds(z), 250
     now = now + 100; ns.ClosePart(z) -- the gap since the last cast (8 s) is not part of the first zone
     z.mapID, z.zone = 200, "Feralas"
     z.casts, z.catches, z.value, z.items = 15, 6, 700, { [1] = 3, [2] = 2 }
-    z.boxItems = { [7] = 5, [8] = 1 }
     now = now + 200
-    assert(ns.JournalTotals(100).value == 400 and ns.JournalTotals(200).value == 300, "running: split by zone")
+    assert(ZoneTotals(100).value == 400 and ZoneTotals(200).value == 300, "running: split by zone")
     z.value = 300 -- prices fell: the whole session is now worth less than the closed part was
-    assert(ns.JournalTotals(200).value == 0, "the part is worth nothing, not less")
+    assert(ZoneTotals(200).value == 0, "the part is worth nothing, not less")
     z.value = 700
     ns.NewSession()
     local a, b = db.journal[1], db.journal[2]
     assert(#db.journal == 2 and a.zone == "Tanaris" and a.real == 300 and a.seconds == 250 and a.casts == 10 and a.items[1] == 3, "first zone")
-    assert(a.boxItems[7] == 2 and b.boxItems[7] == 3 and b.boxItems[8] == 1, "what came out of containers is split by zone too")
     assert(b.zone == "Feralas" and b.real == 300 and b.casts == 5 and b.value == 300 and b.items[1] == nil and b.items[2] == 2,
         "second zone, with the walk there")
     db.journal, ns.session = keep, running
@@ -101,7 +99,7 @@ do
     local keep, running = db.journal, ns.session
     db.journal = { { mapID = 300, seconds = 3600, casts = 1, catches = 1, value = 3600 } }
     ns.session = { mapID = 300, casts = 1, catches = 1, items = {}, value = 500, elapsed = 0, real = 90 }
-    assert(ns.JournalTotals(300).goldPerHour == 4100, "90 s of real time: still the fishing-time rate")
+    assert(ZoneTotals(300).goldPerHour == 4100, "90 s of real time: still the fishing-time rate")
     db.journal, ns.session = keep, running
 end
 
@@ -197,13 +195,11 @@ UIParent.GetHeight = function() return 1080 end
 panel.GetHeight = function() return 500 end
 db.journal = {}
 ns.session = nil
-local function Entry(zone, map, seconds, items) return { id = 1, date = "01.01 10:00", zone = zone, mapID = map, seconds = seconds, casts = 10, catches = 5, escapes = 0, junk = 0, value = 100, items = items } end
+local function Entry(zone, map, seconds, items) return { id = 1, date = "01.01 10:00", zone = zone, mapID = map, seconds = seconds, casts = 10, catches = 5, escapes = 0, value = 100, items = items } end
 db.journal = { Entry("Tanaris", 1, 3600, { [10] = 30, [11] = 6 }), Entry("Feralas", 2, 1800, { [10] = 30 }), Entry("Tanaris", 1, 3600, { [10] = 10 }) }
 local zones = ns.JournalZones()
 assert(#zones == 2 and zones[1].name == "Tanaris" and zones[1].n == 2 and zones[1].seconds == 7200, "zones: one entry each, longest fished first")
 db.journal = { Entry("Tanaris", 1, 3600, { [10] = 30 }) }
-ns.CountItemUse(500, "Lure"); ns.CountItemUse(500, "Lure"); ns.CountItemUse(600, "Container")
-assert(db.itemUses[500].n == 2 and db.itemUses[500].kind == "Lure" and db.itemUses[600].n == 1, "used items are counted")
 -- when a fish was caught
 db.catchHours = { [0] = { server = { [2] = 8, [14] = 2 }, pc = { [3] = 10 }, months = { [4] = 10 } },
     [10] = { server = { [2] = 4 }, pc = { [3] = 4 }, months = { [4] = 4 } } }
@@ -276,7 +272,7 @@ local function Click(pattern)
     row.scripts.OnClick(row)
 end
 db.journal = { Entry("Tanaris", 1, 3600, { [10] = 30, [11] = 6 }) }
-db.zoneStats = { ["1"] = { name = "Tanaris", mapID = 1, casts = 20, catches = 10, escapes = 2, junk = 0, items = { [10] = 8, [11] = 2 } } }
+db.zoneStats = { ["1"] = { name = "Tanaris", mapID = 1, casts = 20, catches = 10, escapes = 2, items = { [10] = 8, [11] = 2 } } }
 ns.SECRETQ = {}; ns.IsHidden = function(v) return v == ns.SECRETQ end
 ns.ItemQuality = function(id) if id == 12 then return 0 end if id == 14 then return ns.SECRETQ end return 1 end
 db.subFishing, db.campFishing = {}, {}
@@ -308,7 +304,7 @@ end
 
 Tab("zones").scripts.OnClick()
 assert(Shown("Tanaris") and not Shown("item10") and not Shown("Port"), "table: closed zone, one line")
-db.zoneStats["2"] = { name = "Dry Land", mapID = 2, casts = 5, catches = 3, escapes = 0, junk = 0, items = {} }
+db.zoneStats["2"] = { name = "Dry Land", mapID = 2, casts = 5, catches = 3, escapes = 0, items = {} }
 Tab("zones").scripts.OnClick()
 assert(Shown("Dry Land") and Shown("^%-/h$"), "a zone without measured time: -/h, not the catch rate")
 db.zoneStats["2"] = nil
@@ -466,7 +462,7 @@ db.zoneStats["3"] = nil
 local keepData = ns.data
 ns.data = { FISH = keepData.FISH, IS_FISH = { [10] = true, [99] = true, [77] = true, [88] = true },
     TIME_FISH = { [10] = true, [99] = true, [77] = true }, CLAMS = { [50] = true } }
-db.zoneStats["4"] = { name = "Bite Bay", mapID = 4, casts = 100, catches = 10, escapes = 0, junk = 0, items = { [99] = 5 } }
+db.zoneStats["4"] = { name = "Bite Bay", mapID = 4, casts = 100, catches = 10, escapes = 0, items = { [99] = 5 } }
 db.zoneBites = { [4] = { casts = { [1] = 10, [2] = 40, [3] = 10, [8] = 10, [13] = 10, [14] = 40, [15] = 10, [19] = 10, [20] = 40, [21] = 10 },
     fish = { [10] = { [2] = 8, [8] = 1, [20] = 2 }, [99] = { [2] = 2, [14] = 3 }, [50] = { [8] = 4 }, [88] = { [2] = 1 },
         [77] = { [20] = 3 } },

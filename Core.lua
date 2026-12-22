@@ -122,35 +122,12 @@ local function fill(target, defaults)
     end
 end
 
--- Saved keys of options and records that no code reads any more (found 2026-12-21 by comparing the save with the code).
-local DEAD_KEYS = { "achGuild", "achShare", "achSilentDone", "achSound", "achToast", "achievements", "alarm", "alarmMobs",
-    "alarmPlayers", "autoMode", "autoSellJunk", "bagWarn", "bobberName", "campNames", "campOpen", "castMode",
-    "caughtCollapsed", "chatCatch", "closeNpc", "debug", "derbyAlert", "emoteAchievements", "emoteCooldown", "emoteEnd",
-    "emoteMode", "emoteStart", "eventSounds", "extraFolded", "fadeInMode", "fishHours", "fishTooltip", "goals", "hideNames",
-    "hideUI", "idleMinutes", "journalStyle", "loudMusic", "loudMuteAmbience", "loudMuteDialog", "lureSound", "lureWarn",
-    "mapHidden", "markPool", "netCatches", "netChannel", "netGroup", "netGuild", "newSessionOnStart", "nextRow", "nextStyle",
-    "padBindsCleaned", "padCombo", "padMountWalkDone", "padNav", "padVibrate", "panelModeV2", "panelWhileFishing",
-    "poolMapTabDump", "pressLockMs", "quickCollapsed", "rateAsk", "recastRemind", "recordToast", "resumeMode", "seenSettings",
-    "sessionIdleMin", "sessionZoneReset", "shotAchievement", "shotBadge", "shotRare", "showLocked", "showMapLabels", "showMapZones",
-    "spotLearn", "spotStats", "wideFlyout", "windowOpen", "zenCamera", "zenNames" }
-
-local function dropDeadKeys(db)
-    if db.deadKeysGone then return end
-    db.deadKeysGone = true
-    for _, key in ipairs(DEAD_KEYS) do db[key] = nil end
-end
-
 fm.On("ADDON_LOADED", function(name)
     if name ~= ADDON then return end
     fm.newPlayer = PylosFishingDB == nil
     PylosFishingDB = PylosFishingDB or {}
     PylosFishingCharDB = PylosFishingCharDB or {}
     local defaults = fm.DEFAULTS or {}
-    -- the card reveal and its sound used to follow catchEffects
-    if PylosFishingDB.cardReveal == nil and PylosFishingDB.catchEffects == false then
-        PylosFishingDB.cardReveal, PylosFishingDB.cardSound = false, false
-    end
-    dropDeadKeys(PylosFishingDB)
     -- containers used to open by the key only: with its help switched off they stay closed
     if not PylosFishingDB.openApart then
         if PylosFishingDB.keyPrepares == false then PylosFishingDB.autoOpen = false end
@@ -166,10 +143,7 @@ fm.On("ADDON_LOADED", function(name)
 end)
 
 fm.On("PLAYER_LOGIN", function()
-    local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(7620)
-    local name = type(info) == "table" and info.name or nil
-    if not name and GetSpellInfo then name = GetSpellInfo(7620) end
-    fm.skillName = name or fm.ProfessionName() or "Fishing"
+    fm.skillName = C_Spell.GetSpellName(7620) or fm.ProfessionName() or "Fishing"
     runAll("login", loginFns)
     fm.ready = true
     fm.Print("is here. /pf opens the window, /pf help lists the commands.")
@@ -221,8 +195,7 @@ end
 ---------------------------------------------------------------- items
 
 function fm.GetItemInfo(...)
-    local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-    if fn then return fn(...) end
+    return C_Item.GetItemInfo(...)
 end
 
 local function infoField(id, n)
@@ -238,22 +211,18 @@ function fm.ItemLink(id)
     if id == nil then return "[?]" end
     local name, link = fm.GetItemInfo(id)
     if link then return link end
-    local request = C_Item and C_Item.RequestLoadItemDataByID
-    if request then pcall(request, id) end
+    pcall(C_Item.RequestLoadItemDataByID, id)
     return name and ("[" .. name .. "]") or "[...]"
 end
 
 function fm.ItemClass(id)
-    local fn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-    if not fn or id == nil then return nil end
-    local _, _, _, _, _, class, subclass = fn(id)
+    if id == nil then return nil end
+    local _, _, _, _, _, class, subclass = C_Item.GetItemInfoInstant(id)
     return class, subclass
 end
 
 function fm.ItemCount(id)
-    local fn = (C_Item and C_Item.GetItemCount) or GetItemCount
-    if not fn or id == nil then return 0 end
-    return fn(id) or 0
+    return id and C_Item.GetItemCount(id) or 0
 end
 
 function fm.LinkID(link)
@@ -275,21 +244,20 @@ end
 ---------------------------------------------------------------- settings of the game
 
 function fm.GetCVar(name)
-    local ok, value = pcall(C_CVar and C_CVar.GetCVar or GetCVar, name)
+    local ok, value = pcall(C_CVar.GetCVar, name)
     if ok then return value end
     return nil
 end
 
 function fm.SetCVar(name, value)
-    local ok, result = pcall(C_CVar and C_CVar.SetCVar or SetCVar, name, value)
+    local ok, result = pcall(C_CVar.SetCVar, name, value)
     return ok and result ~= false
 end
 
 ---------------------------------------------------------------- bags and map
 
 function fm.BagSize(bag)
-    local fn = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
-    return fn and fn(bag) or 0
+    return C_Container.GetContainerNumSlots(bag) or 0
 end
 
 function fm.EachBagItem(fn)

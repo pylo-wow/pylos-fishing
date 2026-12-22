@@ -24,8 +24,7 @@ local function worn(slot)
 end
 
 local function statOf(link)
-    local get = C_Item and C_Item.GetItemStats or GetItemStats
-    local ok, stats = pcall(get, link)
+    local ok, stats = pcall(C_Item.GetItemStats, link)
     return ok and type(stats) == "table" and stats[STAT] or 0
 end
 
@@ -99,8 +98,7 @@ function rod.TryWear(id, slot)
     if worn(slot) == id then return true end
     if fm.ItemCount(id) == 0 then return false end
     if InCombatLockdown() and slot ~= MAIN and slot ~= OFF then return false end
-    local equip = C_Item and C_Item.EquipItemByName or EquipItemByName
-    return (pcall(equip, id, slot))
+    return (pcall(C_Item.EquipItemByName, id, slot))
 end
 
 -- wants = { { slot =, id = }, ... } in the order they are to be worn
@@ -147,8 +145,7 @@ local GEAR_SLOT = {
 }
 
 local function gearSlot(id)
-    local fn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-    local ok, _, _, _, loc = pcall(fn, id)
+    local ok, _, _, _, loc = pcall(C_Item.GetItemInfoInstant, id)
     return ok and GEAR_SLOT[loc] or nil
 end
 

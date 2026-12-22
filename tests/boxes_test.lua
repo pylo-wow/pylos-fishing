@@ -41,12 +41,12 @@ function fm.HideTooltip() end
 fm.WhenMode = function() end
 -- what opens by themselves needs: auto loot, free slots, nothing else going on
 local cvar, free, out, eating, channel = "1", 10, nil, false, nil
-local uses, counted, said = {}, {}, {}
+local uses, said = {}, {}
 fm.GetCVar = function() return cvar end
 fm.Print = function(text) said[#said + 1] = text end
 fm.ItemCount = function(id) local n = 0; for bag = 0, 1 do for slot = 1, 4 do local item = bags[bag][slot]; if item and item.itemID == id then n = n + (item.n or 1) end end end return n end
 fm.supply = { Eating = function() return eating end }
-fm.steps = { WhenUsed = function(id) counted[#counted + 1] = id end }
+fm.steps = {}
 fm.line = { FIRST = 3, IsOut = function() return out ~= nil end }
 C_Container.GetContainerNumFreeSlots = function(bag) return bag == 0 and free or bag == 1 and 50 or 0, bag == 1 and 32 or 0 end -- bag 1 is a herb bag here
 C_Container.UseContainerItem = function(bag, slot) uses[#uses + 1] = bag .. "/" .. slot end
@@ -132,7 +132,7 @@ fm.db.autoOpen = false
 boxes.Update(); H.eq(b.shown, true, "auto open off: button")
 fm.db.autoOpen = nil; fm.mode.on = false
 boxes.Update(); H.eq(b.shown, true, "fishing mode off: button back")
-fm.mode = nil; H.advance(1); uses, counted, remembered = {}, {}, { 100 }
+fm.mode = nil; H.advance(1); uses, remembered = {}, { 100 }
 
 -- a box used by hand
 hooks.UseContainerItem(0, 1)
@@ -183,11 +183,11 @@ H.runAll(fm.ticks); H.eq(b.shown, true, "mode off: no tick read")
 do
     cvar, fm.mode.on = "1", true
     for bag = 0, 1 do for slot = 1, 4 do bags[bag][slot] = nil end end
-    boxes.Update(); H.advance(40); uses, counted, said = {}, {}, {}
+    boxes.Update(); H.advance(40); uses, said = {}, {}
     local function Fill() bags[0][1], bags[0][2] = { itemID = 100, n = 2, hasLoot = true }, { itemID = 900, hasLoot = true } end
     local function Tick(what, want) uses = {}; boxes.Update(); H.advance(0.1); H.eq(table.concat(uses, " "), want, what) end
     Fill()
-    Tick("the first one", "0/1"); H.eq(counted[#counted] .. "/" .. remembered[#remembered], "100/100", "counted and remembered")
+    Tick("the first one", "0/1"); H.eq(remembered[#remembered], 100, "remembered")
     Tick("not again while it opens", "")
     H.emit(fm, "LOOT_READY"); H.emit(fm, "LOOT_OPENED"); bags[0][1].n = 1; Tick("its loot window is open", "")
     H.emit(fm, "LOOT_CLOSED"); Tick("the next of the pile", "0/1")

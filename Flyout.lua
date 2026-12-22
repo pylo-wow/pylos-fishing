@@ -164,7 +164,7 @@ function flyout.Create(spec)
 
     if panel then
         f:SetFrameLevel(panel:GetFrameLevel() + 6)
-        f.pinButton = PinButton(f)
+        PinButton(f)
     end
     f:SetScript("OnShow", function() -- one flyout at a time, they sit at the same place
         for _, other in ipairs(all) do if other ~= f then other:Hide() end end

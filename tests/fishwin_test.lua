@@ -24,6 +24,8 @@ local bag = { [6529] = 3, [4594] = 2 }
 C_Item = { GetItemIconByID = function(id) return "icon" .. id end }
 local foodLeft, foodBonus, eating, pole = nil, nil, false, true
 local info = { [13758] = { "Raw Redgill", nil, 1, nil, nil, nil, nil, nil, nil, "rg" }, [6291] = { "Raw Brilliant Smallfish", nil, 1, nil, nil, nil, nil, nil, nil, "bs" } }
+C_Container = { GetItemCooldown = function() end }
+C_Spell = { GetSpellCooldown = function() end }
 local ns = { boxes = { Is = function(id) return id == 5000 end },
     rod = { Held = function() return pole end }, supply = { Plan = function() return { lure = 6529, newLure = 6529, food = bag[4594] > 0 and 4594 or nil } end, RefreshLure = function() end, Eating = function() return eating end, FoodTimer = function() return foodLeft, foodBonus end}, worth = { Of = function(id) return ({ [13758] = 12345, [6291] = 250, [4000] = 5 })[id] or 0 end },
     ItemCount = function(id) return bag[id] or 0 end,
@@ -66,11 +68,11 @@ update(); assert(quick.walk.flashAt == nil, "no new flash while it stays on"); d
 IsMounted = function() return true end; update(); assert(quick.mount.active.shown == true, "mounted: rim")
 IsMounted = nil; update(); assert(quick.mount.active.shown == false, "on foot: no rim")
 -- cooldown sweep: only a real wait counts; hidden values are ignored
-GetItemCooldown = function() return 100, 30 end
+C_Container = C_Container or {}; C_Container.GetItemCooldown = function() return 100, 30 end
 ns.UpdateQuickBar(quick); assert(quick.walk.cooldown.set and quick.walk.cooldown.set[2] == 30, "draught on cooldown: the sweep runs")
-GetItemCooldown = function() return 0, 0 end
+C_Container = C_Container or {}; C_Container.GetItemCooldown = function() return 0, 0 end
 ns.UpdateQuickBar(quick); assert(quick.walk.cooldown.set == nil, "ready: no sweep")
-GetItemCooldown = nil
+C_Container.GetItemCooldown = function() end
 -- the draught: how many, the mark while the key drinks it
 bag[8827] = 2; db.autoWalk = true; update()
 assert(quick.walk.icon.vals.desat == false and quick.walk.count.vals.text == 2 and quick.walk.auto.shown, "in the bags, no effect, auto")
@@ -85,7 +87,7 @@ local attrs, btn = {}, {}
 function btn:SetAttribute(k, v) attrs[k] = v end
 ns.mountButtons = { btn }
 UnitClassBase = function() return "SHAMAN" end; IsPlayerSpell = function(id) return id == 2645 end
-C_Spell = { GetSpellName = function() return "Ghost Wolf" end, GetSpellTexture = function() return "wolficon" end }
+C_Spell = { GetSpellCooldown = function() end, GetSpellName = function() return "Ghost Wolf" end, GetSpellTexture = function() return "wolficon" end }
 db.mountChoice = "wolf"; ns.UpdateQuickBar(quick)
 assert(quick.mount.icon.vals.tex == "wolficon", "form: its icon")
 assert(attrs.type1 == "macro" and attrs.macrotext1:find("/cast [noform] Ghost Wolf", 1, true) and attrs.type == nil, "form: macro on the left click")

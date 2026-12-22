@@ -74,9 +74,8 @@ function fm.NewSession()
         pausedAt = (not fm.mode.on) and time() or nil, -- wall clock: GetTime does not survive a relog
         mapID = ZoneNow(),                            -- the zone the session belongs to
         zone = fm.Whereabouts and select(2, fm.Whereabouts()) or nil, -- ... and its name, for the journal
-        casts = 0, catches = 0, escapes = 0, early = 0, missed = 0, junk = 0,
+        casts = 0, catches = 0, escapes = 0, early = 0, missed = 0,
         items = {},
-        legacy = fm.LegacyTalents(),
     }
 end
 
@@ -133,11 +132,10 @@ function fm.StopReal()
     if s and s.realSince then s.real, s.realSince, s.offAt = fm.RealSeconds(s), nil, time() end
 end
 
--- `at` is the moment to stop counting at (default now), never before the start of the current run.
-function fm.StopClock(at)
+function fm.StopClock()
     local s = fm.session
     if not (s and s.segSince) then return end
-    Close(s, math.min(at or math.huge, GetTime()))
+    Close(s, GetTime())
     s.pausedAt = time()
 end
 

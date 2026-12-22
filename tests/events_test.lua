@@ -70,7 +70,7 @@ fm.OnTick(function() ticks = ticks + 1 end)
 fm.OnLogin(function() logged = (fm.ready == nil) end)
 fm.frame.scripts.OnUpdate(fm.frame, 1.5)
 H.eq(ticks, 0, "no tick before ready")
-C_Spell = { GetSpellInfo = function() return { name = "Angeln" } end }
+C_Spell = { GetSpellName = function() return "Angeln" end }
 fire("PLAYER_LOGIN")
 H.eq(fm.skillName, "Angeln", "spell name")
 H.eq(logged, true, "login before ready")

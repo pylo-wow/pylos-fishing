@@ -7,7 +7,7 @@ local GROUPS = { { "fish", "Fish" }, { "box", "Containers" }, { "other", "Other"
 
 
 function fm.ItemIcon(id)
-    return id and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id) or nil
+    return id and C_Item.GetItemIconByID(id) or nil
 end
 
 -- Short money text: 12g 5s, 5s 3c. Empty for nothing unless showZero.
@@ -85,7 +85,7 @@ function fm.CatchRows(items, opened, openedN, copper, view)
     view = view or {}
     local collapsed = view.collapsed or {}
     local isFish = fm.data and fm.data.IS_FISH or {}
-    local buckets, order, total, biggest = {}, {}, 0, 0
+    local buckets, total, biggest = {}, 0, 0
     for id, count in pairs(items) do
         local e = Entry(id, count, opened, openedN, copper)
         local key = view.groups and (e.chest and "box" or isFish[id] and "fish" or "other") or "all"

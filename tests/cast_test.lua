@@ -132,7 +132,7 @@ assert(ns.keys.Macro() == "/equipslot [combat] 16 Sword700\n/cleartarget [nocomb
 -- a use counts when the item left the bags: once, not per press, not when cancelled
 local have, used = 3, 0
 ns.ItemCount = function() return have end
-ns.CountItemUse = function() used = used + 1 end
+ns.worth = { Spend = function() used = used + 1 end }
 local click = frame_PylosFishingKey.scripts.PostClick
 ns.steps.step, ns.steps.item = "food", 1
 ns.keys.Refresh = function() end
@@ -145,7 +145,7 @@ assert(used == 1, "gone much later: not by this press")
 local stock = { [1] = 2, [8827] = 2 }
 ns.ItemCount = function(id) return stock[id] or 0 end
 used = 0
-click(); ns.steps.WhenUsed(8827, "Potion")
+click(); ns.steps.WhenUsed(8827)
 stock[1] = 1; handlers.used()
 assert(used == 1, "lure or meal still counted after a second button: " .. used)
 stock[8827] = 1; handlers.used()

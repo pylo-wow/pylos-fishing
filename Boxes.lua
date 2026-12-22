@@ -9,17 +9,9 @@ local dirty = true
 local buttonDirty = false -- the button could not be dressed in combat
 
 function boxes.ReadSlot(bag, slot)
-    if C_Container and C_Container.GetContainerItemInfo then
-        local info = C_Container.GetContainerItemInfo(bag, slot)
-        if not info then return nil end
-        return info.itemID, info.hasLoot and true or false, info.isLocked and true or false
-    end
-    if GetContainerItemInfo then
-        local _, _, locked, _, _, lootable, link = GetContainerItemInfo(bag, slot)
-        local id = fm.LinkID(link)
-        if not id then return nil end
-        return id, lootable and true or false, locked and true or false
-    end
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    if not info then return nil end
+    return info.itemID, info.hasLoot and true or false, info.isLocked and true or false
 end
 
 -- a container by the fixed lists in Data.lua, the locked chests included
@@ -179,7 +171,6 @@ local function OpenNext()
     if id ~= box.id or locked then dirty = true return end
     trying = { id = id, count = fm.ItemCount(id), at = now }
     fm.RememberContainer(id)
-    fm.steps.WhenUsed(id, "Container") -- counted when it left the bags
     pcall(C_Container.UseContainerItem, box.bag, box.slot)
 end
 

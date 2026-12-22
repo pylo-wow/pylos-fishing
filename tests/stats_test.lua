@@ -27,7 +27,7 @@ assert(loadfile(dir .. "/Skill.lua"))("PylosFishing", ns)
 for _, fn in ipairs(logins) do fn() end
 
 -- casts
-session = { casts = 0, catches = 0, escapes = 0, junk = 0, items = {} }
+session = { casts = 0, catches = 0, escapes = 0, items = {} }
 handlers.UNIT_SPELLCAST_CHANNEL_START[1]("player")
 handlers.UNIT_SPELLCAST_CHANNEL_START[1]("pet")
 assert(ns.db.zoneStats["1"].casts == 1 and session.casts == 1, "one cast counted, pet ignored")
@@ -35,12 +35,12 @@ assert(ns.db.zoneStats["1"].casts == 1 and session.casts == 1, "one cast counted
 -- escapes: by code and by text
 GetGameMessageInfo = function(code) return code == 7 and "ERR_FISH_ESCAPED" or nil end
 handlers.UI_ERROR_MESSAGE[1](7, "whatever")
-handlers.UI_INFO_MESSAGE[1]("Your fish got away.")
+handlers.UI_INFO_MESSAGE[1](9, "Your fish got away.")
 handlers.UI_ERROR_MESSAGE[1](8, "Unrelated.")
 assert(ns.db.zoneStats["1"].escapes == 2 and session.escapes == 2, "two escapes, unrelated ignored")
 assert(fired[#fired][1] == "MARK" and fired[#fired][2] == "escape", "cast marked")
 
--- a catch from the loot window: junk and "new for this zone"
+-- a catch from the loot window
 local loot = { { link = "item:99", qty = 1 } }
 GetNumLootItems = function() return #loot end
 GetLootSlotLink = function(i) return loot[i].link end
@@ -48,10 +48,10 @@ GetLootSlotInfo = function(i) return nil, nil, loot[i].qty end
 IsFishingLoot = function() return true end
 now = 1100; handlers.LOOT_OPENED[1]()
 local z = ns.db.zoneStats["1"]
-assert(z.catches == 1 and z.junk == 1 and z.items[99] == 1 and session.catches == 1, "catch recorded as junk")
-local ev = fired[#fired]; assert(ev[1] == "CATCH" and ev[2][1].isNew == false, "first catch of a zone is not 'new'")
+assert(z.catches == 1 and z.items[99] == 1 and session.catches == 1, "catch recorded")
+local ev = fired[#fired]; assert(ev[1] == "CATCH", "and told")
 now = 1105; loot = { { link = "item:5", qty = 2 } }; handlers.LOOT_OPENED[1]()
-ev = fired[#fired]; assert(ev[2][1].isNew == true and z.items[5] == 2 and z.catches == 2, "second catch: new item flagged")
+assert(z.items[5] == 2 and z.catches == 2, "second catch")
 now = 1105.5; handlers.LOOT_OPENED[1](); assert(z.catches == 2, "same window within a second counts once")
 -- the slots fill up between the reports of one window (two fish at once)
 now = 1110; loot = { { link = "item:5", qty = 1 } }; handlers.LOOT_READY[1]()
@@ -100,8 +100,8 @@ C_DateAndTime = { GetCurrentCalendarTime = function() return { month = 4 } end }
 IsFishingLoot = function() return true end
 now = 1300; loot = { { link = "item:5", qty = 1 }, { link = "item:6", qty = 1 } }; handlers.LOOT_OPENED[1](); handlers["bus:CATCH"](fired[#fired][2])
 local hrs = ns.db.catchHours
-assert(hrs[0].server[14] == 1 and hrs[0].pc[9] == 1 and hrs[0].months[4] == 1, "every catch counted once under id 0")
-assert(hrs[5].server[14] == 1 and hrs[6].server[14] == 1 and hrs[5].pc[9] == 1, "each item of the window counted")
+assert(hrs[0].server[14] == 1 and hrs[0].months[4] == 1, "every catch counted once under id 0")
+assert(hrs[5].server[14] == 1 and hrs[6].server[14] == 1, "each item of the window counted")
 GetGameTime, date, C_DateAndTime = nil, nil, nil
 IsFishingLoot = function() return true end
 now = 1400; loot = { { link = "item:5", qty = 1 } }; handlers.LOOT_OPENED[1](); handlers["bus:CATCH"](fired[#fired][2])

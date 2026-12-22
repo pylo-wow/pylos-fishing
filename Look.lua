@@ -69,7 +69,7 @@ local WINDOW_BG_ALPHA = 0.8 -- the stone is a little see-through
 function fm.ApplyWindowStyle(f, outset)
     if f.fmBox then return f.fmBox end
     outset = outset or 6
-    local box = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    local box = CreateFrame("Frame", nil, f)
     box:SetPoint("TOPLEFT", f, "TOPLEFT", -outset, outset)
     box:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", outset, -outset)
     box:SetFrameLevel(math.max(f:GetFrameLevel() - 1, 0))
@@ -85,12 +85,8 @@ function fm.ApplyWindowStyle(f, outset)
         box.bg:SetVertTile(true)
         box.bg:SetVertexColor(0.55, 0.55, 0.55)
         box.bg:SetAlpha(WINDOW_BG_ALPHA)
-        if NineSliceUtil and NineSliceUtil.GetLayout and NineSliceUtil.GetLayout("Dialog") then
-            NineSliceUtil.ApplyLayoutByName(box, "Dialog")
-            if box.Center then box.Center:SetAlpha(WINDOW_BG_ALPHA) end
-        elseif box.SetBackdrop then
-            box:SetBackdrop({ edgeFile = "Interface/DialogFrame/UI-DialogBox-Border", edgeSize = 24 })
-        end
+        NineSliceUtil.ApplyLayoutByName(box, "Dialog")
+        if box.Center then box.Center:SetAlpha(WINDOW_BG_ALPHA) end
     end
     box:SetScript("OnShow", Dress)
     if box:IsVisible() then Dress() end

@@ -1,12 +1,12 @@
 -- Extravaganza.lua keeps one record per Stranglethorn Fishing Extravaganza (the Sunday tournament):
 -- Speckled Tastyfish caught, when the 40th was in, whether and when the Master Angler quest was handed in, the rare fish.
--- The journal tab reads it (Journal.lua). Weeks from before this file are rebuilt once from the logs.
+-- The journal tab reads it (Journal.lua).
 local _, fm = ...
 local ex = {}
 fm.extra = ex
 
 local TASTY, MACE, NEEDED = 19807, 19808, 40
-local WIN_QUEST, POLE = 8193, 19970
+local WIN_QUEST = 8193
 -- rare fish -> { its quest at the Fishbot 5000, what the quest gives }
 ex.RARE = {
     { fish = 19803, quest = 8225, reward = 19969 }, -- Brownell's Blue Striped Racer: Nat Pagle's Extreme Anglin' Boots
@@ -81,7 +81,6 @@ local function Count(w, id, qty, t)
     if id == TASTY then
         w.fish = w.fish + qty
         w.first = w.first or t
-        w.last = t
         if w.fish >= NEEDED and not w.at40 then w.at40 = t end
     elseif id == MACE then
         w.mace = w.mace + qty
@@ -108,15 +107,6 @@ end
 fm.Listen("CATCH", Caught)
 fm.Listen("CATCH_MORE", Caught)
 
-fm.On("CHAT_MSG_MONSTER_YELL", function(text)
-    if type(text) ~= "string" or fm.IsHidden(text) or not fm.db.extravaganza then return end
-    local low = text:lower()
-    if low:find("fishing tournament", 1, true) and low:find("begin", 1, true) then
-        local w = ex.Week(time())
-        w.started = w.started or time()
-    end
-end)
-
 fm.On("QUEST_TURNED_IN", function(questID)
     if not fm.db.extravaganza then return end
     if questID == WIN_QUEST then
@@ -136,7 +126,6 @@ end)
 -- Extravagant Extravaganza Coin) and what a rare fish was first handed in for. Noted for the latest event within a week,
 -- else for today.
 local COIN = 274026
-local function ItemOf(link) return link and tonumber(link:match("item:(%d+)")) end
 
 function ex.Bought(item, qty)
     local now = time()
@@ -154,8 +143,8 @@ function ex.Purchase(index, qty)
     if not (GetMerchantItemCostInfo and GetMerchantItemCostItem and GetMerchantItemLink) then return end
     for i = 1, GetMerchantItemCostInfo(index) or 0 do
         local _, _, link = GetMerchantItemCostItem(index, i)
-        if ItemOf(link) == COIN or (link and link:find("Extravaganza Coin", 1, true)) then
-            local item = ItemOf(GetMerchantItemLink(index))
+        if fm.LinkID(link) == COIN or (link and link:find("Extravaganza Coin", 1, true)) then
+            local item = fm.LinkID(GetMerchantItemLink(index))
             if item then ex.Bought(item, qty or 1) end
             return
         end
@@ -208,40 +197,4 @@ function ex.HideRareTip()
     if rewardTip then rewardTip:Hide() end
 end
 
-local function Split(line)
-    local t = {}
-    for v in (line .. "|"):gmatch("(.-)|") do t[#t + 1] = v end
-    return t
-end
-
--- Weeks from before the records existed, from the catch log (item 17, amount 18) and the cast log (pole 18): the week
--- the Arcanite Fishing Pole first stood in the cast log is the week it was won, its time only about.
-function ex.Backfill()
-    local db = fm.db
-    if not db or db.extraBackfilled or not db.extravaganza then return end
-    db.extraBackfilled = true
-    local fresh = {}
-    for _, line in ipairs(db.catchLog or {}) do
-        local f = Split(line)
-        local t, id, qty = tonumber(f[1]), tonumber(f[17]), tonumber(f[18]) or 1
-        if t and id and Relevant(id) then
-            local key = Key(t)
-            if not db.extravaganza[key] or fresh[key] then
-                fresh[key] = true
-                Count(ex.Week(t), id, qty, t)
-            end
-        end
-    end
-    for _, line in ipairs(db.castLog or {}) do
-        local f = Split(line)
-        local t = tonumber(f[1])
-        if t and tonumber(f[18]) == POLE then
-            local key = Key(t)
-            local w = db.extravaganza[key]
-            if w and fresh[key] and not w.won then w.won, w.wonAt, w.wonAbout = true, t, true end
-            break
-        end
-    end
-end
-
-fm.OnLogin(function() ex.MeasureOffset(); ex.Backfill() end)
+fm.OnLogin(ex.MeasureOffset)

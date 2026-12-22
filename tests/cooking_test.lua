@@ -100,10 +100,7 @@ UnitName = function() return "Pylo" end
 GetRealmName = function() return "Realm" end
 fm.data, fm.char, fm.db = { IS_FISH = { [1] = true, [3] = true }, CLAM_MEAT = { [5] = true }, ALCHEMY_FISH = { [3] = true } }, {}, {}
 fm.GetItemInfo, fm.ItemLink = function() return "x" end, function() end
-fm.char.cookRecipes = { [700] = { out = 9, min = 1, max = 1, reagents = { { 1, 1 } } } } -- kept the old way
 fm_login()
-assert(fm.char.cookRecipes == nil and fm.db.knownRecipes["Pylo-Realm"].recipes[700].prof == "cooking", "old recipes move to the account data")
-fm.db.knownRecipes["Pylo-Realm"].recipes[700] = nil
 fm.GetItemInfo = function(id) return id == 9 and "Smoked Thing" or nil end
 local known = { [100] = true, [102] = true }
 local schematics = {
@@ -162,10 +159,4 @@ assert(head3 == "Crafting: profit per craft", "cooking and alchemy mixed: " .. h
 kept[300] = nil
 kept[100] = nil
 assert(fm.CookLines(1) == nil, "no recipe: nothing")
--- Forever has no realm name: the key is the name, records kept as "Name-" move over
-GetRealmName = function() return "" end
-fm.db.knownRecipes = { ["Theo-"] = { name = "Theo", recipes = {} } }
-fm.char.cookRecipes = nil
-fm.MoveCookRecipes()
-assert(fm.db.knownRecipes.Theo and fm.db.knownRecipes["Theo-"] == nil, "Theo- becomes Theo")
 print("cooking tests ok")

@@ -4,7 +4,7 @@ local settings = fm.settings or {}
 fm.settings = settings
 local L, LF = fm.L, fm.LF
 
-local MARGIN, SCROLLBAR, WHEEL, WIN_MIN_H, TOP_OF_VIEW = 14, 10, 40, 240, 60
+local MARGIN, SCROLLBAR, WHEEL, TOP_OF_VIEW = 14, 10, 40, 60
 local GOLD = "|cffffd200"
 local INDENT = 18
 local TAB_W = 56 -- width of a side tab (Flyout.lua), when it has no size yet

@@ -9,9 +9,8 @@ local poleHeld = false     -- whether a pole was in the main hand at the last eq
 local pendingStart = false -- a pole was put on in combat; the mode starts afterwards
 local resume = false       -- a reload in combat: the mode comes back after the fight
 
-function mode.Set(on, opts)
+function mode.Set(on)
     on = on and true or false
-    opts = opts or {}
     if on == mode.on then return end
     if on and InCombatLockdown() then
         fm.Print("Fishing mode cannot be started in combat.")
@@ -29,19 +28,17 @@ function mode.Set(on, opts)
             fm.Print("This client has no interact key, so you have to click the bobber yourself.")
         end
     else
-        fm.StopClock(opts.pauseAt)
+        fm.StopClock()
         fm.StopReal()
         fm.tuning.Restore()
         fm.rod.Stop()
-        if not opts.keepGear then
-            if fm.rod.Held() then
-                fm.rod.SwapBack(true)
-            else
-                -- a swap may still have been under way
-                C_Timer.After(0.7, function()
-                    if not mode.on and fm.rod.Held() then fm.rod.SwapBack(true) end
-                end)
-            end
+        if fm.rod.Held() then
+            fm.rod.SwapBack(true)
+        else
+            -- a swap may still have been under way
+            C_Timer.After(0.7, function()
+                if not mode.on and fm.rod.Held() then fm.rod.SwapBack(true) end
+            end)
         end
     end
     fm.keys.Bind()
@@ -76,7 +73,7 @@ fm.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
     if InCombatLockdown() then
         pendingStart = true
     else
-        mode.Set(true, { keepGear = true })
+        mode.Set(true)
     end
 end)
 
@@ -114,7 +111,7 @@ fm.On("PLAYER_REGEN_ENABLED", function()
     end
     if pendingStart then
         pendingStart = false
-        if fm.db.equipMode and fm.rod.Held() then mode.Set(true, { keepGear = true }) end
+        if fm.db.equipMode and fm.rod.Held() then mode.Set(true) end
     end
     if mode.on and fm.db.fightSwap and not fm.rod.Held() then
         C_Timer.After(0.5, function()

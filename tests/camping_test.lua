@@ -47,9 +47,9 @@ eq(cells[1].attrs.macrotext, "/use item:279974", "the new kit after the draw")
 
 -- a click counts the item as used (when it has left the bags)
 local used = {}
-fm.steps = { WhenUsed = function(id, kind) used[#used + 1] = id .. ":" .. kind end }
+fm.steps = { WhenUsed = function(id) used[#used + 1] = id end }
 cells[2].scripts.PostClick(cells[2])
-eq(table.concat(used, ","), "279965:Camping", "click: counted as camping")
+eq(table.concat(used, ","), "279965", "click: counted")
 cells[2].id = nil; cells[2].scripts.PostClick(cells[2])
 eq(#used, 1, "nothing in the bags: nothing counted"); cells[2].id = 279965
 

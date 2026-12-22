@@ -72,7 +72,7 @@ end
 
 -- records of earlier versions that nothing writes any more
 local OLD_LOGS = { "castLog", "castLogFormat", "catchLog", "catchLogFormat", "openLog", "openTrace", "skillLog", "auraCatches", "itemInfo",
-    "priceLog", "poolAnswers", "poolAnswersFormat" }
+    "priceLog", "poolAnswers", "poolAnswersFormat", "itemUses" }
 
 local function Wipe(rest)
     if rest ~= "yes" then
@@ -82,7 +82,6 @@ local function Wipe(rest)
     wipe(fm.db.zoneStats)
     fm.db.pace = {}
     fm.db.journal = {}
-    fm.db.itemUses = {}
     wipe(fm.db.boxContents)
     fm.db.containerHits = {}
     fm.db.catchHours = {}

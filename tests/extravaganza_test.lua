@@ -1,21 +1,19 @@
--- Offline check: Extravaganza.lua: weekly records, times to 40 fish and to the win, rare fish, the rebuild from the logs
+-- Offline check: Extravaganza.lua: weekly records, times to 40 fish and to the win, rare fish
 local dir = arg[1]
 local H = dofile(dir .. "/tests/harness.lua")
 local fm = H.newFm()
 local wall = 1797771550 -- a Sunday, 2026-12-20 (UTC)
 time = function() return wall end
 date = function(fmt, t) return os.date(fmt:sub(1, 1) == "!" and fmt or "!" .. fmt, t) end
-fm.db = { extravaganza = {}, extraDone = {}, catchLog = {}, castLog = {} }
+fm.db = { extravaganza = {}, extraDone = {} }
 fm.ItemCount = function(id) return id == 19972 and 1 or 0 end
 assert(loadfile(dir .. "/Extravaganza.lua"))("PylosFishing", fm)
 local ex = fm.extra
+fm.LinkID = function(link) return tonumber(link:match("item:(%d+)")) end
 local function eq(a, b, m) assert(a == b, m .. ": got " .. tostring(a) .. ", wanted " .. tostring(b)) end
 
--- the yell starts the week, fish are counted, the 40th is noted
-H.emit(fm, "CHAT_MSG_MONSTER_YELL", "Let the Fishing Tournament... BEGIN!")
+-- fish are counted, the 40th is noted
 local w = ex.Week(wall)
-eq(w.started, wall, "start yell")
-H.emit(fm, "CHAT_MSG_MONSTER_YELL", "something else entirely")
 for i = 1, 39 do wall = wall + 10; H.listen(fm, "CATCH", { { id = 19807, qty = 1 } }) end
 eq(w.fish, 39, "39 fish"); eq(w.at40, nil, "not yet 40")
 wall = wall + 10; H.listen(fm, "CATCH", { { id = 19807, qty = 1 }, { id = 19806, qty = 1 }, { id = 19808, qty = 1 } })
@@ -47,26 +45,11 @@ H.listen(fm, "CATCH", { { id = 19807, qty = 1 } })
 local w2 = ex.Week(wall)
 eq(ex.Base(w2), wall, "first fish is the base"); eq(ex.Weeks()[1], w2, "newest first")
 
--- rebuilt once from the logs; the week with the pole is the won one
-fm.db = { extravaganza = {}, extraDone = {}, extraBackfilled = false,
-    catchLog = {}, castLog = {} }
-local function catch(t, id, qty) local f = {}; for i = 1, 18 do f[i] = "" end; f[1], f[17], f[18] = t, id, qty; return table.concat(f, "|") end
-local function cast(t, pole) local f = {}; for i = 1, 18 do f[i] = "" end; f[1], f[18] = t, pole; return table.concat(f, "|") end
-local t0 = 1797771550
-for i = 1, 40 do fm.db.catchLog[#fm.db.catchLog + 1] = catch(t0 + i * 30, 19807, 1) end
-fm.db.catchLog[#fm.db.catchLog + 1] = catch(t0 - 7 * 86400, 19807, 3)
-fm.db.catchLog[#fm.db.catchLog + 1] = catch(t0, 6358, 1)
-fm.db.castLog = { cast(t0 - 100, 6256), cast(t0 + 1500, 19970), cast(t0 + 9000, 19970) }
-ex.Backfill()
-local weeks = ex.Weeks()
-eq(#weeks, 2, "two weeks rebuilt"); eq(weeks[1].fish, 40, "40 fish"); eq(weeks[1].won, true, "won from the pole"); eq(weeks[1].wonAbout, true, "time only about")
-eq(weeks[2].fish, 3, "older week"); eq(weeks[2].won, nil, "older week not won")
-local _, toWin2 = ex.Spans(weeks[1]); eq(toWin2, 1500 - 30, "about 1470 s from the first fish")
-ex.Backfill(); eq(weeks[1].fish, 40, "rebuilt only once")
 print("extravaganza ok")
 
 -- the coin: a purchase that costs it is noted for the latest event of the week
-local sunday = fm.db.extravaganza["2026-12-20"]
+fm.db.extravaganza["2026-12-27"] = nil
+local sunday = fm.db.extravaganza["2026-12-20"]; sunday.bought, fm.db.extraDone = nil, {}
 wall = sunday.time + 3 * 86400 -- Wednesday after it
 GetMerchantItemCostInfo = function(i) return 1 end
 GetMerchantItemCostItem = function(i, k) return "icon", 1, "|cff0070dd|Hitem:274026::::|h[Extravagant Extravaganza Coin]|h|r" end

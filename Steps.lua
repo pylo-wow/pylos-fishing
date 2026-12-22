@@ -99,26 +99,24 @@ end
 function steps.Pressed()
     if InCombatLockdown() then return end
     local step, item, now = steps.step, steps.item, GetTime()
-    if step == "pole" then
-        fm.CountItemUse(item, "Fishing pole")
-    elseif step == "lure" then
+    if step == "lure" then
         lureAt = now
         fm.supply.lureID, fm.supply.triedLure, fm.char.lureID = item, item, item
-        steps.WhenUsed(item, "Lure")
+        steps.WhenUsed(item)
         C_Timer.After(1, checkEnchant)
     elseif step == "walk" then
         walkAt = now
-        steps.WhenUsed(item, "Potion")
+        steps.WhenUsed(item)
     elseif step == "food" then
         fm.supply.ateAt = now
         fm.supply.foodID, fm.char.foodID = item, item
-        steps.WhenUsed(item, "Fishing food")
+        steps.WhenUsed(item)
     end
 end
 
--- a use can be cancelled, so it only counts when the bags lose an item soon after
-function steps.WhenUsed(id, kind)
-    waiting[id] = { kind = kind, count = fm.ItemCount(id), at = GetTime() }
+-- what the session used up (a lure, food, a draught, a camp item): a use can be cancelled, so it only counts when the bags lose an item soon after
+function steps.WhenUsed(id)
+    waiting[id] = { count = fm.ItemCount(id), at = GetTime() }
 end
 
 fm.On("BAG_UPDATE_DELAYED", function()
@@ -126,7 +124,7 @@ fm.On("BAG_UPDATE_DELAYED", function()
         local late = GetTime() - use.at > USE_WINDOW
         if late or fm.ItemCount(id) < use.count then
             waiting[id] = nil
-            if not late then fm.CountItemUse(id, use.kind) end
+            if not late then fm.worth.Spend(id) end
         end
     end
 end)

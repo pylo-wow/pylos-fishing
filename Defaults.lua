@@ -65,9 +65,8 @@ fm.DEFAULTS.account = {
     extravaganza = {},         -- [day] = one Stranglethorn Fishing Extravaganza (Extravaganza.lua)
     serverOffset = nil,        -- the server's offset from UTC in seconds (Extravaganza.lua)
     extraDone = {},            -- [rare fish id] = its Fishbot quest was handed in
-    extraBackfilled = false,   -- the weeks from before the records were rebuilt from the logs
     poolSpots = {},                -- [mapID] = { { entry, x, y, n catches, visits, last, name }, ... }: spots where the loot window named a pool (Pools.lua)
-    catchHours = {},           -- [item id] = { server = { [hour] = catches }, pc = { [hour] = catches }, months = { [month] = catches } }; id 0 counts every catch (Stats.lua)
+    catchHours = {},           -- [item id] = { server = { [hour] = catches }, months = { [month] = catches } }; id 0 counts every catch (Stats.lua)
     zoneBites = {},            -- [mapID] = { casts = { [hour] = casts }, fish = { [item id] = { [hour] = catches } }, months = { [item id] = { [month] = catches } } }: when which fish was caught where, server hours (Stats.lua, Journal "Time of day")
     zoneBitesFromLog = false,  -- the cast log was counted into zoneBites once (Stats.lua)
     chartData = true,          -- journal charts: a grey column behind each says how much was measured
@@ -81,7 +80,6 @@ fm.DEFAULTS.account = {
     campFishing = {},          -- [buff spell id][map id] = { casts, catches, items }: what was caught under camp buffs (Journal.lua)
     subFishing = {},           -- per map and sub-zone: casts, catches, items (Journal.lua)
     openFish = {},             -- [map id][item id] = catches that were open water, not a pool (Pools.lua)
-    itemUses = {},             -- [item id] = { n, kind, last }: items the addon used (Journal.lua)
 }
 
 fm.DEFAULTS.character = {

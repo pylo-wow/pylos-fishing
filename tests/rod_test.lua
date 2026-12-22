@@ -99,10 +99,6 @@ bags = { SWORD }; combat = true
 is(rod.TryWear(SWORD, 5), false, "combat blocks other slots"); is(rod.TryWear(SWORD, 17), true, "combat allows hands")
 combat = false; bags = { SWORD }; throws = true; is(rod.TryWear(SWORD, 5), false, "error is caught")
 throws = false
-local old = C_Item.EquipItemByName; local legacy = {}
-C_Item.EquipItemByName = nil; EquipItemByName = function(id, slot) legacy[#legacy + 1] = id .. "@" .. slot end
-is(rod.TryWear(SWORD, 5), true, "older client call"); is(legacy[1], SWORD .. "@5", "legacy order")
-C_Item.EquipItemByName, EquipItemByName = old, nil
 
 -- Wear
 reset(); worn[16], worn[17] = SWORD, SHIELD; bags = { POLE_A, SWORD }; combat = true

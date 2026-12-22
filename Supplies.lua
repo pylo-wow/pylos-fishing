@@ -39,12 +39,9 @@ end
 
 local function usableFood(id, anywhere)
     if not anywhere and fm.ItemCount(id) == 0 then return false end
-    local info = C_Item and C_Item.GetItemInfo or GetItemInfo
-    local level = select(5, info(id))
+    local level = select(5, C_Item.GetItemInfo(id))
     return not level or UnitLevel("player") >= level
 end
-
-supply.UsableLure, supply.UsableFood = usableLure, usableFood -- in the bags and allowed at this skill and level
 
 function supply.Luremaster() return fm.LegacyRank(LUREMASTER) > 0 end
 

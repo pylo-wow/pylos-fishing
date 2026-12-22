@@ -49,7 +49,7 @@ function bar.mark:GetCenter() return 820, 600 end
 local refreshed = 0
 local held, released = {}, {}
 local ns = { boxes = { Is = function(id) return id == 3 or id == 21228 end },
-    castBar = { Frame = function() return meter end, Demo = function() end }, mode = {},
+    castBar = { Frame = function() return meter end }, mode = {},
     worth = { Of = function(id) return id == 1 and 0 or 100 * id end },
     Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { catchEffects = true }, OnLogin = function(fn) login = fn end,
     Listen = function(ev, fn) listeners[ev] = fn end,
@@ -60,7 +60,7 @@ local ns = { boxes = { Is = function(id) return id == 3 or id == 21228 end },
     ReleaseCatchRow = function(id) held[id] = false; released[#released + 1] = id end,
     Money = function(c) return math.floor(c + 0.5) .. "c" end, ItemName = function(id) return "item" .. id end,
     ShortMoney = function(c) return c > 0 and (c .. "c") or "" end }
-C_Item = { GetItemInfoInstant = function(id) return id, nil, nil, nil, "icon" .. id end }
+ns.ItemIcon = function(id) return "icon" .. id end
 assert(loadfile(repo .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(repo .. "/Flight.lua"))("PylosFishing", ns)
 login()

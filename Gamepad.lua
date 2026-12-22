@@ -64,11 +64,8 @@ function pad.Clear(slot)
     if fm.Redraw then fm.Redraw() end
 end
 
-function pad.Defaults(quiet)
-    if InCombatLockdown() then
-        if not quiet then fm.Print("Not possible in combat.") end
-        return
-    end
+function pad.Defaults()
+    if inCombat() then return end
     for _, slot in ipairs(SLOTS) do
         if empty(slot) then
             for _, wish in ipairs(WISHES[slot]) do
@@ -77,13 +74,12 @@ function pad.Defaults(quiet)
                     if other ~= slot and fm.db[other] == wish then used = true end
                 end
                 if not used then
-                    if quiet then fm.db[slot] = wish else pad.Assign(slot, wish) end
+                    pad.Assign(slot, wish)
                     break
                 end
             end
         end
     end
-    if quiet then fm.keys.Bind() end
 end
 
 ---------------------------------------------------------------- waiting for a button

@@ -36,7 +36,7 @@ fm.mountButtons[#fm.mountButtons + 1] = mountButton
 local walkButton = newButton("PylosFishingWalk", "SecureActionButtonTemplate", "AnyUp")
 walkButton:SetAttribute("useOnKeyDown", false)
 walkButton:SetAttribute("type", "macro")
-walkButton:HookScript("PostClick", function() fm.steps.WhenUsed(fm.steps.WALK_POTION, "Potion") end)
+walkButton:HookScript("PostClick", function() fm.steps.WhenUsed(fm.steps.WALK_POTION) end)
 
 local loaded                    -- macro text the cast buttons hold now
 local pendingRefresh = false    -- a Refresh was asked for in combat

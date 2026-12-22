@@ -90,12 +90,10 @@ assert(s.elapsed == 89 and s.cast == 70, "closed at 30 s")
 -- no idle timer: a quiet session stays running, the time just stops growing after a gap
 now = now + 900; ticks[1]()
 assert(s.segSince and ns.FishingTime(s) == 97, "a break adds 8 s, not 900")
--- the clock stopped by hand or by the mode stays stopped; a stop in the past counts up to then
+-- the clock stopped by hand or by the mode stays stopped
 ns.StartClock(); ns.StopClock(); local was = ns.FishingTime(s); handlers.UNIT_SPELLCAST_CHANNEL_START("player")
 assert(not s.segSince and ns.FishingTime(s) == was, "paused by hand: a cast does not resume")
 handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
-ns.StartClock(); now = now + 100; ns.StopClock(now - 98)
-assert(ns.FishingTime(s) == was + 2, "stopped 98 s ago: 2 s of the gap count")
 ns.mode.on = false; handlers.UNIT_SPELLCAST_CHANNEL_START("player")
 assert(not s.segSince, "mode off: no resume")
 handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
@@ -103,7 +101,7 @@ handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
 ns.mode.on = true; ns.StartClock(); handlers.UNIT_SPELLCAST_CHANNEL_START("player"); was = ns.FishingTime(s)
 now = now + 12; ns.mode.on = false; ns.StopClock(); handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
 assert(ns.FishingTime(s) == was + 12 and s.cast == 82, "the cast counted its 12 s")
--- the picked legacy talents go into the session: nodes with a purchased rank, tree:node:rank:spell
+-- the picked legacy talents: nodes with a purchased rank, tree:node:rank:spell
 assert(ns.LegacyTalents() == nil, "no traits API: nothing")
 Constants = { LegacyConsts = { LEGACY_TREE_PROFESSIONS_ID = 1187, LEGACY_TREE_ADVENTURE_ID = 1188, LEGACY_TREE_PROGRESSION_ID = 1189 } }
 C_Traits = {
@@ -120,7 +118,6 @@ C_Traits = {
 assert(ns.LegacyTalents() == nil, "read again only after 30 s")
 now = now + 30
 assert(ns.LegacyTalents() == "1188:5:2:5000,1188:7:1:7000", "bought nodes only: " .. tostring(ns.LegacyTalents()))
-ns.NewSession(); assert(ns.session.legacy == "1188:5:2:5000,1188:7:1:7000", "the session keeps them")
 assert(ns.LegacyRank(5000) == 2 and ns.LegacyRank(7000) == 1 and ns.LegacyRank(500) == 0 and ns.LegacyRank(1188) == 0, "rank by spell")
 Constants, C_Traits = nil, nil
 print("session tests ok")

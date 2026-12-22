@@ -31,20 +31,17 @@ local function Entry(s)
     for id, count in pairs(s.items or {}) do items[id] = count end -- a copy, Current() takes the parts off it
     local costs = {}
     for id, c in pairs(s.costs or {}) do costs[id] = { n = c.n, spent = c.spent } end
-    local boxItems = {}
-    for id, count in pairs(s.boxItems or {}) do boxItems[id] = count end -- what came out of containers
     return {
-        costs = costs, boxItems = boxItems, cost = fm.worth and fm.worth.Spent(s) or 0,
-        legacy = s.legacy or (fm.LegacyTalents and fm.LegacyTalents()), -- picked legacy talents (nodes) while it ran
+        costs = costs, cost = fm.worth and fm.worth.Spent(s) or 0,
         id = s.id, date = s.date, zone = s.zone or ZoneName(s.mapID), mapID = s.mapID, seconds = fm.FishingTime(s), real = fm.RealSeconds(s),
-        casts = s.casts or 0, catches = s.catches or 0, escapes = s.escapes or 0, junk = s.junk or 0,
+        casts = s.casts or 0, catches = s.catches or 0, escapes = s.escapes or 0,
         value = math.max(fm.worth and fm.worth.Session(s) or 0, s.savedValue or 0), items = items,
     }
 end
 
 -- a session over several zones is one line per zone. What was fished since the last zone
 -- change = the session's numbers minus the parts already closed.
-local SUMS = { "seconds", "real", "casts", "catches", "escapes", "junk", "value", "cost" }
+local SUMS = { "seconds", "real", "casts", "catches", "escapes", "value", "cost" }
 
 local function Current(s)
     local e = Entry(s)
@@ -53,10 +50,6 @@ local function Current(s)
         for id, n in pairs(p.items) do
             e.items[id] = (e.items[id] or 0) - n
             if e.items[id] <= 0 then e.items[id] = nil end
-        end
-        for id, n in pairs(p.boxItems or {}) do
-            e.boxItems[id] = (e.boxItems[id] or 0) - n
-            if e.boxItems[id] <= 0 then e.boxItems[id] = nil end
         end
         for id, c in pairs(p.costs) do
             local mine = e.costs[id]
@@ -125,21 +118,18 @@ local function GoldRates(t)
     t.goldPerHour = (t.real or 0) >= MIN_RATE_SECONDS and t.realValue / t.real * 3600 or t.fishGoldPerHour
 end
 
--- Sums of the entries (all of them, or only those of zone `mapID`) and the rates per hour.
-function fm.JournalTotals(mapID)
+-- Sums of all entries and the rates per hour.
+function fm.JournalTotals()
     local t = { n = 0, seconds = 0, casts = 0, catches = 0, value = 0 }
     for _, e in ipairs(AllEntries()) do
-        if not mapID or e.mapID == mapID then
-            t.n, t.seconds, t.casts, t.catches, t.value = t.n + 1, t.seconds + e.seconds, t.casts + e.casts,
-                t.catches + e.catches, t.value + e.value
-            AddReal(t, e)
-        end
+        t.n, t.seconds, t.casts, t.catches, t.value = t.n + 1, t.seconds + e.seconds, t.casts + e.casts,
+            t.catches + e.catches, t.value + e.value
+        AddReal(t, e)
     end
     if t.seconds > 0 then
         GoldRates(t)
-        t.catchesPerHour, t.castsPerHour = t.catches / t.seconds * 3600, t.casts / t.seconds * 3600
+        t.catchesPerHour = t.catches / t.seconds * 3600
     end
-    if t.n > 0 then t.avgSeconds, t.avgValue = t.seconds / t.n, t.value / t.n end
     return t
 end
 
@@ -147,7 +137,7 @@ end
 -- Zones: one entry for each zone there is data from
 --------------------------------------------------------------------
 
--- { { name, mapID, n, seconds, casts, catches, value, goldPerHour, catchesPerHour, castsPerHour }, ... }, the zone
+-- { { name, mapID, n, seconds, casts, catches, value, goldPerHour, catchesPerHour }, ... }, the zone
 -- fished longest first.
 function fm.JournalZones()
     local by, list = {}, {}
@@ -155,19 +145,19 @@ function fm.JournalZones()
         local key = e.mapID or e.zone or "?"
         local z = by[key]
         if not z then
-            z = { key = key, mapID = e.mapID, name = e.zone or "?", n = 0, seconds = 0, casts = 0, catches = 0, junk = 0, value = 0 }
+            z = { key = key, mapID = e.mapID, name = e.zone or "?", n = 0, seconds = 0, casts = 0, catches = 0, value = 0 }
             by[key] = z
             list[#list + 1] = z
         end
         if e.zone and not z.named then z.name, z.named = e.zone, true end
-        z.n, z.seconds, z.casts, z.catches, z.junk, z.value = z.n + 1, z.seconds + e.seconds, z.casts + e.casts,
-            z.catches + e.catches, z.junk + (e.junk or 0), z.value + e.value
+        z.n, z.seconds, z.casts, z.catches, z.value = z.n + 1, z.seconds + e.seconds, z.casts + e.casts,
+            z.catches + e.catches, z.value + e.value
         AddReal(z, e)
     end
     for _, z in ipairs(list) do
         if z.seconds > 0 then
             GoldRates(z)
-            z.catchesPerHour, z.castsPerHour = z.catches / z.seconds * 3600, z.casts / z.seconds * 3600
+            z.catchesPerHour = z.catches / z.seconds * 3600
         end
     end
     table.sort(list, function(a, b)
@@ -341,18 +331,6 @@ function fm.CountSubZone(mapID, sub, result, items)
     local field = RESULT_FIELD[result]
     if field then z[field] = z[field] + 1 end
     for _, drop in ipairs(items) do z.items[drop.id] = (z.items[drop.id] or 0) + drop.qty end
-end
-
--- Items the addon used for you (the key put on a lure, ate food, opened a container, equipped a pole; a click on
--- a potion), counted for later: db.itemUses[id] = { n, kind, last }.
-local COST_KINDS = { Lure = true, ["Fishing food"] = true, Potion = true, Camping = true }
-function fm.CountItemUse(id, kind)
-    local uses = fm.db.itemUses
-    if not uses then uses = {}; fm.db.itemUses = uses end
-    local u = uses[id] or { n = 0 }
-    u.n, u.kind, u.last = u.n + 1, kind or u.kind, date("%d.%m %H:%M")
-    uses[id] = u
-    if COST_KINDS[kind] and fm.worth then fm.worth.Spend(id) end -- what the session used up
 end
 
 --------------------------------------------------------------------

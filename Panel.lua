@@ -81,7 +81,7 @@ local function SessionButton(texture, x, onClick, title, tip)
     b.x = x
     b:SetScript("OnClick", onClick)
     b:SetScript("OnEnter", function(self)
-        fm.ShowTip(self, "ANCHOR_TOP", { self.tipTitle or title, { tip, 1, 0.82, 0, true } })
+        fm.ShowTip(self, "ANCHOR_TOP", { title, { tip, 1, 0.82, 0, true } })
     end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
     return b
@@ -120,7 +120,6 @@ local function FlatHighlight(button)
 end
 
 local function BuildWindow()
-    local db, char = fm.db, fm.char
     panel = CreateFrame("Frame", "PylosFishingPanel", fm.Root(), "PortraitFrameTemplate")
     panel:SetSize(WIDTH, 400)
     -- the layer of the bags (MEDIUM); journal and settings inherit it. A click raises the
@@ -644,13 +643,6 @@ local function UpdateSession(s)
         parts.statValue6:SetText(total > 0 and math.min(100, math.floor(fishing / total * 100 + 0.5)) .. "%" or "-")
     end
     GreyOut(parts.reset, s and true or false)
-end
-
--- Lines of a text with one entry per line (fm.CatchLines joins its columns with newlines).
-local function SplitLines(text)
-    local list = {}
-    for line in (text .. "\n"):gmatch("(.-)\n") do list[#list + 1] = line end
-    return list
 end
 
 -- A row of a new catch stays invisible while its icon flies in (Flight.lua), then fades in. held[id] = latest time

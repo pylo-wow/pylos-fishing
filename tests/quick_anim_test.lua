@@ -87,6 +87,8 @@ local UIParent = NewFrame("Frame", "UIParent")
 CreateFrame = function(kind, name, parent, template) return NewFrame(kind, name, parent or UIParent, template) end
 
 -------------------------------------------------------------- the addon around it
+C_Container = { GetItemCooldown = function() end }
+C_Spell = { GetSpellCooldown = function() end }
 local fm = { L = function(s) return s end, LF = string.format, db = {}, mode = { on = false }, char = {} }
 local bag, walkLeft = { [8827] = 3 }, nil
 local logins, ticks, events, modeFns = {}, {}, {}, {}
@@ -216,7 +218,7 @@ run(0.4)
 fm.db.mountChoice = "wolf"
 UnitClassBase = function() return "SHAMAN" end
 IsPlayerSpell = function(id) return id == 2645 end
-C_Spell = { GetSpellName = function() return "Ghost Wolf" end, GetSpellTexture = function() return "wolficon" end }
+C_Spell = { GetSpellCooldown = function() end, GetSpellName = function() return "Ghost Wolf" end, GetSpellTexture = function() return "wolficon" end }
 local active
 GetNumShapeshiftForms = function() return 1 end
 GetShapeshiftFormInfo = function() return "i", active, true, 2645 end
@@ -242,12 +244,12 @@ fm.UpdateQuickBar(); run(0.3); check(mount.icon.alpha == 1, "can ride")
 -------------------------------------------------------------- J: sweeps are not restarted by every tick
 local starts = 0
 walk.cooldown = { SetCooldown = function() starts = starts + 1 end, Clear = function() end }
-GetItemCooldown = function() return 100, 60 end
+C_Container = C_Container or {}; C_Container.GetItemCooldown = function() return 100, 60 end
 for _ = 1, 5 do fm.UpdateQuickBar() end
 check(starts == 1, "the same sweep is set once, not " .. starts .. " times")
-GetItemCooldown = function() return 105, 60 end
+C_Container = C_Container or {}; C_Container.GetItemCooldown = function() return 105, 60 end
 fm.UpdateQuickBar(); check(starts == 2, "a new sweep starts")
-GetItemCooldown = nil
+C_Container.GetItemCooldown = function() end
 
 -------------------------------------------------------------- K: due: rim and flash like the mount
 due.walk = true; fm.UpdateQuickRims(); check(walk.flashAt, "due: flash"); run(0.4); check(walk.active.shown, "due: rim")

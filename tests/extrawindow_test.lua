@@ -28,21 +28,21 @@ local function eq(a, b, m) assert(a == b, m .. ": got " .. tostring(a) .. ", wan
 
 -- before the start: countdown from the first reading, seconds counted once the minute has changed
 local s = win.Status()
-eq(s.phase, "before", "before"); eq(s.lines[1], "Starts in 1:00:00", "first reading: whole minute")
-eq(s.lines[2], "|cff33ff33Hearthstone is set to Booty Bay|r", "hearthstone ok")
-H.now = H.now + 20; s = win.Status(); eq(s.lines[1], "Starts in 1:00:00", "same minute: no edge yet")
+eq(s.phase, "before", "before"); eq(s.clock, "1:00:00", "first reading: whole minute")
+eq(s.hearth.ok, true, "hearthstone ok")
+H.now = H.now + 20; s = win.Status(); eq(s.clock, "1:00:00", "same minute: no edge yet")
 cal.minute = 1; H.now = H.now + 40; win.Status(); H.now = H.now + 15
-eq(win.Status().lines[1], "Starts in 0:58:45", "15 s after the edge: 13:01:15")
-bind = "Orgrimmar"; assert(win.Status().lines[2]:find("Hearthstone: Orgrimmar. Set it to Booty Bay"), "hearthstone hint")
+eq(win.Status().clock, "0:58:45", "15 s after the edge: 13:01:15")
+bind = "Orgrimmar"; s = win.Status(); assert(not s.hearth.ok and s.hearth.bind == "Orgrimmar", "hearthstone hint")
 
 -- running: time left, counter 0/40 until the win, rare fish of the week
 cal.hour, cal.minute = 14, 30; win.Status(); H.now = H.now + 60; win.Status() -- a new edge
-s = win.Status(); eq(s.phase, "running", "running"); eq(s.rares[1].reward, 19969, "rare fish carries its reward for the tooltip"); eq(s.lines[1], "Ends in 1:29:01", "time left (59 s into the minute)"); eq(s.lines[2], "Tastyfish: 0/40", "counter"); eq(s.lines[3], "Rare this week: none yet", "no rare")
+s = win.Status(); eq(s.phase, "running", "running"); eq(s.rares[1].reward, 19969, "rare fish carries its reward for the tooltip"); eq(s.clock, "1:29:01", "time left (59 s into the minute)"); eq(s.bar.have, 0, "counter"); eq(s.rares[3].got, false, "no rare")
 bags = 12
 H.listen(fm, "CATCH", { { id = 19806, qty = 1 }, { id = 19807, qty = 1 } })
-s = win.Status(); eq(s.lines[2], "Tastyfish: 12/40", "bags counted"); eq(s.lines[3], "Rare this week: item19806", "rare named")
+s = win.Status(); eq(s.bar.have, 12, "bags counted"); eq(s.rares[3].got, true, "rare marked")
 H.emit(fm, "QUEST_TURNED_IN", 8193); bags = 3
-s = win.Status(); eq(s.lines[2], "Tastyfish: 3", "after the win only the fish in the bags")
+s = win.Status(); eq(s.bar.won and s.bar.have, 3, "after the win only the fish in the bags")
 
 -- over (2 hours after the start), other weekday, other zone, window shown only with the fish window
 cal.hour, cal.minute = 18, 5; win.Status(); H.now = H.now + 60; win.Status()
@@ -83,9 +83,9 @@ cal.weekday = 3; cal.hour = 0 -- the calendar is not used any more
 fm.db.serverOffset = 3600
 local sunday = math.floor(1797771550 / 86400) * 86400 -- 00:00 UTC of that Sunday
 GetServerTime = function() return sunday + 13 * 3600 + 30 end -- 14:00:30 server time
-s = win.Status(); eq(s.phase, "running", "server clock: running"); eq(s.lines[1], "Ends in 1:59:30", "exact to the second")
+s = win.Status(); eq(s.phase, "running", "server clock: running"); eq(s.clock, "1:59:30", "exact to the second")
 GetServerTime = function() return sunday + 14 * 3600 + 59 * 60 + 59 end
-eq(win.Status().lines[1], "Ends in 0:00:01", "one second before 4 pm")
+eq(win.Status().clock, "0:00:01", "one second before 4 pm")
 GetServerTime = function() return sunday + 15 * 3600 end
 eq(win.Status().phase, "handin", "4 pm server time: hand-in time")
 eq(win.Status().bar.text, "Won - " .. bags .. " Tastyfish", "from 4 pm the result is in the bar")
@@ -95,9 +95,9 @@ fm.extra.Week(time(), true).won = true
 local kept = bags; bags = 0
 eq(win.Status().phase, "over", "nothing left to hand in: the over text right away"); bags = kept
 GetServerTime = function() return sunday + 15 * 3600 + 30 end
-eq(win.Status().lines[1], "Hand in within 1:59:30", "counts to 6 pm")
+eq(win.Status().clock, "1:59:30", "counts to 6 pm")
 GetServerTime = function() return sunday + 17 * 3600 end
 eq(win.Status().phase, "over", "6 pm server time: over")
 GetServerTime = function() return sunday + 12 * 3600 + 59 * 60 + 30 end
-eq(win.Status().lines[1], "Starts in 0:00:30", "before: counts to 2 pm")
+eq(win.Status().clock, "0:00:30", "before: counts to 2 pm")
 print("server clock ok")

@@ -7,8 +7,8 @@ local _, fm = ...
 -- The hour of a catch
 --------------------------------------------------------------------
 
--- The hour of every catch, to find out when which fish bites (some only bite by day, by night or in one season) and
--- whether the game goes by the server clock or the computer's: db.catchHours[item id] = { server, pc, months }.
+-- The hour of every catch, to find out when which fish bites (some only bite by day, by night or in one season):
+-- db.catchHours[item id] = { server, months }.
 -- Id 0 counts every catch, so the Journal can show the share of a fish among all catches of that hour.
 local function Bump(tbl, key) tbl[key] = (tbl[key] or 0) + 1 end
 
@@ -27,9 +27,8 @@ local function NoteHour(caught)
     end
     for _, id in ipairs(ids) do
         local entry = hours[id]
-        if not entry then entry = { server = {}, pc = {}, months = {} }; hours[id] = entry end
+        if not entry then entry = { server = {}, months = {} }; hours[id] = entry end
         if serverHour then Bump(entry.server, serverHour) end
-        if now then Bump(entry.pc, now.hour) end
         if month then Bump(entry.months, month) end
     end
 end

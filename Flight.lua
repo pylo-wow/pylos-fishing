@@ -193,10 +193,7 @@ end
 -- Catch cards (after the sparks: a card throws some)
 --------------------------------------------------------------------
 
-local function IconOf(id)
-    local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-    return instant and select(5, instant(id)) or "Interface/Icons/INV_Misc_QuestionMark"
-end
+local function IconOf(id) return fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark" end
 
 local function Clamp(v) return v < 0 and 0 or v > 1 and 1 or v end
 local function BackOut(e) e = e - 1 return 1 + 2.7 * e * e * e + 1.7 * e * e end -- overshoots, then settles
@@ -362,7 +359,7 @@ end
 
 local function PriceOf(item)
     if fm.boxes and fm.boxes.Is(item.id) then return 0 end -- a container: its vendor price is no value
-    return item.price or fm.worth and fm.worth.Of(item.id) or 0
+    return fm.worth and fm.worth.Of(item.id) or 0
 end
 
 local function QualityOf(id) return fm.ItemQuality and fm.ItemQuality(id) or 1 end
@@ -560,7 +557,7 @@ local function Merge(items)
         if i then
             list[i].qty = list[i].qty + item.qty
         else
-            list[#list + 1] = { id = item.id, qty = item.qty, price = item.price } -- price: of /pf fx
+            list[#list + 1] = { id = item.id, qty = item.qty }
             at[item.id] = #list
         end
     end
@@ -976,7 +973,7 @@ local function StepReveal(now, dt)
             end
         end
     end
-    if not r.named then -- the game did not have the item yet (the /pf fx card samples)
+    if not r.named then -- the game did not have the item yet
         local name = fm.ItemName(r.id)
         if name then c.name:SetText(name) r.named = true end
     end

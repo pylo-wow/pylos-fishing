@@ -12,7 +12,7 @@ local BOOTY_BAY = { ["Booty Bay"] = true, ["Beutebucht"] = true } -- the hearths
 -- shortcut: server time of the start (2 pm Sunday) and the end (2 hours later, the schools go on after it), no check
 -- against the yell
 local START, END, HAND_IN = 14 * 3600, 16 * 3600, 18 * 3600 -- the fish can be handed in for 2 more hours
-win.START, win.END, win.HAND_IN = START, END, HAND_IN
+win.END = END
 
 local WIDTH, PAD = 300, 14
 local INNER = WIDTH - 2 * PAD
@@ -49,7 +49,7 @@ end
 win.ServerNow = ServerNow
 
 -- What the window says, or nil when it has nothing to say (not Sunday, or not in Stranglethorn Vale):
--- { phase = "before" | "running" | "handin" | "over", label, clock, lines = { text, ... }, bar = { have, need, won }, hearth = { ok, bind },
+-- { phase = "before" | "running" | "handin" | "over", label, clock, bar = { have, need, won }, hearth = { ok, bind },
 --   rares = { { fish, got }, ... }, result }
 function win.Status()
     local ex = fm.extra
@@ -60,33 +60,26 @@ function win.Status()
     if sod < START then
         local bind = GetBindLocation and GetBindLocation() or "?"
         local ok = BOOTY_BAY[bind] == true
-        return { phase = "before", label = L("Starts in"), clock = Clock(START - sod), hearth = { ok = ok, bind = bind },
-            lines = { L("Starts in") .. " " .. Clock(START - sod), ok and ("|cff33ff33" .. L("Hearthstone is set to Booty Bay") .. "|r")
-                or ("|cffffd100" .. LF("Hearthstone: %s. Set it to Booty Bay.", bind) .. "|r") } }
+        return { phase = "before", label = L("Starts in"), clock = Clock(START - sod), hearth = { ok = ok, bind = bind } }
     end
     local have = fm.ItemCount(ex.TASTY)
     local handIn = sod >= END -- over, but the fish still count until the hand-in time is up
     local toHandIn = have > 0
     for _, r in ipairs(ex.RARE) do toHandIn = toHandIn or fm.ItemCount(r.fish) > 0 end
-    local rares, names = {}, {}
+    local rares = {}
     for i, r in ipairs(ex.RARE) do
         local got = week and (week.rares[r.fish] or 0) > 0 or false
         rares[i] = { fish = r.fish, reward = r.reward, got = got }
-        if got then names[#names + 1] = fm.ItemName(r.fish) or (L("item") .. " " .. r.fish) end
     end
     if sod >= HAND_IN or (handIn and not toHandIn) then -- nothing left to hand in: no need to wait for 6 pm
         local caught = week and week.fish or 0
         return { phase = "over", label = L("Event over"), clock = won and ("|cff33ff33" .. L("Won") .. "|r") or L("No win"), rares = rares,
-            bar = { have = caught, need = ex.NEEDED, won = won, text = LF("%d Tastyfish caught", caught) },
-            lines = { L(won and "Event over: won" or "Event over: no win"), LF("%d Tastyfish caught", caught) } }
+            bar = { have = caught, need = ex.NEEDED, won = won, text = LF("%d Tastyfish caught", caught) } }
     end
     local label, left = L(handIn and "Hand in within" or "Ends in"), (handIn and HAND_IN or END) - sod
     return { phase = handIn and "handin" or "running", label = label, clock = Clock(left), rares = rares,
         -- from 4 pm the win is decided: the bar says so, the fish in the bags can still be handed in
-        bar = { have = have, need = ex.NEEDED, won = won, text = handIn and ((won and (L("Won") .. " - ") or (L("No win") .. " - ")) .. LF("%d Tastyfish", have)) or nil },
-        lines = { label .. " " .. Clock(left),
-            won and LF("Tastyfish: %d", have) or LF("Tastyfish: %d/%d", have, ex.NEEDED),
-            L("Rare this week:") .. " " .. (#names > 0 and table.concat(names, ", ") or L("none yet")) } }
+        bar = { have = have, need = ex.NEEDED, won = won, text = handIn and ((won and (L("Won") .. " - ") or (L("No win") .. " - ")) .. LF("%d Tastyfish", have)) or nil } }
 end
 
 local parts = {}
@@ -143,13 +136,6 @@ end
 
 local function Set(shown, ...) for _, f in ipairs({ ... }) do f:SetShown(shown) end end
 
--- the line of the row: after its icon, or from the left edge when there is none
-local function TextBeside(icon)
-    parts.rowText:ClearAllPoints()
-    parts.rowText:SetPoint("LEFT", icon and parts.rowIcon or parts.row, icon and "RIGHT" or "LEFT", icon and 10 or 4, 0)
-    parts.rowText:SetPoint("RIGHT", parts.row, "RIGHT", -2, 0)
-end
-
 -- fills the page; returns its height
 local function Draw(s)
     local content = parts.content
@@ -187,9 +173,6 @@ local function Draw(s)
         end
         height = -y + ICON + BOTTOM
     elseif s.phase == "before" then
-        parts.rowIcon:SetTexture(HEARTHSTONE)
-        parts.rowIcon:Show()
-        TextBeside(true)
         parts.rowText:SetText(s.hearth.ok and ("|cff33ff33" .. L("Hearthstone is set to Booty Bay") .. "|r")
             or ("|cffffd100" .. LF("Hearthstone: %s. Set it to Booty Bay.", s.hearth.bind) .. "|r"))
     end

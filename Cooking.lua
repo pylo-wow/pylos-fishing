@@ -146,25 +146,7 @@ function fm.PreloadCooking()
     end)
 end
 
--- Cooking recipes kept per character before the account data existed move over; records kept as "Name-" (empty
--- realm) move to the name.
-function fm.MoveCookRecipes()
-    for key, c in pairs(fm.db and fm.db.knownRecipes or {}) do
-        local bare = key:match("^(.+)%-$")
-        if bare and not fm.db.knownRecipes[bare] then
-            fm.db.knownRecipes[bare], fm.db.knownRecipes[key] = c, nil
-        end
-    end
-    local old = fm.char and fm.char.cookRecipes
-    if not old then return end
-    local mine = Mine()
-    for recipeID, r in pairs(old) do
-        r.prof = "cooking"
-        mine.recipes[recipeID] = mine.recipes[recipeID] or r
-    end
-    fm.char.cookRecipes = nil
-end
-fm.OnLogin(function() fm.MoveCookRecipes(); fm.PreloadCooking() end)
+fm.OnLogin(function() fm.PreloadCooking() end)
 
 -- Reads the Cooking or Alchemy window (it must be open): every recipe the character knows with a fish or clam meat
 -- (cooking) or one of the three alchemy fish among its reagents. `kind` is "cooking" or "alchemy"; the other kind and

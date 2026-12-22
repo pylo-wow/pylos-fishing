@@ -48,20 +48,14 @@ H.eq(fm.db.padMount, nil, "cleared")
 -- Defaults
 fm.db = { padWalk = "PAD3" }
 binds = 0
-pad.Defaults(true)
+pad.Defaults()
 H.eq(fm.db.padCast .. fm.db.padStop .. fm.db.padMount .. fm.db.padWalk, "PAD1PAD2PAD4PAD3", "wish lists")
-H.eq(binds, 1, "one bind when quiet")
 fm.db = { padCast = "PAD3" }
-pad.Defaults(true)
+pad.Defaults()
 H.eq(fm.db.padWalk, nil, "wish already used")
 H.eq(fm.db.padMount, "PAD4", "mount")
 fm.db = {}
-fm.texts = {}
-pad.Defaults(false)
-H.eq(fm.db.padCast .. fm.db.padWalk, "PAD1PAD3", "not quiet goes through Assign")
-H.eq(#fm.texts > 0, true, "chat lines")
-fm.db = {}
-H.combat = true; pad.Defaults(true); H.combat = false
+H.combat = true; pad.Defaults(); H.combat = false
 H.eq(fm.db.padCast, nil, "no defaults in combat")
 
 

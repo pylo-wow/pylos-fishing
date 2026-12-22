@@ -159,7 +159,7 @@ local function UseIcon(parent, itemID, fallback, name, what, flag, tip)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
     b:HookScript("PostClick", function(self, button)
         if button == "RightButton" then Switch(flag, fm.db[flag] ~= true)
-        elseif fm.steps then fm.steps.WhenUsed(self.itemID, "Potion") end -- the journal counts the use
+        else fm.steps.WhenUsed(self.itemID) end -- the journal counts the use
     end)
     return b
 end
@@ -175,10 +175,7 @@ local function FormSpell(key)
     local class = UnitClassBase and UnitClassBase("player") or UnitClass and select(2, UnitClass("player"))
     local known = (IsPlayerSpell and IsPlayerSpell(form.spell)) or (IsSpellKnown and IsSpellKnown(form.spell))
     if class ~= form.class or not known then return nil end
-    local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(form.spell) or GetSpellInfo and GetSpellInfo(form.spell)
-    if type(name) == "table" then name = name.name end
-    local icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(form.spell) or GetSpellTexture and GetSpellTexture(form.spell)
-    return name, form.spell, icon
+    return C_Spell.GetSpellName(form.spell), form.spell, (C_Spell.GetSpellTexture(form.spell))
 end
 
 -- Is that very form on now? (Another form of a druid does not count.)
@@ -347,18 +344,9 @@ local function Sweep(b, start, duration)
     if start then b.cooldown:SetCooldown(start, duration) else b.cooldown:Clear() end
 end
 
-local function ItemCooldown(id)
-    local get = C_Container and C_Container.GetItemCooldown or GetItemCooldown
-    if get then return get(id) end
-end
-
 local function SpellCooldown(id)
-    if C_Spell and C_Spell.GetSpellCooldown then
-        local info = C_Spell.GetSpellCooldown(id)
-        if info then return info.startTime, info.duration end
-    elseif GetSpellCooldown then
-        return GetSpellCooldown(id)
-    end
+    local info = C_Spell.GetSpellCooldown(id)
+    if info then return info.startTime, info.duration end
 end
 
 local motion = fm.motion
@@ -433,7 +421,7 @@ function fm.UpdateQuickBar(strip) -- `strip`: only for the tests
     local have = fm.ItemCount(walk.itemID)
     Dress(walk, fm.ItemIcon(walk.itemID) or walk.fallback, have == 0, have, have == 0)
     walk.auto:SetShown(fm.db.autoWalk == true)
-    Sweep(walk, ItemCooldown(walk.itemID))
+    Sweep(walk, C_Container.GetItemCooldown(walk.itemID))
     local choice = fm.db.mountChoice
     local _, spellID, mountIcon = fm.MountInfo(choice or -1)
     Dress(mount, mountIcon or MOUNT_FALLBACK, not fm.CanMount(), 0, choice ~= nil and mountIcon == nil) -- crossed out: a choice that is gone
