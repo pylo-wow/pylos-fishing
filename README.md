@@ -1,32 +1,38 @@
 # Pylos Fishing
 
-Fishing in WoW Forever, reduced to one button.
-
-Stand at the water, start fishing mode and press your key. The addon equips the pole, puts on a lure, eats fishing food, throws the line and reels in, each with the same key. A small timer shows how long the line has been out and when your fish usually bite.
+Fish with one key in WoW Forever. It equips your pole, puts on a lure, eats fishing food, casts and reels in. Every cast goes into a journal that shows you where fishing pays off.
 
 ## Getting started
 
 1. Copy the folder `PylosFishing` into `World of Warcraft\_forever_\Interface\AddOns` and start the game.
 2. Type `/pf key F` (any key or extra mouse button works), or pick a button with `/pf pad` if you play with a controller.
-3. Click the minimap button. Fishing mode is on.
+3. Middle-click the minimap button to start fishing mode. Left-click opens the fish window, right-click the settings.
 
-Right-click the minimap button for the settings. `/pf help` explains the chat commands.
+`/pf help` explains the chat commands. Needs no other addon. English and German, whichever your game uses.
 
-## What it keeps for you
+## While you fish
 
-- **Session:** time, catches, value and gold per hour. Prices come from TradeSkillMaster or Auctionator if you have one of them, otherwise from the vendor.
-- **Journal:** every session, zone, fish, container and pool so far.
-- **Collector cards:** one for each fish, in bronze, silver and gold.
-- **Zone:** the skill you need here and how many catches the next points will take.
+- Picks the weakest lure and food that still lands every fish, and skips the lure if you don't need it.
+- Puts your weapon back on when something attacks you.
+- Opens clams and crates between casts.
+- Turns music and ambience down so you hear the splash.
+- Immersion mode hides everything but the water, the fish window and the cast timer.
 
-## What it does while you fish
+Almost everything can be switched off. Game settings the addon changes return to your own values when fishing mode ends.
 
-- Opens clams and crates from your bags.
-- Swaps to your weapon when something attacks you.
-- Makes the splash louder and loots by itself.
-- Hides the rest of the interface in immersion mode.
+## What the journal tells you
 
-All of it can be switched off. Game settings the addon changes return to your own values when fishing mode ends.
+- Which of your zones makes the most gold per hour.
+- What you catch in each zone and sub-zone, and how often.
+- What time of day a fish bites best, hour by hour.
+- How many fish got away, and at which skill.
+- Where you caught each fish, on a map, from pools or open water.
+- What was in your clams, crates and chests.
+- Your chance to land a fish in any zone, and which gear, lure or food would raise it.
+
+These numbers come from your own casts. Charts leave out hours with too few casts. Prices come from TradeSkillMaster or Auctionator if you have one of them, otherwise from the vendor.
+
+There are also collector cards for all 68 fish, pool pins on the world map, and a countdown and Tastyfish counter for the Stranglethorn Extravaganza.
 
 ## Something broken?
 
