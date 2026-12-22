@@ -74,7 +74,7 @@ local T = 196 / 3
 assert(gauge.shown and height > 90, "the gauge"); eq(Plain(gauge.percent.text), "10%", "the chance"); eq(gauge.value.text, 335, "your skill"); eq(gauge.plan.text, 428, "with the bags"); eq(gauge.need.text, 425, "where nothing gets away"); eq(gauge.half.text, 375, "where half of them do")
 eq(Parts(), "7.3 58.1 - 65.3 - 4.6", "a bit is there, the bags fill it up to the green"); near(gauge.now.x, T * 5 / 45, "white arrow"); near(gauge.bag.x, T * (2 + 3 / 43), "gold arrow"); assert(gauge.bag.shown and gauge.plan.shown, "both shown")
 near(gauge.value.x, 12, "the number stays inside")
-block.advice.SetPoint = function(self, _, _, y) self.y = y end; gauge.bar.SetPoint = function(self, _, _, _, _, y) self.y = y end; Fill(); assert(block.advice.y < -44 and gauge.bar.y < block.advice.y - 30, "icons, the advice, the bar"); assert(block.advice.text:find("^|cffffd100"), "in gold")
+block.advice.SetPoint = function(self, _, _, y) self.y = y end; Fill(); assert(block.advice.y < -100, "the advice stands under the bar"); assert(block.advice.text:find("^|cffffd100"), "in gold")
 local function Slots() local s = {}; for i, slot in ipairs(gauge.slots) do s[i] = Plain(tostring(slot.text.text)) .. (slot.want and "!" or "") end; return table.concat(s, " ") end
 eq(Slots(), "300 +35 +75! +18!", "what makes up the skill, what is missing in gold")
 block.click.scripts.OnEnter(block.click); eq(tip[2][1], "Fishing 300, gear +35, lure +0, food +0", "tooltip: what is on"); eq(tip[4][1], "Gold: with lure and food from your bags.", "and the gold arrow")

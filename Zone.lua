@@ -120,7 +120,7 @@ end
 --------------------------------------------------------------------
 
 local GLOSS = "Interface/TargetingFrame/UI-StatusBar"
-local TOP_H, OVER, BAR_H, UNDER = 50, 25, 16, 15 -- icons with their numbers; over the bar the number and the arrow; the bar; the numbers under it
+local GAUGE_H, BAR_Y, BAR_H = 102, 71, 16
 local SLOT, SLOT_GAP, EDGE = 28, 8, 2 -- EDGE: room for the frames of icons and bar
 local LURE_ICON, FOOD_ICON = 6532, 13930 -- shown grey while there is none: Bright Baubles, Filet of Redgill
 
@@ -236,7 +236,7 @@ end
 
 local function Gauge(parent, width)
     local gauge = CreateFrame("Frame", nil, parent)
-    gauge:SetSize(width, TOP_H + OVER + BAR_H + UNDER)
+    gauge:SetSize(width, GAUGE_H)
     gauge.slots, gauge.bands = {}, {}
     gauge.percent = gauge:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge4")
     gauge.percent:SetPoint("TOPLEFT", 0, -EDGE)
@@ -260,6 +260,7 @@ local function Gauge(parent, width)
         gauge.slots[i] = slot
     end
     local bar = Bar(gauge, width - 2 * EDGE, BAR_H)
+    bar:SetPoint("TOPLEFT", EDGE, -BAR_Y)
     gauge.bar = bar
     for i, c in ipairs(BANDS) do
         local band = {}
@@ -350,16 +351,12 @@ local function Fill(block, info, animate)
     local advice = fm.ZoneAdvice(info)
     block.advice:SetText(GOLD .. advice .. "|r")
     block.gauge:SetShown(info.live ~= nil)
-    if info.live then -- the advice stands between the icons and the bar
+    if info.live then
         FillGauge(block.gauge, info)
-        y = y + TOP_H
+        y = y + GAUGE_H + AIR
     end
     block.advice:SetPoint("TOPLEFT", 0, -y)
     y = y + Height(block.advice)
-    if info.live then
-        block.gauge.bar:SetPoint("TOPLEFT", block, "TOPLEFT", EDGE, -(y + OVER))
-        y = y + OVER + BAR_H + UNDER
-    end
     block.click:SetHeight(y)
 
     local learning = info.maxRank ~= nil and info.maxRank < 300 or info.per ~= nil
