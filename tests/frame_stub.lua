@@ -20,7 +20,11 @@ local function Frame(name)
         if k == "GetAlpha" then return function(self) return self.alpha end end
         if k == "GetStringHeight" then return function() return 12 end end
         if k == "GetStringWidth" then return function() return 50 end end
-        if k == "CreateFontString" or k == "CreateTexture" or k == "CreateMaskTexture" then return function() return Frame() end end
+        if k == "CreateFontString" then return function(_, _, _, font) -- the game refuses anything but a name here
+            assert(font == nil or type(font) == "string", "CreateFontString: the template is no name")
+            return Frame()
+        end end
+        if k == "CreateTexture" or k == "CreateMaskTexture" then return function() return Frame() end end
         return function() end
     end })
 end

@@ -464,7 +464,7 @@ local function DrawTabs(groups, width)
     end
 end
 
-local function Text(frame)
+local function RowText(frame)
     local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     fs:SetWordWrap(false)
     Bigger(fs)
@@ -492,8 +492,8 @@ local function Row(i)
     row.ring = row:CreateTexture(nil, "OVERLAY")
     row.ring:SetSize(ITEM_H, ITEM_H)
     row.ring:SetPoint("CENTER", row.icon)
-    for _, key in ipairs(COLUMNS) do row[key] = Text(row) end
-    row.name = Text(row)
+    for _, key in ipairs(COLUMNS) do row[key] = RowText(row) end
+    row.name = RowText(row)
     row.name:SetJustifyH("LEFT")
     parts.rows[i] = row
     return row
@@ -638,7 +638,7 @@ function check.Build(content)
     parts.list = CreateFrame("Frame", nil, parts.panel)
     parts.list:SetPoint("TOPLEFT", PANEL_X, -PANEL_Y)
     parts.list:SetPoint("BOTTOMRIGHT", -PANEL_X, PANEL_Y)
-    parts.ruler = Text(parts.list) -- never shown: measures the columns
+    parts.ruler = RowText(parts.list) -- never shown: measures the columns
     parts.ruler:Hide()
     parts.scroll = Scroller(parts.list, DrawRows)
     parts.scroll.bar:SetPoint("TOPRIGHT")
