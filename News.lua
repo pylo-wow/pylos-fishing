@@ -7,7 +7,7 @@ local L, LF = fm.L, fm.LF
 local news = {}
 fm.news = news
 
-news.version = "1.1.1"
+news.version = "1.2.0"
 news.points = { -- { icon, title, one sentence }
     { "INV_Crate_01", "Containers open by themselves",
         "Chests, crates and clams open at the start of a cast and in pauses, without a key press. Needs auto loot and 5 free bag slots." },

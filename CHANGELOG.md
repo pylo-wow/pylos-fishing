@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.2.0
+
+### Journal
+- Map of your catches: click a fish or container in the Collection tab and a map shows where you caught it, blue for pools, orange for open water. Zoom with the buttons, drag to move, switch to the whole zone. The map fills from this version on.
+- New tab "Skill check": pick any zone and see your chance to land a fish there, what the skill is made of, which pole, line, gear, lure and food you have in bags and bank, what they cost, and what to do next.
+- Bank contents come from Baganator if you have it, otherwise from your last visit to the bank.
+- Charts show no bar under 10 casts and a pale one under 30, so a single lucky cast no longer reads as 100%.
+- The Collection scrolls in small steps while a card is open.
+
+### Cast window
+- Rebuilt with a fixed size: it always says what your key does next and what is missing, with buttons for lure and food, water walking and your mount.
+- Every catch lists name and value of each item with its own total. New catches move the older ones up.
+- A cast you cut off says "interrupted" and no longer counts.
+
+### Fishing mode
+- Containers open by themselves at the start of a cast and in pauses, without a key press. Needs auto loot and 5 free bag slots.
+- Lure and food are planned together: the key takes the weakest pair with which no fish gets away, else the strongest. One switch for both.
+- The lure is skipped when your skill is enough without it, unless you know Luremaster.
+- The Hook of the Master Angler is no longer put on by itself.
+
+### Windows
+- Themes: "Blizzard Glass" gives every window a dark, slightly see-through background. "Blizzard" is the look as before.
+- After a /reload the windows that were open come back.
+- The pages of the extra window open from small tabs at the lower right of the fish window.
+- After an update a window tells what is new. `/pf news` shows it again.
+
+### Fixes
+- The skill of worn gear was counted twice. Counts that are still in the log are put right.
+
 ## 1.1.0
 
 ### Fish window
