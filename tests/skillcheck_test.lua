@@ -141,7 +141,9 @@ do
     eq(Bonuses(), " +100_ +75  +60_ +50 _ +25_", "each bonus once, a line under its last item unless it is marked")
     local marked; for _, f in ipairs(With("bags")) do if f.mark.shown then marked = f end end
     local depth, middle; marked.mark.SetPoint = function(_, p, _, _, y) if p == "BOTTOMRIGHT" then depth = y end end; marked.bonus.SetPoint = function(_, _, _, _, _, y) middle = y end
-    check.Draw(); eq(depth, -29, "the mark covers both rows"); eq(middle, -15, "the bonus in their middle")
+    local at = {}; for _, key in ipairs({ "bags", "price" }) do marked[key].SetPoint = function(_, p, _, _, x) at[key] = p .. x end end
+    check.Draw(); eq(at.bags, "CENTER-163", "how many: in the middle of its column"); eq(at.price, "RIGHT-8", "prices at the right")
+    eq(depth, -29, "the mark covers both rows"); eq(middle, -15, "the bonus in their middle")
     eq(Prices(), "price  2s 05c   25c  ", "what one costs, two digits after the first coin")
     Click("Gear"); assert(not Prices():find("%S"), "no price for gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "(Owned) 19970/bags/ 6256 (in use)// 19971/bags/ 19969/bank/ 19972/bags/ 1 (in use)// (Not owned) 273495//", "pole, line, gear; no marks: the best is always worn")
     eq(table.concat({ Bonuses():match((("(+%d+)[ _]+"):rep(6))) }, " "), "+35 +0 +5 +5 +5 +3", "gear: each its own bonus")
