@@ -331,7 +331,7 @@ do
     assert(ns.flying[3] and not line.copy.shown, "waits until opening is next")
     target = true; Run(0.2); assert(line.copy.shown and line.copy.x < 500, "the copy flies")
     Run(0.4); assert(not ns.flying[3] and not line.copy.shown and line.alpha == 1 and line.body.alpha == 1, "landed, the line stands")
-    Run(2.6); assert(not stage.shown or line.pic.x == nil or math.abs(line.pic.x - (500 - 118 + 9)) < 1, "and fades where it is")
+    Run(2.6); assert(not stage.shown or line.pic.x == nil or math.abs(line.pic.x - (500 - 112 + 9)) < 1, "and fades where it is")
     Run(6); assert(not stage.shown)
     target = nil; listeners.CATCH({ { id = 3, qty = 1 } }); Run(1.2); assert(not ns.flying[3], "not opened next: the cast bar does not wait for it")
     Run(8); assert(not stage.shown); ns.castBar.Target = keep

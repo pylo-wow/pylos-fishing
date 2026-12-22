@@ -6,8 +6,8 @@
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
--- Sizes of the catch display in units of the cast bar: it has the same scale (Scale) and is as wide as its frame.
-local WIDTH = 236                -- of a line and the total: fixed, so names, values and total keep their places
+-- Sizes of the catch display in units of the cast bar: it has the same scale (Scale) and is as wide as it is inside its frame.
+local WIDTH = 224                -- of a line and the total: fixed, so names, values and total keep their places
 local ICON_SIZE = 18
 local CARD_H, CARD_GAP = 20, 1   -- one line per kind
 local SUM_H = 20                 -- the total under them
