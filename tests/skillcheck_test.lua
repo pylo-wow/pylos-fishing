@@ -77,16 +77,16 @@ local function Show()
     return table.concat(s, "|")
 end
 counts, items = {}, {}
-eq(Show(), "Pole and line+0: 19970? 6367? 6365? 12225? 6256? 19971?|Gear+0: 7996? 19969? 19972? 273495?|Lure+0: 6533? 6532? 7307? 291005? 6530? 6811? 6529?"
+eq(Show(), "Gear+0: 19970? 6367? 6365? 12225? 6256? 19971? 7996? 19969? 19972? 273495?|Lure+0: 6533? 6532? 7307? 291005? 6530? 6811? 6529?"
     .. "|Food+0: 8957? 13930? 4594? 4593? 5476? 6316?", "nothing there: all there is, no pole of the Horde")
 items = { { id = 6367, bonus = 20, total = 20, slot = 16, worn = true, kind = "pole", line = true }, { id = 6256, bonus = 0, total = 0, slot = 16, worn = false, kind = "pole" },
     { id = 7996, bonus = 5, total = 5, slot = 1, worn = true, kind = "gear" }, { id = 19979, bonus = 0, total = 0, worn = false, kind = "gear" } }
 counts = { [6532] = 3, [6529] = 9, [8957] = 2, [13930] = 5 }
 fm.supply.lureID, fm.supply.lureSeconds = 6532, 500
-eq(Show(), "Pole and line+25: 19970? 6367! 6256x1 19971!|Gear+5: 7996! 19969? 273495?|Lure+75: 6533? 6532! 7307? 291005? 6530? 6811? 6529x9"
+eq(Show(), "Gear+30: 19970? 6367! 6256x1 19971! 7996! 19969? 273495?|Lure+75: 6533? 6532! 7307? 291005? 6530? 6811? 6529x9"
     .. "|Food+0: 8957x2 13930x5 4594? 4593? 5476? 6316?", "gear: what is there and what beats it; lures and food: all")
 bank = { [6365] = 1, [19969] = 1, [19971] = 2, [6532] = 20, [6530] = 4, [4594] = 6 }
-eq(Show(), "Pole and line+25: 19970? 6367! 6365b1 6256x1 19971!b2|Gear+5: 7996! 19969b1 273495?|Lure+75: 6533? 6532!b20 7307? 291005? 6530b4 6811? 6529x9"
+eq(Show(), "Gear+30: 19970? 6367! 6365b1 6256x1 19971!b2 7996! 19969b1 273495?|Lure+75: 6533? 6532!b20 7307? 291005? 6530b4 6811? 6529x9"
     .. "|Food+0: 8957x2 13930x5 4594b6 4593? 5476? 6316?", "the bank: in the same line, also the weaker ones, and not missing")
 bank = {}
 fm.supply.lureID = nil; assert(Show():find("Lure+nil: 6533? 6532x3", 1, true), "an unknown lure is on: " .. Show()); fm.supply.lureSeconds = nil
@@ -144,22 +144,22 @@ do
         { id = 19972, slot = 1, bonus = 5, total = 5, kind = "gear" }, { id = 1, bonus = 3, total = 3, worn = true, kind = "gear" } }
     counts, bank, skip, autoLure = { [6532] = 3, [6530] = 20, [19970] = 1, [19972] = 1 }, { [6533] = 7, [6530] = 8, [19969] = 1 }, false, 6532
     check.Draw()
-    eq(Slots(), "Pole and line +40|Gear +8|<Lure +75>|Food +18", "four slots, the lure open"); eq(#With("tiles"), 0, "no bands")
+    eq(Slots(), "Gear +48|<Lure +75>|Food +18", "three slots, the lure open"); eq(#With("tiles"), 0, "no bands")
     eq(Rows(), "(Item6532) 6533/-/7 6532/3/-* 6530/20/8 7307//* 291005// 6811// 6529//", "those there are, then the missing; as strong as the choice: marked")
-    Click("Pole and line"); eq(fm.db.checkSlot, "Pole and line", "kept"); eq(Rows(), "(Item19970) 19970/1/-* 6256 (in use)/-/- 19971/1/-*", "the pole and the line on it")
-    Click("Gear"); eq(Rows(), "(Item19972) 19969/-/1 19972/1/-* 1 (in use)/-/- 273495//", "the bank is listed, but not taken")
+    Click("Gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Rows(), "(Item19970, ...) 19970/1/-* 6256 (in use)/-/- 19971/1/-* 19969/-/1 19972/1/-* 1 (in use)/-/- 273495//", "pole, line, gear; the bank is listed, but not taken")
+    fm.db.checkSlot = "Pole and line"; check.Draw(); eq(Slots():match("<(%a+)"), "Lure", "a slot that is no more: the lure")
     View("icons"); eq(fm.db.checkView, "icons", "switched"); eq(#With("bags"), 0, "no rows")
-    local bands = Bands(); eq(bands[1], "Pole and line +40, Item19970: +35x1* +0 +5*", "a tile for each"); eq(bands[2], "Gear +8, Item19972: +5bank +5x1* +3 +2", "gear")
-    eq(bands[3], "Lure +75, Item6532: +100bank +75x3* +50x20 +75* +60 +50 +25", "lures")
+    local bands = Bands(); eq(bands[1], "Gear +48, Item19970, ...: +35x1* +0 +5* +5bank +5x1* +3 +2", "a tile for each")
+    eq(bands[2], "Lure +75, Item6532: +100bank +75x3* +50x20 +75* +60 +50 +25", "lures")
     counts, bank, items, autoLure = {}, {}, {}, nil; check.Draw(); bands = Bands()
-    eq(bands[1]:match("^(.-):"), "Pole and line +0, none in the bags", "nothing there"); eq(bands[3]:match("^(.*): "), "Lure +0, Auto: nothing usable in the bags", "and why")
+    eq(bands[1]:match("^(.-):"), "Gear +0, none in the bags", "nothing there"); eq(bands[2]:match("^(.*): "), "Lure +0, Auto: nothing usable in the bags", "and why")
     -- a low page scrolls
-    tall = 230; check.Draw(); local first = Bands(); assert(#first > 0 and #first < 4, "not all fit: " .. #first)
+    tall = 230; check.Draw(); local first = Bands(); assert(#first > 0 and #first < 3, "not all fit: " .. #first)
     local wheel; for _, f in ipairs(ALL_FRAMES) do wheel = f.scripts.OnMouseWheel and f or wheel end
     for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, -1) end; eq(Bands()[#Bands()]:sub(1, 4), "Food", "to the end")
     for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, 1) end; eq(Bands()[1], first[1], "and back")
     tall = 900
-    fm.supply.lureID, fm.supply.lureSeconds = nil, 500; check.Draw(); eq(Bands()[3]:sub(1, 6), "Lure ?", "an unknown lure is on"); fm.supply.lureSeconds = nil
+    fm.supply.lureID, fm.supply.lureSeconds = nil, 500; check.Draw(); eq(Bands()[2]:sub(1, 6), "Lure ?", "an unknown lure is on"); fm.supply.lureSeconds = nil
     View("slots"); eq(#With("tiles"), 0, "back to the slots"); Click("Lure")
     total = nil; check.Draw(); eq(Rows(), "", "not learned: no list"); total = 300
     items, counts, skip, autoLure, content.GetWidth = unpack(keep, 1, 5); tall = 340; check.Draw()

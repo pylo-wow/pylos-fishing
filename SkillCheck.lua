@@ -157,20 +157,21 @@ function check.Groups(place)
             if item.state == "missing" and item.bank > 0 then item.state = "bank" end
         end
         table.sort(items, function(a, b)
-            if a.last ~= b.last then return b.last == true end
+            if a.order ~= b.order then return a.order < b.order end
             if a.bonus ~= b.bonus then return a.bonus > b.bonus end
             return a.id < b.id
         end)
         groups[#groups + 1] = { name = name, active = active, items = items, reach = reach, best = top }
     end
 
-    local poles, gear, best, poleOn, gearOn = {}, {}, {}, 0, 0
+    -- pole, line and gear in one group, in this order
+    local POLE, LINE, GEAR = 1, 2, 3
+    local gear, best, gearOn = {}, {}, 0
     local held, anyLine
     local listed, tops, loose = {}, {}, 0 -- tops: the best piece for each slot, as rod.Plan takes them
     for _, item in ipairs(fm.rod.FishingItems()) do
         if item.kind == "pole" or item.bonus > 0 then
-            local into = item.kind == "pole" and poles or gear
-            into[#into + 1] = { id = item.id, bonus = item.bonus, state = item.worn and "on" or "bag", count = item.worn and 0 or 1 }
+            gear[#gear + 1] = { order = item.kind == "pole" and POLE or GEAR, id = item.id, bonus = item.bonus, state = item.worn and "on" or "bag", count = item.worn and 0 or 1 }
             listed[item.id] = true
         end
         if item.slot then
@@ -178,7 +179,8 @@ function check.Groups(place)
             if not tops[item.slot] or item.total > tops[item.slot].total then tops[item.slot] = item end
         elseif item.worn then loose = loose + item.bonus end -- a ring or trinket
         if item.worn then
-            if item.kind == "pole" then poleOn, held = item.bonus, item else gearOn = gearOn + item.bonus end
+            gearOn = gearOn + item.bonus
+            if item.kind == "pole" then held = item end
         end
         anyLine = anyLine or item.line
     end
@@ -193,22 +195,22 @@ function check.Groups(place)
         local beat = best[slot] or (slot == fm.MAIN_HAND and -1 or 0)
         if count == 0 then beat = math.max(beat, stored[slot] or -1) end
         if not listed[id] and (fm.BankCount(id) > 0 or bonus > beat and (not entry.side or entry.side == side)) then
-            local into = slot == fm.MAIN_HAND and poles or gear
-            into[#into + 1] = { id = id, bonus = bonus, state = count > 0 and "bag" or "missing", count = count }
+            gear[#gear + 1] = { order = slot == fm.MAIN_HAND and POLE or GEAR, id = id, bonus = bonus, state = count > 0 and "bag" or "missing", count = count }
         end
     end
     local line, lineOn = data.LINE, held and held.line
     local lines = fm.ItemCount(line.id)
-    poles[#poles + 1] = { id = line.id, bonus = line.bonus, count = lines, last = true, -- it stays on the pole once it is put on
+    gear[#gear + 1] = { order = LINE, id = line.id, bonus = line.bonus, count = lines, -- it stays on the pole once it is put on
         state = lineOn and "on" or (anyLine or lines > 0) and "bag" or "missing" }
-    local top, worth, gearIDs = tops[fm.MAIN_HAND], loose, {}
-    local topIDs = top and { top.id, top.line and line.id or nil } or {}
+    local top = tops[fm.MAIN_HAND]
+    local worth, taken = loose, { top and top.id }
     for slot = 1, 18 do
-        local item = slot ~= fm.MAIN_HAND and tops[slot]
-        if item and item.total > 0 then worth, gearIDs[#gearIDs + 1] = worth + item.total, item.id end
+        local item = tops[slot]
+        if item then worth = worth + item.total end
+        if item and item ~= top and item.total > 0 then taken[#taken + 1] = item.id end
     end
-    Group("Pole and line", poleOn + (lineOn and line.bonus or 0), poles, top and top.total or 0, topIDs)
-    Group("Gear", gearOn, gear, worth, gearIDs)
+    if top and top.line then taken[#taken + 1] = line.id end
+    Group("Gear", gearOn + (lineOn and line.bonus or 0), gear, worth, taken)
 
     -- lures and food: all there are. `auto`: what the cast key would take (check.Auto)
     local function Used(name, set, bonusOf, active, activeID, auto, reach, id)
@@ -217,7 +219,7 @@ function check.Groups(place)
             local bonus, count = bonusOf(value), fm.ItemCount(id)
             local on = active ~= nil and active > 0 and id == activeID
             if id ~= SECRET_BAIT or on or count > 0 or fm.BankCount(id) > 0 then
-                items[#items + 1] = { id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
+                items[#items + 1] = { order = 1, id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
                     auto = auto.id ~= nil and bonus == bonusOf(set[auto.id]) }
             end
         end
@@ -401,10 +403,10 @@ end
 local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, missing = { 0.55, 0.55, 0.55 } }
 local UNKNOWN = "Interface/Icons/INV_Misc_QuestionMark"
 -- Two views of the same groups, switched above them (db.checkView): "icons", a band for each group with a tile for every
--- item, and "slots", four slots with what is taken and the list of the chosen one (db.checkSlot) under them.
+-- item, and "slots", a slot for each group with what is taken and the list of the chosen one (db.checkSlot) under them.
 local SWITCH_H, SLOT_H, SLOT_GAP = 20, 66, 6
 local TILE_W, TILE_H, TILE_GAP, TILES_X = 40, 52, 4, 114 -- TILES_X: left of it the name of the group
-local SLOTS = { ["Pole and line"] = 6256, Gear = 7996, Lure = 6529, Food = 4593 } -- the icon of an empty slot
+local SLOTS = { Gear = 6256, Lure = 6529, Food = 4593 } -- the icon of an empty slot
 
 local function Solid(frame, layer, sub, r, g, b, a)
     local t = frame:CreateTexture(nil, layer, nil, sub)
@@ -554,6 +556,8 @@ local function Slot(i)
     return slot
 end
 
+local function OpenSlot() return SLOTS[fm.db.checkSlot] and fm.db.checkSlot or "Lure" end
+
 local function DrawSlots(groups, width)
     local w = (width - (#groups - 1) * SLOT_GAP) / math.max(1, #groups)
     for i, group in ipairs(groups) do
@@ -561,7 +565,7 @@ local function DrawSlots(groups, width)
         slot.group = group.name
         slot:SetWidth(w)
         slot:SetPoint("TOPLEFT", (i - 1) * (w + SLOT_GAP), 0)
-        slot.Gold(group.name == fm.db.checkSlot)
+        slot.Gold(group.name == OpenSlot())
         slot.name:SetText(L(group.name))
         SetIcon(slot.icon, group.best[1] or SLOTS[group.name], group.best[1] == nil)
         slot.worth:SetText(Worth(group))
@@ -623,7 +627,7 @@ local function Lines(groups)
     for i, group in ipairs(groups) do
         if IconView() then
             lines[#lines + 1] = { group = group, items = Ordered(group), first = i == 1 }
-        elseif group.name == fm.db.checkSlot then
+        elseif group.name == OpenSlot() then
             lines[1] = { group = group }
             for _, item in ipairs(Ordered(group)) do lines[#lines + 1] = { group = group, item = item } end
         end
