@@ -14,7 +14,7 @@ local GAP, AIR = 6, 8 -- under a bar; around the line between the two parts
 
 -- check.Look for where you stand, and: title, maxRank, next = what the next rank takes (skill.NextRank), per = catches for a skill point (nil at
 -- the cap); live = your skill with the best gear and the lure and food that are on now (lureOn, foodOn),
--- percent = the chance with that, own = it comes from your own catches. No percent without a pole or numbers for the water.
+-- percent = the chance with that. No percent without a pole or numbers for the water.
 function fm.ZoneInfo()
     local _, mapID, zoneName = fm.tally.Zone(true)
     local info = fm.check.Look()
@@ -24,8 +24,7 @@ function fm.ZoneInfo()
     if info.poleID and info.need then
         info.lureOn, info.foodOn = fm.supply.Working()
         info.live = info.rank + info.gear + info.lureOn + info.foodOn
-        local percent, away = fm.skill.Percent(fm.Whereabouts(), info.need, info.live)
-        info.percent, info.own = percent, away ~= nil
+        info.percent = fm.skill.Percent(info.need, info.live)
     end
     local rank, maxRank = fm.skill.Rank()
     if rank then
@@ -39,15 +38,13 @@ end
 function fm.ZonePercent(info)
     if not info.percent then return "" end
     local color = info.percent == 100 and GREEN or info.percent >= 50 and GOLD or ORANGE
-    return color .. (info.own and "~" or "") .. info.percent .. "%|r"
+    return color .. info.percent .. "%|r"
 end
 
--- the advice of the skill check, gold when there is something to do
+-- the advice of the skill check
 function fm.ZoneAdvice(info)
     if info.percent == 100 and (info.state ~= "plain" or info.lureOn > 0) then return L("No fish gets away.") end -- it is on
-    local text = fm.check.Hint(info)
-    if info.poleID and not info.measured and (info.state == "plain" or info.state == "full") then return text end
-    return GOLD .. text .. "|r"
+    return (fm.check.Hint(info)) -- without the list that helps
 end
 
 local function Tip(owner)
@@ -59,7 +56,6 @@ local function Tip(owner)
         lines[3] = { LF("Together %d, needed %d", info.live, info.need), 0.8, 0.8, 0.8 }
         if info.live < info.need and (info.lure > info.lureOn or info.food > info.foodOn) then lines[4] = { "Gold: with lure and food from your bags.", 0.8, 0.8, 0.8, true } end
     end
-    if info.own or info.measured then lines[#lines + 1] = { "By the table nothing gets away here. What you caught at about this skill says otherwise.", 0.8, 0.8, 0.8, true } end
     lines[#lines + 1] = { "Click: skill check", 0.25, 1, 0.25 }
     fm.ShowTip(owner, "ANCHOR_RIGHT", lines)
 end
@@ -124,7 +120,8 @@ end
 --------------------------------------------------------------------
 
 local GLOSS = "Interface/TargetingFrame/UI-StatusBar"
-local GAUGE_H, BAR_Y, BAR_H, SLOT, SLOT_GAP, EDGE = 102, 71, 16, 28, 8, 2 -- EDGE: room for the frames of icons and bar
+local TOP_H, OVER, BAR_H, UNDER = 50, 25, 16, 15 -- icons with their numbers; over the bar the number and the arrow; the bar; the numbers under it
+local SLOT, SLOT_GAP, EDGE = 28, 8, 2 -- EDGE: room for the frames of icons and bar
 local LURE_ICON, FOOD_ICON = 6532, 13930 -- shown grey while there is none: Bright Baubles, Filet of Redgill
 
 -- The parts of the bar: the chance to land a fish, and the colour. A third of the bar each; where nothing gets away the first
@@ -239,7 +236,7 @@ end
 
 local function Gauge(parent, width)
     local gauge = CreateFrame("Frame", nil, parent)
-    gauge:SetSize(width, GAUGE_H)
+    gauge:SetSize(width, TOP_H + OVER + BAR_H + UNDER)
     gauge.slots, gauge.bands = {}, {}
     gauge.percent = gauge:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge4")
     gauge.percent:SetPoint("TOPLEFT", 0, -EDGE)
@@ -263,7 +260,6 @@ local function Gauge(parent, width)
         gauge.slots[i] = slot
     end
     local bar = Bar(gauge, width - 2 * EDGE, BAR_H)
-    bar:SetPoint("TOPLEFT", EDGE, -BAR_Y)
     gauge.bar = bar
     for i, c in ipairs(BANDS) do
         local band = {}
@@ -351,15 +347,19 @@ end
 local function Fill(block, info, animate)
     block.click.info = info
     local y = 2
-    block.gauge:SetShown(info.live ~= nil)
-    if info.live then
-        FillGauge(block.gauge, info)
-        y = y + GAUGE_H + AIR
-    end
     local advice = fm.ZoneAdvice(info)
-    block.advice:SetText(advice)
+    block.advice:SetText(GOLD .. advice .. "|r")
+    block.gauge:SetShown(info.live ~= nil)
+    if info.live then -- the advice stands between the icons and the bar
+        FillGauge(block.gauge, info)
+        y = y + TOP_H
+    end
     block.advice:SetPoint("TOPLEFT", 0, -y)
     y = y + Height(block.advice)
+    if info.live then
+        block.gauge.bar:SetPoint("TOPLEFT", block, "TOPLEFT", EDGE, -(y + OVER))
+        y = y + OVER + BAR_H + UNDER
+    end
     block.click:SetHeight(y)
 
     local learning = info.maxRank ~= nil and info.maxRank < 300 or info.per ~= nil

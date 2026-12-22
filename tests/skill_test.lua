@@ -55,17 +55,7 @@ prof.rank = 90; is(skill.Odds(10), 0, "never below 0")
 is(skill.Odds(99), nil, "no zone data")
 prof.rank = SECRET; is(skill.Odds(10), nil, "unknown skill"); prof.rank = 100
 
--- Measured: own catches at about this skill against the table (base 100, nothing gets away from 195)
-fm.db.outcomes = { [10] = { [""] = { [200] = { 40, 10 }, [205] = { 7, 4 }, [230] = { 300, 0 } }, Pond = { [200] = { 0, 90 } } } }
-local percent, away, hooked = skill.Measured(10, 195, 200); is(percent, 77, "47 of 61"); is(away, 14, "got away"); is(hooked, 61, "hooked")
-is(skill.Measured(10, 195, 230), nil, "further up nothing got away"); is(skill.Measured(99, 195, 200), nil, "nothing fished there")
-fm.db.outcomes[11] = { [""] = { [185] = { 50, 6 }, [200] = { 40, 0 } } }; fm.data.ZONE_BASE[11] = 100
-is(skill.Measured(11, 195, 195), nil, "getaways below the safe skill are what the table says")
-is(skill.Percent(10, 195, 120), 25, "20 over the base"); is(select(2, skill.Percent(10, 195, 200)), 14, "with the getaways it comes from"); is(select("#", skill.Percent(10, 195, 230)), 1, "the table holds")
-prof.rank = 200; is(skill.Odds(10), 0.77, "the chance follows"); prof.rank = 230; is(skill.Odds(10), 1, "and is full again further up")
-fm.db.outcomes[10][""] = { [200] = { 90, 2 } }; is(skill.Measured(10, 195, 200), nil, "two getaways are no proof")
-fm.db.outcomes[10][""] = { [200] = { 10, 5 } }; is(skill.Measured(10, 195, 200), nil, "15 fish are too few")
-fm.db.outcomes[10][""] = { [200] = { 900, 3 } }; is(skill.Measured(10, 195, 200), 99, "never 100 with getaways"); fm.db.outcomes = nil
+is(skill.Percent(195, 120), 25, "20 over the base")
 
 -- Pace measuring
 prof.rank, prof.mod = 10, 0

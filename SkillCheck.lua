@@ -25,10 +25,11 @@ local function InBank(id) return fm.ItemCount(id) > 0 and 0 or fm.BankCount(id) 
 local BUY = 3 -- more trouble than two things from the bank; to go without weighs the same there, so the weakest pair wins over one strong item
 local function InShop(id) return InBank(id) or id ~= SECRET_BAIT and not fm.data.FREE[id] and BUY or nil end
 
--- What it takes for 100 % when the bags are not enough: { bank = { ids to get there }, lure, food = bonus of the one to buy },
--- { line = true } (the line from the bags is enough), {} (only with better gear or more skill). check.Look adds: level = skill points to
--- gain until it is enough, when your character level allows that many; cap = the next rank has to be learned for them; hard =
--- most fish get away until then. `best`: the piece planned for each slot, `gain`: see rod.Plan.
+-- What to get when the bags are not enough: { bank = { ids to get there }, lure, food = bonus of the one to buy }, or { line = true }
+-- (the line from the bags is enough), or {} (nothing to get that helps enough). Not enough for 100 %: also bonus = lure and food together.
+-- check.Look adds: percent = the chance with that, level = skill points still to gain for 100 %, when your character level allows that
+-- many; without anything to get also cap = the next rank has to be learned for them, hard = most fish get away until then.
+-- `best`: the piece planned for each slot, `gain`: see rod.Plan.
 local function Way(place, best, gain, rank)
     local data, pole = fm.data, best[fm.MAIN_HAND]
     local line = pole and rank >= data.LINE.skill and data.LINE.bonus or 0
@@ -60,13 +61,14 @@ local function Way(place, best, gain, rank)
     if pole and not pole.line and line > 0 then Try(data.LINE.id, line) end
     if piece then return Found(plan, piece) end
     plan = PlanWith(place, gain, pole, InShop, BUY)
-    if plan.enough then return Found(plan) end
-    return {}
+    local way = Found(plan)
+    if not plan.enough then way.bonus = plan.lureBonus + plan.foodBonus end
+    return way
 end
 
 -- Fishing there with the best gear, lure and food from the bags (check.Auto). What is on right now does not count: this is
 -- to plan with. { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that are caught, poleID, lureID, foodID,
--- way = see Way, measured = { away, hooked } when your own catches say less than the table (skill.Measured) }. `place`: { map, sub } of a chosen zone, nil = where you stand:
+-- way = see Way }. `place`: { map, sub } of a chosen zone, nil = where you stand:
 --   "unlearned", "unknown" (no numbers for this water), "plain" (enough without lure and food), "full" (enough with them),
 --   "part" (some get away)
 function check.Look(place)
@@ -89,16 +91,20 @@ function check.Look(place)
     local info = { rank = rank, gear = gear, lure = lure, food = food, skill = rank + gear + lure + food, need = need, maxRank = maxRank, poleID = pole and pole.id,
         lureID = autoLure.id, foodID = autoFood.id }
     if not base then info.state = "unknown" return info end
-    local percent, away, hooked = fm.skill.Percent(place and place.map or fm.Whereabouts(), need, info.skill)
-    info.percent = percent
-    if away then info.measured = { away = away, hooked = hooked } end
+    info.percent = fm.skill.Percent(need, info.skill)
     if rank + gear >= need then info.state = "plain"
     elseif info.skill >= need then info.state = "full"
     else
         info.state = "part"
         if pole then
             local way, points = Way(place, best, gain, rank), need - info.skill
-            if rank + points <= fm.skill.Reach(maxRank) then way.level, way.cap, way.hard = points, rank == maxRank, percent < 50 end
+            if way.bonus then
+                way.percent = fm.skill.Percent(need, rank + gear + way.bonus)
+                if way.percent < 50 or way.percent <= info.percent then way = {} -- most fish would still get away, or it is in the bags
+                else points = need - rank - gear - way.bonus end
+            end
+            if rank + points <= fm.skill.Reach(maxRank) then way.level = points end
+            way.cap, way.hard = rank == maxRank, info.percent < 50
             info.way = way
         end
     end
@@ -115,8 +121,7 @@ function check.Hint(info)
         end
     end
     if not info.poleID then return L("You need a fishing pole first."), L("See Gear below.") end
-    if info.measured then return LF("%d of %d fish got away at this skill.", info.measured.away, info.measured.hooked) end
-    if s == "unknown" then return L("Use the strongest lure and food you have.") end
+    if s == "unknown" then return L("No data for this water.") end
     if s == "plain" then
         return L(fm.supply.Luremaster() and "No lure and no food needed. Use the weakest lure anyway for Luremaster."
             or "Your skill is enough. Save your lures and food.")
@@ -127,30 +132,34 @@ function check.Hint(info)
         return LF("You need a lure (+%d) and food (+%d) here.", lure, food)
     end
     if way.line then return L("Put the fishing line on your pole for 100%.") end
-    if way.level and (way.lure or way.food or not way.bank) then -- skill comes by itself: buying is only the shortcut
-        local text = (way.cap and fm.skill.NextRank(info.rank, info.maxRank) or L(way.hard and "Level in an easier zone first." or "Just keep fishing."))
-            .. " " .. LF("With %d more points nothing gets away.", way.level)
-        if not way.bank or #way.bank > 0 then return text end
-        if way.lure and way.food then return text .. " " .. LF("Or buy a lure (+%d) and food (+%d).", way.lure, way.food), L("See the lists below.") end
-        if way.lure then return text .. " " .. LF("Or buy a lure (+%d).", way.lure), L("See Lure below.") end
-        return text .. " " .. LF("Or buy food (+%d).", way.food), L("See Food below.")
-    end
-    if not way.bank then
-        if info.rank == info.maxRank and info.rank < 300 then return fm.skill.NextRank(info.rank, info.maxRank) end
+    if not way.bank then -- nothing to buy: skill
+        if way.level then
+            return (way.cap and fm.skill.NextRank(info.rank, info.maxRank) or L(way.hard and "Level in an easier zone first." or "Just keep fishing."))
+                .. " " .. LF("With %d more points nothing gets away.", way.level)
+        end
+        if way.cap and info.rank < 300 then return fm.skill.NextRank(info.rank, info.maxRank) end
+        local reach = fm.skill.Reach(info.maxRank)
+        if reach < 300 then return LF("Too hard for now. Above fishing skill %d you need character level %d.", reach, fm.data.NEXT_RANK[reach].level) end
         if info.rank < 300 then return L("Too hard for now. Raise your fishing skill first.") end
         return L("Lure and food are not enough. You need better gear."), L("See Gear below.")
     end
-    if #way.bank == 0 then
-        if way.lure and way.food then return LF("Buy a lure (+%d) and food (+%d) for 100%%.", way.lure, way.food), L("See the lists below.") end
-        if way.lure then return LF("Buy a lure (+%d) for 100%%.", way.lure), L("See Lure below.") end
-        return LF("Buy food (+%d) for 100%%.", way.food), L("See Food below.")
-    end
-    local names = {}
+    -- buying comes before levelling, the bank before both
+    local percent, names, text, see = way.percent or 100, {}, nil, nil
     for i, id in ipairs(way.bank) do names[i] = fm.ItemName(id) or "?" end
     names = table.concat(names, " + ")
-    if way.lure then return LF("Get %s from the bank and buy a lure (+%d) for 100%%.", names, way.lure), L("See Lure below.") end
-    if way.food then return LF("Get %s from the bank and buy food (+%d) for 100%%.", names, way.food), L("See Food below.") end
-    return LF("Get %s from the bank for 100%%.", names)
+    if way.lure and way.food then text, see = LF("Buy a lure (+%d) and food (+%d) for %d%%.", way.lure, way.food, percent), L("See the lists below.")
+    elseif way.lure then
+        text, see = names ~= "" and LF("Get %s from the bank and buy a lure (+%d) for %d%%.", names, way.lure, percent) or LF("Buy a lure (+%d) for %d%%.", way.lure, percent), L("See Lure below.")
+    elseif way.food then
+        text, see = names ~= "" and LF("Get %s from the bank and buy food (+%d) for %d%%.", names, way.food, percent) or LF("Buy food (+%d) for %d%%.", way.food, percent), L("See Food below.")
+    else text = LF("Get %s from the bank for %d%%.", names, percent) end
+    if percent < 100 then
+        if way.level then text = text .. " " .. LF("With %d more points nothing gets away.", way.level)
+        elseif info.rank == 300 then text = text .. " " .. L("For 100% you need better gear.") end
+    elseif way.level and see then
+        text = text .. " " .. LF(way.hard and "Or gain %d more skill points in an easier zone." or "Or gain %d more skill points.", way.level)
+    end
+    return text, see
 end
 
 -- the texts: the big number, what it means, and the hint under it
@@ -162,10 +171,10 @@ function check.Words(info)
     hint = GOLD .. hint .. "|r"
     if s == "unlearned" then return "", GREY .. L("You have not learned Fishing") .. ".|r", hint end
     if s == "unknown" then
-        return GREY .. "?|r", L("Nobody has measured yet what this water asks for.") .. "\n" .. GREY .. LF("Skill %d", info.skill) .. "|r", hint
+        return GREY .. "?|r", GREY .. LF("Skill %d", info.skill) .. "|r", hint
     end
     local color = info.percent == 100 and GREEN or info.percent >= 50 and GOLD or ORANGE
-    local text = s ~= "part" and not info.measured and "No fish gets away." or info.percent > 0 and "of the fish on the hook are yours." or "Every fish gets away here."
+    local text = s ~= "part" and "No fish gets away." or info.percent > 0 and "of the fish on the hook are yours." or "Every fish gets away here."
     local skill = s == "plain" and info.rank + info.gear or info.skill
     return color .. info.percent .. "%|r", L(text) .. "\n" .. GREY .. (skill > info.rank
         and LF("Skill %d + %d = %d, needed %d", info.rank, skill - info.rank, skill, info.need) or LF("Skill %d, needed %d", skill, info.need)) .. "|r", hint

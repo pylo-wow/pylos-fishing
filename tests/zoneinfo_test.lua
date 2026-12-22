@@ -2,7 +2,7 @@
 local dir = arg[1]
 local Frame = dofile(dir .. "/tests/frame_stub.lua")()
 
-local lureOn, foodOn, luremaster, measuredFrom = 0, 0, false, nil
+local lureOn, foodOn, luremaster = 0, 0, false
 local nextRank = nil
 local look, rank, maxRank, sub = nil, 300, 300, ""
 GetSubZoneText = function() return sub end
@@ -13,8 +13,7 @@ local ns = {
     check = { Hint = function(i) return "Hint " .. i.state, "See Lure below." end, Look = function(place) assert(place == nil, "where you stand"); local t = {}; for k, v in pairs(look) do t[k] = v end; return t end },
     supply = { Working = function() return lureOn, foodOn end, Luremaster = function() return luremaster end, lureID = 1, foodID = 2 },
     Whereabouts = function() return 1, "Tanaris" end, ItemIcon = function(id) return "icon" .. id end,
-    skill = { NextRank = function() return nextRank end, Percent = function(map, need, total)
-            if map and measuredFrom and total >= measuredFrom then return 77, 14, 61 end
+    skill = { NextRank = function() return nextRank end, Percent = function(need, total)
             return math.max(0, math.min(100, 5 + total - need + 95))
         end, Rank = function() if rank then return rank, maxRank, 0 end end, CatchesFor = function() return 6.7, true end },
     ShortMoney = function(c) return c .. "c" end,
@@ -35,15 +34,13 @@ local function Look(more)
 end
 local function Says(want, what) local i = ns.ZoneInfo(); eq(Plain(ns.ZonePercent(i) .. "/" .. ns.ZoneAdvice(i)), want, what) end
 
--- the sentence of the skill check without its lists, gold when there is something to do
-local function Gold() return ns.ZoneAdvice(ns.ZoneInfo()):sub(1, 10) == "|cffffd100" end
+-- the sentence of the skill check without its lists
 -- and the chance with what is on now, not with what is in the bags
-Look(); Says("10%/Hint part", "fish get away"); assert(Gold(), "something to do")
-Look({ state = "plain", need = 150 }); Says("100%/Hint plain", "enough"); assert(not Gold(), "nothing to do")
-Look({ state = "full", lure = 75, food = 18, skill = 428 }); Says("10%/Hint full", "lure and food are still in the bags"); assert(not Gold(), "the key does it")
+Look(); Says("10%/Hint part", "fish get away");
+Look({ state = "plain", need = 150 }); Says("100%/Hint plain", "enough");
+Look({ state = "full", lure = 75, food = 18, skill = 428 }); Says("10%/Hint full", "lure and food are still in the bags");
 lureOn = 75; Says("85%/Hint full", "the lure is on"); foodOn = 18; Says("100%/No fish gets away.", "both are on"); lureOn, foodOn = 0, 0
 Look({ state = "part", need = 353 }); foodOn = 18; Says("100%/No fish gets away.", "the last meal is on, none left in the bags"); foodOn = 0
-measuredFrom = 330; Look({ state = "plain", need = 150, measured = { away = 14, hooked = 61 } }); Says("~77%/Hint plain", "measured"); assert(Gold(), "worth a look"); measuredFrom = nil
 Look({ poleID = false }); Says("/Hint part", "no pole: no number")
 look = { state = "unknown", rank = 300, gear = 35, lure = 0, food = 0, skill = 335, poleID = 6256 }; Says("/Hint unknown", "unknown water")
 look = { state = "unlearned" }; rank = nil; Says("/Hint unlearned", "not learned"); rank = 300
@@ -77,6 +74,7 @@ local T = 196 / 3
 assert(gauge.shown and height > 90, "the gauge"); eq(Plain(gauge.percent.text), "10%", "the chance"); eq(gauge.value.text, 335, "your skill"); eq(gauge.plan.text, 428, "with the bags"); eq(gauge.need.text, 425, "where nothing gets away"); eq(gauge.half.text, 375, "where half of them do")
 eq(Parts(), "7.3 58.1 - 65.3 - 4.6", "a bit is there, the bags fill it up to the green"); near(gauge.now.x, T * 5 / 45, "white arrow"); near(gauge.bag.x, T * (2 + 3 / 43), "gold arrow"); assert(gauge.bag.shown and gauge.plan.shown, "both shown")
 near(gauge.value.x, 12, "the number stays inside")
+block.advice.SetPoint = function(self, _, _, y) self.y = y end; gauge.bar.SetPoint = function(self, _, _, _, _, y) self.y = y end; Fill(); assert(block.advice.y < -44 and gauge.bar.y < block.advice.y - 30, "icons, the advice, the bar"); assert(block.advice.text:find("^|cffffd100"), "in gold")
 local function Slots() local s = {}; for i, slot in ipairs(gauge.slots) do s[i] = Plain(tostring(slot.text.text)) .. (slot.want and "!" or "") end; return table.concat(s, " ") end
 eq(Slots(), "300 +35 +75! +18!", "what makes up the skill, what is missing in gold")
 block.click.scripts.OnEnter(block.click); eq(tip[2][1], "Fishing 300, gear +35, lure +0, food +0", "tooltip: what is on"); eq(tip[4][1], "Gold: with lure and food from your bags.", "and the gold arrow")

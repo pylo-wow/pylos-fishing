@@ -38,41 +38,13 @@ end
 
 function skill.ZoneNeeds(mapID) return skill.NeedsOf(mapID, GetSubZoneText()) end
 
-local NEAR = 15               -- skill points around yours whose casts say how it goes at your skill
-local DOUBT, ENOUGH = 3, 20   -- getaways and fish hooked before they say more than the table
-
--- Where the table says that nothing gets away with `total` skill, but fish did (db.outcomes, Stats.lua): the percent caught
--- at about that skill, getaways, fish hooked. Casts below `need` do not count, there the table expects getaways. nil while
--- the table holds.
-function skill.Measured(mapID, need, total)
-    local caught, away = 0, 0
-    for sub, bySkill in pairs(fm.db.outcomes and fm.db.outcomes[mapID] or {}) do
-        local _, own = skill.NeedsOf(mapID, sub)
-        if own == need then
-            for at, o in pairs(bySkill) do
-                if type(at) == "number" and at >= need and math.abs(at - total) <= NEAR then caught, away = caught + (o[1] or 0), away + (o[2] or 0) end
-            end
-        end
-    end
-    if away < DOUBT or caught + away < ENOUGH then return nil end
-    return math.min(99, math.floor(caught / (caught + away) * 100 + 0.5)), away, caught + away
-end
-
--- Percent of the hooked fish landed with `total` skill where nothing gets away from `need` on; where your own catches say
--- less than that (skill.Measured) theirs, then also getaways and fish hooked.
-function skill.Percent(mapID, need, total)
-    local percent = math.max(0, math.min(100, 5 + total - (need - SAFE_ABOVE_BASE))) -- 5 % at the base, 1 % more per point
-    if percent == 100 then
-        local own, away, hooked = skill.Measured(mapID, need, total)
-        if own then return own, away, hooked end
-    end
-    return percent
-end
+-- Percent of the hooked fish landed with `total` skill where nothing gets away from `need` on: 5 % at the base, 1 % more per point.
+function skill.Percent(need, total) return math.max(0, math.min(100, 5 + total - (need - SAFE_ABOVE_BASE))) end
 
 function skill.Odds(mapID)
     local base, need = skill.ZoneNeeds(mapID)
     local total = skill.Total()
-    if base and total then return skill.Percent(mapID, need, total) / 100 end
+    if base and total then return skill.Percent(need, total) / 100 end
 end
 
 -- The highest fishing skill your character level allows, from the cap of your rank on.
