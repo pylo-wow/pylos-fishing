@@ -138,7 +138,7 @@ do
     eq(Rows(), "(Item) 6533/-/7 6532/3/-* 7307//* 291005// 6530/20/8 6811// 6529//", "all by their bonus; as strong as the choice: marked")
     local function Prices() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.price.text end return table.concat(s, " ") end
     eq(Prices(), "price - 250c - - - - -", "what one costs")
-    Click("Gear"); assert(not Prices():find("%S"), "no price for gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "(Owned) 19970/1/- 6256 (in use)/-/- 19971/1/- 19969/-/1 19972/1/- 1 (in use)/-/- (Not owned) 273495//", "pole, line, gear; no marks: the best is always worn")
+    Click("Gear"); assert(not Prices():find("%S"), "no price for gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "(Owned) 19970/bags/ 6256 (in use)// 19971/bags/ 19969/bank/ 19972/bags/ 1 (in use)// (Not owned) 273495//", "pole, line, gear; no marks: the best is always worn")
     fm.db.checkSlot = "Pole and line"; check.Draw(); eq(Tabs():match("<(%a+)"), "Lure", "a tab that is no more: the lure")
     -- a low page scrolls
     local all = Rows(); tall = 230; check.Draw(); local first = Rows(); assert(#first < #all and all:sub(1, #first) == first, "not all fit")

@@ -505,15 +505,21 @@ local function Cells(line)
     local item = line.item
     if not item then
         if not line.cols then return {} end
-        return { bags = L("bags"), bank = L("bank"), price = line.price and L("price") or "" }
+        return { bags = L("bags"), bank = L("bank"), price = L("price") }
     end
     local missing = item.state == "missing"
     local bags = item.state == "bag" and math.max(1, item.count) or item.count -- a line on a pole in the bags
-    local price = line.price and fm.worth.Cost(item.id) or 0
+    if not line.price then -- gear: where it is, not how many
+        local where = {}
+        if bags > 0 then where[1] = L("bags") end
+        if item.bank > 0 then where[#where + 1] = L("bank") end
+        return { bags = missing and "" or table.concat(where, ", "), bonus = "+" .. item.bonus }
+    end
+    local price = fm.worth.Cost(item.id)
     return {
         bags = missing and "" or bags > 0 and tostring(bags) or "-",
         bank = missing and "" or item.bank > 0 and tostring(item.bank) or "-",
-        price = price > 0 and fm.ShortMoney(price) or line.price and "-" or "",
+        price = price > 0 and fm.ShortMoney(price) or "-",
         bonus = "+" .. item.bonus,
     }
 end
@@ -580,7 +586,7 @@ local function Lines(groups)
                 local into = not group.auto and item.state == "missing" and missing or there
                 into[#into + 1] = { item = item, price = group.auto ~= nil }
             end
-            if #there > 0 then lines[#lines + 1] = { note = L(group.auto and "Item" or "Owned"), head = true, cols = true, price = group.auto ~= nil } end
+            if #there > 0 then lines[#lines + 1] = { note = L(group.auto and "Item" or "Owned"), head = true, cols = group.auto ~= nil } end
             for _, line in ipairs(there) do lines[#lines + 1] = line end
             if #missing > 0 then lines[#lines + 1] = { note = L("Not owned"), head = true } end
             for _, line in ipairs(missing) do lines[#lines + 1] = line end
