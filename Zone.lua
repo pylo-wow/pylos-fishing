@@ -50,29 +50,11 @@ function fm.ZonePercent(info)
     return color .. (info.measured and "~" or "") .. info.percent .. "%|r"
 end
 
-local function Missing(info)
-    local way = info.way or {}
-    if way.line then return L("put the fishing line on your pole") end
-    if way.gear then return L("you need better gear") end
-    if not way.bank then return L("raise your fishing skill first") end
-    if #way.bank > 0 then return L("your bank has something") end
-    if way.lure and way.food then return LF("buy a lure (+%d) and food (+%d)", way.lure, way.food) end
-    return way.lure and LF("buy a lure (+%d)", way.lure) or LF("buy food (+%d)", way.food)
-end
-
--- the one line: what helps against fish that get away, or what is enough here
+-- the advice of the skill check, gold when there is something to do
 function fm.ZoneAdvice(info)
-    local s, lure, food = info.state, info.lure, info.food
-    if s == "unlearned" then return GOLD .. L("A fishing trainer teaches you.") .. "|r" end
-    if not info.poleID then return GOLD .. L("You need a fishing pole first.") .. "|r" end
-    if s == "unknown" then return GREY .. L("Zone not in the table") .. "|r" end
-    local m = info.measured
-    if m then return GOLD .. LF("%d of %d fish got away at this skill", m.away, m.hooked) .. "|r" end
-    if s == "part" then return GOLD .. LF("%d skill points missing: %s", info.need - info.skill, Missing(info)) .. "|r" end
-    if s == "plain" then return L(fm.supply.Luremaster() and "Use any lure for extra fish" or "No lure needed") end -- the talent: a chance of an extra fish while a lure is on
-    if food == 0 then return LF("You need a lure (+%d)", lure) end
-    if lure == 0 then return LF("You need food (+%d)", food) end
-    return LF("You need a lure (+%d) and food (+%d)", lure, food)
+    local text = fm.check.Hint(info)
+    if info.poleID and not info.measured and (info.state == "plain" or info.state == "full") then return text end
+    return GOLD .. text .. "|r"
 end
 
 local function Tip(owner)

@@ -107,11 +107,12 @@ function check.Look(place)
     return info
 end
 
--- the one thing to do next
-local function Hint(info)
+-- The one thing to do next, and which list of the page helps (nil: none). The zone block says the same (Zone.lua).
+function check.Hint(info)
     local s, lure, food, way = info.state, info.lure, info.food, info.way
     if s == "unlearned" then return L("A fishing trainer teaches you.") end
-    if not info.poleID then return L("You need a fishing pole first. See Gear below.") end
+    if info.measured then return LF("%d of %d fish got away at this skill.", info.measured.away, info.measured.hooked) end
+    if not info.poleID then return L("You need a fishing pole first."), L("See Gear below.") end
     if s == "unknown" then return L("Use the strongest lure and food you have.") end
     if s == "plain" then
         return L(fm.supply.Luremaster() and "No lure and no food needed. Use the weakest lure anyway for Luremaster."
@@ -123,30 +124,30 @@ local function Hint(info)
         return LF("You need a lure (+%d) and food (+%d) here.", lure, food)
     end
     if way.line then return L("Put the fishing line on your pole for 100%.") end
-    if way.gear then return L("Lure and food are not enough. You need better gear, see below.") end
+    if way.gear then return L("Lure and food are not enough. You need better gear."), L("See Gear below.") end
     if not way.bank then return L("Too hard for now. Raise your fishing skill first.") end
     if #way.bank == 0 then
-        if way.lure and way.food then return LF("Buy a lure (+%d) and food (+%d) for 100%%. See the lists below.", way.lure, way.food) end
-        if way.lure then return LF("Buy a lure (+%d) for 100%%. See Lure below.", way.lure) end
-        return LF("Buy food (+%d) for 100%%. See Food below.", way.food)
+        if way.lure and way.food then return LF("Buy a lure (+%d) and food (+%d) for 100%%.", way.lure, way.food), L("See the lists below.") end
+        if way.lure then return LF("Buy a lure (+%d) for 100%%.", way.lure), L("See Lure below.") end
+        return LF("Buy food (+%d) for 100%%.", way.food), L("See Food below.")
     end
     local names = {}
     for i, id in ipairs(way.bank) do names[i] = fm.ItemName(id) or "?" end
     names = table.concat(names, " + ")
-    if way.lure then return LF("Get %s from the bank and buy a lure (+%d) for 100%%. See Lure below.", names, way.lure) end
-    if way.food then return LF("Get %s from the bank and buy food (+%d) for 100%%. See Food below.", names, way.food) end
+    if way.lure then return LF("Get %s from the bank and buy a lure (+%d) for 100%%.", names, way.lure), L("See Lure below.") end
+    if way.food then return LF("Get %s from the bank and buy food (+%d) for 100%%.", names, way.food), L("See Food below.") end
     return LF("Get %s from the bank for 100%%.", names)
 end
 
 -- the texts: the big number, what it means, and the hint under it
 function check.Words(info)
-    local s, hint = info.state, GOLD .. Hint(info) .. "|r"
+    local s, hint, see = info.state, check.Hint(info)
+    hint = GOLD .. hint .. (see and " " .. see or "") .. "|r"
     if s == "unlearned" then return "", GREY .. L("You have not learned Fishing") .. ".|r", hint end
     if s == "unknown" then
         return GREY .. "?|r", L("Nobody has measured yet what this water asks for.") .. "\n" .. GREY .. LF("Skill %d", info.skill) .. "|r", hint
     end
     local color = info.percent == 100 and GREEN or info.percent >= 50 and GOLD or ORANGE
-    if info.measured then hint = GOLD .. LF("%d of %d fish got away at this skill", info.measured.away, info.measured.hooked) .. ".|r" end
     local text = s ~= "part" and not info.measured and "No fish gets away." or info.percent > 0 and "of the fish on the hook are yours." or "Every fish gets away here."
     local skill = s == "plain" and info.rank + info.gear or info.skill
     return color .. info.percent .. "%|r", L(text) .. "\n" .. GREY .. (skill > info.rank

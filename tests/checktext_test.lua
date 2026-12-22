@@ -35,6 +35,8 @@ local function Plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 local function Says(want, what, place)
     fm.supply.RefreshLure()
     local percent, text, hint = fm.check.Words(fm.check.Look(place))
+    local info = fm.check.Look(place); local short = fm.check.Hint(info)
+    assert(Plain(hint):sub(1, #short) == short and not short:find("below"), "the zone block says the same, without the lists: " .. short)
     eq(Plain(percent .. "/" .. text:match("^[^\n]*") .. "/" .. hint), want, what)
 end
 local FULL, PART = "100%/No fish gets away./", "%/of the fish on the hook are yours./"
@@ -75,7 +77,7 @@ bank = { [REDGILL] = 1 }; Says("0%/Every fish gets away here./Get Redgill from t
 bank = {}; skill = 365; Says("40" .. PART .. "Buy a lure (+50) and food (+12) for 100%. See the lists below.", "60 short: Camper's Lure is not for sale")
 bags = { [CAMPER] = 1 }; Says(FULL .. "You need a lure (+60) here, no food.", "but good when it is there"); bags = {}
 -- more than lure and food
-skill = 300; Says("0%/Every fish gets away here./Lure and food are not enough. You need better gear, see below.", "125 short")
+skill = 300; Says("0%/Every fish gets away here./Lure and food are not enough. You need better gear. See Gear below.", "125 short")
 skill = 200; Says("0%/Every fish gets away here./Too hard for now. Raise your fishing skill first.", "225 short")
 items = {}; Says("0%/Every fish gets away here./You need a fishing pole first. See Gear below.", "no pole")
 print("checktext_test ok")

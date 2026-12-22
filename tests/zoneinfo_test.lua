@@ -5,12 +5,10 @@ local Frame = dofile(dir .. "/tests/frame_stub.lua")()
 local look, rank, maxRank, sub, rate = nil, 300, 300, "", nil
 GetSubZoneText = function() return sub end
 local opened, tip, inBags = 0, nil, {}
-local luremaster = false
 local ns = {
-    supply = { Luremaster = function() return luremaster end },
     tally = { Zone = function() return nil, 1, "Tanaris" end },
     data = { SUBZONE_BASE = { [1] = { Pond = 330 } } },
-    check = { Look = function(place) assert(place == nil, "where you stand"); local t = {}; for k, v in pairs(look) do t[k] = v end; return t end },
+    check = { Hint = function(i) return "Hint " .. i.state, "See Lure below." end, Look = function(place) assert(place == nil, "where you stand"); local t = {}; for k, v in pairs(look) do t[k] = v end; return t end },
     skill = { Rank = function() if rank then return rank, maxRank, 0 end end, CatchesFor = function() return 6.7, true end },
     JournalRate = function() return rate end,
     ShortMoney = function(c) return c .. "c" end,
@@ -31,25 +29,15 @@ local function Look(more)
 end
 local function Says(want, what) local i = ns.ZoneInfo(); eq(Plain(ns.ZonePercent(i) .. "/" .. ns.ZoneAdvice(i)), want, what) end
 
--- fish get away: the points and the one thing to do
-Look({ percent = 66, skill = 391, way = { bank = {}, lure = 75, food = 18 } }); Says("66%/34 skill points missing: buy a lure (+75) and food (+18)", "both")
-look.way = { bank = {}, lure = 75 }; Says("66%/34 skill points missing: buy a lure (+75)", "a lure")
-look.way = { bank = {}, food = 18 }; Says("66%/34 skill points missing: buy food (+18)", "food")
-look.way = { bank = { 6532 }, lure = 75 }; Says("66%/34 skill points missing: your bank has something", "the bank first")
-look.way = { line = true }; Says("66%/34 skill points missing: put the fishing line on your pole", "the line")
-look.way = { gear = true }; Says("66%/34 skill points missing: you need better gear", "gear")
-look.way = { gear = false }; Says("66%/34 skill points missing: raise your fishing skill first", "nothing helps yet")
--- nothing gets away
-Look({ state = "plain", percent = 100 }); Says("100%/No lure needed", "enough")
-luremaster = true; Says("100%/Use any lure for extra fish", "the talent, also without a lure in the bags"); luremaster = false
-Look({ state = "full", percent = 100, lure = 75 }); Says("100%/You need a lure (+75)", "with a lure")
-look.food = 18; Says("100%/You need a lure (+75) and food (+18)", "with both"); look.lure = 0; Says("100%/You need food (+18)", "with food")
--- your own catches against the table
-Look({ state = "plain", percent = 77, measured = { away = 14, hooked = 61 } }); Says("~77%/14 of 61 fish got away at this skill", "measured")
--- no number
-Look({ poleID = false, percent = 40 }); Says("/You need a fishing pole first.", "no pole")
-Look({ state = "unknown" }); look.percent = nil; Says("/Zone not in the table", "unknown water")
-look = { state = "unlearned" }; rank = nil; Says("/A fishing trainer teaches you.", "not learned"); rank = 300
+-- the sentence of the skill check without its lists, gold when there is something to do
+local function Gold() return ns.ZoneAdvice(ns.ZoneInfo()):sub(1, 10) == "|cffffd100" end
+Look({ percent = 66 }); Says("66%/Hint part", "fish get away"); assert(Gold(), "something to do")
+Look({ state = "plain", percent = 100 }); Says("100%/Hint plain", "enough"); assert(not Gold(), "nothing to do")
+Look({ state = "full", percent = 100, lure = 75 }); Says("100%/Hint full", "with a lure"); assert(not Gold(), "the key does it")
+Look({ state = "plain", percent = 77, measured = { away = 14, hooked = 61 } }); Says("~77%/Hint plain", "measured"); assert(Gold(), "worth a look")
+Look({ poleID = false, state = "plain", percent = 100 }); Says("/Hint plain", "no pole: no number"); assert(Gold(), "a pole is missing")
+Look({ state = "unknown" }); look.percent = nil; Says("/Hint unknown", "unknown water")
+look = { state = "unlearned" }; rank = nil; Says("/Hint unlearned", "not learned"); rank = 300
 eq(ns.ZonePercent({ percent = 100 }):sub(1, 10), "|cff40ff40", "green"); eq(ns.ZonePercent({ percent = 50 }):sub(1, 10), "|cffffd100", "gold"); eq(ns.ZonePercent({ percent = 49 }):sub(1, 10), "|cffff9933", "orange")
 -- the name: a sub-zone only when it asks for a skill of its own
 Look(); eq(ns.ZoneInfo().title, "Tanaris", "zone"); sub = "Beach"; eq(ns.ZoneInfo().title, "Tanaris", "any sub-zone"); sub = "Pond"; eq(ns.ZoneInfo().title, "Pond", "its own skill"); sub = ""
