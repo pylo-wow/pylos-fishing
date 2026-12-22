@@ -89,10 +89,12 @@ end
 
 ---------------------------------------------------------------- they open by themselves
 
--- In fishing mode the addon opens what is in the list, no key needed: in between two casts, and in the first seconds of a
--- cast, before anything can bite (in the game on 2026-12-22: the line stays out and catches as ever; the contents are in
+-- In fishing mode the addon opens what is in the list, no key needed: in the first seconds of a cast, before anything can
+-- bite, and in a pause (in the game on 2026-12-22: the line stays out and catches as ever; the contents are in
 -- the bags after about 0.65 s).
 local NEEDS = 0.8     -- seconds an opening takes at most before the first bite
+local SETTLE = 0.25   -- seconds after the line went out before the first one
+local PAUSE = 2       -- seconds without a new cast after which it counts as a pause
 local MIN_FREE = 5    -- free bag slots: the most kinds seen in one trunk
 local ANSWER = 3      -- seconds in which an opened one must leave the bags
 local HOLD = 30       -- seconds of rest after one that did not
@@ -140,10 +142,17 @@ local function Busy()
     if InCombatLockdown() or lootOpen or Elsewhere() then return true end
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") or UnitOnTaxi and UnitOnTaxi("player") then return true end
     if GetCursorInfo and GetCursorInfo() or SpellIsTargeting and SpellIsTargeting() then return true end
+    if IsModifiedClick and IsModifiedClick("AUTOLOOTTOGGLE") then return true end -- held (a controller's shoulder button too): auto loot is turned round
     if UnitCastingInfo("player") or fm.supply.Eating() then return true end
     local line = fm.line
-    if line.IsOut() then return not line.outSince or GetTime() - line.outSince > line.FIRST - NEEDS end
-    if line.cast and not line.cast.result then return true end -- just reeled in: the catch's own loot window comes first
+    if line.IsOut() then
+        local age = line.outSince and GetTime() - line.outSince
+        return not age or age < SETTLE or age > line.FIRST - NEEDS
+    end
+    -- just reeled in: first the catch's own loot window, then most likely the next cast, which would fall into the
+    -- container's loot window (never tried in the game)
+    local cast = line.cast
+    if cast and (not cast.result or GetTime() - (cast.stopped or 0) < PAUSE) then return true end
     return UnitChannelInfo("player") ~= nil -- something else is being channeled
 end
 

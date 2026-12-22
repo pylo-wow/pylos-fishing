@@ -207,6 +207,9 @@ do
     Held("line out, a bite can come before it is done", function() out = true; channel = "Fishing"; fm.line.outSince = GetTime() - 2.3 end, function() fm.line.outSince = GetTime() - 0.5 end)
     out, channel, fm.line.outSince = nil, nil, nil
     Held("reeled in, the loot window of the catch is still to come", function() fm.line.cast = {} end, function() fm.line.cast.result = "catch" end)
+    Held("reeled in a second ago: the next cast is about to come", function() fm.line.cast = { result = "catch", stopped = GetTime() - 1 } end, function() fm.line.cast.stopped = GetTime() - 2 end)
+    fm.line.cast = nil
+    Held("Shift held: auto loot is off then", function() IsModifiedClick = function(name) return name == "AUTOLOOTTOGGLE" end end, function() IsModifiedClick = nil end)
     Held("bags too full", function() free = 4 end, function() free = 5 end); H.eq(#said, 1, "said once")
     -- one that stays in the bags rests, and the button is there for it
     Fill(); Tick("tried", "0/1"); H.advance(3); Tick("it stayed", ""); boxes.Update(); H.eq(b.shown, true, "button"); H.advance(30); Tick("30 s later", "0/1")

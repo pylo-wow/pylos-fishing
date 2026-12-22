@@ -98,7 +98,7 @@ local function fishing()
             { kind = "check", field = "equipMode", label = "Pole in hand starts it",
               tip = "Putting on a pole starts fishing mode. In a fight it waits." },
             { kind = "check", field = "autoOpen", label = "Open containers", changed = remacro,
-              tip = "Chests, crates and clams in your bags open by themselves, between two casts and in the first seconds of one. Needs auto loot and 5 free bag slots." },
+              tip = "Chests, crates and clams in your bags open by themselves, in the first seconds of a cast and in pauses. Needs auto loot and 5 free bag slots." },
             { kind = "check", field = "autoGear", label = "Wear fishing gear",
               tip = "Puts on your best fishing gear and the pole with the most skill. Your usual pieces return at the end. Rings and trinkets stay." },
             { kind = "check", field = "fightSwap", label = "Weapon back in a fight", changed = remacro,
