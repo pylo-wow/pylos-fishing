@@ -77,8 +77,9 @@ function check.Words(info)
     return ORANGE .. LF("Even with the best from your bags %d are missing: about %d%% of the fish get away.", info.need - info.bags, info.loss) .. "|r"
 end
 
--- The list: { { name, active = skill it gives now (nil: not known), items = { { id, bonus, state = "on" | "bag" | "missing",
--- count }, ... } }, ... }, in a group the strongest first. Missing things only when they beat what is there.
+-- The list: { { name, active = skill it gives now (nil: not known), items = { { id, bonus, state = "on" | "bag" | "bank" |
+-- "missing", count }, ... } }, ... }, in a group the strongest first. Missing things only when they beat what is there.
+-- What is in the bags and the bank has a line for each.
 function check.Groups()
     local data, supply = fm.data, fm.supply
     local lureOn, foodOn = Active()
@@ -86,9 +87,17 @@ function check.Groups()
     local function Group(name, active, items)
         table.sort(items, function(a, b)
             if a.bonus ~= b.bonus then return a.bonus > b.bonus end
-            return a.id < b.id
+            if a.id ~= b.id then return a.id < b.id end
+            return a.state ~= "bank" and b.state == "bank"
         end)
         groups[#groups + 1] = { name = name, active = active, items = items }
+    end
+
+    -- adds a line for what of it is in the bank; returns whether there is any
+    local function Bank(items, id, bonus)
+        local count = fm.BankCount(id)
+        if count > 0 then items[#items + 1] = { id = id, bonus = bonus, state = "bank", count = count } end
+        return count > 0
     end
 
     local poles, gear, best, poleOn, gearOn = {}, {}, {}, 0, 0
@@ -104,31 +113,44 @@ function check.Groups()
         end
         anyLine = anyLine or item.line
     end
-    local side = UnitFactionGroup("player")
+    local side, stored = UnitFactionGroup("player"), {}
     for _, entry in ipairs(data.FISHING_GEAR) do
         local id, bonus, slot = entry[1], entry[2], entry[3]
-        if bonus > (best[slot] or (slot == fm.MAIN_HAND and -1 or 0)) and (not entry.side or entry.side == side) then
+        if Bank(slot == fm.MAIN_HAND and poles or gear, id, bonus) then stored[slot] = math.max(stored[slot] or -1, bonus) end
+    end
+    for _, entry in ipairs(data.FISHING_GEAR) do
+        local id, bonus, slot = entry[1], entry[2], entry[3]
+        local count = fm.ItemCount(id)
+        local beat = best[slot] or (slot == fm.MAIN_HAND and -1 or 0)
+        if count == 0 then beat = math.max(beat, stored[slot] or -1) end
+        if bonus > beat and (not entry.side or entry.side == side) then
             local into = slot == fm.MAIN_HAND and poles or gear
-            into[#into + 1] = { id = id, bonus = bonus, state = fm.ItemCount(id) > 0 and "bag" or "missing", count = fm.ItemCount(id) }
+            into[#into + 1] = { id = id, bonus = bonus, state = count > 0 and "bag" or "missing", count = count }
         end
     end
     Group("Pole", poleOn, poles)
     Group("Gear", gearOn, gear)
     local line, lineOn = data.LINE, held and held.line
     local lines = fm.ItemCount(line.id)
-    Group("Line", lineOn and line.bonus or 0,
-        { { id = line.id, bonus = line.bonus, count = lines, state = lineOn and "on" or (anyLine or lines > 0) and "bag" or "missing" } })
+    local lineItems = {}
+    local state = lineOn and "on" or (anyLine or lines > 0) and "bag" or "missing"
+    if not Bank(lineItems, line.id, line.bonus) or state ~= "missing" then
+        lineItems[#lineItems + 1] = { id = line.id, bonus = line.bonus, count = lines, state = state }
+    end
+    Group("Line", lineOn and line.bonus or 0, lineItems)
 
-    -- lures and food: all that is carried or works; of the missing ones one for each strength, a sold one if there is one
+    -- lures and food: all that is carried, in the bank or works; of the missing ones one for each strength, a sold one if there is one
     local function Used(name, set, bonusOf, active, activeID)
         local items, top, missing = {}, 0, {}
         for id, value in pairs(set) do
             local bonus, count = bonusOf(value), fm.ItemCount(id)
             local on = active ~= nil and active > 0 and id == activeID
+            local banked = Bank(items, id, bonus)
+            if banked then top = math.max(top, bonus) end
             if on or count > 0 then
                 items[#items + 1] = { id = id, bonus = bonus, count = count, state = on and "on" or "bag" }
                 if count > 0 then top = math.max(top, bonus) end
-            else
+            elseif not banked then
                 local other = missing[bonus]
                 local sold, otherSold = data.ITEM_SOURCE[id] ~= nil, other and data.ITEM_SOURCE[other] ~= nil
                 if not other or (sold and not otherSold) or (sold == otherSold and id < other) then missing[bonus] = id end
@@ -337,7 +359,7 @@ local function Row(i)
     return row
 end
 
-local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, missing = { 0.55, 0.55, 0.55 } }
+local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 0.65, 0.82, 1 }, missing = { 0.55, 0.55, 0.55 } }
 
 local function DrawRow(row, line)
     local item = line.id and line or nil
@@ -357,7 +379,8 @@ local function DrawRow(row, line)
     row.icon:SetDesaturated(item.state == "missing")
     row.icon:SetAlpha(item.state == "missing" and 0.6 or 1)
     row.name:SetText(fm.ItemName(item.id) or "...")
-    local text = item.state == "on" and L("in use") or item.state == "missing" and L("missing") or L("in bags")
+    local text = item.state == "on" and L("in use") or item.state == "missing" and L("missing")
+        or item.state == "bank" and L("in the bank") or L("in bags")
     if item.count > 1 then text = text .. " x" .. item.count end
     row.state:SetText(text)
     row.bonus:SetText("+" .. item.bonus)

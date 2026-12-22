@@ -19,6 +19,7 @@ Zen.lua
 Data.lua
 Tuning.lua
 Rod.lua
+Bank.lua
 Boxes.lua
 Items.lua
 Steps.lua

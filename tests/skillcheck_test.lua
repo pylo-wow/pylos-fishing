@@ -8,6 +8,7 @@ fm.ApplyWindowStyle = function() end
 assert(loadfile(dir .. "/Data.lua"))("PylosFishing", fm) -- the real lists of items
 local counts, total, rank, base = {}, 300, 300, 330
 fm.ItemCount = function(id) return counts[id] or 0 end
+local bank = {}; fm.BankCount = function(id) return bank[id] or 0 end
 fm.ItemName = function(id) return "Item" .. id end
 fm.ItemIcon = function(id) return "icon" .. id end
 fm.Whereabouts = function() return 1430, "Deadwind Pass" end
@@ -53,7 +54,7 @@ local function Show()
     local s = {}
     for _, g in ipairs(check.Groups()) do
         local t = {}
-        for i, e in ipairs(g.items) do t[i] = e.id .. (e.state == "on" and "!" or e.state == "bag" and "x" .. e.count or "?") end
+        for i, e in ipairs(g.items) do t[i] = e.id .. (e.state == "on" and "!" or e.state == "bag" and "x" .. e.count or e.state == "bank" and "b" .. e.count or "?") end
         s[#s + 1] = g.name .. "+" .. tostring(g.active) .. ": " .. table.concat(t, " ")
     end
     return table.concat(s, "|")
@@ -67,6 +68,12 @@ counts = { [6532] = 3, [6529] = 9, [8957] = 2, [13930] = 5 }
 fm.supply.lureID, fm.supply.lureSeconds = 6532, 500
 eq(Show(), "Pole+20: 19970? 6367! 6256x1|Gear+5: 7996! 19969? 273495?|Line+5: 19971!|Lure+75: 6533? 6532! 6529x9|Food+0: 8957x2 13930x5",
     "what is there, and only what beats it")
+local without = check.Look().bags
+bank = { [6365] = 1, [19969] = 1, [19971] = 2, [6532] = 20, [6530] = 4, [4594] = 6 }
+eq(Show(), "Pole+20: 19970? 6367! 6365b1 6256x1|Gear+5: 7996! 19969b1 273495?|Line+5: 19971! 19971b2|Lure+75: 6533? 6532! 6532b20 6530b4 6529x9"
+    .. "|Food+0: 8957x2 13930x5 4594b6", "the bank: a line of its own, also for the weaker ones, and not missing")
+eq(check.Look().bags, without, "the number with the bags leaves the bank out")
+bank = {}
 fm.supply.lureID = nil; assert(Show():find("Lure+nil: 6533? 6532x3", 1, true), "an unknown lure is on: " .. Show()); fm.supply.lureSeconds = nil
 UnitFactionGroup = function() return "Horde" end; assert(Show():find("19970? 19022? 6367!", 1, true), "the pole of the Horde")
 
