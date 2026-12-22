@@ -209,7 +209,6 @@ function check.Groups(place)
         if item then worth = worth + item.total end
         if item and item ~= top and item.total > 0 then taken[#taken + 1] = item.id end
     end
-    if top and top.line then taken[#taken + 1] = line.id end
     Group("Gear", gearOn + (lineOn and line.bonus or 0), gear, worth, taken)
 
     -- lures and food: all there are. `auto`: what the cast key would take (check.Auto)
@@ -444,15 +443,6 @@ local function SetIcon(icon, id, grey)
     icon:SetAlpha(grey and 0.6 or 1)
 end
 
--- lure and food: what the cast key would take and what is as strong; pole and gear: the best pieces
-local function Taken(group, item)
-    if group.auto then return item.auto == true end
-    for _, id in ipairs(group.best) do
-        if id == item.id then return true end
-    end
-    return false
-end
-
 -- those there are, then the missing
 local function Ordered(group)
     local list = {}
@@ -474,7 +464,7 @@ end
 -- what is taken by name, and why the cast key takes none
 local function Notes(group)
     local notes, auto = {}, group.auto or {}
-    if group.best[1] then notes[1] = (fm.ItemName(group.best[1]) or "?") .. (not group.auto and group.best[2] and group.best[2] ~= fm.data.LINE.id and ", ..." or "")
+    if group.best[1] then notes[1] = (fm.ItemName(group.best[1]) or "?") .. (not group.auto and group.best[2] and ", ..." or "")
     elseif not group.auto then notes[1] = L("none in the bags") end
     local why = {}
     if auto.off then why[1] = L("off") end
@@ -526,7 +516,7 @@ local function DrawBand(band, line, width)
         if item then
             local c = COLORS[item.state]
             tile:SetPoint("TOPLEFT", TILES_X + (i - 1) % per * (TILE_W + TILE_GAP), -6 - math.floor((i - 1) / per) * (TILE_H + TILE_GAP))
-            tile.Gold(Taken(group, item))
+            tile.Gold(item.auto == true)
             SetIcon(tile.icon, item.id, item.state == "missing")
             tile.bonus:SetText("+" .. item.bonus)
             tile.bonus:SetTextColor(c[1], c[2], c[3])
@@ -597,7 +587,7 @@ end
 
 local function DrawRow(row, line)
     local item = line.item
-    row.mark:SetShown(item ~= nil and Taken(line.group, item))
+    row.mark:SetShown(item ~= nil and item.auto == true)
     row.icon:SetShown(item ~= nil)
     row.name:SetPoint("LEFT", item and ROW_H + 6 or 4, 0)
     if not item then -- the titles of the columns; in front what is taken
