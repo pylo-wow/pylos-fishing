@@ -104,7 +104,7 @@ local tall = 340; content.GetHeight = function() return tall end
 check.Build(content); check.Draw()
 local rows = {}
 for _, f in ipairs(ALL_FRAMES) do if rawget(f, "bonus") and rawget(f, "head") then rows[#rows + 1] = f end end
-assert(#rows > 5 and #rows <= 16, "as many rows as fit: " .. #rows); eq(rows[1].head.text, "Pole", "a group first"); eq(rows[2].name.text, "Item19970", "its strongest"); eq(rows[2].state.text, "missing", "missing")
+assert(#rows > 5 and #rows <= 16, "as many rows as fit: " .. #rows); eq(rows[1].head.text, "Pole", "a group first"); eq(rows[2].name.text, "Item19970", "its strongest"); eq(rows[2].state.text, "", "missing: no text")
 eq(rows[4].state.text, "in use", "worn"); eq(rows[4].bonus.text, "+20", "its skill")
 local wheel; for _, f in ipairs(ALL_FRAMES) do wheel = f.scripts.OnMouseWheel and f or wheel end
 wheel.scripts.OnMouseWheel(wheel, -1); eq(rows[1].state.text, "in use", "scrolled by three")

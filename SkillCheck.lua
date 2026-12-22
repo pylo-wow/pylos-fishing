@@ -393,7 +393,7 @@ local function DrawRow(row, line)
     row.icon:SetDesaturated(item.state == "missing")
     row.icon:SetAlpha(item.state == "missing" and 0.6 or 1)
     row.name:SetText(fm.ItemName(item.id) or "...")
-    local text = item.state == "on" and L("in use") or item.state == "missing" and L("missing")
+    local text = item.state == "on" and L("in use") or item.state == "missing" and "" -- grey says it
         or item.state == "bank" and L("in the bank") or L("in bags")
     if item.count > 1 then text = text .. " x" .. item.count end
     if item.auto then text = "|cffffd100" .. L("Auto") .. "|r  " .. text end

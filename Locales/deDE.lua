@@ -576,7 +576,6 @@ de["The skill check in the journal takes what is in your bank from Baganator. Of
 de["Auto: off"] = "Auto: aus"
 de["Auto: none needed here"] = "Auto: hier keiner nötig"
 de["Auto: nothing usable in the bags"] = "Auto: nichts Nutzbares in den Taschen"
-de["missing"] = "fehlt"
 de["Pole"] = "Rute"
 de["Line"] = "Schnur"
 de["Nobody has measured yet what this water asks for."] = "Was dieses Gewässer verlangt, hat noch niemand gemessen."
