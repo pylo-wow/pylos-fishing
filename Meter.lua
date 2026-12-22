@@ -12,10 +12,10 @@ local KEEP = { cast = 4, lure = 2, food = 3, open = 4, mount = 2 } -- seconds an
 local FISHING_ICON = "Interface/Icons/Trade_Fishing"
 local ICON_SIZE = 36
 local ICON_MID = 8 + ICON_SIZE / 2 -- the big icon's middle, from the window's left and top
-local PAD = 12 -- the border's distance around the window
+local PAD = 6 -- the frame art reaches this far around the window
 local WIDTH = 224
 local ROW_Y = 52 -- the row of buttons starts here
-local HEIGHT = ROW_Y + 48
+local HEIGHT = ROW_Y + 40
 local OLD_COLUMN = 56 -- the saved places still count a column on the left that is gone
 local BAR_WIDTH = 163
 local TEXT_END = 51 + BAR_WIDTH -- where the middle column ends, from the window's left
@@ -32,7 +32,6 @@ local haul -- the catch on the bar: { id = the most valuable item, value, kinds 
 local burst, ring -- the light where the icon lands
 local DRAIN = 0.25 -- seconds the bar takes to run back when the line is cast again
 local filled, drain = 1, nil -- the fill's width, and the running back { from, t0 }
-local windowBorder
 
 local frame, icon, iconEdge, keyText, ghost, bar, fill, recast, title, value, statusText
 local buffIcons    -- what works or is missing, under the bar
@@ -110,7 +109,11 @@ local function BuildFrame()
     for _, script in ipairs({ "OnShow", "OnHide" }) do -- the row of buttons comes and goes with it
         frame:SetScript(script, function() if fm.UpdateQuickBar then fm.UpdateQuickBar() end end)
     end
-    windowBorder = fm.BorderAround and fm.BorderAround(frame, PAD)
+    local art = CreateFrame("Frame", nil, frame) -- frame and background of the fish window
+    art:SetPoint("TOPLEFT", -PAD, PAD)
+    art:SetPoint("BOTTOMRIGHT", PAD, -PAD)
+    art:SetFrameLevel(math.max(0, (frame:GetFrameLevel() or 1) - 1))
+    fm.ApplyPanelStyle(art, frame:GetFrameLevel() or 1)
 
     -- every phase has the same parts and the same height: title, one value on the right,
     -- the bar, one white line
@@ -198,8 +201,6 @@ end
 
 -- The bar window (nil until it was built); Flight.lua anchors its effects to it.
 function castBar.Frame() return frame end
-
-function castBar.Border() return windowBorder end -- the frame of the stone and bronze around the window
 
 -- the window built without being shown, for the row of buttons that stands on it (BuffIcons.lua)
 function castBar.Build()
@@ -566,7 +567,7 @@ local function DrawBuffs()
             b.hit.tip = s.tip
             b.icon:Show(); b.edge:Show(); b.left:Show(); b.hit:Show()
             b.icon:ClearAllPoints()
-            b.icon:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", TEXT_END - WIDTH - (n - i) * (BUFF_SIZE + BUFF_GAP), 3 - PAD)
+            b.icon:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", TEXT_END - WIDTH - (n - i) * (BUFF_SIZE + BUFF_GAP), -PAD - 8)
         end
     end
 end

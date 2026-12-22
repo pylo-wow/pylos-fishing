@@ -5,7 +5,7 @@
 local _, fm = ...
 local L = fm.L
 
-local SIZE = 36
+local SIZE = 26
 local MENU_SIZE, MENU_GAP, MENU_PAD = 40, 10, 8
 local MOUNT_FALLBACK = "Interface/Icons/Ability_Mount_RidingHorse"
 local MOUNT_MENU_MAX, MOUNT_MENU_COLUMN = 40, 10 -- entries in the mount menu, entries per column
@@ -120,8 +120,8 @@ end
 fm.NoneMark = NoneMark -- also for Meter.lua
 
 local function CountText(parent)
-    local fs = parent:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    fs:SetPoint("TOPRIGHT", -2, -2)
+    local fs = parent:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    fs:SetPoint("TOPRIGHT", -1, -1)
     return fs
 end
 
@@ -322,10 +322,10 @@ end
 
 -- The row, a frame of its own over the lower part of the cast bar: its buttons are protected, and a window that holds
 -- some could not be hidden in a fight. It comes and goes with the bar, every button keeps its place.
-local ROW_Y, ROW_H = 52, 48 -- as in Meter.lua
-local BUTTON_Y = -7
+local ROW_Y, ROW_H = 52, 40 -- as in Meter.lua
+local BUTTON_Y = -6
 local ORDER = { "auto", "walk", "mount" }
-local BUTTON_X = { auto = 8, walk = 136, mount = 178 } -- the switch on the left, what you press on the right
+local BUTTON_X = { auto = 8, walk = 156, mount = 188 } -- the switch on the left, what you press on the right
 local quick
 function fm.PlaceQuickBar()
     local bar = fm.castBar and fm.castBar.Frame()
@@ -385,11 +385,11 @@ local function AnimateQuick(strip)
         local f = b.flashAt and (now - b.flashAt) / FLASH or 1
         if f < 1 then
             local out = 1 - (1 - f) * (1 - f)
-            b.burst:SetSize(50 + 50 * out, 50 + 50 * out)
+            b.burst:SetSize(SIZE * 1.4 * (1 + out), SIZE * 1.4 * (1 + out))
             b.burst:SetRotation(out * 1.2)
             b.burst:SetAlpha(1 - f)
             b.burst:Show()
-            b.ring:SetSize(62 + 36 * out, 62 + 36 * out)
+            b.ring:SetSize(SIZE * (1.7 + out), SIZE * (1.7 + out))
             b.ring:SetAlpha(1 - f)
             b.ring:Show()
         else
@@ -437,7 +437,7 @@ function fm.UpdateQuickBar(strip) -- `strip`: only for the tests
     end
     if not strip:IsShown() then return end
     local on = fm.db.keyPrepares ~= false and fm.db.autoSupplies ~= false
-    Dress(strip.auto, "Interface/Icons/INV_Misc_Gear_01", not on, 0, false, L(on and "Auto" or "off"))
+    Dress(strip.auto, "Interface/Icons/INV_Misc_Gear_01", not on, 0)
     local walk, mount = strip.walk, strip.mount
     local have, left = fm.ItemCount(walk.itemID), fm.supply.WaterWalk()
     if fm.IsHidden(left) or left == 0 then left = nil end
@@ -466,7 +466,7 @@ fm.OnLogin(function()
     quick.walk = UseIcon(quick, fm.steps.WALK_POTION, "Interface/Icons/INV_Potion_08", "Draught of Water Walking", "Lets you walk on water.",
         "autoWalk", "The cast key drinks the draught when the effect has less than a minute left or is missing. Off by default: it costs a draught each time.")
     quick.walk.auto = quick.walk:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-    quick.walk.auto:SetPoint("TOPLEFT", 3, -3)
+    quick.walk.auto:SetPoint("TOPLEFT", 1, -1)
     quick.walk.auto:SetText("|cffffd100A|r")
     quick.mount = MountButton(quick)
     quick.mount.count = CountText(quick.mount) -- stays empty
@@ -474,7 +474,7 @@ fm.OnLogin(function()
         local b = quick[key]
         b:SetPoint("TOPLEFT", quick, "TOPLEFT", BUTTON_X[key], BUTTON_Y) -- explicit frame: a protected frame refuses an implicit anchor
         b.low = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-        b.low:SetPoint("BOTTOM", 0, 2)
+        b.low:SetPoint("BOTTOM", 0, 1)
         b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         local edge = b:CreateTexture(nil, "BACKGROUND")
         edge:SetColorTexture(0, 0, 0, 1)
@@ -486,8 +486,8 @@ fm.OnLogin(function()
         -- it looks like a button: the action bar's slot around the icon, a pressed look
         local slot = b:CreateTexture(nil, "OVERLAY")
         slot:SetTexture("Interface/Buttons/UI-Quickslot2")
-        slot:SetPoint("TOPLEFT", -15, 15)
-        slot:SetPoint("BOTTOMRIGHT", 15, -15)
+        slot:SetPoint("TOPLEFT", -11, 11)
+        slot:SetPoint("BOTTOMRIGHT", 11, -11)
         slot:SetAlpha(0.9)
         b:SetPushedTexture("Interface/Buttons/UI-Quickslot-Depress")
         local function Rim(r, g, bl, alpha)

@@ -148,13 +148,13 @@ local function monotone(list, dir_, what, slack)
 end
 local function iconSize(b) -- what is seen: nothing while it waits at alpha 0
     if not b.shown or (b.icon.alpha or 1) == 0 then return 0 end
-    return b.icon.mode == "all" and 36 or (b.icon.w or 0)
+    return b.icon.mode == "all" and 26 or (b.icon.w or 0)
 end
 
 -------------------------------------------------------------- 0: before fishing mode
 fm.UpdateQuickBar()
 check(not quick.shown, "hidden without the bar")
-check(auto.point.x == 8 and walk.point.x == 136 and mount.point.x == 178, "every button has its place")
+check(auto.point.x == 8 and walk.point.x == 156 and mount.point.x == 188, "every button has its place")
 
 -------------------------------------------------------------- A: the bar opens
 nextTick = clock + 1
@@ -166,7 +166,7 @@ run(0.4, function() for i, b in ipairs(buttons) do table.insert(sizes[i], iconSi
 local before = 0
 for i, b in ipairs(buttons) do
     monotone(sizes[i], 1, "pop " .. i)
-    check(sizes[i][1] < 36 and b.icon.mode == "all" and b.icon.alpha == b.alpha, "from nothing to its place " .. i)
+    check(sizes[i][1] < 26 and b.icon.mode == "all" and b.icon.alpha == b.alpha, "from nothing to its place " .. i)
     local first; for n, s in ipairs(sizes[i]) do if not first and s > 4 then first = n end end
     check(first > before and first - before <= 4, "one after the other " .. i); before = first
 end
@@ -201,7 +201,7 @@ check(mount.active.shown and mount.flashAt, "mounted: rim and flash")
 local sizes, alphas = flashTrace("F", 0.4)
 monotone(sizes, 1, "burst grows"); monotone(alphas, -1, "burst fades")
 check(#sizes >= 10 and #sizes <= 16, "flash lasts about 0.25 s (" .. #sizes .. " frames)")
-check(sizes[1] >= 50 and sizes[#sizes] <= 100, "burst between 50 and 100 px")
+check(sizes[1] >= 36 and sizes[#sizes] <= 73, "burst between 36 and 73 px")
 check(not mount.burst.shown and not mount.ring.shown, "flash gone afterwards")
 emit("UNIT_AURA", "player"); run(0.5)
 check(mount.flashAt == nil and not mount.burst.shown, "no second flash while it stays on")

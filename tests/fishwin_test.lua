@@ -59,7 +59,7 @@ local rowsOf = ns.CatchRows
 barShown = false; update(); assert(quick.on == false and quick.auto.icon.vals.tex == nil, "no bar: no row, nothing drawn"); barShown = true
 update()
 assert(quick.on, "with the bar")
-assert(low("auto") == "Auto" and quick.auto.active.shown and quick.auto.icon.vals.desat == false, "the one switch is on")
+assert(quick.auto.active.shown and quick.auto.icon.vals.desat == false, "the one switch is on")
 assert(quick.walk.icon.vals.desat == true and quick.walk.count.vals.text == "" and quick.walk.none.shown, "no draught: grey, no count, crossed out")
 -- the gold rim: the key uses it next / the mount is on
 assert(not quick.walk.active.shown, "not due: no rim"); due.walk = true; update(); assert(quick.walk.active.shown, "due: rim")
@@ -96,7 +96,7 @@ assert(attrs.type1 == nil and ns.MountForm() == nil, "a form of another class: n
 db.mountChoice = nil; ns.UpdateQuickBar(quick); assert(attrs.type1 == nil, "no choice: no macro")
 UnitClassBase, IsPlayerSpell, C_Spell = nil, nil, nil
 db.autoSupplies = false; update()
-assert(low("auto") == "off" and quick.auto.icon.vals.desat and not quick.auto.active.shown, "switched off: the button says so"); db.autoSupplies = nil
+assert(quick.auto.icon.vals.desat and not quick.auto.active.shown, "switched off: the button is grey"); db.autoSupplies = nil
 
 -- the rows: sorted by the pile's value (price times amount) by default, "count" and "name" on demand
 local function ids(rows) local out = {} for _, r in ipairs(rows) do out[#out + 1] = r.id or r.kind end return out end

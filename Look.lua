@@ -86,7 +86,7 @@ function fm.SkillsBackground(frame)
     return bg
 end
 
--- The look of the fish window for a window without a title (the page of the extra window, Extras.lua): the same frame
+-- The look of the fish window for a window without a title (the page of the extra window, Extras.lua, the cast bar, Meter.lua): the same frame
 -- layout as the fish window, so a frame with the same left and right edge has its bars exactly under those of the fish
 -- window. The upper edge is the lower one turned over, as the game's own has the title bar in it; the corners keep the
 -- CORNER px at the bend, the rest of them is side bar and would overlap on a low page. The metal is a frame of its own at
@@ -194,15 +194,4 @@ function fm.MakeDraggable(frame)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-end
-
--- The window look as a frame just outside `f`, under it, so f's own layout stays as it is.
-function fm.BorderAround(f, pad)
-    pad = pad or 8
-    local border = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    border:SetPoint("TOPLEFT", f, "TOPLEFT", -pad, pad)
-    border:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", pad, -pad)
-    border:SetFrameLevel(math.max(0, f:GetFrameLevel() - 1))
-    fm.ApplyWindowStyle(border, 0)
-    return border
 end

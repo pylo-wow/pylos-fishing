@@ -47,7 +47,7 @@ ns.WhenMode = function(fn) ns.modeCb = fn end
 ns.mode = { on = true }
 ns.db, ns.char = { castTimer = true }, {}
 ns.NoneMark = function() return Obj() end
-ns.BorderAround, ns.MakeDraggable = function() end, function() end
+ns.ApplyPanelStyle, ns.MakeDraggable = function() end, function() end
 ns.line = { FIRST = 3 }
 local chance = 1
 ns.rod, ns.skill, ns.Whereabouts = { Held = function() return true end }, { Odds = function() return chance end }, function() return 1 end
@@ -83,8 +83,9 @@ assert(has("49 m") and not has("3 h"), "camping fishing buff on the bar, other b
 local short = ns.castBar.ShortTime
 assert(short(89.9) == "|cffffffff89 s|r" and short(90) == "2 m" and short(5400) == "2 h", "times rounded like the game's")
 -- hovering an icon opens the addon's own tooltip
-assert(hovers[1] and hovers[1].tip, "the first icon knows its buff")
-hovers[1].OnEnter(hovers[1])
+local hover; for _, f in ipairs(hovers) do hover = hover or rawget(f, "tip") and f end
+assert(hover, "the first icon knows its buff")
+hover.OnEnter(hover)
 assert(frames.PylosFishingBuffTooltip and frames.PylosFishingBuffTooltip.shown, "tooltip on hover")
 
 C_UnitAuras.GetAuraDataByIndex = nil; now = now + 1
