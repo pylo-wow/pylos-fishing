@@ -4,12 +4,16 @@ local now, auras, casting = 100, {}, nil
 GetTime = function() return now end
 InCombatLockdown = function() return false end
 local texts, dimmed, drawn, textured = {}, false, {}, {}
+local flights = 0 -- frames in which an icon flies into the big one, which darkens
 local yellow -- the stretch of the bar where the key casts again
 local function Obj(name)
     local o = { shown = false }
     return setmetatable(o, { __index = function(t, k)
         if k == "SetTexture" then return function(self, v) if v then drawn[v] = true end rawset(self, "tex", v); textured[self] = true end end
         if k == "SetColorTexture" then return function(self, red, green, _, alpha) if red == 1 and green == 0.82 and alpha < 1 then yellow = self end end end
+        if k == "SetVertexColor" then return function(_, shade) if shade < 1 then flights = flights + 1 end end end
+        if k == "GetCenter" then return function() return 126, 80 end end
+        if k == "GetWidth" then return function() return 20 end end
         if k == "SetShown" then return function(self, on) rawset(self, "visible", on) end end
         if k == "SetWidth" then return function(self, w) rawset(self, "wide", w) end end
         if k == "SetText" then return function(self, s) texts[self] = s end end
@@ -101,6 +105,7 @@ do
     end
     local function eq(want, what) local got = shows(); assert(got == want, what .. ": got " .. got) end
     bag[5] = 3; eq("lure:i5:missingx3 food:i6:missing:nonex0", "both needed, no food in the bags")
+    s.Eating = function() return true end; eq("lure:i5:missingx3 food:i6:missingx0", "eating the last one: not crossed out"); s.Eating = was.Eating
     held = false; eq("food:i6:missing:nonex0", "no pole: no lure asked for"); held = true
     fed = nil; eq("lure:i5:missingx3", "not known if fed: nothing said"); fed = false
     ns.db.autoSupplies = false; eq("", "switched off: nothing missing")
@@ -209,10 +214,10 @@ local bar = frames.PylosFishingCastBar
 rawset(bar, "GetLeft", function() return 100 end); rawset(bar, "GetTop", function() return 200 end); rawset(bar, "GetEffectiveScale", function() return 1 end); rawset(UIParent, "GetEffectiveScale", function() return 1 end)
 local x, y, size = ns.castBar.Target(5523); assert(x == 126 and y == 174 and size == 36, "its card flies there"); assert(ns.castBar.Target(1) == nil, "another one into the list")
 ns.flying = { [5523] = now }; drawn = {}; tick(); assert(not drawn.clam, "a card on its way: the icon waits"); ns.flying = nil; tick(); assert(drawn.clam, "arrived")
--- a due lure flies from its button into the big icon
-ns.QuickFrame = function() return { IsShown = function() return true end, lure = { GetCenter = function() return 126, 126 end, GetWidth = function() return 36 end } } end
+-- a due lure flies from its icon under the window into the big one
+ns.supply.Plan = function() return { lure = 5, noFood = "none needed here" } end; now = now + 1; tick(); flights = 0
 ns.ItemIcon = function(id) return id == 5 and "lureicon" or nil end; drawn = {}
-ns.steps.step, ns.steps.item = "lure", 5; for _ = 1, 8 do now = now + 0.1; updater._upd(nil, 0.1) end; assert(drawn.lureicon, "the lure is on the big icon")
+ns.steps.step, ns.steps.item = "lure", 5; for _ = 1, 8 do now = now + 0.1; updater._upd(nil, 0.1) end; assert(drawn.lureicon and flights > 0, "the lure flies from under the window into the big icon"); ns.supply.Plan = function() return { noLure = "none needed here", noFood = "none needed here" } end
 ns.steps.step, ns.steps.item = nil, nil
 -- a lure applied while the catch is still shown is not cut off by the catch's timer
 ns.line.IsOut = function() return false end

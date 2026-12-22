@@ -511,7 +511,7 @@ function castBar.Supplies()
     local function Add(step, title, id, fallback, active, left, state)
         local count = id and fm.ItemCount(id) or 0
         list[#list + 1] = { step = step, texture = id and fm.ItemIcon(id) or fallback, left = left, count = count, missing = not active,
-            none = not active and count == 0, tip = { title, state(count) } }
+            none = not active and count == 0 and not (step == "food" and supply.Eating()), tip = { title, state(count) } }
     end
     supply.RefreshLure()
     local on = db.keyPrepares ~= false and db.autoSupplies ~= false
