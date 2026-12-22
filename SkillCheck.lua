@@ -8,7 +8,7 @@ fm.check = check
 
 local SECRET_BAIT = 268880 -- "Secret" Bait: only listed when it is there
 local PAD = 10
-local PLACE_H = 34 -- the dropdown with the zone; under it the catch chance, a hint, the tabs, the list
+local HEAD_X, HEAD_Y = 30, 40 -- the catch chance and its texts: under the dropdown with the zone, as far in as the tabs
 local PERCENT_W = 88 -- room of the big number
 local ROW_H, SCROLL_W = 20, 14
 local GREEN, ORANGE, GREY, GOLD = "|cff40ff40", "|cffff9933", "|cff999999", "|cffffd100"
@@ -670,10 +670,9 @@ function check.Build(content)
         return fs
     end
     parts.percent = Text("GameFontNormalHuge4")
-    parts.percent:SetPoint("TOPLEFT", PAD, -PLACE_H)
     parts.text, parts.hint = Text("GameFontHighlight"), Text("GameFontHighlight")
     parts.text:SetSpacing(4)
-    parts.hint:SetSpacing(2)
+    parts.hint:SetSpacing(4)
     parts.panel = CreateFrame("Frame", nil, content)
     local back = Solid(parts.panel, "BACKGROUND", 0, 0.094, 0.09, 0.078) -- the color the open tab ends in
     back:SetPoint("TOPLEFT", JOIN, -JOIN)
@@ -702,16 +701,17 @@ function check.Draw()
     width = (type(width) == "number" and width > 0 and width or 300) - 2 * PAD
     local percent, text, hint = check.Words(info)
     parts.percent:SetText(percent)
-    parts.text:ClearAllPoints()
-    parts.text:SetPoint("TOPLEFT", PAD + (learned and PERCENT_W or 0), -PLACE_H)
-    parts.text:SetPoint("TOPRIGHT", -PAD, -PLACE_H)
     parts.text:SetText(text)
-    local y = PLACE_H + math.max(learned and parts.percent:GetStringHeight() or 0, parts.text:GetStringHeight()) + 8
     parts.hint:SetText(hint)
-    parts.hint:ClearAllPoints()
-    parts.hint:SetPoint("TOPLEFT", PAD, -y)
-    parts.hint:SetPoint("TOPRIGHT", -PAD, -y)
-    y = y + parts.hint:GetStringHeight() + 8
+    local left, y = HEAD_X + (learned and PERCENT_W or 0), HEAD_Y
+    for _, fs in ipairs({ parts.text, parts.hint }) do -- one column beside the number
+        fs:ClearAllPoints()
+        fs:SetPoint("TOPLEFT", left, -y)
+        fs:SetPoint("TOPRIGHT", -HEAD_X, -y)
+        y = y + fs:GetStringHeight() + 4
+    end
+    parts.percent:SetPoint("TOPLEFT", HEAD_X, -HEAD_Y - math.max(0, (y - 4 - HEAD_Y - parts.percent:GetStringHeight()) / 2)) -- in the middle of it
+    y = y + 8
     local groups = learned and check.Groups(check.place) or {}
     y = y + TAB_H + 4
     parts.panel:SetShown(learned)
