@@ -408,8 +408,7 @@ local PANEL_X, PANEL_Y = 12, 10 -- from the frame of the panel to the list
 local ITEM_H, ICON = 30, 22 -- a row of the list
 local BONUS_W = 48 -- room of the bonus at the left
 local ICON_X = BONUS_W + 10
-local COLUMNS, COLUMN_GAP = { "copper", "silver", "gold", "price", "bank", "bags" }, 10 -- right of the name, from the right; as wide as their texts; "price" is only the title over the coins
-local COINS, COIN_GAP, PRICE_GAP = { c = "copper", s = "silver", g = "gold" }, 5, 20
+local COLUMNS, COLUMN_GAP, PRICE_GAP = { "price", "bank", "bags" }, 10, 20 -- right of the name, from the right; as wide as their texts
 local TABS = { Gear = true, Lure = true, Food = true }
 
 local function OpenTab() return TABS[fm.db.checkSlot] and fm.db.checkSlot or "Lure" end
@@ -519,13 +518,12 @@ local function Cells(line)
         if item.bank > 0 then where[#where + 1] = L("bank") end
         return { bags = missing and "" or table.concat(where, ", ") }
     end
-    local cells = {
+    local price = fm.ShortMoney(fm.worth.Cost(item.id)):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") -- without the colors of the coins
+    return {
         bags = missing and "" or bags > 0 and tostring(bags) or "",
         bank = missing and "" or item.bank > 0 and tostring(item.bank) or "",
+        price = price:gsub(" (%d%a)", " 0%1"), -- "2s 05c": the coins stay below each other
     }
-    local plain = fm.ShortMoney(fm.worth.Cost(item.id)):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") -- without the colors of the coins
-    for n, coin in plain:gmatch("(%d+)(%a)") do cells[COINS[coin]] = n .. coin end
-    return cells
 end
 
 -- The right end of each column from the right edge of a row (parts.ends; name: that of the name), from the widest text of
@@ -544,13 +542,8 @@ local function Measure(lines)
     local x = 8
     parts.ends = {}
     for _, key in ipairs(COLUMNS) do
-        if key == "price" then -- its title ends where the coins end; the wider of both counts
-            parts.ends.price = -8
-            if wide.price then x = math.max(x - COIN_GAP, 8 + wide.price) + PRICE_GAP end
-        else
-            parts.ends[key] = -x
-            if wide[key] then x = x + wide[key] + ((key == "bank" or key == "bags") and COLUMN_GAP or COIN_GAP) end
-        end
+        parts.ends[key] = -x
+        if wide[key] then x = x + wide[key] + (key == "price" and PRICE_GAP or COLUMN_GAP) end
     end
     parts.ends.name = -x
 end
@@ -570,7 +563,7 @@ local function DrawRow(row, line, span)
     row.name:SetPoint("RIGHT", not item and not line.cols and -8 or parts.ends.name, 0) -- a note takes the whole line
     local c, missing = COLORS[item and item.state or "missing"], item ~= nil and item.state == "missing"
     if line.head then c = { 1, 0.82, 0 } end
-    for _, part in ipairs({ row.name, row.price, row.gold, row.silver, row.copper, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
+    for _, part in ipairs({ row.name, row.price, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
     for _, key in ipairs(COLUMNS) do
         row[key]:SetPoint("RIGHT", parts.ends[key], 0)
         row[key]:SetText(line.cells[key] or "")
@@ -584,7 +577,7 @@ local function DrawRow(row, line, span)
     row.ring:SetAtlas(item.auto and "UI-Character-Info-StatTab-Selected" or "UI-Character-Info-StatTab")
     row.ring:SetAlpha(missing and 0.6 or 1)
     if line.owned then row.bonus:SetTextColor(1, 0.82, 0) else row.bonus:SetTextColor(c[1], c[2], c[3]) end
-    if not missing then for _, coin in pairs(COINS) do row[coin]:SetTextColor(0.75, 0.75, 0.75) end end
+    if not missing then row.price:SetTextColor(0.75, 0.75, 0.75) end
     row.name:SetText((fm.ItemName(item.id) or "...") .. (item.state == "on" and " (" .. L("in use") .. ")" or ""))
 end
 
