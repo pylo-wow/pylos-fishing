@@ -121,9 +121,9 @@ local tall = 340; content.GetHeight = function() return tall end
 check.Build(content); check.Draw()
 local function Plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 -- all frames of the page that carry this field and are shown
-local function With(key) local s = {} for _, f in ipairs(ALL_FRAMES) do if rawget(f, key) and (f.shown or key == "worth") then s[#s + 1] = f end end return s end
--- view "slots": the slots "name +worth" (the open one in < >), then the rows "id/bags/bank", * = taken
-local function Slots() local s = {} for i, f in ipairs(With("worth")) do s[i] = f.name.text .. " " .. Plain(f.worth.text); if f.gold then s[i] = "<" .. s[i] .. ">" end end return table.concat(s, "|") end
+local function With(key) local s = {} for _, f in ipairs(ALL_FRAMES) do if rawget(f, key) and f.shown then s[#s + 1] = f end end return s end
+-- the boxes of the sum (the open one in < >); view "slots": the rows "id/bags/bank", * = taken
+local function Chips() local s = {} for i, f in ipairs(With("sign")) do s[i] = f.sign.text .. f.text.text; if f.gold then s[i] = "<" .. s[i] .. ">" end end return table.concat(s, " ") end
 local function Rows() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.icon.shown and f.name.text:gsub("Item", "") .. "/" .. f.bags.text .. "/" .. f.bank.text .. (f.mark.shown and "*" or "") or "(" .. f.name.text .. ")" end return table.concat(s, " ") end
 -- view "icons": "text: tiles"
 local function Bands()
@@ -135,7 +135,7 @@ local function Bands()
     end
     return s
 end
-local function Click(name) for _, f in ipairs(With("worth")) do if f.group == name then f.scripts.OnClick() end end end
+local function Click(name) for _, f in ipairs(With("sign")) do if f.group == name then f.scripts.OnClick() end end end
 local function View(name) for _, f in ipairs(ALL_FRAMES) do if rawget(f, "view") == name then f.scripts.OnClick() end end end
 do
     local keep = { items, counts, skip, autoLure, content.GetWidth }
@@ -144,11 +144,11 @@ do
         { id = 19972, slot = 1, bonus = 5, total = 5, kind = "gear" }, { id = 1, bonus = 3, total = 3, worn = true, kind = "gear" } }
     counts, bank, skip, autoLure = { [6532] = 3, [6530] = 20, [19970] = 1, [19972] = 1 }, { [6533] = 7, [6530] = 8, [19969] = 1 }, false, 6532
     check.Draw()
-    eq(Slots(), "Gear +48|<Lure +75>|Food +18", "three slots, the lure open"); eq(#With("tiles"), 0, "no bands")
+    eq(Chips(), "300 Skill +0 Gear <+75 Lure> +18 Food", "the lure open"); eq(#With("tiles"), 0, "no bands")
     eq(Rows(), "(Item6532) 6533/-/7 6532/3/-* 6530/20/8 7307//* 291005// 6811// 6529//", "those there are, then the missing; as strong as the choice: marked")
     Click("Gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Rows(), "(Item19970, ...) 19970/1/- 6256 (in use)/-/- 19971/1/- 19969/-/1 19972/1/- 1 (in use)/-/- 273495//", "pole, line, gear; no marks: the best is always worn")
-    fm.db.checkSlot = "Pole and line"; check.Draw(); eq(Slots():match("<(%a+)"), "Lure", "a slot that is no more: the lure")
-    View("icons"); eq(fm.db.checkView, "icons", "switched"); eq(#With("bags"), 0, "no rows")
+    fm.db.checkSlot = "Pole and line"; check.Draw(); eq(Chips():match("<.- (%a+)>"), "Lure", "a slot that is no more: the lure")
+    View("icons"); eq(fm.db.checkView, "icons", "switched"); eq(#With("bags"), 0, "no rows"); eq(Chips(), "300 Skill +0 Gear +75 Lure +18 Food", "the boxes stay, none is open")
     local bands = Bands(); eq(bands[1], "Gear +48, Item19970, ...: +35x1 +0 +5 +5bank +5x1 +3 +2", "a tile for each")
     eq(bands[2], "Lure +75, Item6532: +100bank +75x3* +50x20 +75* +60 +50 +25", "lures")
     counts, bank, items, autoLure = {}, {}, {}, nil; check.Draw(); bands = Bands()
@@ -159,26 +159,22 @@ do
     for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, -1) end; eq(Bands()[#Bands()]:sub(1, 4), "Food", "to the end")
     for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, 1) end; eq(Bands()[1], first[1], "and back")
     tall = 900
-    fm.supply.lureID, fm.supply.lureSeconds = nil, 500; check.Draw(); eq(Bands()[2]:sub(1, 6), "Lure ?", "an unknown lure is on"); fm.supply.lureSeconds = nil
+    fm.supply.lureID, fm.supply.lureSeconds = nil, 500; check.Draw(); eq(Bands()[2]:sub(1, 6), "Lure ?", "an unknown lure is on"); eq(Chips():find("+? Lure", 1, true) ~= nil, true, "in the box too"); fm.supply.lureSeconds = nil
     View("slots"); eq(#With("tiles"), 0, "back to the slots"); Click("Lure")
-    total = nil; check.Draw(); eq(Rows(), "", "not learned: no list"); total = 300
+    total = nil; check.Draw(); eq(Rows() .. Chips(), "", "not learned: no list, no boxes"); total = 300
     items, counts, skip, autoLure, content.GetWidth = unpack(keep, 1, 5); tall = 340; check.Draw()
 end
 
--- the sum: boxes in lines (50 px a text, 280 px wide), gone when nothing is needed
-local chips = {}
-local function Chips()
-    chips = {}
-    for _, f in ipairs(ALL_FRAMES) do if rawget(f, "sign") and f.shown then chips[#chips + 1] = f.sign.text .. f.text.text end end
-    return table.concat(chips, " ")
+-- the boxes fill the width: 420 px less 3 signs of 13; texts of 50 px, 24 px for the icon: 62 + 3 * 80, the rest shared out
+do
+    local keep, at = { total, base, skip, autoLure, content.GetWidth }, {}
+    content.GetWidth = function() return 440 end
+    base, total, skip, autoLure = 330, 312, false, 6532; counts[6532] = 1; check.Draw()
+    eq(Chips(), "300 Skill +12 Gear <+75 Lure> +18 Food", "all parts")
+    for _, f in ipairs(With("sign")) do f.SetPoint = function(_, _, x) at[#at + 1] = x end; f.SetWidth = function(_, w) at[#at + 1] = w end end
+    check.Draw(); eq(#at, 8, "four boxes"); eq(at[2], 10, "from the left edge"); eq(at[8] + at[7], 430, "to the right one")
+    total, base, skip, autoLure, content.GetWidth = unpack(keep, 1, 5); check.Draw()
 end
-local keepItems = items
-base, total, skip, autoLure, autoFood = 330, 312, false, 6532, 8957; counts[6532], counts[8957] = 1, 1; check.Draw()
-eq(Chips(), "300 Skill +12 Gear +75 Lure +18 Food", "all parts")
-local at = {}; for _, f in ipairs(ALL_FRAMES) do if rawget(f, "sign") then f.SetPoint = function(_, _, x, y) at[f.text.text] = x .. "," .. y end end end
-check.Draw(); eq(at["300 Skill"] .. " " .. at["75 Lure"] .. " " .. at["18 Food"], "10,-54 175,-54 23,-78", "what does not fit goes into the next line")
-base = 205; check.Draw(); eq(Chips(), "", "enough without: no sum")
-base, total, skip, autoLure, autoFood = 330, 300, false, nil, nil; items = keepItems
 
 -- the heading: switched off, and why it takes none
 skip = true; fm.db.autoLure = false; tall = 900; check.Draw()

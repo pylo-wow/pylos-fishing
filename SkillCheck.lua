@@ -8,9 +8,9 @@ fm.check = check
 
 local SECRET_BAIT = 268880 -- "Secret" Bait: only listed when it is there
 local PAD = 10
-local PLACE_H = 34 -- the dropdown with the zone; under it the catch chance, what it is made of, a hint, the list
+local PLACE_H = 34 -- the dropdown with the zone; under it the catch chance, a hint, what it is made of, the list
 local PERCENT_W = 82 -- room of the big number
-local CHIP_H, CHIP_GAP, SIGN_W = 20, 4, 13
+local CHIP_H, SIGN_W = 24, 13
 local ROW_H, SCROLL_W = 20, 14
 local GREEN, ORANGE, GREY, GOLD = "|cff40ff40", "|cffff9933", "|cff999999", "|cffffd100"
 
@@ -91,7 +91,7 @@ function check.Look(place)
     if place then base, need = fm.skill.NeedsOf(place.map, place.sub)
     else base, need = fm.skill.ZoneNeeds((fm.Whereabouts())) end
     local pole = best[fm.MAIN_HAND]
-    local info = { rank = rank, gear = gear, lure = lure, food = food, skill = rank + gear + lure + food, need = need,
+    local info = { rank = rank, gear = gear, lure = lure, food = food, unknownLure = lureOn == nil, skill = rank + gear + lure + food, need = need,
         poleID = pole and pole.id, lureID = lureID, foodID = foodID }
     if not base then info.state = "unknown" return info end
     info.percent = math.max(0, math.min(100, 5 + info.skill - base)) -- 5 % are caught at the base, 1 % more per point
@@ -391,7 +391,7 @@ local function ToggleList()
     list.search:SetFocus()
 end
 
-local parts = { rows = {}, bands = {}, slots = {}, height = 0, width = 0 } -- height, width: of the list
+local parts = { rows = {}, bands = {}, height = 0, width = 0 } -- height, width: of the list
 
 -- the game's font a point bigger
 local function Bigger(fs)
@@ -402,10 +402,10 @@ end
 local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, missing = { 0.55, 0.55, 0.55 } }
 local UNKNOWN = "Interface/Icons/INV_Misc_QuestionMark"
 -- Two views of the same groups, switched above them (db.checkView): "icons", a band for each group with a tile for every
--- item, and "slots", a slot for each group with what is taken and the list of the chosen one (db.checkSlot) under them.
-local SWITCH_H, SLOT_H, SLOT_GAP = 20, 66, 6
+-- item, and "slots", the list of one group (db.checkSlot), picked with the boxes of the sum.
+local SWITCH_H = 20
 local TILE_W, TILE_H, TILE_GAP, TILES_X = 40, 52, 4, 114 -- TILES_X: left of it the name of the group
-local SLOTS = { Gear = 6256, Lure = 6529, Food = 4593 } -- the icon of an empty slot
+local SLOTS = { Gear = 6256, Lure = 6529, Food = 4593 } -- the icon when nothing is taken
 
 local function Solid(frame, layer, sub, r, g, b, a)
     local t = frame:CreateTexture(nil, layer, nil, sub)
@@ -525,42 +525,8 @@ local function DrawBand(band, line, width)
     end
 end
 
--- the slots and the rows of the view "slots" ----------------------------------------------------------------------------
-local function Slot(i)
-    local slot = Box("Button", parts.slotRow, 28)
-    slot:SetHeight(SLOT_H)
-    slot.name = slot:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    slot.name:SetPoint("TOPLEFT", 3, -5)
-    slot.name:SetPoint("TOPRIGHT", -3, -5)
-    slot.name:SetWordWrap(false)
-    slot.icon:SetPoint("TOP", 0, -19)
-    slot.worth = slot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    slot.worth:SetPoint("BOTTOM", 0, 5)
-    Bigger(slot.worth)
-    slot:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
-    slot:SetScript("OnClick", function()
-        fm.db.checkSlot, parts.scroll.offset = slot.group, 0
-        check.Draw()
-    end)
-    parts.slots[i] = slot
-    return slot
-end
-
+-- the rows of the view "slots" ----------------------------------------------------------------------------
 local function OpenSlot() return SLOTS[fm.db.checkSlot] and fm.db.checkSlot or "Lure" end
-
-local function DrawSlots(groups, width)
-    local w = (width - (#groups - 1) * SLOT_GAP) / math.max(1, #groups)
-    for i, group in ipairs(groups) do
-        local slot = parts.slots[i] or Slot(i)
-        slot.group = group.name
-        slot:SetWidth(w)
-        slot:SetPoint("TOPLEFT", (i - 1) * (w + SLOT_GAP), 0)
-        slot.Gold(group.name == OpenSlot())
-        slot.name:SetText(L(group.name))
-        SetIcon(slot.icon, group.best[1] or SLOTS[group.name], group.best[1] == nil)
-        slot.worth:SetText(Worth(group))
-    end
-end
 
 local function Row(i)
     local row = CreateFrame("Frame", nil, parts.list)
@@ -725,70 +691,62 @@ function check.Build(content)
     parts.text, parts.hint = Text("GameFontHighlight"), Text("GameFontHighlight")
     parts.chips = {}
     parts.switch = CreateSwitch(content)
-    parts.slotRow = CreateFrame("Frame", nil, content)
-    parts.slotRow:SetHeight(SLOT_H)
     parts.list = CreateFrame("Frame", nil, content)
     parts.scroll = Scroller(parts.list, DrawRows)
     parts.scroll.bar:SetPoint("TOPRIGHT")
     parts.scroll.bar:SetPoint("BOTTOMRIGHT")
 end
 
--- a box of the sum: a sign in front, an icon, a text
+-- a box of the sum: a sign in front, an icon, a text. In the view "slots" those of the groups are the heads of the list: a
+-- click opens one
 local function Chip(i)
-    local chip = CreateFrame("Frame", nil, parts.content)
+    local chip = Box("Button", parts.content, CHIP_H - 6)
     chip:SetHeight(CHIP_H)
-    chip.edge = chip:CreateTexture(nil, "BACKGROUND", nil, -2)
-    chip.edge:SetAllPoints()
-    chip.edge:SetColorTexture(0.40, 0.38, 0.34, 1)
-    chip.back = chip:CreateTexture(nil, "BACKGROUND", nil, -1)
-    chip.back:SetPoint("TOPLEFT", 1, -1)
-    chip.back:SetPoint("BOTTOMRIGHT", -1, 1)
-    chip.back:SetColorTexture(0.08, 0.08, 0.08, 1)
-    chip.icon = chip:CreateTexture(nil, "ARTWORK")
-    chip.icon:SetSize(CHIP_H - 4, CHIP_H - 4)
-    chip.icon:SetPoint("LEFT", 2, 0)
+    chip:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
+    chip:SetScript("OnClick", function()
+        fm.db.checkSlot, parts.scroll.offset = chip.group, 0
+        check.Draw()
+    end)
     chip.sign = chip:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     chip.sign:SetPoint("CENTER", chip, "LEFT", -SIGN_W / 2, 0)
     chip.text = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    chip.text:SetWordWrap(false)
     Bigger(chip.sign)
     Bigger(chip.text)
     parts.chips[i] = chip
     return chip
 end
 
--- rank + gear + lure + food, from `y` down, as many lines as it takes; returns their height
+-- rank + gear + lure + food at `y`, over the whole width: what the texts leave is shared out; nil: not learned
 local function DrawSum(info, y, width)
-    local list = {}
-    if info then
-        list[1] = { text = info.rank .. " " .. L("Skill") }
-        for _, part in ipairs({ { info.gear, "Gear", info.poleID }, { info.lure, "Lure", info.lureID }, { info.food, "Food", info.foodID } }) do
-            if part[1] ~= 0 then
-                list[#list + 1] = { sign = part[1] < 0 and "-" or "+", text = math.abs(part[1]) .. " " .. L(part[2]), icon = part[3] and fm.ItemIcon(part[3]) }
-            end
-        end
+    local list = info and { { text = info.rank .. " " .. L("Skill") }, { info.gear, "Gear", info.poleID },
+        { info.unknownLure and "?" or info.lure, "Lure", info.lureID }, { info.food, "Food", info.foodID } } or {}
+    local spare = width - (#list - 1) * SIGN_W
+    for i, entry in ipairs(list) do
+        local chip, value, group, id = parts.chips[i] or Chip(i), entry[1], entry[2], entry[3]
+        chip.group = group
+        chip.text:SetText(entry.text or (value == "?" and value or math.abs(value)) .. " " .. L(group))
+        chip.sign:SetText(group and (value ~= "?" and value < 0 and "-" or "+") or "")
+        chip.icon:SetShown(group ~= nil)
+        if group then SetIcon(chip.icon, id or SLOTS[group], id == nil) end
+        chip:EnableMouse(group ~= nil and not IconView())
+        chip.Gold(group ~= nil and not IconView() and group == OpenSlot())
+        entry.left = group and CHIP_H or 6
+        entry.width = entry.left + math.ceil(chip.text:GetStringWidth()) + 6
+        spare = spare - entry.width
     end
-    local x, down = 0, 0
-    for i = 1, math.max(#list, #parts.chips) do
-        local entry, chip = list[i], parts.chips[i] or Chip(i)
-        chip:SetShown(entry ~= nil)
-        if entry then
-            chip.text:SetText(entry.text)
-            chip.sign:SetText(entry.sign or "")
-            chip.icon:SetShown(entry.icon ~= nil)
-            if entry.icon then chip.icon:SetTexture(entry.icon) end
-            local left = entry.icon and CHIP_H + 1 or 6
-            chip.text:ClearAllPoints()
-            chip.text:SetPoint("LEFT", left, 0)
-            local w = left + math.ceil(chip.text:GetStringWidth()) + 6
-            local at = x + (entry.sign and SIGN_W or 0)
-            if x > 0 and at + w > width then at, down = SIGN_W, down + CHIP_H + CHIP_GAP end
-            chip:SetWidth(w)
-            chip:ClearAllPoints()
-            chip:SetPoint("TOPLEFT", PAD + at, -(y + down))
-            x = at + w
-        end
+    local x, more = PAD, spare / math.max(1, #list)
+    for i, entry in ipairs(list) do
+        local chip = parts.chips[i]
+        local w = entry.width + more
+        chip:SetWidth(w)
+        chip:SetPoint("TOPLEFT", x, -y)
+        local inset = math.max(0, more / 2) -- icon and text in the middle
+        chip.icon:SetPoint("LEFT", inset + 3, 0)
+        chip.text:SetPoint("LEFT", inset + entry.left, 0)
+        x = x + w + SIGN_W
     end
-    return info and down + CHIP_H or 0
+    for i, frame in ipairs(parts.chips) do frame:SetShown(list[i] ~= nil) end
 end
 
 -- fills the page; the list takes the height the rest leaves
@@ -806,8 +764,6 @@ function check.Draw()
     parts.text:SetPoint("TOPRIGHT", -PAD, -PLACE_H)
     parts.text:SetText(text)
     local y = PLACE_H + math.max(learned and parts.percent:GetStringHeight() or 0, parts.text:GetStringHeight()) + 8
-    local sum = DrawSum((info.state == "full" or info.state == "part") and info or nil, y, width)
-    if sum > 0 then y = y + sum + 8 end
     parts.hint:SetText(hint or "")
     parts.hint:ClearAllPoints()
     parts.hint:SetPoint("TOPLEFT", PAD, -y)
@@ -818,15 +774,9 @@ function check.Draw()
     parts.switch:SetPoint("TOPLEFT", PAD, -y)
     parts.switch:SetPoint("TOPRIGHT", -PAD, -y)
     DrawSwitch()
-    y = y + SWITCH_H
-    local slots = learned and not IconView()
-    parts.slotRow:SetShown(slots)
-    if slots then
-        parts.slotRow:SetPoint("TOPLEFT", PAD, -y)
-        parts.slotRow:SetPoint("TOPRIGHT", -PAD, -y)
-        DrawSlots(groups, width)
-        y = y + SLOT_H + 8
-    end
+    if learned then y = y + SWITCH_H + 2 end
+    DrawSum(learned and info or nil, y, width)
+    if learned then y = y + CHIP_H + 6 end
     parts.lines = Lines(groups)
     parts.height, parts.width = math.max(ROW_H, content:GetHeight() - y), width
     parts.list:ClearAllPoints()
