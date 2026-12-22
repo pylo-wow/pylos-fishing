@@ -1505,47 +1505,72 @@ local function Gap(line)
     return Class(line) == "text" and 0 or 3
 end
 
-local function DrawPane(pane, lines, width, height)
-    -- the furthest the list scrolls: the last lines that still fit together
-    local last, used = #lines, 0
-    while last > 0 and used + Height(lines[last]) <= height do
-        used = used + Height(lines[last]) + Gap(lines[last])
-        last = last - 1
+-- pane.offset: how far the list is scrolled, in pixels. It moves line by line; `fine`: by FINE pixels (under an open card
+-- lies the tall map, a step of whole lines would jump over it).
+local FINE, LINES = 40, 3 -- per turn of the wheel
+
+local function DrawPane(pane, lines, width, height, fine)
+    local tops, total = {}, 0
+    for i, line in ipairs(lines) do
+        tops[i] = total
+        total = total + Height(line) + Gap(line)
     end
-    pane.max = last
-    pane.offset = math.max(0, math.min(pane.offset, last))
-    pane.rows, pane.count = {}, #lines
-    local y, taken = 0, {}
-    for i = pane.offset + 1, #lines do
-        local line = lines[i]
+    if fine then
+        pane.max = math.max(0, total - height)
+    else -- the furthest the list scrolls: the last lines that still fit together
+        local last, used = #lines, 0
+        while last > 0 and used + Height(lines[last]) <= height do
+            used = used + Height(lines[last]) + Gap(lines[last])
+            last = last - 1
+        end
+        pane.max = last > 0 and (tops[last + 1] or tops[last]) or 0
+    end
+    pane.offset = math.max(0, math.min(pane.offset, pane.max))
+    pane.rows, pane.tops, pane.fine = {}, tops, fine
+    local taken = {}
+    for i, line in ipairs(lines) do
+        local y = tops[i] - pane.offset
         if y >= height then break end -- a line that only reaches in is cut by the pane, so no empty strip is left under the cards
-        local class = Class(line)
-        local pool = pane.pool[class]
-        taken[class] = (taken[class] or 0) + 1
-        local row = pool[taken[class]]
-        if not row then row = MakeLine(pane, class); pool[taken[class]] = row end
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", pane, "TOPLEFT", line.indent, -y)
-        row:SetWidth(width - line.indent)
-        DrawLine(row, line, width)
-        row:Show()
-        pane.rows[#pane.rows + 1] = row
-        y = y + Height(line) + Gap(line)
+        if y + Height(line) > 0 then
+            local class = Class(line)
+            local pool = pane.pool[class]
+            taken[class] = (taken[class] or 0) + 1
+            local row = pool[taken[class]]
+            if not row then row = MakeLine(pane, class); pool[taken[class]] = row end
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", pane, "TOPLEFT", line.indent, -y)
+            row:SetWidth(width - line.indent)
+            DrawLine(row, line, width)
+            row:Show()
+            pane.rows[#pane.rows + 1] = row
+        end
     end
     -- only the rows not used now are hidden: hiding the one under the mouse would blink its tooltip every second
     for class, pool in pairs(pane.pool) do
         for i = (taken[class] or 0) + 1, #pool do pool[i]:Hide() end
     end
-    pane.fit = #pane.rows
     local bar = pane.scroll
-    bar:SetShown(last > 0)
-    if last > 0 and bar.SetVisibleExtentPercentage then
+    bar:SetShown(pane.max > 0)
+    if pane.max > 0 and bar.SetVisibleExtentPercentage then
         pane.syncing = true -- setting the bar reports a scroll of its own
-        bar:SetVisibleExtentPercentage(pane.fit / #lines)
-        bar:SetPanExtentPercentage(1 / last)
-        bar:SetScrollPercentage(pane.offset / last)
+        bar:SetVisibleExtentPercentage(height / total)
+        bar:SetPanExtentPercentage(math.min(1, FINE / pane.max))
+        bar:SetScrollPercentage(pane.offset / pane.max)
         pane.syncing = false
     end
+end
+
+-- The number of the line whose top is nearest to this offset.
+local function TopLine(pane, offset)
+    for i, top in ipairs(pane.tops or {}) do
+        if (pane.tops[i + 1] or math.huge) - offset > (offset - top) then return i end
+    end
+    return 1
+end
+
+local function ScrollLines(pane, line)
+    local tops = pane.tops or {}
+    pane.offset = tops[math.max(1, math.min(line, #tops))] or 0
 end
 
 Refresh = function()
@@ -1582,7 +1607,7 @@ Refresh = function()
     frame.search:SetShown(view == "collection")
     frame.empty:ClearAllPoints()
     frame.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -top)
-    DrawPane(pane, lines, width, avail)
+    DrawPane(pane, lines, width, avail, view == "collection" and selected[view] ~= nil)
     frame.empty:SetText(GREY .. L(model.empty) .. "|r")
     frame.empty:SetShown(#model.entries == 0)
     frame.PlaceTabs()
@@ -1601,13 +1626,14 @@ local function MakePane(x)
         bar:RegisterCallback(ScrollBarMixin.Event.OnScroll, function(_, percent)
             if pane.syncing then return end
             pane.offset = math.floor(percent * (pane.max or 0) + 0.5)
+            if not pane.fine then ScrollLines(pane, TopLine(pane, pane.offset)) end
             Refresh()
         end, pane)
     end
     pane.scroll = bar
     pane:EnableMouseWheel(true)
     pane:SetScript("OnMouseWheel", function(self, delta)
-        self.offset = math.max(0, math.min(self.offset - delta * 3, self.max or 0))
+        if self.fine then self.offset = self.offset - delta * FINE else ScrollLines(self, TopLine(self, self.offset) - delta * LINES) end
         Refresh()
     end)
     return pane

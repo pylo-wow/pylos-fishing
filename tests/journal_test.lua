@@ -171,8 +171,8 @@ local running = ns.session
 db.zoneStats = db.zoneStats or {}
 for i = 1, 40 do db.zoneStats[tostring(i)] = { name = "Z" .. i, mapID = 100 + i, casts = i, catches = 1, items = {} } end
 j.scripts.OnShow()
-assert(list.count > list.fit and list.fit >= 10, "more zones than fit")
-list.scripts.OnMouseWheel(list, -1); assert(list.offset == 3, "the wheel scrolls")
+assert(#list.tops > #list.rows and #list.rows >= 10, "more zones than fit")
+list.scripts.OnMouseWheel(list, -1); assert(list.offset == list.tops[4], "the wheel scrolls by three lines")
 list.scripts.OnMouseWheel(list, 1); assert(list.offset == 0, "and back")
 -- height: always the same fixed 500 (as the options window), less on a small screen
 local height
@@ -192,7 +192,7 @@ for i = 1, 30 do db.zoneStats[tostring(i)] = { name = "Z" .. i, mapID = 100 + i,
 panel.GetHeight = function() return 150 end
 panel.scripts.OnSizeChanged() -- the fish window got smaller
 assert(height == 500, "a short fish window: same height: " .. height)
-assert(list.fit < 30 and list.count > 30, "the rest scrolls")
+assert(#list.rows < 30 and #list.tops > 30, "the rest scrolls")
 UIParent.GetHeight = function() return 500 end
 panel.scripts.OnSizeChanged()
 assert(ns.SideHeight(panel) == 450, "small screen: 90% of it")
@@ -653,17 +653,20 @@ do
     card.scripts.OnClick(card)
     assert(Shown("^Where caught$") and Shown("^Azshara$") and not RowOf("zones"), "one zone: its name stands in the heading")
     assert(RowOf("map") and RowOf("map").dots[1].shown, "the map")
-    list.scripts.OnMouseWheel(list, -1)
-    assert(Shown("^Bay$"), "the sub-zones under it")
+    local function Wheel(turns, delta) for _ = 1, turns do list.scripts.OnMouseWheel(list, delta) end end
+    Wheel(1, -1); assert(list.offset == 40 and RowOf("map"), "a card is open: the wheel goes by pixels, not by lines")
+    Wheel(5, -1); assert(RowOf("map") and Shown("^Bay$"), "the map is cut, not jumped over; the sub-zones under it")
+    Wheel(99, -1); assert(list.offset == list.max and list.max > 0, "down to the last line")
+    Wheel(99, 1); assert(list.offset == 0, "and up again")
     db.catchSpots[8] = { [5] = { sub = "Coast", items = { [10] = 4 } } }
     Tab("collection").scripts.OnClick()
     local radios = RowOf("zones").drop.radios
     assert(#radios == 2 and radios[1].text == "Azshara  20" and radios[1].selected and radios[2].text == "Feralas  4", "the zone with the most first")
     radios[2].pick()
     assert(RowOf("zones").drop.radios[2].selected, "the other zone")
-    list.scripts.OnMouseWheel(list, -1)
+    Wheel(6, -1)
     assert(Shown("^Coast$") and not Shown("^Bay$"), "with its own sub-zones")
-    list.scripts.OnMouseWheel(list, 1)
+    Wheel(99, 1)
     local menu = RowOf("zones").drop.radios
     Tab("collection").scripts.OnClick()
     assert(RowOf("zones").drop.radios == menu and menu[2].isSelected() and not menu[1].isSelected(), "drawn again: the open menu stays and is still right")
