@@ -1,6 +1,6 @@
 -- Cast bar: the window with what the cast key does now and next (Steps.lua), the running cast, a lure being put on, a
--- meal, an opened container, the chance to land a fish here, and the camping buffs under it. Its lower part belongs to
--- the row of buttons (BuffIcons.lua).
+-- meal, an opened container, the chance to land a fish here, and what works under it: lure, food,
+-- water walking and camping buffs. Its lower part belongs to the row of buttons (BuffIcons.lua).
 -- ASCII text only: the game font draws squares for other characters.
 
 local _, fm = ...
@@ -19,7 +19,7 @@ local HEIGHT = ROW_Y + 48
 local OLD_COLUMN = 56 -- the saved places still count a column on the left that is gone
 local BAR_WIDTH = 163
 local TEXT_END = 51 + BAR_WIDTH -- where the middle column ends, from the window's left
-local GROW = 0.22 -- seconds a due lure, meal or draught flies from its button into the big icon
+local GROW = 0.22 -- seconds a due lure, meal or draught flies from its icon into the big one
 local FLASH, ARC = 0.25, 16  -- seconds of light where it lands, height of its flight
 local DEFAULT_POS = { "CENTER", "CENTER", 0, -160 }
 
@@ -35,7 +35,7 @@ local filled, drain = 1, nil -- the fill's width, and the running back { from, t
 local windowBorder
 
 local frame, icon, iconEdge, keyText, ghost, bar, fill, recast, title, value, statusText
-local buffIcons    -- active camping buffs under the bar
+local buffIcons    -- what works or is missing, under the bar
 local BUFF_SIZE, BUFF_GAP = 20, 12
 local buffTip      -- own tooltip: the game's one is hidden with the interface in immersion mode
 
@@ -46,6 +46,12 @@ local function ShowBuffTip(self)
         buffTip:SetFrameStrata("TOOLTIP")
     end
     buffTip:SetOwner(self, "ANCHOR_RIGHT")
+    if type(self.tip) == "table" then -- lure, food, draught: title and state
+        buffTip:SetText(fm.L(self.tip[1]), 1, 1, 1)
+        buffTip:AddLine(self.tip[2], 1, 1, 1, true)
+        buffTip:Show()
+        return
+    end
     local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, self.tip)
     local instance = ok and aura and not fm.IsHidden(aura) and aura.auraInstanceID
     if not (instance and pcall(buffTip.SetUnitBuffByAuraInstanceID, buffTip, "player", instance)) then
@@ -158,7 +164,7 @@ local function BuildFrame()
     statusText:SetWordWrap(false)
     -- textures with a plain hover frame, no secure buttons: the bar is hidden in combat
     buffIcons = {}
-    for i = 1, 5 do
+    for i = 1, 7 do
         local icon = frame:CreateTexture(nil, "ARTWORK")
         icon:SetSize(BUFF_SIZE, BUFF_SIZE)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) -- cut off the icon's own rim
@@ -175,8 +181,11 @@ local function BuildFrame()
         hit:SetScript("OnEnter", ShowBuffTip)
         hit:SetScript("OnLeave", HideBuffTip)
         hit:SetScript("OnHide", HideBuffTip)
+        local count = hit:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+        count:SetPoint("BOTTOMRIGHT", 1, 0)
+        local none = fm.NoneMark(hit)
         icon:Hide(); edge:Hide(); left:Hide(); hit:Hide()
-        buffIcons[i] = { icon = icon, edge = edge, left = left, hit = hit }
+        buffIcons[i] = { icon = icon, edge = edge, left = left, hit = hit, count = count, none = none }
     end
     local above = CreateFrame("Frame", nil, frame) -- over the row of buttons, where the flying icon starts
     above:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)
@@ -348,17 +357,19 @@ function castBar.Target(id)
     return (left + ICON_MID) * k, (top - ICON_MID) * k, ICON_SIZE * k
 end
 
--- where the button of a lure, meal or draught is (BuffIcons.lua), from the window's top left
+-- where the icon of a due lure or meal (under the window) or the button of the draught is, from the window's top left
 local function Origin(step)
+    local from
+    for _, b in ipairs(buffIcons) do if step and b.step == step then from = b.icon end end
     local row = fm.QuickFrame and fm.QuickFrame()
-    local b = row and row:IsShown() and step and row[step]
+    if not from and row and row:IsShown() and step then from = row[step] end
     local x, y = nil, nil
-    if b then x, y = b:GetCenter() end
+    if from then x, y = from:GetCenter() end
     local left, top = frame:GetLeft(), frame:GetTop()
-    if x and left and top then return { x = x - left, y = y - top, size = b:GetWidth() } end
+    if x and left and top then return { x = x - left, y = y - top, size = from:GetWidth() } end
 end
 
--- does the key use that button's item now or with the next press
+-- does the key use that lure, meal or draught now or with the next press
 function castBar.Due(step)
     return nextStep == step or bigKey ~= nil and bigKey:sub(1, #step + 1) == step .. ":"
 end
@@ -493,22 +504,67 @@ function castBar.ShortTime(seconds)
     return ("|cffffffff%d s|r"):format(math.floor(seconds))
 end
 
+-- Lure, food and water walking: what works, with its time left, and with the automatic on what is needed and missing.
+-- Each { step, texture, left = seconds or nil, count, missing, none = and none in the bags, tip = { title, state } }.
+function castBar.Supplies()
+    local L, LF, supply, db, list = fm.L, fm.LF, fm.supply, fm.db, {}
+    local function Add(step, title, id, fallback, active, left, state)
+        local count = id and fm.ItemCount(id) or 0
+        list[#list + 1] = { step = step, texture = id and fm.ItemIcon(id) or fallback, left = left, count = count, missing = not active,
+            none = not active and count == 0, tip = { title, state(count) } }
+    end
+    supply.RefreshLure()
+    local on = db.keyPrepares ~= false and db.autoSupplies ~= false
+    local plan = on and supply.Plan() or {}
+    local needless = "none needed here"
+    local left = supply.lureSeconds
+    if left or on and fm.rod.Held() and plan.noLure ~= needless then
+        Add("lure", "Lure", left and supply.lureID or plan.lure or supply.lureID, "Interface/Icons/INV_Misc_Orb_03", left ~= nil, left, function(count)
+            if left then return "|cff33ff33" .. LF("Still works for %s", fm.Duration(left)) .. "|r" end
+            return count > 0 and "|cffffcc00" .. L("No lure on the pole") .. "|r" or "|cff999999" .. L("No lure in the bags") .. "|r"
+        end)
+    end
+    local fed = supply.FoodOn()
+    local foodLeft, bonus = supply.FoodTimer()
+    if fed or on and fed == false and plan.noFood ~= needless then
+        Add("food", "Fishing food", fed and supply.foodID or plan.food or supply.foodID, "Interface/Icons/INV_Misc_Food_14", fed, foodLeft, function(count)
+            if fed then
+                local parts = { bonus and "+" .. bonus, foodLeft and fm.Duration(foodLeft) }
+                return "|cff33ff33" .. L("Buff") .. (parts[1] and " " .. parts[1] or "") .. (parts[2] and ": " .. parts[2] or "") .. "|r"
+            end
+            if supply.Eating() then return "|cffcccccc" .. L("Eating...") .. "|r" end
+            return count > 0 and "|cffffcc00" .. L("No food buff") .. "|r" or "|cff999999" .. L("No food in the bags") .. "|r"
+        end)
+    end
+    local walk = supply.WaterWalk() -- 0 = not on
+    if walk and walk > 0 then
+        Add("walk", "Draught of Water Walking", fm.steps.WALK_POTION, "Interface/Icons/INV_Potion_08", true, walk < math.huge and walk or nil, function()
+            return "|cff33ff33" .. (walk < math.huge and LF("Still works for %s", fm.Duration(walk)) or L("Buff")) .. "|r"
+        end)
+    end
+    return list
+end
+
 local function DrawBuffs()
-    local n = 0
-    EachCampBuff(function(texture, left, tip)
-        n = n + 1
-        local b = buffIcons[n]
-        if not b then return end
-        b.icon:SetTexture(texture)
-        b.left:SetText(left < math.huge and castBar.ShortTime(left) or "")
-        b.hit.tip = tip
-        b.icon:Show(); b.edge:Show(); b.left:Show(); b.hit:Show()
-    end)
-    n = math.min(n, #buffIcons)
+    local list = castBar.Supplies()
+    EachCampBuff(function(texture, left, tip) list[#list + 1] = { texture = texture, left = left < math.huge and left or nil, tip = tip } end)
+    local n = math.min(#list, #buffIcons)
     for i, b in ipairs(buffIcons) do
-        if i > n then
+        local s = i <= n and list[i] or nil
+        b.step = s and s.step
+        if not s then
             b.icon:Hide(); b.edge:Hide(); b.left:Hide(); b.hit:Hide()
         else -- the row sits under the window, flush with the bar's end
+            b.icon:SetTexture(s.texture)
+            b.icon:SetDesaturated(s.missing or false)
+            local blink = s.step == "lure" and s.left and s.left < 30 and GetTime() % 0.8 < 0.4
+            b.icon:SetAlpha(blink and 0.2 or s.missing and 0.6 or 1)
+            if s.step and s.step ~= "walk" and castBar.Due(s.step) then b.edge:SetColorTexture(1, 0.82, 0, 1) else b.edge:SetColorTexture(0, 0, 0, 0.9) end
+            b.left:SetText(s.left and castBar.ShortTime(s.left) or "")
+            b.count:SetText((s.count or 0) > 0 and s.count or "")
+            b.none:SetShown(s.none or false)
+            b.hit.tip = s.tip
+            b.icon:Show(); b.edge:Show(); b.left:Show(); b.hit:Show()
             b.icon:ClearAllPoints()
             b.icon:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", TEXT_END - WIDTH - (n - i) * (BUFF_SIZE + BUFF_GAP), 3 - PAD)
         end

@@ -122,7 +122,7 @@ C_MountJournal = { GetMountInfoByID = function() return "Horse", 1, "mounticon" 
 assert(loadfile(dir .. "/BuffIcons.lua"))("PylosFishing", fm)
 for _, fn in ipairs(logins) do fn() end
 local quick = fm.QuickFrame()
-local lure, walk, mount = quick.lure, quick.walk, quick.mount
+local auto, walk, mount = quick.auto, quick.walk, quick.mount
 
 -------------------------------------------------------------- simulation helpers
 local function emit(ev, ...) for _, fn in ipairs(events[ev] or {}) do fn(...) end end
@@ -154,14 +154,14 @@ end
 -------------------------------------------------------------- 0: before fishing mode
 fm.UpdateQuickBar()
 check(not quick.shown, "hidden without the bar")
-check(lure.point.x == 8 and quick.food.point.x == 49 and quick.auto.point.x == 90 and walk.point.x == 137 and mount.point.x == 178, "every button has its place")
+check(auto.point.x == 8 and walk.point.x == 136 and mount.point.x == 178, "every button has its place")
 
 -------------------------------------------------------------- A: the bar opens
 nextTick = clock + 1
 bar:Show()
 check(quick.shown, "shown at once with the bar")
-local sizes = { {}, {}, {}, {}, {} }
-local buttons = { lure, quick.food, quick.auto, walk, mount }
+local sizes = { {}, {}, {} }
+local buttons = { auto, walk, mount }
 run(0.4, function() for i, b in ipairs(buttons) do table.insert(sizes[i], iconSize(b)) end end)
 local before = 0
 for i, b in ipairs(buttons) do
@@ -171,16 +171,9 @@ for i, b in ipairs(buttons) do
     check(first > before and first - before <= 4, "one after the other " .. i); before = first
 end
 
--------------------------------------------------------------- B: a lure about to run out blinks
-fm.supply.lureSeconds = 60; fm.UpdateQuickBar()
-local dim = 0; run(1, function() if lure.icon.alpha < 0.5 then dim = dim + 1 end end); check(dim == 0, "60 s: steady")
-fm.supply.lureSeconds = 20; fm.UpdateQuickBar(); run(1, function() if lure.icon.alpha < 0.5 then dim = dim + 1 end end); check(dim > 10, "20 s: blinks")
-fm.supply.lureSeconds = nil; fm.UpdateQuickBar(); check(lure.icon.alpha == 1, "over: steady")
-
 -------------------------------------------------------------- C: clicks
-check(not lure.scripts.OnClick and not quick.food.scripts.OnClick, "lure and food are only to look at")
-quick.auto.scripts.OnClick(quick.auto); check(fm.db.autoSupplies == false and lure.icon.alpha == 0.6 and quick.food.icon.alpha == 0.6, "one button switches both off")
-quick.auto.scripts.OnClick(quick.auto); check(fm.db.autoSupplies == true and lure.icon.alpha == 1, "and on")
+auto.scripts.OnClick(auto); check(fm.db.autoSupplies == false and auto.icon.alpha == 0.6, "one button switches both off")
+auto.scripts.OnClick(auto); check(fm.db.autoSupplies == true and auto.icon.alpha == 1, "and on")
 walk.hooks.PostClick[1](walk, "RightButton"); check(fm.db.autoWalk == true and used == 0, "right click: the key drinks it")
 walk.hooks.PostClick[1](walk, "RightButton"); check(fm.db.autoWalk == false, "and no more"); walk.hooks.PostClick[1](walk, "LeftButton"); check(used == 1, "left click: a use")
 check(walk.attrs.type1 == "macro" and walk.attrs.type == nil, "only the left click drinks")

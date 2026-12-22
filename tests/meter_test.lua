@@ -34,7 +34,7 @@ UnitChannelInfo = function() end
 C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return auras[id] end }
 local handlers = {}
 local ns = { boxes = {},
-    supply = { Plan = function() return {} end, FoodOn = function() end },
+    supply = { Plan = function() return { noLure = "none needed here", noFood = "none needed here" } end, FoodOn = function() return false end, RefreshLure = function() end, Eating = function() end },
     Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end }
 ns.On = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end
 local listens = {}
@@ -42,6 +42,7 @@ ns.Listen = function(ev, fn) listens[ev] = fn end; ns.Fire = function() end
 ns.WhenMode = function(fn) ns.modeCb = fn end
 ns.mode = { on = true }
 ns.db, ns.char = { castTimer = true }, {}
+ns.NoneMark = function() return Obj() end
 ns.BorderAround, ns.MakeDraggable = function() end, function() end
 ns.line = { FIRST = 3 }
 local chance = 1
@@ -68,7 +69,7 @@ local function tick() now = now + 0.1; updater._upd(nil, 1) end -- long enough t
 local function status() local last; for o, s in pairs(texts) do if type(s) == "string" and (s:find("Lure") or s:find("lure") or s:find("Eating") or s:find("Buff") or s:find("Applying") or s:find("Done") or s:find("Meal")) then last = (last and last .. " | " or "") .. s end end return last end
 local function has(sub) for _, s in pairs(texts) do if type(s) == "string" and s:find(sub, 1, true) then return true end end end
 
--- the camping buffs under the bar, with their time left; lure, food and draught have their buttons (BuffIcons.lua)
+-- the camping buffs under the bar, with their time left
 C_UnitAuras.GetAuraDataByIndex = function(_, i)
     return ({ { name = "Blessing of Kings", expirationTime = now + 7200.5, icon = 1 },
         { name = "Rare Fishing", expirationTime = now + 2900.5, icon = 2, spellId = 77 } })[i]
@@ -83,6 +84,33 @@ hovers[1].OnEnter(hovers[1])
 assert(frames.PylosFishingBuffTooltip and frames.PylosFishingBuffTooltip.shown, "tooltip on hover")
 
 C_UnitAuras.GetAuraDataByIndex = nil; now = now + 1
+-- lure, food and draught beside them: what works; what is missing only when it is needed and the automatic is on
+do
+    local s, was, bag, held, fed, walk = ns.supply, {}, {}, true, false, 0
+    for k, v in pairs(s) do was[k] = v end
+    local icon, plan = ns.ItemIcon, { lure = 5, food = 6 }
+    ns.ItemCount, ns.ItemIcon, ns.rod.Held = function(id) return bag[id] or 0 end, function(id) return "i" .. id end, function() return held end
+    s.Plan, s.FoodOn, s.WaterWalk = function() return plan end, function() return fed end, function() return walk end
+    ns.steps.WALK_POTION = 8827
+    local function shows()
+        local out = {}
+        for _, e in ipairs(ns.castBar.Supplies()) do
+            out[#out + 1] = e.step .. ":" .. e.texture .. (e.missing and ":missing" or "") .. (e.none and ":none" or "") .. (e.left and ":" .. e.left or "") .. "x" .. e.count
+        end
+        return table.concat(out, " ")
+    end
+    local function eq(want, what) local got = shows(); assert(got == want, what .. ": got " .. got) end
+    bag[5] = 3; eq("lure:i5:missingx3 food:i6:missing:nonex0", "both needed, no food in the bags")
+    held = false; eq("food:i6:missing:nonex0", "no pole: no lure asked for"); held = true
+    fed = nil; eq("lure:i5:missingx3", "not known if fed: nothing said"); fed = false
+    ns.db.autoSupplies = false; eq("", "switched off: nothing missing")
+    s.lureSeconds, s.lureID, fed, s.foodID, walk = 200, 7, true, 8, 90; eq("lure:i7:200x0 food:i8x0 walk:i8827:90x0", "switched off: what works still shows"); ns.db.autoSupplies = nil
+    walk = math.huge; eq("lure:i7:200x0 food:i8x0 walk:i8827x0", "water walking without an end")
+    s.lureSeconds, fed, walk, plan = nil, false, 0, { noLure = "none needed here", noFood = "nothing usable in the bag" }
+    s.foodID = nil; assert(#ns.castBar.Supplies() == 1 and ns.castBar.Supplies()[1].none, "no lure needed; no meal to be had: crossed out")
+    for k in pairs(s) do s[k] = was[k] end
+    ns.ItemIcon, ns.rod.Held = icon, function() return true end
+end
 -- lure
 casting = { name = "Shiny Bauble", s = now, e = now + 5 }
 fire("UNIT_SPELLCAST_START", "player", "g", 8087); tick()
