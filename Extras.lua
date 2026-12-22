@@ -16,7 +16,7 @@ local L = fm.L
 local extras = {}
 fm.extras = extras
 
-local TAB_SCALE = 0.6 -- of the side tabs of the journal
+local TAB_SCALE = 0.75 -- of the side tabs of the journal
 local TAB_LOW, TAB_IN = 10, 2 -- the last tab over the lower edge of the fish window; how far they reach under its metal
 local ART_W, ART_H = 43, 50 -- the side tab art when the game does not say (it sets the size of the template)
 local TITLE_H = 20 -- the name of the module and the X
