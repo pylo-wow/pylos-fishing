@@ -60,9 +60,8 @@ Width(block.skill.fill)
 local gauge = block.gauge
 for i = 1, 3 do Width(gauge.bands[i]) end
 local function At(f) f.SetPoint = function(self, _, _, _, x) self.x = x end end
-At(gauge.float); At(gauge.ghost)
+At(gauge.mark); At(gauge.ghost)
 local function Fill(animate) block.Fill(ns.ZoneInfo(), animate) end
-local function Live(dt) gauge.scripts.OnUpdate(gauge, dt) end
 
 look = { state = "unlearned" }; rank = nil; Fill()
 assert(not gauge.shown and not block.skill.shown and not block.line.shown and not block.pace.shown, "not learned: one line"); eq(height, 14, "one line high")
@@ -70,23 +69,20 @@ block.click.scripts.OnEnter(block.click); assert(tip == nil, "no tooltip"); rank
 block.click.scripts.OnClick(); eq(opened, 1, "a click opens the skill check")
 
 -- a water of 425: the bar runs from 315 to 443 (3 over the 428 of the plan, 15 more), 196 px wide
-Look({ state = "full", lure = 75, food = 18, skill = 428, lureID = 6532, foodID = 13930 }); Fill(true); Live(0)
+Look({ state = "full", lure = 75, food = 18, skill = 428, lureID = 6532, foodID = 13930 }); Fill(true)
 local function px(v) return (v - 315) / 128 * 196 end
-assert(gauge.shown and height > 90, "the gauge"); eq(Plain(gauge.percent.text), "10%", "the chance"); eq(gauge.value.text, 335, "the number at the float"); eq(gauge.need.text, "425 safe", "where nothing gets away")
+assert(gauge.shown and height > 90, "the gauge"); eq(Plain(gauge.percent.text), "10%", "the chance"); eq(gauge.value.text, 335, "the number at the mark"); eq(gauge.need.text, 425, "where nothing gets away")
 near(gauge.bands[1].w, px(375), "red up to 50 %"); near(gauge.bands[2].w, px(425) - px(375), "yellow"); near(gauge.bands[3].w, 196 - px(425), "green")
-near(gauge.float.x, px(335), "the float at your skill"); assert(gauge.ghost.shown, "the pale one"); near(gauge.ghost.x, px(428), "with lure and food")
+near(gauge.mark.x, px(335), "the mark at your skill"); assert(gauge.ghost.shown, "the pale one"); near(gauge.ghost.x, px(428), "with lure and food")
 local function Slots() local s = {}; for i, slot in ipairs(gauge.slots) do s[i] = Plain(tostring(slot.text.text)) .. (slot.want and "!" or "") end; return table.concat(s, " ") end
 eq(Slots(), "300 +35 +75! +18!", "what makes up the skill, what is missing in gold")
-block.click.scripts.OnEnter(block.click); eq(tip[2][1], "Fishing 300, gear +35, lure +0, food +0", "tooltip: what is on"); eq(tip[4][1], "Pale float: with lure and food from your bags.", "and the pale float")
--- they go on: the float drifts there, the green part lights up
-lureOn, foodOn = 75, 18; Fill(true); Live(0.3)
-assert(gauge.value.text > 335 and gauge.value.text < 428, "on its way: " .. gauge.value.text); Fill(true); assert(gauge.from, "a redraw does not stop it")
-Live(0.61); eq(gauge.value.text, 428, "arrived"); eq(Plain(gauge.percent.text), "100%", "all of them"); near(gauge.float.x, px(428), "float"); assert(gauge.flash and not gauge.ghost.shown, "green reached, no pale float")
-Live(1); assert(not gauge.flash, "the light is gone"); eq(Slots(), "300 +35 +75 +18", "nothing missing")
-lureOn = 0; Fill(false); eq(gauge.value.text, 353, "not seen: snaps"); foodOn = 0
--- another water: no drifting; far above it the bar reaches up to you
-Look({ state = "plain", need = 150 }); Fill(true); Live(0); assert(not gauge.from, "another water: snaps"); near(gauge.float.x, (335 - 40) / 310 * 196, "far in the green"); eq(Slots(), "300 +35 - -", "nothing needed")
-luremaster, look.lure, look.skill = true, 25, 360; Fill(true); eq(Slots(), "300 +35 +25! -", "Luremaster: a lure is worth it"); assert(not gauge.ghost.shown, "but no pale float"); luremaster = false
+block.click.scripts.OnEnter(block.click); eq(tip[2][1], "Fishing 300, gear +35, lure +0, food +0", "tooltip: what is on"); eq(tip[4][1], "Pale mark: with lure and food from your bags.", "and the pale mark")
+-- they go on: the mark stands there
+lureOn, foodOn = 75, 18; Fill(true); eq(gauge.value.text, 428, "with both"); eq(Plain(gauge.percent.text), "100%", "all of them"); near(gauge.mark.x, px(428), "mark"); assert(not gauge.ghost.shown, "no pale mark")
+eq(Slots(), "300 +35 +75 +18", "nothing missing"); lureOn, foodOn = 0, 0
+-- far above it the bar reaches up to you
+Look({ state = "plain", need = 150 }); Fill(true); near(gauge.mark.x, (335 - 40) / 310 * 196, "far in the green"); eq(Slots(), "300 +35 - -", "nothing needed")
+luremaster, look.lure, look.skill = true, 25, 360; Fill(true); eq(Slots(), "300 +35 +25! -", "Luremaster: a lure is worth it"); assert(not gauge.ghost.shown, "but no pale mark"); luremaster = false
 Look({ state = "plain", need = 25 }); Fill(); eq(gauge.low, 0, "a starter zone begins at 0")
 
 -- the skill bar: 225 to 300 is its whole width; a rise slides, everything else snaps

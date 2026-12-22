@@ -1,5 +1,5 @@
 -- Zone block of the fish window: does a fish get away here right now, and what helps? A bar from red to green with a
--- float at your skill, the four things that make it up, the advice of the skill check (SkillCheck.lua), and until 300
+-- mark at your skill, the four things that make it up, the advice of the skill check (SkillCheck.lua), and until 300
 -- how far the fishing skill is.
 
 local _, fm = ...
@@ -57,7 +57,7 @@ local function Tip(owner)
     if info.live then
         lines[2] = { LF("Fishing %d, gear +%d, lure +%d, food +%d", info.rank, info.gear, info.lureOn, info.foodOn), 0.8, 0.8, 0.8 }
         lines[3] = { LF("Together %d, needed %d", info.live, info.need), 0.8, 0.8, 0.8 }
-        if info.skill > info.live and info.live < info.need then lines[4] = { "Pale float: with lure and food from your bags.", 0.8, 0.8, 0.8, true } end
+        if info.skill > info.live and info.live < info.need then lines[4] = { "Pale mark: with lure and food from your bags.", 0.8, 0.8, 0.8, true } end
     end
     if info.own or info.measured then lines[#lines + 1] = { "By the table nothing gets away here. What you caught at about this skill says otherwise.", 0.8, 0.8, 0.8, true } end
     lines[#lines + 1] = { "Click: skill check", 0.25, 1, 0.25 }
@@ -120,40 +120,32 @@ local function Row(block, left, right, y)
 end
 
 --------------------------------------------------------------------
--- The gauge: the chance now, what makes up your skill, and the bar with the float
+-- The gauge: the chance now, what makes up your skill, and the bar with a mark at it
 --------------------------------------------------------------------
 
-local ROUND = "Interface/CharacterFrame/TempPortraitAlphaMask"
 local GLOSS = "Interface/TargetingFrame/UI-StatusBar"
 local GAUGE_H, BAR_Y, SLOT, SLOT_GAP, EDGE = 102, 75, 28, 8, 2 -- EDGE: room for the frames of icons and bar
-local SLIP, FLASH = 0.9, 0.7       -- seconds: the float drifts to a new skill, the green part lights up
 local LURE_ICON, FOOD_ICON = 6532, 13930 -- shown grey while there is none: Bright Baubles, Filet of Redgill
 
--- A fishing float, red over white with a tip, round by a mask.
-local function Float(parent, alpha)
-    local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(16, 16)
-    f:SetAlpha(alpha)
-    local function Disc(size, level, r, g, b, half)
-        local tex, mask = Colour(f, "ARTWORK", level, r, g, b), f:CreateMaskTexture()
-        tex:SetSize(size, half and size / 2 or size)
-        tex:SetPoint(half and "TOP" or "CENTER", f, "CENTER")
-        mask:SetTexture(ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        mask:SetSize(size, size)
-        mask:SetPoint("CENTER")
-        tex:AddMaskTexture(mask)
-    end
-    local tip = Colour(f, "ARTWORK", 0, 0.95, 0.93, 0.88)
-    tip:SetSize(2, 5)
-    tip:SetPoint("BOTTOM", f, "TOP", 0, -1)
-    Disc(16, 1, 0.04, 0.03, 0.03)
-    Disc(14, 2, 0.86, 0.18, 0.13)
-    Disc(14, 3, 0.95, 0.93, 0.88, true)
-    return f
+-- A white line across the bar with a dark edge.
+local function Mark(bar, alpha)
+    local mark = CreateFrame("Frame", nil, bar)
+    mark:SetSize(5, 20)
+    mark:SetAlpha(alpha)
+    Colour(mark, "ARTWORK", 1, 0.03, 0.03, 0.03):SetAllPoints()
+    local line = Colour(mark, "ARTWORK", 2, 1, 1, 1)
+    line:SetPoint("TOPLEFT", 1, -1)
+    line:SetPoint("BOTTOMRIGHT", -1, 1)
+    return mark
 end
 
 local function X(gauge, value)
     return math.max(0, math.min(1, (value - gauge.low) / (gauge.high - gauge.low))) * gauge.bar.width
+end
+
+local function Place(gauge, mark, value)
+    mark:ClearAllPoints()
+    mark:SetPoint("CENTER", gauge.bar, "LEFT", X(gauge, value), 0)
 end
 
 -- a number centred at x of the bar, kept inside it
@@ -165,41 +157,6 @@ local function Number(gauge, fs, text, x, y)
     fs:SetPoint("BOTTOM", gauge.bar, "TOPLEFT", math.max(half, math.min(gauge.bar.width - half, x)), y)
 end
 
--- the float, its number and the chance at skill `value`; on arrival the chance is the one of `info`
-local function DrawFloat(gauge, value)
-    local info = gauge.info
-    gauge.at, gauge.x = value, X(gauge, value)
-    Number(gauge, gauge.value, math.floor(value + 0.5), gauge.x, 17)
-    local arrived = value == gauge.to
-    gauge.percent:SetText(fm.ZonePercent(arrived and info or { percent = fm.skill.Percent(nil, info.need, math.floor(value + 0.5)) }))
-end
-
--- Runs while the block can be seen: the float bobs and drifts, what is missing pulses.
-local function Live(gauge, dt)
-    gauge.t = gauge.t + dt
-    if gauge.from then
-        gauge.slip = gauge.slip + dt
-        local p = math.min(1, gauge.slip / SLIP)
-        if p >= 1 then
-            if gauge.from < gauge.info.need and gauge.to >= gauge.info.need then gauge.flash = FLASH end
-            gauge.from = nil
-            DrawFloat(gauge, gauge.to)
-        else
-            DrawFloat(gauge, gauge.from + (gauge.to - gauge.from) * (1 - (1 - p) ^ 3))
-        end
-    end
-    gauge.float:ClearAllPoints()
-    gauge.float:SetPoint("CENTER", gauge.bar, "LEFT", gauge.x, 1 + 1.5 * math.sin(gauge.t * 2.8))
-    if gauge.flash then
-        gauge.flash = gauge.flash - dt
-        gauge.light:SetAlpha(math.max(0, gauge.flash / FLASH))
-        if gauge.flash <= 0 then gauge.flash = nil end
-    end
-    for _, slot in ipairs(gauge.slots) do
-        if slot.want then slot.rim:SetAlpha(0.65 + 0.35 * math.sin(gauge.t * 4)) end
-    end
-end
-
 -- bonus on now, bonus of the plan; `need`: it is missing. Gold: put it on, grey: nothing there or not needed.
 local function FillSlot(slot, icon, on, plan, missing)
     slot.want = missing and plan > on
@@ -207,27 +164,26 @@ local function FillSlot(slot, icon, on, plan, missing)
     slot.icon:SetTexture(icon)
     slot.icon:SetDesaturated(dead)
     slot.icon:SetAlpha(dead and 0.4 or 1)
-    slot.rim:SetAlpha(1)
     if slot.want then slot.rim:SetColorTexture(1, 0.82, 0, 1) else slot.rim:SetColorTexture(0.40, 0.38, 0.34, 1) end
     slot.text:SetText(dead and GREY .. "-|r" or slot.want and GOLD .. "+" .. plan .. "|r" or "+" .. on)
 end
 
-local function FillGauge(gauge, info, animate)
+local function FillGauge(gauge, info)
     local need, live = info.need, info.live
     local short = live < need
     local plan = math.max(live, info.skill)
-    local same = gauge.info and gauge.info.need == need and gauge.info.title == info.title
-    gauge.info = info
     gauge.low = math.max(0, need - 110) -- 15 under the skill at which the first fish is landed
     gauge.high = math.max(need, plan) + 15
     local half, safe = X(gauge, need - 50), X(gauge, need)
     Band(gauge.bands[1], 0, half)
     Band(gauge.bands[2], half, safe)
     Band(gauge.bands[3], safe, gauge.bar.width)
-    Number(gauge, gauge.need, LF("%d safe", need), safe, -26)
+    Number(gauge, gauge.need, need, safe, -27)
+    Number(gauge, gauge.value, live, X(gauge, live), 6)
+    gauge.percent:SetText(fm.ZonePercent(info))
+    Place(gauge, gauge.mark, live)
     gauge.ghost:SetShown(plan > live and short)
-    gauge.ghost:ClearAllPoints()
-    gauge.ghost:SetPoint("CENTER", gauge.bar, "LEFT", X(gauge, plan), 1)
+    Place(gauge, gauge.ghost, plan)
 
     local supply, slots = fm.supply, gauge.slots
     FillSlot(slots[1], "Interface/Icons/Trade_Fishing", info.rank, 0)
@@ -236,20 +192,12 @@ local function FillGauge(gauge, info, animate)
     FillSlot(slots[3], fm.ItemIcon(info.lureOn > 0 and supply.lureID or info.lureID or LURE_ICON), info.lureOn, info.lure,
         short or info.lureOn == 0 and supply.Luremaster())
     FillSlot(slots[4], fm.ItemIcon(info.foodOn > 0 and supply.foodID or info.foodID or FOOD_ICON), info.foodOn, info.food, short)
-
-    if same and gauge.from and gauge.to == live then return end -- on its way there
-    if animate and same and gauge.to ~= live then
-        gauge.from, gauge.to, gauge.slip = gauge.at, live, 0
-        return
-    end
-    gauge.from, gauge.to = nil, live
-    DrawFloat(gauge, live)
 end
 
 local function Gauge(parent, width)
     local gauge = CreateFrame("Frame", nil, parent)
     gauge:SetSize(width, GAUGE_H)
-    gauge.t, gauge.x, gauge.slots, gauge.bands = 0, 0, {}, {}
+    gauge.slots, gauge.bands = {}, {}
     gauge.percent = gauge:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge4")
     gauge.percent:SetPoint("TOPLEFT", 0, -EDGE)
     local caption = Text(gauge, "LEFT")
@@ -279,15 +227,12 @@ local function Gauge(parent, width)
         gauge.bands[i]:SetTexture(GLOSS)
         gauge.bands[i]:SetVertexColor(c[1], c[2], c[3])
     end
-    gauge.light = Colour(bar, "ARTWORK", 2, 0.7, 1, 0.7) -- the green part lights up when you reach it
-    gauge.light:SetAllPoints(gauge.bands[3])
-    gauge.light:SetBlendMode("ADD")
-    gauge.light:SetAlpha(0)
-    gauge.ghost, gauge.float = Float(bar, 0.45), Float(bar, 1)
-    gauge.float:SetFrameLevel(gauge.ghost:GetFrameLevel() + 1)
+    gauge.ghost, gauge.mark = Mark(bar, 0.45), Mark(bar, 1)
+    gauge.mark:SetFrameLevel(gauge.ghost:GetFrameLevel() + 1)
     gauge.value, gauge.need = Text(bar, "CENTER"), Text(bar, "CENTER")
+    gauge.value:SetFontObject("GameFontHighlightMedium") -- your skill, to be read at a glance
+    gauge.need:SetFontObject("GameFontHighlight")
     gauge.need:SetTextColor(0.5, 0.88, 0.5)
-    gauge:SetScript("OnUpdate", Live)
     return gauge
 end
 
@@ -350,7 +295,7 @@ local function Fill(block, info, animate)
     local y = 2
     block.gauge:SetShown(info.live ~= nil)
     if info.live then
-        FillGauge(block.gauge, info, animate)
+        FillGauge(block.gauge, info)
         y = y + GAUGE_H + AIR
     end
     local advice = fm.ZoneAdvice(info)
