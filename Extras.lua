@@ -18,12 +18,12 @@ fm.extras = extras
 local TAB_GAP, TAB_X = 0, 24
 local REACH = 34 -- how long a closed tab is: the art is pressed to this length (it is longer, the tabs were too high)
 local OPEN = 38 -- an open tab: from under the edge of the fish window to under the edge of the page, the icon free between them
--- Where the metal of the frames ends (measured on the art): 4.5 px inside the lower edge of a frame (so does the upper edge
+-- Where the metal of the frames ends (measured on the art): 0.5 px outside the lower edge of a frame (so does the upper edge
 -- of the page), 3 px outside the upper edge of the fish window. The tabs start just under the metal.
-local DOCK_BELOW, DOCK_ABOVE, DOCK_PAGE = -5, 2, 5
+local DOCK_BELOW, DOCK_ABOVE, DOCK_PAGE = 0, 2, 0
 local ART_W, ART_H = 43, 50 -- the side tab art when the game does not say (it sets the size of the template)
 local ICON = 24
-local PAGE_PAD, PAGE_FOOT = 14, 8 -- over and under the content of the page, with the bars of its frame (10 px)
+local PAGE_PAD, PAGE_FOOT = 9, 3 -- over and under the content of the page, with the bars of its frame (5 px)
 local mods = {}
 local holder, page, below, pending, layout
 

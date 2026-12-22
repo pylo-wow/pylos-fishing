@@ -83,6 +83,7 @@ local function Tex()
     function t:GetSize() return self.w, self.h end
     function t:SetSize(w, h) self.w, self.h = w, h end
     function t:SetPoint(...) self.points[#self.points + 1] = { ... } end
+    function t:GetPoint() return "", nil, "", self.x, self.y end
     return t
 end
 local metal
@@ -93,13 +94,16 @@ end
 NineSliceUtil.ApplyLayoutByName = function(box, n)
     box.layout = n
     for _, key in ipairs({ "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge" }) do box[key] = Tex() end
+    box.BottomLeftCorner.x, box.BottomLeftCorner.y, box.BottomRightCorner.x, box.BottomRightCorner.y = -13, -8, 2, -8 -- as Forever has them
 end
 assert(ns.ApplyPanelStyle({ CreateTexture = Tex }, 9) == metal and metal.all and metal.level == 9 and metal.layout == "PortraitFrameTemplate",
     "the frame layout of the fish window, on the edges of the page")
 local top, bottom = metal.TopLeftCorner, metal.BottomLeftCorner
 assert(top.atlas == "UI-Frame-Metal-CornerBottomLeft" and bottom.atlas == top.atlas and top.h == 30 and bottom.h == 30, "no title bar in the corners")
 assert(top.used[3] == 1 and top.used[4] == 0.7 and bottom.used[3] == 0.7 and bottom.used[4] == 1, "the upper one turned over, both cut to the bend")
-assert(top.points[1][2] == -13 and metal.TopRightCorner.points[1][2] == 4, "as far out as the fish window's at the sides")
+local right = metal.TopRightCorner.points[1]
+assert(top.points[1][1] == "TOPLEFT" and top.points[1][2] == -13 and top.points[1][3] == 8, "as far out as the lower left corner")
+assert(right[1] == "TOPRIGHT" and right[2] == 2 and right[3] == 8, "as far out as the lower right corner: no step in the side bar")
 assert(metal.TopEdge.atlas == "_UI-Frame-Metal-EdgeBottom" and metal.TopEdge.used[3] == 1, "no title bar in the upper edge")
 -- immersion mode: the game's tooltip is hidden, an own one stands in
 GameTooltip = { Hide = function() end }

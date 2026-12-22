@@ -90,8 +90,8 @@ end
 -- layout as the fish window, so a frame with the same left and right edge has its bars exactly under those of the fish
 -- window. The upper edge is the lower one turned over, as the game's own has the title bar in it; the corners keep the
 -- CORNER px at the bend, the rest of them is side bar and would overlap on a low page. The metal is a frame of its own at
--- `level`, so what docks to the page (the tabs) ends under its edge as it does at the fish window. The bars take 10 px of
--- `f` at the top and the bottom and 5 at the sides. Returns the metal.
+-- `level`, so what docks to the page (the tabs) ends under its edge as it does at the fish window. The bars take 5 px of
+-- `f` on every side. Returns the metal.
 local CORNER = 30
 function fm.ApplyPanelStyle(f, level)
     local metal = CreateFrame("Frame", nil, f)
@@ -111,14 +111,18 @@ function fm.ApplyPanelStyle(f, level)
             tex:SetSize(w, CORNER)
         end
     end
-    metal.TopLeftCorner:SetPoint("TOPLEFT", -13, 3) -- as far out as the lower corners of the layout
-    metal.TopRightCorner:SetPoint("TOPRIGHT", 4, 3)
+    -- as far out as the lower corners. Their offsets are read, not written here: Forever changes those of the standard
+    -- layout (Blizzard_SharedXML/Camelot/NineSliceLayoutOverrides.lua)
+    for _, side in ipairs({ "Left", "Right" }) do
+        local _, _, _, x, y = metal["Bottom" .. side .. "Corner"]:GetPoint(1)
+        metal["Top" .. side .. "Corner"]:SetPoint("TOP" .. side:upper(), x, -y)
+    end
     metal.TopEdge:SetTexCoord(0, 1, 1, 0)
     metal.TopEdge:SetAtlas("_UI-Frame-Metal-EdgeBottom", true)
     local bg = f:CreateTexture(nil, "BACKGROUND", nil, -5)
     bg:SetAtlas("UI-Character-Info-General-BG")
-    bg:SetPoint("TOPLEFT", 2, -7) -- to the middle of the bars
-    bg:SetPoint("BOTTOMRIGHT", -2, 7)
+    bg:SetPoint("TOPLEFT", 2, -2) -- to the middle of the bars
+    bg:SetPoint("BOTTOMRIGHT", -2, 2)
     return metal
 end
 
