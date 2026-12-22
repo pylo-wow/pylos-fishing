@@ -547,7 +547,7 @@ local function StepCard(c, now)
         f.flash:SetAlpha(0)
         if refreshedAt ~= now then refreshedAt = now; fm.Redraw() end -- the list must hold the new rows first
     end
-    f.body:SetAlpha(1 - Clamp((now - c.t0) / FADE))
+    f.body:SetAlpha(c.batch.dim * (1 - Clamp((now - c.t0) / FADE))) -- an older one does not light up first
     local e = (now - c.t0) / c.batch.fx.fly
     if e >= 0.75 or c.copied then Release(c) end -- the row fades in as the icon arrives
     if e >= 1 then return false end
