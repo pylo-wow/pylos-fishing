@@ -135,9 +135,11 @@ do
     counts, bank, skip, autoLure = { [6532] = 3, [6530] = 20, [19970] = 1, [19972] = 1 }, { [6533] = 7, [6530] = 8, [19969] = 1 }, false, 6532
     check.Draw()
     eq(Tabs(), "Gear +48|<Lure +75>|Food +18", "the lure open")
-    eq(Rows(), "(Item) 6533/-/7 6532/3/-* 7307//* 291005// 6530/20/8 6811// 6529//", "all by their bonus; as strong as the choice: marked")
+    eq(Rows(), "(Item) 6533//7 6532/3/* 7307//* 291005// 6530/20/8 6811// 6529//", "all by their bonus; as strong as the choice: marked")
     local function Prices() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.price.text end return table.concat(s, " ") end
-    eq(Prices(), "price - 250c - - - - -", "what one costs")
+    local function Bonuses() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.bonus.text .. (f.line.shown and "_" or "") end return table.concat(s, " ") end
+    eq(Bonuses(), " +100_ +75  +60_ +50 _ +25_", "each bonus once, a line under its last item unless it is marked")
+    eq(Prices(), "price  250c     ", "what one costs")
     Click("Gear"); assert(not Prices():find("%S"), "no price for gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "(Owned) 19970/bags/ 6256 (in use)// 19971/bags/ 19969/bank/ 19972/bags/ 1 (in use)// (Not owned) 273495//", "pole, line, gear; no marks: the best is always worn")
     fm.db.checkSlot = "Pole and line"; check.Draw(); eq(Tabs():match("<(%a+)"), "Lure", "a tab that is no more: the lure")
     -- a low page scrolls

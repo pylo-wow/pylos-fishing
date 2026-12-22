@@ -398,7 +398,7 @@ local function Bigger(fs)
     if file then fs:SetFont(file, size + 1, flags) end
 end
 
-local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, missing = { 0.66, 0.66, 0.66 } }
+local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, missing = { 0.6, 0.6, 0.6 } }
 -- Under the texts a tab for each group (db.checkSlot is the open one), and joined to it a framed panel with its list.
 local TAB_H, TAB_X, TAB_GAP = 28, 20, 2 -- above the panel; TAB_X: beside the ornaments in the corners of the frame
 local TAB_SCALE = 1.25 -- the art of the game is low for this window
@@ -406,7 +406,9 @@ local JOIN = 5 -- from the edge of the frame's art to its line, where the tabs e
 local MORE_X, MORE_Y = 3.5, 7 -- the frame reaches this much further right and down: as near to the metal of the window as on the left
 local PANEL_X, PANEL_Y = 12, 10 -- from the frame of the panel to the list
 local ITEM_H, ICON = 30, 22 -- a row of the list
-local COLUMNS, COLUMN_GAP = { "bonus", "price", "bank", "bags" }, 12 -- right of the name, from the right; as wide as their texts
+local BONUS_W = 48 -- room of the bonus at the left
+local ICON_X = BONUS_W + 10
+local COLUMNS, COLUMN_GAP = { "price", "bank", "bags" }, 10 -- right of the name, from the right; as wide as their texts
 local TABS = { Gear = true, Lure = true, Food = true }
 
 local function OpenTab() return TABS[fm.db.checkSlot] and fm.db.checkSlot or "Lure" end
@@ -488,12 +490,14 @@ local function Row(i)
     row.line:SetAlpha(0.6)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(ICON, ICON)
-    row.icon:SetPoint("LEFT", 8, 0)
+    row.icon:SetPoint("LEFT", ICON_X, 0)
     row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     row.ring = row:CreateTexture(nil, "OVERLAY")
     row.ring:SetSize(ITEM_H, ITEM_H)
     row.ring:SetPoint("CENTER", row.icon)
     for _, key in ipairs(COLUMNS) do row[key] = RowText(row) end
+    row.bonus = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    row.bonus:SetPoint("RIGHT", row, "LEFT", BONUS_W, 0)
     row.name = RowText(row)
     row.name:SetJustifyH("LEFT")
     parts.rows[i] = row
@@ -514,14 +518,13 @@ local function Cells(line)
         local where = {}
         if bags > 0 then where[1] = L("bags") end
         if item.bank > 0 then where[#where + 1] = L("bank") end
-        return { bags = missing and "" or table.concat(where, ", "), bonus = "+" .. item.bonus }
+        return { bags = missing and "" or table.concat(where, ", ") }
     end
     local price = fm.worth.Cost(item.id)
     return {
-        bags = missing and "" or bags > 0 and tostring(bags) or "-",
-        bank = missing and "" or item.bank > 0 and tostring(item.bank) or "-",
-        price = price > 0 and fm.ShortMoney(price) or "-",
-        bonus = "+" .. item.bonus,
+        bags = missing and "" or bags > 0 and tostring(bags) or "",
+        bank = missing and "" or item.bank > 0 and tostring(item.bank) or "",
+        price = price > 0 and fm.ShortMoney(price):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or "", -- without the colors of the coins
     }
 end
 
@@ -547,22 +550,24 @@ local function Measure(lines)
     parts.ends.name = -x
 end
 
-local function DrawRow(row, line)
+-- `first`: the first row in sight, which shows its bonus also in the middle of a group
+local function DrawRow(row, line, first)
     local item = line.item
     row.mark:SetShown(item ~= nil and item.auto == true)
     row.head:SetShown(line.head == true)
-    row.line:SetShown(item ~= nil and not item.auto)
+    row.line:SetShown(line.last == true and not item.auto)
     row.icon:SetShown(item ~= nil)
     row.ring:SetShown(item ~= nil)
-    row.name:SetPoint("LEFT", item and 8 + ICON + 12 or 10, 0)
+    row.name:SetPoint("LEFT", item and ICON_X + ICON + 10 or line.cols and ICON_X or 10, 0)
     row.name:SetPoint("RIGHT", not item and not line.cols and -8 or parts.ends.name, 0) -- a note takes the whole line
     local c, missing = COLORS[item and item.state or "missing"], item ~= nil and item.state == "missing"
     if line.head then c = { 1, 0.82, 0 } end
-    for _, part in ipairs({ row.name, row.bonus, row.price, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
+    for _, part in ipairs({ row.name, row.price, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
     for _, key in ipairs(COLUMNS) do
         row[key]:SetPoint("RIGHT", parts.ends[key], 0)
         row[key]:SetText(line.cells[key] or "")
     end
+    row.bonus:SetText(item and (first or line.first) and "+" .. item.bonus or "")
     if not item then
         row.name:SetText(line.note or "")
         return
@@ -570,7 +575,8 @@ local function DrawRow(row, line)
     SetIcon(row.icon, item.id, missing)
     row.ring:SetAtlas(item.auto and "UI-Character-Info-StatTab-Selected" or "UI-Character-Info-StatTab")
     row.ring:SetAlpha(missing and 0.6 or 1)
-    if item.state == "bag" or item.state == "bank" then row.bonus:SetTextColor(1, 0.82, 0) end
+    if line.owned then row.bonus:SetTextColor(1, 0.82, 0) else row.bonus:SetTextColor(c[1], c[2], c[3]) end
+    if not missing then row.price:SetTextColor(0.75, 0.75, 0.75) end
     row.name:SetText((fm.ItemName(item.id) or "...") .. (item.state == "on" and " (" .. L("in use") .. ")" or ""))
 end
 
@@ -596,13 +602,31 @@ local function Lines(groups)
     return lines
 end
 
+-- Items with the same bonus below each other are a group: `first` and `last` of it, `owned` when one of them is there.
+local function Group(lines)
+    local from = 1
+    for i, line in ipairs(lines) do
+        local before, after = lines[i - 1], lines[i + 1]
+        if line.item then
+            line.first = not (before and before.item and before.item.bonus == line.item.bonus)
+            line.last = not (after and after.item and after.item.bonus == line.item.bonus)
+            if line.first then from = i end
+            if line.last then
+                local owned = false
+                for k = from, i do owned = owned or lines[k].item.state ~= "missing" end
+                for k = from, i do lines[k].owned = owned end
+            end
+        end
+    end
+end
+
 local function DrawRows()
     local lines = parts.lines
     parts.scroll.Fit(#lines, parts.fit)
     for i = 1, math.max(parts.fit, #parts.rows) do
         local line = i <= parts.fit and lines[i + parts.scroll.offset] or nil
         local row = parts.rows[i] or Row(i)
-        if line then DrawRow(row, line) end
+        if line then DrawRow(row, line, i == 1) end
         row:SetPoint("TOPLEFT", 0, -(i - 1) * ITEM_H)
         row:SetPoint("TOPRIGHT", parts.scroll.last > 0 and -SCROLL_W or 0, -(i - 1) * ITEM_H) -- room for the scroll bar only while there is one
         row:SetShown(line ~= nil)
@@ -674,6 +698,7 @@ function check.Draw()
     parts.panel:SetPoint("BOTTOMRIGHT", MORE_X - PAD, -MORE_Y)
     DrawTabs(groups, width + MORE_X)
     parts.lines = Lines(groups)
+    Group(parts.lines)
     Measure(parts.lines)
     parts.fit = math.max(1, math.floor((content:GetHeight() + MORE_Y - y - 2 * PANEL_Y) / ITEM_H))
     DrawRows()
