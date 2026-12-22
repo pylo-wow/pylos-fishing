@@ -2,10 +2,9 @@
 -- fish window. A click opens the page of a module under the fish window, as far from it as the journal is; it slides
 -- out from behind it and back. The open tab or the X closes it. Modules (Camping.lua, ExtraWindow.lua) add
 -- themselves:
---   fm.extras.Add{ key, name, icon, visible = function() return bool end, attention = function() return bool end (optional: a
---                  dot on the tab), autoOpen = function() return token end (optional: the page opens by itself once for each
---                  token, a string such as the day; nil = not now), inactive = function() return bool end (optional: the icon is
---                  greyed out), last = true (optional: the tab stands last), item = item id (optional: the tab shows its icon, `icon` until it is known), tip = function() return { line, ... } end (optional: more lines in the tab's tooltip),
+--   fm.extras.Add{ key, name, icon (nil = no tab: the page only opens by itself), visible = function() return bool end,
+--                  autoOpen = function() return token end (optional: the page opens by itself once for each token, a string
+--                  such as the day; nil = not now),
 --                  Build = function(content) end,
 --                  Draw = function(content) return height end }
 -- `content` is the frame of the module in the page window; Draw fills it and says how high it needs to be.
@@ -25,6 +24,8 @@ local PAGE_PAD, PAGE_FOOT = 9 + TITLE_H, 3 -- over and under the content of the 
 local mods = {}
 local holder, page, slot, pending, layout -- slot: cuts off what of the page is still behind the fish window
 local below = true
+local tabW, tabH        -- a tab on the screen of the fish window
+local back             -- key of the page without a tab that a tab took the place of: closing the tab brings it back
 local open             -- the module on the page: the chosen one, and while the page closes the one that was
 local progress, goal = 0, 0 -- of the slide: 0 = closed, 1 = open
 local pageHeight, order = 0, {}
@@ -37,14 +38,21 @@ function extras.MouseOver() -- the tabs stand outside of the holder
     if not (holder and holder:IsShown()) then return false end
     if holder:IsMouseOver() then return true end
     for _, module in ipairs(mods) do
-        if module.button:IsShown() and module.button:IsMouseOver() then return true end
+        if module.button and module.button:IsShown() and module.button:IsMouseOver() then return true end
     end
     return false
 end
 function extras.Below() return below end
 
+local function Close()
+    fm.db.extrasPage, back = back, nil
+    extras.Refresh()
+end
+
 local function Select(module)
-    fm.db.extrasPage = fm.db.extrasPage ~= module.key and module.key or nil
+    if fm.db.extrasPage == module.key then return Close() end
+    back = open and not open.button and open.key == fm.db.extrasPage and open.key or nil
+    fm.db.extrasPage = module.key
     extras.Refresh()
 end
 
@@ -78,21 +86,8 @@ local function MakeTab(module, level)
     b.ApplySide("right")
     b:SetScale(TAB_SCALE)
     b:SetFrameLevel(level)
-    b.dot = b:CreateTexture(nil, "OVERLAY", nil, 7)
-    b.dot:SetSize(14, 14)
-    b.dot:SetPoint("TOPRIGHT", -4, -4)
-    b.dot:SetColorTexture(0.9, 0.2, 0.15, 1)
-    b:SetScript("OnEnter", function(self)
-        local lines = { L(module.name) }
-        for _, line in ipairs(module.tip and module.tip() or {}) do lines[#lines + 1] = line end
-        fm.ShowTip(self, "ANCHOR_RIGHT", lines)
-    end)
+    b:SetScript("OnEnter", function(self) fm.ShowTip(self, "ANCHOR_RIGHT", { L(module.name) }) end)
     return b
-end
-
-local function TabSize(tab) -- on the screen of the fish window
-    local w, h = tab:GetWidth(), tab:GetHeight()
-    return (w and w > 0 and w or ART_W) * TAB_SCALE, (h and h > 0 and h or ART_H) * TAB_SCALE
 end
 
 local function Build(panel)
@@ -111,13 +106,15 @@ local function Build(panel)
     local close = CreateFrame("Button", nil, page, "UIPanelCloseButton")
     close:SetSize(20, 20)
     close:SetPoint("TOPRIGHT", -5, -6)
-    close:SetScript("OnClick", function()
-        fm.db.extrasPage = nil
-        extras.Refresh()
-    end)
+    close:SetScript("OnClick", Close)
     page.close = close
     for _, module in ipairs(mods) do
-        module.button = MakeTab(module, panel:GetFrameLevel() + 2)
+        if module.icon then
+            local b = MakeTab(module, panel:GetFrameLevel() + 2)
+            local w, h = b:GetWidth(), b:GetHeight()
+            tabW, tabH = (w and w > 0 and w or ART_W) * TAB_SCALE, (h and h > 0 and h or ART_H) * TAB_SCALE
+            module.button = b
+        end
         module.frame = CreateFrame("Frame", nil, page)
         module.frame:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -PAGE_PAD)
         module.frame:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -PAGE_PAD)
@@ -125,7 +122,7 @@ local function Build(panel)
         module.Build(module.frame)
         module.frame:Hide()
     end
-    extras.room = math.ceil(TabSize(mods[1].button)) - TAB_IN -- the journal keeps clear of the tabs (Flyout.lua)
+    extras.room = math.ceil(tabW) - TAB_IN -- the journal keeps clear of the tabs (Flyout.lua)
     panel:SetClampRectInsets(0, extras.room, 0, 0) -- and the edge of the screen too
     holder:Hide()
 end
@@ -143,10 +140,9 @@ end
 -- The tabs at the right edge of the fish window, the page under it or over it. Only when something changed.
 local function Place(panel)
     local gap = fm.flyout.GAP
-    local _, tabH = TabSize(mods[1].button)
-    tabH = tabH + TAB_GAP
+    local step = tabH + TAB_GAP
     local tall = panel:GetHeight()
-    local fits = not tall or tall >= #order * tabH + 2 * TAB_LOW -- else (folded) from its upper edge down
+    local fits = not tall or tall >= #order * step + 2 * TAB_LOW -- else (folded) from its upper edge down
     local keys = { tostring(fits), tostring(below), open and open.key or "-", pageHeight }
     for _, module in ipairs(order) do keys[#keys + 1] = module.key end
     local key = table.concat(keys, ",")
@@ -155,8 +151,8 @@ local function Place(panel)
     for i, module in ipairs(order) do
         local b = module.button
         b:ClearAllPoints() -- the offsets of a scaled frame are in its own scale
-        if fits then b:SetPoint("BOTTOMLEFT", panel, "BOTTOMRIGHT", -TAB_IN / TAB_SCALE, (TAB_LOW + (#order - i) * tabH) / TAB_SCALE)
-        else b:SetPoint("TOPLEFT", panel, "TOPRIGHT", -TAB_IN / TAB_SCALE, -(TAB_LOW + (i - 1) * tabH) / TAB_SCALE) end
+        if fits then b:SetPoint("BOTTOMLEFT", panel, "BOTTOMRIGHT", -TAB_IN / TAB_SCALE, (TAB_LOW + (#order - i) * step) / TAB_SCALE)
+        else b:SetPoint("TOPLEFT", panel, "TOPRIGHT", -TAB_IN / TAB_SCALE, -(TAB_LOW + (i - 1) * step) / TAB_SCALE) end
     end
     -- `f` from the lower or upper edge of the fish window on, over its width
     local function Hang(f, more, height)
@@ -184,11 +180,11 @@ function extras.Refresh()
         panel:HookScript("OnHide", extras.Refresh)
         panel:HookScript("OnSizeChanged", extras.Refresh)
     end
-    local first, last, chosen, still = {}, {}, nil, false
+    local chosen, still = nil, false
+    order = {} -- of the tabs, from the top down
     for _, module in ipairs(mods) do
         if module.visible() then
-            local into = module.last and last or first -- from the top down, the tabs with `last` at the end
-            into[#into + 1] = module
+            if module.button then order[#order + 1] = module end
             local token = module.autoOpen and module.autoOpen()
             fm.db.extrasAuto = fm.db.extrasAuto or {}
             if token and fm.db.extrasAuto[module.key] ~= token then -- once for each token: closing it again keeps it closed
@@ -198,12 +194,10 @@ function extras.Refresh()
             if module.key == fm.db.extrasPage then chosen = module end
             still = still or module == open
         end
-        module.button:SetShown(module.visible() and true or false)
+        if module.button then module.button:SetShown(module.visible() and true or false) end
     end
-    for _, module in ipairs(last) do first[#first + 1] = module end
-    order = first
     goal = chosen and 1 or 0
-    if not (panel:IsShown() and #order > 0) then holder:Hide() return end
+    if not (panel:IsShown() and (#order > 0 or chosen)) then holder:Hide() return end
     if not holder:IsShown() or (open and not chosen and not still) then progress = goal end -- it comes as it is, without a slide
     if chosen then open = chosen elseif progress == 0 then open = nil end
     -- the open page is not hidden and shown again: its tooltip would blink
@@ -223,14 +217,8 @@ function extras.Refresh()
     if open then open.Draw(open.frame) end
     for _, module in ipairs(order) do
         local on = module == chosen
-        local idle = module.inactive and module.inactive() and true or false -- greyed out: nothing to do now
-        local dot = not on and module.attention and module.attention() and true or false
-        local b = module.button
-        b:SetChecked(on)
-        if module.item then b.Icon:SetTexture(fm.ItemIcon(module.item) or module.icon) end -- the icon of an item, once the game knows it
-        if b.Icon.SetDesaturated then b.Icon:SetDesaturated(idle) end
-        b.Icon:SetAlpha(idle and 0.45 or on and 1 or 0.8)
-        b.dot:SetShown(dot)
+        module.button:SetChecked(on)
+        module.button.Icon:SetAlpha(on and 1 or 0.8)
     end
     holder:SetScale(panel:GetScale())
     holder:Show()

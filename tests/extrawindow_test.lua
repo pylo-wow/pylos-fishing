@@ -50,7 +50,7 @@ s = win.Status(); eq(s.phase, "over", "over"); eq(s.clock, "|cff33ff33Won|r", "t
 cal.hour, cal.minute, cal.weekday = 14, 30, 2; eq(win.Status(), nil, "Monday: nothing")
 cal.weekday, map = 1, 1; eq(win.Status(), nil, "elsewhere: nothing")
 map = 1434
--- the page of the extra window (Extras.lua): visible only with something to say, the dot while it is on, the heights
+-- the page of the extra window (Extras.lua): visible only with something to say, when it opens by itself, the heights
 assert(module and module.key == "extravaganza" and module.visible(), "the module is registered and visible in Stranglethorn on a Sunday")
 local content = Frame("content")
 module.Build(content)
@@ -58,23 +58,17 @@ local function Seen(text) for _, fr in ipairs(ALL_FRAMES) do if fr.text == text 
 cal.weekday = 1; cal.hour, cal.minute = 14, 30; win.Status(); H.now = H.now + 60
 eq(module.Draw(content), 28 + 29 + 16 + 34 + 20, "running: heading, bar, rare fish")
 assert(Seen("Ends in") and Seen("Tastyfish 3"), "running: heading and bar text")
-assert(module.attention(), "the dot while it runs")
-eq(module.autoOpen(), date("%Y-%m-%d", time()), "it opens by itself when it starts, once for the day")
+eq(module.icon, nil, "no tab")
+local start = module.autoOpen(); assert(start, "it opens by itself when it starts")
 cal.hour, cal.minute = 13, 0; win.Status(); H.now = H.now + 60
 eq(module.Draw(content), 28 + 30 + 20, "before: heading and the hearthstone row")
 assert(Seen("Starts in") and Seen("|cffffd100Hearthstone: Orgrimmar. Set it to Booty Bay.|r"), "before: heading and the hearthstone note")
-assert(not module.attention(), "no dot before the start")
-eq(module.autoOpen(), nil, "not before the start")
--- the tab is always there, greyed out except on Sundays; its tooltip says so
+local before = module.autoOpen(); assert(before and before ~= start, "it opens on Sunday before the start too, and again at the start")
+cal.hour, cal.minute = 18, 5; win.Status(); H.now = H.now + 60
+eq(module.autoOpen(), nil, "not when it is over")
 cal.weekday = 2; win.Status(); H.now = H.now + 60
-assert(module.visible(), "Monday: the tab is still there")
-assert(module.inactive(), "Monday: greyed out")
-assert(module.tip()[1][1] == "Active on Sundays only", "Monday: the tooltip says Sundays only")
-assert(module.Draw(content) > 0 and Seen("The Extravaganza is on Sundays only."), "Monday: a page with the hint")
-assert(not Seen("Ends in") or true, "no event page")
-cal.weekday = 1; win.Status(); H.now = H.now + 60
-assert(not module.inactive() and module.tip()[1][1] == "Active today", "Sunday: not greyed, active today")
-eq(module.Draw(content), 28 + 30 + 20, "Sunday in Stranglethorn: the event page again")
+eq(module.visible(), false, "Monday: no page"); eq(module.autoOpen(), nil, "Monday: does not open")
+cal.weekday, map = 1, 1; eq(module.visible(), false, "Sunday elsewhere: no page"); map = 1434
 print("page ok")
 
 

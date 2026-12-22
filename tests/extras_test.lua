@@ -26,16 +26,15 @@ assert(loadfile(dir .. "/Flyout.lua"))("PylosFishing", fm)
 assert(loadfile(dir .. "/Extras.lua"))("PylosFishing", fm)
 local function eq(a, b, m) assert(a == b, m .. ": got " .. tostring(a) .. ", wanted " .. tostring(b)) end
 
-local aVisible, bVisible, bDot, aIdle = true, true, false, false
+local aVisible, bVisible = true, true
 local drawn = { a = 0, b = 0 }
 fm.extras.Add{ key = "a", name = "Page A", icon = "iconA", visible = function() return aVisible end,
-    inactive = function() return aIdle end, tip = function() return { "line one" } end,
     Build = function() end, Draw = function() drawn.a = drawn.a + 1; return 50 end }
-fm.extras.Add{ key = "b", name = "Page B", icon = "iconB", visible = function() return bVisible end, attention = function() return bDot end,
+fm.extras.Add{ key = "b", name = "Page B", icon = "iconB", visible = function() return bVisible end,
     Build = function() end, Draw = function() drawn.b = drawn.b + 1; return 80 end }
 
-local cOn, token = false, nil -- a page that opens by itself, once for each token
-fm.extras.Add{ key = "c", name = "Page C", icon = "iconC", visible = function() return cOn end, autoOpen = function() return token end,
+local cOn, token = false, nil -- a page without a tab that opens by itself, once for each token
+fm.extras.Add{ key = "c", name = "Page C", visible = function() return cOn end, autoOpen = function() return token end,
     Build = function() end, Draw = function() return 30 end }
 
 local window
@@ -59,7 +58,7 @@ local function Settle()
     while w.scripts.OnUpdate do w.scripts.OnUpdate(w, 0.02); n = n + 1; assert(n < 100, "the slide ends") end
     return n
 end
-eq(#buttons, 3, "one icon per module")
+eq(#buttons, 2, "one tab per module with an icon")
 assert(buttons[1].shown and buttons[2].shown, "both icons shown")
 
 -- opening: the page slides out from behind the fish window; the tabs stay where they are
@@ -115,16 +114,7 @@ fm.db.extrasPage = "b"; bVisible = false
 fm.extras.Refresh()
 Settle(); eq(buttons[2].shown, false, "no icon for a page that is not visible")
 eq(w.set, 1, "the chosen page is gone: only the tabs")
--- an inactive page: its icon is greyed out and faint
-aIdle = true; fm.extras.Refresh()
-eq(buttons[1].Icon.alpha, 0.45, "greyed out: faint")
-aIdle = false; fm.extras.Refresh()
-assert(buttons[1].Icon.alpha ~= 0.45, "active again")
-bVisible = true; bDot = true; fm.db.extrasPage = "a"
-fm.extras.Refresh()
-eq(buttons[2].dot.shown, true, "the dot on an icon whose page is not open")
-fm.db.extrasPage = "b"; fm.extras.Refresh()
-eq(buttons[2].dot.shown, false, "no dot on the open page")
+bVisible = true; fm.db.extrasPage = "b"; fm.extras.Refresh()
 
 -- nothing at all to show: no window
 aVisible, bVisible = false, false
@@ -152,7 +142,12 @@ fm.db.extrasPage = nil; cOn = true; token = nil
 fm.extras.Refresh(); eq(fm.db.extrasPage, nil, "no token: closed")
 token = "monday"; fm.extras.Refresh(); eq(fm.db.extrasPage, "c", "the token opens it")
 eq(w.set, 74, "gap and page C 62")
-buttons[3].scripts.OnClick(); eq(fm.db.extrasPage, nil, "closed by hand")
+buttons[1].scripts.OnClick(); eq(fm.db.extrasPage, "a", "a tab takes its place")
+buttons[2].scripts.OnClick(); buttons[2].scripts.OnClick(); eq(fm.db.extrasPage, nil, "from tab to tab: nothing to bring back"); Settle()
+fm.db.extrasPage = "c"; fm.extras.Refresh(); Settle()
+buttons[1].scripts.OnClick(); buttons[1].scripts.OnClick(); eq(fm.db.extrasPage, "c", "closing the tab brings the page without a tab back")
+buttons[1].scripts.OnClick(); page.close.scripts.OnClick(); eq(fm.db.extrasPage, "c", "the X of the other page too")
+page.close.scripts.OnClick(); eq(fm.db.extrasPage, nil, "closed by hand")
 fm.extras.Refresh(); eq(fm.db.extrasPage, nil, "the same token does not open it again")
 token = "tuesday"; fm.extras.Refresh(); eq(fm.db.extrasPage, "c", "a new token does")
 cOn = false; fm.db.extrasPage = nil

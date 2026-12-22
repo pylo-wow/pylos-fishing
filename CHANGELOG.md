@@ -23,7 +23,8 @@
 ### Windows
 - Themes: "Blizzard Glass" gives every window a dark, slightly see-through background. "Blizzard" is the look as before.
 - After a /reload the windows that were open come back.
-- The pages of the extra window open from small tabs at the lower right of the fish window.
+- Camping opens from a small tab at the lower right of the fish window.
+- The Extravaganza page has no button any more. On Sundays in Stranglethorn Vale it opens by itself under the fish window, and again when the event starts.
 - After an update a window tells what is new. `/pf news` shows it again.
 
 ### Fixes

@@ -153,8 +153,6 @@ end
 -- fills the page; returns its height
 local function Draw(s)
     local content = parts.content
-    if parts.hint then parts.hint:Hide() end
-    Set(true, parts.label, parts.clock)
     parts.label:SetText(s.label)
     parts.clock:SetText(s.clock)
     local running = s.bar ~= nil -- running or handing in: bar and rare fish
@@ -198,33 +196,12 @@ local function Draw(s)
     return height
 end
 
--- The tab is always there, greyed out except on Sundays (server time), when the event can run.
-local function Sunday() return (ServerNow()) == 1 end
-
-local function DrawIdle()
-    local content = parts.content
-    if not parts.hint then
-        parts.hint = Text(content, "GameFontHighlight", "LEFT")
-        parts.hint:SetPoint("TOPLEFT", PAD, -TOP)
-        parts.hint:SetPoint("TOPRIGHT", -PAD, -TOP)
-        parts.hint:SetWordWrap(true)
-    end
-    Set(false, parts.label, parts.clock, parts.bar, parts.rareLabel, parts.row)
-    for _, b in ipairs(parts.rares) do b:SetShown(false) end
-    parts.hint:SetText(Sunday() and L("The Extravaganza runs here: go to Stranglethorn Vale.") or L("The Extravaganza is on Sundays only."))
-    parts.hint:Show()
-    return TOP + 40 + BOTTOM
-end
-
-fm.extras.Add{ key = "extravaganza", name = "STV Fishing Extravaganza", icon = "Interface/Icons/Trade_Fishing",
-    item = 19970, -- the icon of the Arcanite Fishing Pole, as in the Journal
-    visible = function() return fm.db.extraWindow ~= false end,
-    inactive = function() return not Sunday() end,
-    last = true,
-    tip = function()
-        return { { Sunday() and "Active today" or "Active on Sundays only", Sunday() and 0.25 or 0.6, Sunday() and 1 or 0.6, Sunday() and 0.25 or 0.6 },
-            { "Sundays 2 pm to 4 pm server time in Stranglethorn Vale.", 0.8, 0.8, 0.8, true } }
+-- No tab: the page opens by itself on Sundays in Stranglethorn Vale, and once more when the event starts.
+fm.extras.Add{ key = "extravaganza", name = "STV Fishing Extravaganza",
+    visible = function() return win.Status() ~= nil end,
+    autoOpen = function()
+        local s = win.Status()
+        if not s or s.phase == "over" then return nil end
+        return date("%Y-%m-%d", time()) .. (s.phase == "before" and " before" or " on")
     end,
-    attention = function() local s = win.Status(); return s ~= nil and s.bar ~= nil and s.phase ~= "over" end, -- it is on
-    autoOpen = function() local s = win.Status(); return s and s.phase == "running" and date("%Y-%m-%d", time()) or nil end, -- the start
-    Build = Build, Draw = function() local s = win.Status(); if s then return Draw(s) end; return DrawIdle() end }
+    Build = Build, Draw = function() local s = win.Status(); return s and Draw(s) or 0 end }

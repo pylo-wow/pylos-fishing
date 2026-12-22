@@ -136,8 +136,9 @@ local function display()
               tip = "After /reload the fish window, the journal and the settings are open again on the same page." },
             { kind = "check", field = "castTimer", label = "Cast timer", changed = function() fm.castBar.Apply() end,
               tip = "Shows what the key does now and next, the chance to land a fish, what works or is missing, and buttons for lure and food, draught and mount." },
-            { kind = "check", field = "extraWindow", label = "Event window in Stranglethorn Vale", changed = function() fm.extras.Refresh() end,
-              tip = "Sundays: countdown, Tastyfish count and rare fish of the Extravaganza, under the fish window." },
+            { kind = "check", field = "extraWindow", label = "Event window in Stranglethorn Vale",
+              changed = function() fm.db.extrasAuto = nil; fm.extras.Refresh() end, -- off and on: a closed page opens again
+              tip = "Opens by itself on Sundays under the fish window: countdown, Tastyfish count and rare fish of the Extravaganza." },
             { kind = "slider", field = "catchLines", label = "Rows of the caught list", min = 5, max = 20, changed = redraw,
               tip = "Rows shown at once; the mouse wheel scrolls the rest." },
             { kind = "slider", field = "windowScale", label = "Window size", min = 60, max = 150, unit = "%", changed = replace, deferred = true,

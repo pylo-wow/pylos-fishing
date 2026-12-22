@@ -54,7 +54,7 @@ fm.DEFAULTS.account = {
     mapButtonAngle = nil,      -- where the minimap button was dragged to
     theme = "blizzard",        -- background of the windows (Look.lua): "blizzard" or "glass"
     windowScale = 100,         -- size of the fish window and the cast timer in percent, 60 to 150
-    extrasPage = nil,          -- the page open in the extra window under the fish window (nil = only the row of icons)
+    extrasPage = nil,          -- the page open in the extra window under the fish window (nil = only the tab)
     sessionCollapsed = false,
     zoneCollapsed = false,
     boxContents = {},        -- [container id] = { opened, [item id] = amount }
