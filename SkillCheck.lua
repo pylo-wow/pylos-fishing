@@ -6,6 +6,7 @@ local L, LF = fm.L, fm.LF
 local check = {}
 fm.check = check
 
+local SECRET_BAIT = 268880 -- "Secret" Bait: only listed when it is there
 local PAD = 14
 local PLACE_H = 34 -- the dropdown with the zone; under it the three numbers, the bar, the verdict, the list
 local NUMBER_H, BAR_H = 16, 10
@@ -94,7 +95,8 @@ end
 
 -- The list: { { name, active = skill it gives now (nil: not known), items = { { id, bonus, state = "on" | "bag" | "bank" |
 -- "missing", count = in the bags, bank = in the bank, auto = true for the one the cast key would take }, ... }, note = why it would take none }, ... }, in a
--- group the strongest first. Missing gear only when it beats what is there; lures and food all.
+-- group the strongest first. Missing gear only when it beats what is there; lures and food all
+-- but the "Secret" Bait.
 function check.Groups(place)
     local data, supply = fm.data, fm.supply
     local lureOn, foodOn = Active()
@@ -154,8 +156,10 @@ function check.Groups(place)
         for id, value in pairs(set) do
             local bonus, count = bonusOf(value), fm.ItemCount(id)
             local on = active ~= nil and active > 0 and id == activeID
-            items[#items + 1] = { id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
-                auto = id == auto }
+            if id ~= SECRET_BAIT or on or count > 0 or fm.BankCount(id) > 0 then
+                items[#items + 1] = { id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
+                    auto = id == auto }
+            end
         end
         Group(name, active, items)
         groups[#groups].note = type(auto) == "string" and auto or nil
