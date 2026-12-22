@@ -1096,15 +1096,6 @@ function fm.RevealCard(id, tier, n)
     stage:Show()
 end
 
--- /pf fx card: a bronze, a silver, a gold and a diamond card one after the other
-function fm.PlayCards()
-    local fish = fm.data.FISH
-    fm.RevealCard(fish[1], fm.CardTier(1), 1)
-    fm.RevealCard(fish[2], fm.CardTier(100), 100)
-    fm.RevealCard(fish[3], fm.CardTier(1000), 1000)
-    fm.RevealCard(fish[4], fm.CardTier(5000), 5000)
-end
-
 --------------------------------------------------------------------
 -- The frame
 --------------------------------------------------------------------
@@ -1199,67 +1190,6 @@ local function Build()
             stage:Hide()
         end
     end)
-end
-
--- /pf fx catch: one sample line of each tier and the longest there is, to see them without the luck of catching them
-function fm.PlayCatch()
-    ShowItems({ { id = 6291, qty = 3, price = 20 }, { id = 6308, qty = 1, price = 900 },
-        { id = 13422, qty = 1, price = 8000 }, { id = 13907, qty = 1, price = 90000 }, { id = 4603, qty = 12, price = 10234 } }, CATCH_FX)
-end
-
--- /pf fx open: a container goes off and its content comes out
-function fm.PlayOpen()
-    ShowItems({ { id = 6291, qty = 4, price = 20 }, { id = 13422, qty = 1, price = 8000 }, { id = 4603, qty = 2, price = 300 } },
-        OPENED_FX, nil, false, 21228)
-end
-
--- /pf fx stack: a catch, two containers right after each other, another catch: all of it at once on screen
-function fm.PlayStack()
-    local steps = {
-        { 0, function() fm.PlayCatch() end },
-        { 0.6, function() fm.PlayOpen() end },
-        { 1.1, function() fm.PlayOpen() end },
-        { 1.6, function() ShowItems({ { id = 13758, qty = 2, price = 1200 }, { id = 6308, qty = 1, price = 500 } }, CATCH_FX) end },
-    }
-    for _, step in ipairs(steps) do C_Timer.After(step[1], step[2]) end
-end
-
--- /pf fx all: every effect, one after the other; the chat says which one runs. Best in fishing mode, with the cast bar up.
-function fm.PlayAll()
-    local function Catch(items, append) ShowItems(items, CATCH_FX, nil, append) end
-    local steps = {
-        { 0, "A cheap fish", function() Catch({ { id = 6291, qty = 1, price = 20 } }) end },
-        { 4, "A treasure", function() Catch({ { id = 13907, qty = 1, price = 90000 } }) end },
-        { 10, "Several kinds, every value", fm.PlayCatch },
-        { 16.5, "More out of the same window, and one without a price", function() Catch({ { id = 6291, qty = 2, price = 20 }, { id = 6308, qty = 1, price = 0 } }) end },
-        { 17.5, nil, function() Catch({ { id = 6291, qty = 1, price = 20 }, { id = 13422, qty = 1, price = 8000 } }, true) end },
-        { 22.5, "A caught container", function() Catch({ { id = 21228, qty = 1 } }) end },
-        { 26.5, "A container is opened", fm.PlayOpen },
-        { 31, "Catches and containers on top of each other", fm.PlayStack },
-        { 39, "A skill-up", function() fm.PlayLight() end },
-        { 43, "A cast works", function() fm.castBar.Demo(1.5) end },
-        { 47.5, "A cast is cut off", function() fm.castBar.Demo(1.5, 0.8) end },
-        { 52, "Collector cards", fm.db.cardReveal and fm.PlayCards or nil },
-    }
-    for _, step in ipairs(steps) do
-        if step[3] then
-            C_Timer.After(step[1], function()
-                if step[2] then fm.Print(step[2]) end
-                step[3]()
-            end)
-        end
-    end
-end
-
--- /pf fx: plays the skill-up light and says where the cast bar and the skill bar are (for finding problems).
-function fm.PlayLight()
-    local meter = fm.castBar and fm.castBar.Frame()
-    local mx, my
-    if meter then mx, my = CenterOf(meter) end
-    local tx, ty = LightTarget()
-    fm.Print(("skill-up light: cast timer %s, skill bar %s."):format(
-        mx and ("at %.0f/%.0f"):format(mx, my) or "not visible", tx and ("at %.0f/%.0f"):format(tx, ty) or "not visible"))
-    StartLight()
 end
 
 fm.OnLogin(Build)

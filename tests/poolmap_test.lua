@@ -1,4 +1,4 @@
--- Offline check: PoolMap.lua (icons for the named pool spots of the shown map, button and sliders).
+-- Offline check: PoolMap.lua (icons for the named pool spots of the shown map and on the minimap).
 local dir = arg[1]
 dofile(dir .. "/tests/frame_stub.lua")()
 local login, shown = {}, true
@@ -30,18 +30,6 @@ table.sort(clusters, function(p, q) return #p.names > #q.names end)
 local shared = clusters[1]
 assert(#shared.names == 2 and shared.names[1] == "Oily Blackmouth School" and shared.pools["Sagefish School"].n == 3
     and shared.pools["Oily Blackmouth School"].visits == 2, "the shared place lists both pools with catches and visits")
--- the button opens the panel with the two sliders
-local button
-for _, fr in ipairs(ALL_FRAMES) do if fr.scripts.OnClick and not fr.spot then button = fr end end
-assert(button, "map button")
-button.scripts.OnClick()
-local sliders = 0
-for _, fr in ipairs(ALL_FRAMES) do if fr.scripts.OnValueChanged then sliders = sliders + 1 end end
-assert(sliders == 4, "two sliders for each map")
-for _, fr in ipairs(ALL_FRAMES) do if fr.scripts.OnValueChanged then fr.scripts.OnValueChanged(fr, 40, true) end end
-assert(ns.db.poolMapSize == 40 and ns.db.poolMapOpacity == 40, "sliders store size and opacity")
-assert(ns.db.poolMiniSize == 40 and ns.db.poolMiniOpacity == 40, "of the minimap too")
-ns.db.poolMiniSize, ns.db.poolMiniOpacity = 16, 100
 
 -- the minimap: the places inside its circle, north up or turned with the player
 local now, cvar, facing, radius, px, py = 100, "0", 0, 100, 0.5, 0.25

@@ -12,7 +12,6 @@ local HELP = {
     "meter: cast timer on or off. meter reset: back to its place.",
     "minimap: the button on the minimap.",
     "news: what the last update brought.",
-    "fx, fx catch, fx open, fx stack, fx card: see the effects. fx all: every one, one after the other.",
     "chart: the journal's column charts with or without how much was measured behind each column.",
     "wipe yes: erase every record.",
 }
@@ -116,14 +115,6 @@ local COMMANDS = {
     pole = function() fm.rod.Offer(true) end,
     reset = function() fm.NewSession(); fm.Print("A new session begins.") end,
     meter = function(rest) fm.castBar.Toggle(rest:lower()) end,
-    fx = function(rest)
-        rest = rest:lower()
-        if rest == "card" and not fm.db.cardReveal or rest ~= "card" and not fm.db.catchEffects then
-            fm.Print("These effects are switched off in the display options.")
-            return
-        end
-        if rest == "all" then fm.PlayAll() elseif rest == "catch" then fm.PlayCatch() elseif rest == "open" then fm.PlayOpen() elseif rest == "stack" then fm.PlayStack() elseif rest == "card" then fm.PlayCards() else fm.PlayLight() end
-    end,
     minimap = function()
         fm.db.minimapButton = not fm.db.minimapButton
         fm.mapButton.Refresh()

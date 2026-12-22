@@ -150,33 +150,10 @@ local rich = Card("icon600")
 assert(cheap == 0 and rich.rays.alpha == 1 and rich.rays.w > 60, "cheap: no rays; treasure: big ones")
 Run(2.8); assert(rich.body.alpha == 1, "a treasure stays longer")
 Run(5); assert(not stage.shown)
-ns.PlayCatch(); Run(1.0); assert(stage.shown, "sample lines"); Run(8); assert(not stage.shown)
-ns.PlayOpen(); Run(2.0); assert(stage.shown and Card("icon6291"), "sample container"); Run(8); assert(not stage.shown)
-local timed = {}
-C_Timer = { After = function(t, fn) timed[#timed + 1] = { t, fn } end }
-ns.PlayStack(); assert(#timed == 4, "the stack sample has four steps")
-for _, step in ipairs(timed) do step[2]() end -- all at once is enough to see that nothing fails
-Run(1.0); assert(stage.shown); Run(10); assert(not stage.shown, "stack sample ends")
-
--- /pf fx all: every step on its own, in the order of time, and the screen is empty before the next one but the late items
-do
-    local print, last, cards = ns.Print, -1, ns.PlayCards
-    timed, ns.Print, ns.db.cardReveal, ns.PlayCards = {}, function() end, true, function() end
-    ns.PlayAll(); assert(#timed == 12, "twelve steps")
-    local steps = timed
-    for i, step in ipairs(steps) do
-        assert(step[1] > last, "in order"); last = step[1]
-        timed = {}
-        step[2]()
-        local from = now
-        while #timed > 0 do local s = table.remove(timed, 1); while now < from + s[1] do Run(0.05) end s[2]() end -- the stack has steps of its own
-        local gap = steps[i + 1] and steps[i + 1][1] - step[1]
-        if gap then while now < from + gap - 0.05 do Run(0.05) end end
-        if gap and i ~= 4 then assert(not stage.shown, "step " .. i .. " is over before the next") end
-    end
-    ns.Print, ns.PlayCards, ns.db.cardReveal = print, cards, nil
-    Run(8); assert(not stage.shown)
-end
+-- a catch, two containers right after each other, another catch: all of it on top of each other
+listeners.CATCH({ { id = 2, qty = 3 } }); Run(0.6); listeners.CONTAINER_OPENED(21228, { { id = 5, qty = 4 } }); Run(0.5)
+listeners.CONTAINER_OPENED(21228, { { id = 5, qty = 4 } }); Run(0.5); listeners.CATCH({ { id = 600, qty = 1 } })
+Run(1.0); assert(stage.shown); Run(10); assert(not stage.shown, "all of it ends")
 
 -- a container shakes first, then its content shoots out of it
 local function Box() local any; for _, fr in ipairs(made) do if fr.art then any = any or fr; if fr.shown then return fr end end end return any end
@@ -394,15 +371,9 @@ assert(atMiddle, "no skill bar: the light ends in the middle of the cast bar, no
 Run(2.0 + FADE_AND_SPARKS)
 assert(not stage.shown, "light faded without a target")
 
--- /pf fx reports the positions; a hidden cast bar has no usable position: no lap, no error, nothing left behind
-local said
-ns.Print = function(m) said = m end
-panelOpen = true
-ns.PlayLight(); assert(said:find("cast timer at 500/100") and said:find("skill bar at 820/600"), said)
-Run(3); assert(not stage.shown)
-meter.shown = false
-ns.PlayLight(); assert(said:find("cast timer not visible"), said)
-Run(3); assert(not stage.shown, "hidden cast bar: the light still ends")
+-- a hidden cast bar has no usable position: no lap, no error, nothing left behind
+panelOpen = true; meter.shown = false
+listeners.SKILL_UP(); Run(3); assert(not stage.shown, "hidden cast bar: the light still ends")
 meter.shown = true
 
 -- collector card: waits for the catch line, flips, leaves; the next waits its turn
@@ -425,7 +396,7 @@ Run(1.5); assert(card.icon.shown, "flipped")
 Run(4 + 0.6 + FADE_AND_SPARKS)
 assert(not card.shown and not stage.shown, "gone, then all done")
 -- an error drops the cards and stops the stage
-said = nil
+local said; ns.Print = function(m) said = m end
 ns.ItemName = function() error("boom") end
 ns.RevealCard(7, bronze, 1); ns.RevealCard(8, gold, 1000)
 Run(1)

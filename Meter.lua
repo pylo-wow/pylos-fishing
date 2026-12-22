@@ -888,16 +888,3 @@ function castBar.Toggle(arg)
     fm.Print("The cast timer is back in its place.")
 end
 
--- /pf fx all: a cast of `seconds` that ends well or is cut off after `cutAt`; whatever really happens takes its place
-function castBar.Demo(seconds, cutAt)
-    if not (frame and frame:IsShown()) or cast and not cast.result or act and not act.result then return end
-    local now = GetTime()
-    local demo = { kind = "mount", spell = 0, start = now, ends = now + seconds }
-    act, hideAt = demo, nil
-    Soon()
-    C_Timer.After(cutAt or seconds, function()
-        if act ~= demo then return end
-        act.result, act.stopped, hideAt = cutAt and "failed" or "done", GetTime(), GetTime() + KEEP.mount
-        Soon()
-    end)
-end
