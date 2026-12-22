@@ -16,9 +16,9 @@ UnitGUID = function() return guid end
 UnitName = function() return "Fishing Bobber" end
 local ns = { pad = { Active = function() return false end , FreeCursorSoon = function() end },
     supply = {},
-    MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, db = { castKey = "F", keyReels = true, rightClickCast = true, padCast = "PAD1" }, char = { usualGear = {} },
+    MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, db = { castKey = "F", autoSupplies = false, rightClickCast = true, padCast = "PAD1" }, char = { usualGear = {} },
     data = { LURE_SPELLS = { [8087] = true }, FISHING_SPELLS = { [131474] = true }, BOBBER_ENTRY = "35591" }, skillName = "Fishing",
-    On = function(e, f) if e == "BAG_UPDATE_DELAYED" and not handlers[e] then handlers.used = f end handlers[e] = f end, Listen = function(e, f) listens[e] = f end, OnInit = function() end, GetCVar = function() end, rod = {}, RememberContainer = function() end, OnLogin = function() end, OnTick = function() end, }
+    On = function(e, f) if e == "BAG_UPDATE_DELAYED" and not handlers[e] then handlers.used = f end handlers[e] = f end, Listen = function(e, f) listens[e] = f end, OnInit = function() end, GetCVar = function() end, rod = { Held = function() return true end }, RememberContainer = function() end, OnLogin = function() end, OnTick = function() end, }
 C_Timer = { After = function() end }
 for _, f in ipairs({ "Steps", "Keys", "Line" }) do assert(loadfile(dir .. "/" .. f .. ".lua"))("PylosFishing", ns) end
 ns.mode = { on = true }
@@ -85,14 +85,10 @@ channel = "Fishing"; ns.line.outSince = now; now = now + 4; guid = "GameObject-0
 assert(ns.line.Look() == "reached", "own bobber")
 ns.line.bobber = "reached"; ns.keys.Bind()
 assert(binds.F == "bind:INTERACTTARGET", "line out: hook")
-ns.db.keyReels = false; ns.keys.Bind(); assert(binds.F == "click:PylosFishingKey", "hook option off: cast button")
-ns.db.keyReels = true
 -- in the first 3 s the key casts again, then it hooks, from the first cast of a new player on
 local was = now; now = now - 1.1
 ns.keys.Bind(); assert(binds.F == "click:PylosFishingKey", "2.9 s: cast again")
 ns.keys.Bind(); assert(binds.BUTTON2 == "bind:INTERACTTARGET", "right click reels in before the bite window too")
-ns.db.recastEarly = false; ns.keys.Bind(); assert(binds.F == "bind:INTERACTTARGET", "option off: hook")
-ns.db.recastEarly = true
 now = was - 0.9; ns.keys.Bind(); assert(binds.F == "bind:INTERACTTARGET", "3.1 s: hook")
 now = was
 ns.keys.Bind()
@@ -129,7 +125,7 @@ ns.line.outSince = nil; assert(ns.line.Look() == "none", "no line: idle")
 combat = true; binds = {}; ns.keys.Bind(); assert(next(binds) == nil, "combat: nothing bound"); combat = false; handlers.PLAYER_REGEN_ENABLED(); assert(next(binds), "bound after combat")
 
 -- macro text and the combat-swap lines
-combat = false; ns.mode.on = false; ns.db.keyPrepares = false
+combat = false; ns.mode.on = false
 assert(ns.keys.Macro() == "/cleartarget [nocombat]\n/cast Fishing", "plain cast")
 ns.db.fightSwap = true; ns.char.usualGear = { [16] = 700 }; ns.ItemName = function(id) return "Sword" .. id end
 assert(ns.keys.Macro() == "/equipslot [combat] 16 Sword700\n/cleartarget [nocombat]\n/cast [nocombat] Fishing", "combat swap")

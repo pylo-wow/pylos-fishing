@@ -89,12 +89,10 @@ function tuning.Apply()
         setAll({ "Sound_EnableSoundWhenGameIsInBG", "Sound_EnableSFX", "Sound_EnableAllSound" }, 1)
         atLeast("Sound_SFXVolume", 1)
     end
-    if db.keyReels then
-        set("SoftTargetInteract", 3)
-        atLeast("SoftTargetInteractArc", 2)
-        atLeast("SoftTargetInteractRange", 30)
-        setAll({ "SoftTargetIconGameObject", "SoftTargetIconInteract" }, 1)
-    end
+    set("SoftTargetInteract", 3) -- the key and the right click reel in with the game's interact action
+    atLeast("SoftTargetInteractArc", 2)
+    atLeast("SoftTargetInteractRange", 30)
+    setAll({ "SoftTargetIconGameObject", "SoftTargetIconInteract" }, 1)
     if db.noSoftEnemy ~= false then
         setAll({ "SoftTargetEnemy", "SoftTargetFriend", "SoftTargetNameplateEnemy", "SoftTargetIconEnemy",
             "SoftTargetTooltipEnemy" }, 0)

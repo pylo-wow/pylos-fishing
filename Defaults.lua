@@ -14,7 +14,6 @@ fm.DEFAULTS.account = {
     keyMount = nil,         -- the same on the keyboard
     keyWalk = nil,
     rightClickCast = true,        -- cast with a double right-click
-    keyReels = true,       -- hook with the interact key
     zenAuto = false,           -- immersion mode (the interface hidden) goes with fishing mode
     zenOwnPos = false,         -- the windows have their own positions in immersion mode (moved there, they stay there)
     zenFade = true,            -- the fish window and the cast timer are see-through in immersion mode until the mouse is over it
@@ -22,8 +21,6 @@ fm.DEFAULTS.account = {
     hideCooldowns = false,     -- the game's cooldown manager is off while fishing mode is on
     noSoftEnemy = true,        -- no controller soft targeting of mobs and players while fishing mode is on
     quickLoot = true,           -- loot catches without the window while fishing
-    recastEarly = true,        -- in the first seconds (line.FIRST) the key casts again instead of hooking
-    keyPrepares = true,         -- the key goes pole -> lure -> food -> cast
     autoSupplies = true,        -- the cast key uses lure and food (Supplies.lua takes over the two older switches)
     autoWalk = false,          -- the cast key drinks the water walking draught when it is due (its button in the cast bar)
     autoOpen = true,           -- chests and clams from the bags open by themselves in fishing mode (Boxes.lua)
@@ -49,10 +46,10 @@ fm.DEFAULTS.account = {
     useBaganator = true,       -- what is in the bank comes from Baganator when it is there (Bank.lua)
     checkSlot = "Lure",        -- the open tab of the skill check
     journalView = nil,         -- the page of the journal
-    poolMapSize = nil,         -- pool pins on the world map (nil = the standard of PoolMap.lua)
-    poolMapOpacity = nil,
-    poolMiniSize = nil,        -- the same on the minimap
-    poolMiniOpacity = nil,
+    poolMapSize = 24,          -- pool pins on the world map: size in pixels, opacity in percent
+    poolMapOpacity = 100,
+    poolMiniSize = 16,         -- the same on the minimap
+    poolMiniOpacity = 100,
     poolMinimap = true,        -- the pool pins are on the minimap too
     mapButtonAngle = nil,      -- where the minimap button was dragged to
     theme = "glass",           -- background of the windows (Look.lua): "blizzard" or "glass"
@@ -85,8 +82,8 @@ fm.DEFAULTS.account = {
     catchHours = {},           -- [item id] = { server = { [hour] = catches }, pc = { [hour] = catches }, months = { [month] = catches } }; id 0 counts every catch (Stats.lua)
     zoneBites = {},            -- [mapID] = { casts = { [hour] = casts }, fish = { [item id] = { [hour] = catches } }, months = { [item id] = { [month] = catches } } }: when which fish was caught where, server hours (Stats.lua, Journal "Time of day")
     zoneBitesFromLog = false,  -- the cast log was counted into zoneBites once (Stats.lua)
-    zoneBitesClams = false,
-    chartData = true,          -- journal charts: a grey column behind each says how much was measured (/pf chart)    -- the clams of the cast log were counted into zoneBites once (Stats.lua)
+    chartData = true,          -- journal charts: a grey column behind each says how much was measured
+    zoneBitesClams = false,    -- the clams of the cast log were counted into zoneBites once (Stats.lua)
     catchSpots = {},           -- [mapID][field] = { sub = sub-zone, items = { [id] = caught }, pool = { [id] = of these from a pool }, open = { ... }, at = { casts, x, y } }: the map in the collection (CatchMap.lua)
     catchSpotsFromLog = false, -- the cast log was counted into catchSpots once
     catchSpotsPlaced = false,  -- ... and where in the field they were

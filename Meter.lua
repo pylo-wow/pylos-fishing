@@ -613,8 +613,8 @@ local function DrawFinishedCast(duration)
     Draw(r[1], odds, r[3], math.min(1, seconds / duration), text, cast.result == "catch" and "done" or "failed")
 end
 
-local function DrawRunningCast(elapsed, duration, first)
-    if first and elapsed < first then return Draw("Too early for a bite", odds, "yellow", nil, "Press to cast again", nil, cast.start, duration) end
+local function DrawRunningCast(elapsed, duration)
+    if elapsed < fm.line.FIRST then return Draw("Too early for a bite", odds, "yellow", nil, "Press to cast again", nil, cast.start, duration) end
     Draw("Line is out", odds, "blue", nil, NextText("Wait for the bite"), nil, cast.start, duration)
 end
 
@@ -663,7 +663,7 @@ function castBar.Supplies()
             none = not active and count == 0 and not (step == "food" and supply.Eating()), tip = { title, state(count) } }
     end
     supply.RefreshLure()
-    local on = db.keyPrepares ~= false and db.autoSupplies ~= false
+    local on = db.autoSupplies ~= false
     local plan = on and supply.Plan() or {}
     local needless = "none needed here"
     local left = supply.lureSeconds
@@ -756,17 +756,16 @@ local function Update()
     end
     if not cast then DrawIdle() return end
     local duration = cast.duration or USUAL_LENGTH
-    local first = fm.db.recastEarly ~= false and fm.line.FIRST or nil
-    DrawSpan(first, duration)
+    DrawSpan(fm.line.FIRST, duration)
     -- cast again: the old line ends a moment before the new one is out, that is no failure to show
     local again = (cast.result == "early" or cast.result == "cut") and cast.seconds and now < cast.start + cast.seconds + 0.15
-    if cast.result and not again then DrawFinishedCast(duration) else DrawRunningCast(now - cast.start, duration, first) end
+    if cast.result and not again then DrawFinishedCast(duration) else DrawRunningCast(now - cast.start, duration) end
 end
 
 local reported = false -- a drawing error is said once, not swallowed
 local function Try(fn, ...)
     local ok, err = pcall(fn, ...)
-    if not ok and not reported then reported = true; fm.Print("cast bar error: " .. tostring(err)) end
+    if not ok and not reported then reported = true; fm.Print("cast timer error: " .. tostring(err)) end
 end
 CreateFrame("Frame"):SetScript("OnUpdate", function(_, elapsed)
     if not (frame and frame:IsShown()) then return end
@@ -880,12 +879,12 @@ function castBar.Toggle(arg)
     if arg ~= "reset" then
         fm.db.castTimer = not fm.db.castTimer
         castBar.Apply()
-        fm.Print(fm.db.castTimer and "The cast bar is shown while you fish." or "The cast bar stays hidden.")
+        fm.Print(fm.db.castTimer and "The cast timer is shown while you fish." or "The cast timer stays hidden.")
         return
     end
     fm.char.timerPos, fm.char.zenTimerPos = nil, nil
     castBar.Place()
-    fm.Print("The cast bar is back in its place.")
+    fm.Print("The cast timer is back in its place.")
 end
 
 -- /pf fx all: a cast of `seconds` that ends well or is cut off after `cutAt`; whatever really happens takes its place

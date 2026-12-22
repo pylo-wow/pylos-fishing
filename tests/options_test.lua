@@ -12,6 +12,7 @@ fm.PlaceWindows = function() calls.place = calls.place + 1 end
 fm.tuning = { Reapply = function() calls.retune = calls.retune + 1 end }
 fm.keys = { Bind = function() end, Refresh = function() end }
 fm.castBar = { Apply = function() end }
+fm.poolMap = { Refresh = function() calls.pins = (calls.pins or 0) + 1 end }
 fm.mapButton = { Refresh = function() end }
 fm.boxes = { Update = function() end }
 fm.UpdateQuickBar = function() end
@@ -28,7 +29,7 @@ local function option(field, label)
 end
 
 -- the kinds Settings.lua builds, a label or a title and a tip for the tooltip
-local kinds = { check = true, slider = true, choice = true, step = true, key = true, pad = true, buttons = true }
+local kinds = { check = true, slider = true, choice = true, step = true, key = true, pad = true, buttons = true, text = true }
 local VALUE = { check = true, slider = true, choice = true, step = true }
 local count, fields = 0, {}
 for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(group.options) do
@@ -49,10 +50,10 @@ for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do
 end end
 
 -- what the audit brought in: nothing is only a command or only a button of the fish window
-for _, field in ipairs({ "loudSplash", "keyReels", "poolAsk", "autoSupplies", "autoWalk", "keyMount", "keyWalk", "extraWindow", "cardReveal", "cardSound", "alertSound" }) do
+for _, field in ipairs({ "loudSplash", "poolAsk", "chartData", "poolMapSize", "poolMapOpacity", "poolMiniSize", "poolMiniOpacity", "autoSupplies", "autoWalk", "keyMount", "keyWalk", "extraWindow", "cardReveal", "cardSound", "alertSound" }) do
     assert(option(field), "option: " .. field)
 end
-assert(not option("windowOpen") and not option("resumeMode"), "state and always-on things are no options")
+assert(not option("windowOpen") and not option("resumeMode") and not option("keyPrepares") and not option("keyReels") and not option("recastEarly"), "state and always-on things are no options")
 assert(select(3, option("noSoftEnemy")).name == "Controller", "the controller setting is on the controller page")
 
 -- prices: only with an addon that has them
@@ -63,17 +64,27 @@ TSM_API = {}
 assert(option("tsmSource").visible() == true, "TSM: its source too")
 TSM_API = nil
 
+-- what an option waits for: containers open only with auto loot, the pole is picked by hand only without the best gear
+local loot = "0"; fm.GetCVar = function() return loot end
+local open, pole = option("autoOpen"), option(nil, "Fishing pole")
+assert(open.idle() == nil, "loots without asking: fine")
+fm.db.quickLoot = false; assert(open.idle() == "needs auto loot", "no auto loot at all"); loot = "1"; assert(open.idle() == nil, "the game's own auto loot will do")
+loot = "0"; fm.db.autoOpen = false; assert(open.idle() == nil, "off: nothing to say"); fm.db.autoOpen, fm.db.quickLoot = true, true
+assert(pole.idle()); fm.db.autoGear = false; assert(not pole.idle(), "choosing counts"); fm.db.autoGear = true
+
 -- the follow-ups of a shared function run once on reset
 local runs = 0
-fm.keys.Refresh = function() runs = runs + 1 end -- six options share this follow-up
+fm.keys.Refresh = function() runs = runs + 1 end -- several options share this follow-up
 fm.db.castTimer = false
 -- reset: options back to the standard, keys and records stay, changed runs
+fm.db.chartData, fm.db.poolMapSize = false, 40
 fm.db.cardReveal, fm.db.windowScale, fm.db.castKey, fm.db.zoneStats = false, 130, "F", { a = 1 }
 local reset = option(nil, "Options").buttons[1]
 reset[3]()
 assert(fm.db.cardReveal == true and fm.db.windowScale == 100, "options back to the standard")
 assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
 assert(fm.db.castTimer == true, "the cast timer is back on")
+assert(fm.db.chartData == true and fm.db.poolMapSize == 24 and calls.pins == 1, "charts and pool icons too, the pins once")
 assert(runs == 1, "the shared follow-up runs once: " .. runs)
 assert(calls.place >= 1 and calls.redraw >= 1, "the changed functions ran")
 

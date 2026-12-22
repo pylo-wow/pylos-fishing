@@ -1257,7 +1257,7 @@ function fm.PlayLight()
     local mx, my
     if meter then mx, my = CenterOf(meter) end
     local tx, ty = LightTarget()
-    fm.Print(("skill-up light: cast bar %s, skill bar %s."):format(
+    fm.Print(("skill-up light: cast timer %s, skill bar %s."):format(
         mx and ("at %.0f/%.0f"):format(mx, my) or "not visible", tx and ("at %.0f/%.0f"):format(tx, ty) or "not visible"))
     StartLight()
 end

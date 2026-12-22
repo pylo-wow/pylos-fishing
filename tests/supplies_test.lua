@@ -14,7 +14,7 @@ local fm = { mode = {},
         LURES = { [BAUBLE] = 25, [WORM] = 50, [BRIGHT] = 75, [291005] = 60 }, LURE_MIN_SKILL = { [WORM] = 50, [BRIGHT] = 100, [291005] = 50 },
         LURE_ENCHANTS = {}, FREE = {}, FOODS = { [FOOD_HI] = { 10, 18233 }, [FOOD_LO] = { 5, 18234 } }, FOOD_BUFF = BUFF,
     },
-    db = { keyPrepares = true }, modeOn = false,
+    db = {}, modeOn = false,
     rod = { Held = function() return held end },
     skill = {
         Rank = function() return combatRank end,
@@ -96,7 +96,7 @@ auraThrows = true; is(supply.WaterWalk(), nil, "error"); auraThrows = false
 
 -- hints
 local function mode(on) for _, fn in ipairs(modeFns) do fn(on) end end
-fm.db = { keyPrepares = true }; bags = {}; combatRank = 60; printed = {}
+fm.db = {}; bags = {}; combatRank = 60; printed = {}
 mode(false); is(#printed, 0, "mode off: silent")
 mode(true); is(#printed, 1, "no lure: hint"); assert(printed[1]:find("Shiny Bauble", 1, true), "fallback name")
 mode(true); is(#printed, 1, "said only once")
@@ -108,7 +108,6 @@ bags = { [BAUBLE] = 1 }; mode(true); is(#printed, 2, "usable lure: silent")
 bags = {}; mode(true); is(#printed, 3, "situation changed: no-lure hint again"); assert(printed[3]:find("Lure Name", 1, true), "name from the game")
 bags = { [BRIGHT] = 1, [WORM] = 1 }; mode(true); is(#printed, 4, "locked hint again after a usable one"); assert(printed[4]:find("%[6530%]"), "lowest requirement named")
 fm.db.autoSupplies = false; bags = {}; printed = {}; mode(true); is(#printed, 0, "switched off"); fm.db.autoSupplies = nil
-fm.db.keyPrepares = false; mode(true); is(#printed, 0, "keyPrepares off"); fm.db.keyPrepares = true
 
 -- SKILL_UP: macro refresh always, newly usable lures named while in mode
 printed = {}; bags = { [WORM] = 1, [BRIGHT] = 1, [BAUBLE] = 1 }; macro = 0; fm.mode.on = true; combatRank = 100
@@ -119,7 +118,7 @@ listeners.SKILL_UP(100, 40); assert(printed[1]:find("%[6530%], %[6532%]"), "both
 printed = {}; bags = { [WORM] = 0 }; listeners.SKILL_UP(50, 49)
 for _, p in ipairs(printed) do assert(not p:find("can be used"), "not in bags: not named") end; printed = {}
 bags = { [WORM] = 1 }; fm.mode.on = false; listeners.SKILL_UP(50, 49); is(#printed, 0, "not in mode: silent"); is(macro, 6, "macro still refreshed")
-fm.mode.on = true; fm.db.keyPrepares = false; listeners.SKILL_UP(50, 49); is(#printed, 0, "keyPrepares off: silent")
-fm.db.keyPrepares = true; fm.keys = nil; listeners.SKILL_UP(50, 49); is(#printed, 1, "works without a macro function")
+fm.mode.on = true; fm.db.autoSupplies = false; listeners.SKILL_UP(50, 49); is(#printed, 0, "switched off: silent")
+fm.db.autoSupplies = nil; fm.keys = nil; listeners.SKILL_UP(50, 49); is(#printed, 1, "works without a macro function")
 
 print("supplies tests ok")

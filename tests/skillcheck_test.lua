@@ -50,8 +50,8 @@ skip, autoLure, autoFood = false, 6532, 8957; local _, words = check.Words(check
 base, gain = 330, 35; local info = check.Look(); eq(info.gear .. " " .. info.lure .. " " .. info.food .. " " .. info.percent, "35 75 18 100", "gear from the bags, lure, food")
 total, lureIn, foodIn = 393, 75, 18; info = check.Look(); eq(info.gear .. " " .. info.skill, "35 428", "what is on is not counted twice"); total, lureIn, foodIn = 300, 0, 0
 autoFood = nil; info = check.Look(); eq(info.percent, 85, "80 over the base"); assert(select(2, check.Words(info)):find("Skill 300 + 110 = 410, needed 425", 1, true), "the sum in the text")
-fm.db.autoSupplies, fm.db.autoGear, fm.db.keyPrepares = false, false, false; info = check.Look(); eq(info.gear .. " " .. info.lure, "35 75", "switched off: counted all the same")
-fm.db.autoSupplies, fm.db.autoGear, fm.db.keyPrepares = nil, nil, nil
+fm.db.autoSupplies, fm.db.autoGear = false, false; info = check.Look(); eq(info.gear .. " " .. info.lure, "35 75", "switched off: counted all the same")
+fm.db.autoSupplies, fm.db.autoGear = nil, nil
 counts, bank, items, gain, autoLure, skip = {}, {}, {}, 0, nil, true
 
 -- the list: worn or working, in the bags, missing only when better
@@ -95,8 +95,6 @@ eq(Marked(there), "none needed here|nothing usable in the bag", "no lure needed,
 skip, autoLure, autoFood = false, 6529, 8957; bank = { [6529] = 3 }; eq(Marked(there), "6529bag|13930bag|8957bag", "the ones it takes, and what is as strong"); bank = {}
 fm.db.autoGear = false; Marked(there); eq(askedExtra, 12, "also while the automatic gear is off"); fm.db.autoGear = nil
 fm.db.autoSupplies = false; eq(Marked(), "off|6529bag|off|13930bag|8957bag", "switched off: still what it would take"); fm.db.autoSupplies = nil
-fm.db.keyPrepares = false; eq(Marked(), "off|6529bag|off|13930bag|8957bag", "all off")
-fm.db.keyPrepares = nil
 gain = 0
 
 -- the page: rows, more than fit scroll

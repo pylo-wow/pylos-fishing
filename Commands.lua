@@ -8,26 +8,16 @@ local HELP = {
     "mode: start or stop fishing. config: all settings. journal: your sessions. immersion: nothing but water.",
     "key F (or SHIFT-F, BUTTON4, off): the key that casts and reels in.",
     "pad, padexit, padmount, padwalk: controller buttons to fish, give up a cast, mount, drink the water walking draught. Alone: press the button next; or a name like PAD1, or off.",
-    "dbl: right mouse button. interact: reel in by key. loot: take catches without asking. sound: hear the splash.",
     "pole: pick the pole. reset: a new session.",
     "meter: cast timer on or off. meter reset: back to its place.",
     "minimap: the button on the minimap.",
-    "pools: are you in a pool, and which ones are near. poolask: may the addon ask when it cannot tell.",
+    "pools: are you in a pool, and which ones are near.",
     "log: what is recorded, and what bit under which buff.",
     "news: what the last update brought.",
     "fx, fx catch, fx open, fx stack, fx card: see the effects. fx all: every one, one after the other.",
     "chart: the journal's column charts with or without how much was measured behind each column.",
     "wipe yes: erase every record.",
 }
-
-local function Toggle(field, label)
-    local db = fm.db
-    db[field] = not db[field]
-    fm.Print(L(label) .. ": " .. L(db[field] and "on" or "off"))
-    if fm.mode.on then fm.keys.Bind() end -- in a fight Bind waits for its end by itself
-    if fm.tuning then fm.tuning.Reapply() end
-    fm.Redraw()
-end
 
 -- Key and controller commands change protected bindings: not in combat.
 local function OutOfCombat()
@@ -105,6 +95,7 @@ local function Wipe(rest)
     fm.db.itemInfo, fm.db.priceLog, fm.db.poolSpots, fm.db.poolAnswers = {}, {}, {}, {}
     fm.db.poolLoot, fm.db.poolQty, fm.db.poolStats, fm.db.openFish = nil, nil, nil, {}
     fm.db.openTrace = {}
+    fm.db.extravaganza, fm.db.extraDone = {}, {}
     fm.session = nil -- not into the journal: it was just emptied
     fm.NewSession()
     fm.Print("Everything erased, you start from zero.")
@@ -122,12 +113,7 @@ local COMMANDS = {
     news = function() fm.news.Show() end,
     log = function() fm.PrintLogSummary() end,
     pools = function() fm.PrintPools() end,
-    poolask = function() Toggle("poolAsk", "question about pools") end,
     immersion = function() fm.SwitchImmersion() end,
-    dbl = function() Toggle("rightClickCast", "fishing with the right mouse button") end,
-    sound = function() Toggle("loudSplash", "louder splash") end,
-    interact = function() Toggle("keyReels", "reeling in by key") end,
-    loot = function() Toggle("quickLoot", "catches go to the bags by themselves") end,
     config = function() fm.settings.Toggle() end,
     pole = function() fm.rod.Offer(true) end,
     reset = function() fm.NewSession(); fm.Print("A new session begins.") end,

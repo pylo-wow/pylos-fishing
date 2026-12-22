@@ -57,7 +57,8 @@ local taken
 fm.keys = { Label = function(k) return "<" .. k .. ">" end, Bind = function() binds = binds + 1 end,
     Taken = function() return taken end, Clash = function() end }
 local catchResult, catchArgs = true, nil
-fm.pad = { Catch = function(cb, field) catchArgs = { cb, field }; return catchResult end }
+local padCleared
+fm.pad = { Clear = function(field) padCleared = field end, Catch = function(cb, field) catchArgs = { cb, field }; return catchResult end }
 
 local deferredRuns = 0
 local deny, changes, wiped, pagesCalls = false, {}, 0, 0
@@ -70,6 +71,7 @@ fm.settings = { Pages = function()
             } },
             { name = "Basics", options = {
                 { kind = "check", field = "depOpt", label = "Dependent option", dep = "quickLoot" },
+                { kind = "check", field = "idleOpt", label = "Waiting switch", idle = function() return fm.db.volume == 0 and "needs more" or nil end },
                 { kind = "check", field = "hiddenOpt", label = "Hidden option", visible = function() return false end },
                 { kind = "check", field = "quickLoot", label = "Auto loot", tip = "Loots by itself.",
                     changed = function(v) changes[#changes + 1] = tostring(v); if deny then return false end end },
@@ -169,6 +171,8 @@ H.eq(fm.db.volume, 3, "clamped at max")
 H.eq(has("3%"), true, "value shown with unit")
 for _ = 1, 5 do click(minus) end
 H.eq(fm.db.volume, 0, "clamped at min")
+H.eq(has("Waiting switch (needs more)"), true, "an option that does nothing now says why")
+click(plus); H.eq(has("Waiting switch"), true, "and stops saying it"); click(minus)
 
 -- slider: change, no change while refreshing
 local slider
@@ -242,8 +246,12 @@ H.eq(keyBind.text, "Bind", "second click stops")
 click(keyBind)
 win.scripts.OnHide(win)
 H.eq(keyBind.text, "Bind", "hiding stops")
-click(byText("X"))
+local crosses = {}
+for _, f in ipairs(made) do if f.text == "X" then crosses[#crosses + 1] = f end end
+for _, cross in ipairs(crosses) do click(cross) end
+H.eq(#crosses, 2, "one for the key, one for the controller button")
 H.eq(fm.db.castKey, nil, "cleared")
+H.eq(padCleared, "padCast", "the controller button too")
 
 -- controller button
 click(padBind)
@@ -282,7 +290,7 @@ H.eq(visible("General > Basics"), true, "page and group named")
 search("wipe")
 H.eq(visible("1 found") and visible("Data > Danger"), true, "button text")
 search("general")
-H.eq(visible("8 found"), true, "page name: the hidden options do not count")
+H.eq(visible("9 found"), true, "page name: the hidden options do not count")
 search("zzz")
 H.eq(visible("Nothing found."), true, "nothing")
 box.scripts.OnEscapePressed(box)

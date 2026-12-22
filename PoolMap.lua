@@ -7,8 +7,7 @@
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
-local DEFAULT_SIZE, DEFAULT_OPACITY = 24, 100
-local MIN_SIZE, MAX_SIZE, MIN_OPACITY = 12, 48, 10
+local MIN_SIZE, MAX_SIZE, MIN_OPACITY = 12, 48, 10 -- as in Options.lua
 local CLUSTER_YARDS = 15 -- spots of different pools this close are one icon: schools share their places
 local layer, pins, hooked, button, panel = nil, {}, false, nil, nil
 
@@ -83,8 +82,8 @@ local function Update()
         layer:SetFrameStrata("DIALOG") -- above the map's own overlays and pins (a frame level only ranks inside its strata)
         pcall(layer.SetIgnoreParentAlpha, layer, true) -- the map fades its own layers: the pins stay solid
     end
-    local size = fm.db.poolMapSize or DEFAULT_SIZE
-    local alpha = (fm.db.poolMapOpacity or DEFAULT_OPACITY) / 100
+    local size = fm.db.poolMapSize
+    local alpha = fm.db.poolMapOpacity / 100
     local clusters = Clusters(map:GetMapID() or 0)
     local w, h = canvas:GetWidth(), canvas:GetHeight()
     local k = 1 / math.max(canvas:GetScale() or 1, 0.05) -- the canvas scale is divided out: zooming keeps the size
@@ -108,7 +107,7 @@ end
 -- The minimap
 --------------------------------------------------------------------
 
-local MINI_SIZE, MINI_MIN, MINI_MAX = 16, 8, 32
+local MINI_MIN, MINI_MAX = 8, 32
 local MINI_STEP = 0.05  -- seconds between two placings
 local MINI_READ = 10    -- seconds between two readings of the spots, for new numbers in the tooltip
 local MINI_EDGE = 0.9   -- of the radius: further out an icon would lie on the frame
@@ -139,7 +138,7 @@ local function UpdateMini()
     local square = GetMinimapShape and GetMinimapShape() == "SQUARE" -- set by addons that change the minimap
     local sin, cos = math.sin(facing or 0), math.cos(facing or 0)
     local halfW, halfH = Minimap:GetWidth() / 2, Minimap:GetHeight() / 2
-    local size, alpha = fm.db.poolMiniSize or MINI_SIZE, (fm.db.poolMiniOpacity or DEFAULT_OPACITY) / 100
+    local size, alpha = fm.db.poolMiniSize, fm.db.poolMiniOpacity / 100
     for i = 1, math.max(#list, #near) do -- an icon keeps its place while it is in sight, so its tooltip stays
         local c, pin = list[i], near[i]
         local right, up, inside = 0, 0, false
@@ -164,7 +163,7 @@ local function UpdateMini()
     end
 end
 
--- The option "Pools on the minimap".
+-- The options of the group "Pools".
 fm.poolMap = {}
 function fm.poolMap.Refresh()
     if not mini then
@@ -181,10 +180,11 @@ function fm.poolMap.Refresh()
         end)
     end
     mini:SetShown(fm.db.poolMinimap ~= false)
+    Update()
 end
 
 -- A slider with a label and its value; stores a whole number in fm.db[key].
-local function Slider(parent, y, label, key, min, max, default, unit)
+local function Slider(parent, y, label, key, min, max, unit)
     local text = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     text:SetPoint("TOPLEFT", 12, y)
     text:SetText(L(label))
@@ -211,12 +211,12 @@ local function Slider(parent, y, label, key, min, max, default, unit)
     end)
     slider:EnableMouseWheel(true)
     slider:SetScript("OnMouseWheel", function(self, delta)
-        local value = math.max(min, math.min(max, (fm.db[key] or default) + delta * (max > 60 and 5 or 1)))
+        local value = math.max(min, math.min(max, fm.db[key] + delta * (max > 60 and 5 or 1)))
         fm.db[key] = value
         self:SetValue(value)
         Update()
     end)
-    slider.refresh = function() slider:SetValue(fm.db[key] or default) end
+    slider.refresh = function() slider:SetValue(fm.db[key]) end
     return slider
 end
 
@@ -233,10 +233,10 @@ local function BuildPanel()
         head:SetText(L(title))
     end
     panel.sliders = { -- the minimap follows by itself, it is placed all the time
-        Slider(panel, -32, "Icon size", "poolMapSize", MIN_SIZE, MAX_SIZE, DEFAULT_SIZE, " px"),
-        Slider(panel, -70, "Opacity", "poolMapOpacity", MIN_OPACITY, 100, DEFAULT_OPACITY, "%"),
-        Slider(panel, -134, "Icon size", "poolMiniSize", MINI_MIN, MINI_MAX, MINI_SIZE, " px"),
-        Slider(panel, -172, "Opacity", "poolMiniOpacity", MIN_OPACITY, 100, DEFAULT_OPACITY, "%"),
+        Slider(panel, -32, "Icon size", "poolMapSize", MIN_SIZE, MAX_SIZE, " px"),
+        Slider(panel, -70, "Opacity", "poolMapOpacity", MIN_OPACITY, 100, "%"),
+        Slider(panel, -134, "Icon size", "poolMiniSize", MINI_MIN, MINI_MAX, " px"),
+        Slider(panel, -172, "Opacity", "poolMiniOpacity", MIN_OPACITY, 100, "%"),
     }
     panel:SetScript("OnShow", function() for _, s in ipairs(panel.sliders) do s.refresh() end end)
     panel:Hide()

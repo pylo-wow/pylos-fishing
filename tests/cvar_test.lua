@@ -36,7 +36,7 @@ ns.login()
 assert(cvars.SoftTargetInteract == "1", "other values are not touched")
 
 -- applying: sets and records, a second apply keeps the first old value, restore undoes it
-ns.db = { keyReels = true, quickLoot = true }
+ns.db = { quickLoot = true }
 cvars.SoftTargetInteract, cvars.SoftTargetInteractArc, cvars.SoftTargetInteractRange = "0", "1", "10"
 cvars.SoftTargetIconGameObject, cvars.SoftTargetIconInteract, cvars.autoLootDefault = "0", "0", "0"
 ns.tuning.Apply()
@@ -69,7 +69,7 @@ ns.tuning.Restore()
 assert(tonumber(cvars.Sound_MusicVolume) == 0.5 and cvars.Sound_AmbienceVolume == "0.6", "sound restored")
 
 -- in combat nothing is touched until it ends
-ns.db = { keyReels = true }
+ns.db = {}
 cvars.SoftTargetInteract = "0"; ns.tuning.Apply(); combat = true
 ns.tuning.Restore(); assert(cvars.SoftTargetInteract == "3" and ns.tuning.waiting, "waits in combat")
 combat = false; ns.mode.on = false; handlers.PLAYER_REGEN_ENABLED()
@@ -87,7 +87,7 @@ assert(cvars.UnitNameFriendlyPlayerName == "0" and cvars.UnitNameEnemyPlayerName
 ns.zenActive = false; ns.tuning.HideNames(false)
 assert(cvars.UnitNameFriendlyPlayerName == "1" and cvars.UnitNameEnemyPlayerName == "1" and cvars.nameplateShowFriends == "1" and cvars.nameplateShowEnemies == "1", "names back when it ends")
 -- fishing mode ends inside immersion mode: restore gives the names back, then they go off again
-ns.db = { keyReels = true }
+ns.db = {}
 cvars.SoftTargetInteract, cvars.SoftTargetInteractArc, cvars.SoftTargetInteractRange = "0", "1", "10"
 cvars.SoftTargetIconGameObject, cvars.SoftTargetIconInteract = "0", "0"
 ns.mode.on, ns.zenActive = true, true

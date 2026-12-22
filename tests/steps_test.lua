@@ -9,7 +9,7 @@ local casting, enchant = nil, { false, 0 }
 local function reset()
     S = { held = true, favourite = nil, poles = {}, lure = nil, lureSecs = nil, food = nil, foodOn = nil,
         foodTimer = nil, eating = false, container = nil, containers = {}, counts = {}, walk = nil, caught = {}, locked = {} }
-    fm.db = { keyPrepares = true }
+    fm.db = {}
     fm.char = {}
     fm.mode = { on = true }
     fm.line = {}
@@ -64,10 +64,7 @@ end
 
 -- ---- pole
 reset()
-fm.db.keyPrepares = false
 S.held, S.favourite, S.lure = false, 7, 3
-expect(nil, nil, "keyPrepares off: nothing at all")
-fm.db.keyPrepares = true
 fm.mode.on = false
 expect("pole", 7, "favourite pole, mode off")
 S.favourite, S.poles = nil, { 1, 2 }
@@ -243,9 +240,7 @@ S.walk = 300; wire(); expect("lure", 3, "draught fine: the lure")
 
 -- ---- After
 reset()
-fm.db.keyPrepares = false
-eq(steps.After("pole"), nil, "After: keyPrepares off")
-fm.db.keyPrepares = true; fm.mode.on = false
+fm.mode.on = false
 eq(steps.After("pole"), nil, "After: mode off")
 fm.mode.on = true
 wire()

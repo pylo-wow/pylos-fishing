@@ -68,7 +68,7 @@ end
 
 -- Before the first bite is possible the key casts again, to put the bobber elsewhere.
 local function tooEarly(out)
-    return out and fm.db.recastEarly ~= false and GetTime() - fm.line.outSince < fm.line.FIRST
+    return out and GetTime() - fm.line.outSince < fm.line.FIRST
 end
 
 function keys.Bound()
@@ -215,7 +215,7 @@ function keys.Bind()
     for _, key in ipairs(keys.Bound()) do
         if locked or (out and line.bobber == "flying") then
             click(key, "PylosFishingIdle")
-        elseif reach and db.keyReels and not early then
+        elseif reach and not early then
             action(key, "INTERACTTARGET")
         elseif out and line.bobber == "friend" and not early then
             click(key, "PylosFishingClear")
@@ -353,7 +353,7 @@ fm.Listen("LINE_OUT", function()
     if not fm.mode.on then return end
     keys.Bind()
     bindLater(LOCK + LATE)
-    if fm.db.recastEarly ~= false then bindLater(fm.line.FIRST + LATE) end
+    bindLater(fm.line.FIRST + LATE)
 end)
 
 fm.Listen("LINE_IN", function()

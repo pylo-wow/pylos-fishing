@@ -122,7 +122,7 @@ function line.Look()
     local age = GetTime() - line.outSince
     if age < 0.4 then return "flying" end
     if UnitExists("target") and not UnitCanAttack("player", "target") then return "friend" end
-    -- soft targeting off for the keyboard (the game's setting, kept when the key does not reel in): "softinteract"
+    -- soft targeting off for the keyboard (the game's setting, when it did not take ours): "softinteract"
     -- is always empty, so the bobber cannot be told and is not "far"
     local soft = tonumber(fm.GetCVar("SoftTargetInteract") or "")
     if soft and soft < 2 then return "unknown" end

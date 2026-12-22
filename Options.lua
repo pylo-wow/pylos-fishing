@@ -15,6 +15,7 @@ local function remacro()
 end
 local function retune() fm.tuning.Reapply() end
 local function replace() fm.PlaceWindows() end
+local function repin() fm.poolMap.Refresh() end
 local function reprice() fm.worth.Reset(); redraw() end
 
 local function newSession()
@@ -67,6 +68,12 @@ local function clearPads()
     for _, slot in ipairs({ "padCast", "padStop", "padMount", "padWalk" }) do fm.pad.Clear(slot) end
 end
 
+-- why an option that is on does nothing now (option.idle)
+local function noAutoLoot()
+    return fm.db.autoOpen and not fm.db.quickLoot and fm.GetCVar("autoLootDefault") ~= "1" and "needs auto loot" or nil
+end
+local function bestPole() return fm.db.autoGear and "" or nil end
+
 local function haveTSM() return TSM_API ~= nil end
 local function havePrices() return haveTSM() or fm.worth.Auctionator() end
 
@@ -77,33 +84,29 @@ local function fishing()
               tip = "Throws the line and reels in while fishing mode is on. X clears it." },
             { kind = "check", field = "rightClickCast", label = "Cast with the right mouse button", changed = function() rebind(); retune() end,
               tip = "Double right click throws the line, one right click reels in. The game's right click move is off while fishing." },
-            { kind = "check", field = "recastEarly", label = "Recast while it is too early", changed = rebind,
-              tip = "A press in the first 3 seconds throws again instead of reeling in. No fish bites that early." },
-            { kind = "check", field = "keyReels", label = "Reel in with interact", changed = function() rebind(); retune() end,
-              tip = "Reels in with the game's interact action, which also reaches far bobbers. Raises the soft interact settings while fishing." },
             { kind = "key", field = "keyMount", label = "Mount key",
               tip = "Mounts and dismounts while fishing mode is on. X clears it." },
             { kind = "key", field = "keyWalk", label = "Water walking key",
               tip = "Drinks the draught when it is due; otherwise the game keeps the key. X clears it." },
         } },
         { name = "The key does the rest", options = {
-            { kind = "check", field = "keyPrepares", label = "Prepare before casting", changed = remacro,
-              tip = "The key first does what is missing, one step per press: pole, lure, food, draught. Switch single steps off below." },
-            { kind = "check", field = "autoSupplies", label = "Use lure and food", dep = "keyPrepares", changed = remacro,
-              tip = "Lure and food when they are needed: the weakest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure." },
-            { kind = "check", field = "autoWalk", label = "Drink the water walking draught", dep = "keyPrepares", changed = remacro,
-              tip = "Drinks it when under a minute is left. Costs a draught each time." },
+            { kind = "check", field = "autoSupplies", label = "Use lure and food", changed = remacro,
+              tip = "Lure and food when they are needed: the weakest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure. Nothing is used when every fish would get away anyway." },
+            { kind = "check", field = "autoWalk", label = "Drink the water walking draught", changed = remacro,
+              tip = "Drinks it when under 30 seconds are left. Costs a draught each time." },
         } },
         { name = "Fishing mode", options = {
             { kind = "check", field = "equipMode", label = "Pole in hand starts it",
               tip = "Putting on a pole starts fishing mode. In a fight it waits." },
-            { kind = "check", field = "autoOpen", label = "Open containers", changed = remacro,
+            { kind = "check", field = "autoOpen", label = "Open containers", changed = remacro, idle = noAutoLoot,
               tip = "Chests, crates and clams in your bags open by themselves, in the first seconds of a cast and in pauses. Needs auto loot and 5 free bag slots." },
             { kind = "check", field = "autoGear", label = "Wear fishing gear",
               tip = "Puts on your best fishing gear and the pole with the most skill. Your usual pieces return at the end. Rings and trinkets stay." },
+            { kind = "buttons", label = "Fishing pole", idle = bestPole, buttons = { { "Choose a pole", 150, function() fm.rod.Offer(true) end } },
+              tip = "Which pole the key puts on when you carry several. With \"Wear fishing gear\" on it is always the one with the most skill." },
             { kind = "check", field = "fightSwap", label = "Weapon back in a fight", changed = remacro,
               tip = "Attacked: your weapon goes back on, the pole after the fight." },
-            { kind = "check", field = "loudSplash", label = "Mute the world around the splash", changed = retune,
+            { kind = "check", field = "loudSplash", label = "Louder splash", changed = retune,
               tip = "Music 30%, ambience, voices and pet sounds off; sound effects forced on at full volume. Back afterwards." },
             { kind = "check", field = "hideQuests", label = "Hide the quest tracker", changed = retune,
               tip = "The quest tracker (the game's and Questie's) is hidden while fishing mode is on. Back afterwards." },
@@ -112,13 +115,27 @@ local function fishing()
             { kind = "check", field = "quickLoot", label = "Loot without asking", changed = retune,
               tip = "No loot window while fishing; catches go straight to the bags." },
         } },
-        { name = "Statistics and pools", options = {
+        { name = "Pools", options = {
             { kind = "check", field = "poolAsk", label = "Ask about pools",
               tip = "Asks once when a catch might come from a pool. Your answers improve pool statistics and map pins." },
+            { kind = "slider", field = "poolMapSize", label = "World map: icon size", min = 12, max = 48, unit = " px", changed = repin,
+              tip = "Size of the pool icons on the world map. Also behind the fish button on the map." },
+            { kind = "slider", field = "poolMapOpacity", label = "World map: icon opacity", min = 10, max = 100, unit = "%", changed = repin,
+              tip = "How solid the pool icons on the world map are. Also behind the fish button on the map." },
+            { kind = "check", field = "poolMinimap", label = "Pools on the minimap", changed = repin,
+              tip = "Shows the pools you have fished before on the minimap too. The mouse over one says what it was." },
+            { kind = "slider", field = "poolMiniSize", label = "Minimap: icon size", min = 8, max = 32, unit = " px", dep = "poolMinimap", changed = repin,
+              tip = "Size of the pool icons on the minimap." },
+            { kind = "slider", field = "poolMiniOpacity", label = "Minimap: icon opacity", min = 10, max = 100, unit = "%", dep = "poolMinimap", changed = repin,
+              tip = "How solid the pool icons on the minimap are." },
+        } },
+        { name = "Session and data", options = {
             { kind = "buttons", label = "Session", buttons = { { "New session", 150, newSession } },
               tip = "Files the running session in the journal and starts at zero." },
             { kind = "step", field = "sessionGapMin", label = "Session ends after a break of", min = 5, max = 60, step = 5, unit = " min",
               tip = "Break: fishing mode off, or on without a cast. Reloads do not count." },
+            { kind = "check", field = "chartData", label = "Measured amount in the charts",
+              tip = "In the journal's column charts a grey column behind each one shows how much was measured." },
             { kind = "check", field = "useBaganator", label = "Use the bank data of Baganator", visible = fm.HasBaganator,
               tip = "The skill check in the journal takes what is in your bank from Baganator. Off, or when Baganator has not seen this bank: what this addon found at your last visit." },
         } },
@@ -145,10 +162,6 @@ local function display()
               tip = "Scales the fish window and the cast timer. Waits in a fight." },
             { kind = "check", field = "minimapButton", label = "Minimap button", changed = function() fm.mapButton.Refresh() end,
               tip = "Left: fish window. Middle: fishing mode. Right: settings." },
-            { kind = "check", field = "poolMinimap", label = "Pools on the minimap", changed = function() fm.poolMap.Refresh() end,
-              tip = "Shows the pools you have fished before on the minimap too. The mouse over one says what it was. Size and opacity: fish button on the world map." },
-            { kind = "buttons", label = "What is new", buttons = { { "What is new", 150, function() fm.news.Show() end } },
-              tip = "What the last update brought. Comes by itself once after an update." },
         } },
         { name = "Prices", options = {
             { kind = "choice", field = "tsmSource", label = "TSM price source", changed = reprice, options = fm.worth.SOURCES, visible = haveTSM,
@@ -168,17 +181,21 @@ local function display()
         } },
         { name = "Immersion mode", options = {
             { kind = "check", field = "zenAuto", label = "Start with fishing mode",
-              tip = "Hides everything but the water, the fish window and the cast timer. Esc, Alt+Z or a fight ends it. By hand: /pf immersion." },
+              tip = "Hides everything but the water, the fish window and the cast timer. Esc, Alt+Z or a fight ends it. By hand: the Immersion button of the fish window or /pf immersion." },
             { kind = "check", field = "zenOwnPos", label = "Own window places", changed = replace,
               tip = "Windows moved in immersion mode keep that place only there." },
             { kind = "check", field = "zenFade", label = "Fade the windows",
               tip = "Windows stay faint until the mouse is over them." },
         } },
+        { name = "Help", options = {
+            { kind = "buttons", label = "What is new", buttons = { { "What is new", 150, function() fm.news.Show() end } },
+              tip = "What the last update brought. Comes by itself once after an update." },
+            { kind = "buttons", label = "Chat commands", buttons = { { "Chat commands", 150, function() SlashCmdList.PYLOSFISHING("help") end } },
+              tip = "Lists the /pf commands in the chat." },
+        } },
         { name = "Reset", options = {
             { kind = "buttons", label = "Windows", buttons = { { "Reset window places", 170, resetPlaces } },
               tip = "Fish window and cast timer back to their standard places, also in immersion mode." },
-            { kind = "buttons", label = "Cast timer", buttons = { { "Reset position", 150, function() fm.castBar.Toggle("reset") end, confirm = true } },
-              tip = "The cast timer returns to the screen centre." },
             { kind = "buttons", label = "Options", buttons = { { "Reset all options", 150, resetOptions, confirm = true } },
               tip = "All options back to standard. Keys, controller buttons, picked lure, food and mount, and records stay." },
             { kind = "buttons", label = "Everything", buttons = { { "Erase all records", 150, function() SlashCmdList.PYLOSFISHING("wipe yes") end, confirm = true } },
@@ -201,6 +218,8 @@ local function controller()
                 { "Use A, B, X, Y", 160, function() fm.pad.Defaults() end, tip = "A fishes, B gives up the cast, X drinks the draught, Y mounts." },
                 { "Clear", 100, clearPads, tip = "Gives all four buttons back to the game." },
             } },
+            { kind = "text", label = "Press the left stick: autorun while fishing",
+              tip = "Only in fishing mode and while a controller is in use. Bind the stick to one of the buttons above and it does that instead." },
         } },
     } }
 end

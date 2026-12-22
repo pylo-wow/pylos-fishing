@@ -312,7 +312,7 @@ local function AutoButton(parent)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(L("Use lure and food"), 1, 1, 1)
         GameTooltip:AddLine(L(fm.db.autoSupplies == false and "Auto-apply off" or "Auto-apply on"), 1, 0.82, 0)
-        GameTooltip:AddLine(L("Lure and food when they are needed: the weakest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure."), 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L("Lure and food when they are needed: the weakest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure. Nothing is used when every fish would get away anyway."), 0.8, 0.8, 0.8, true)
         GameTooltip:AddLine(L("Left click: switch on / off"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
@@ -405,7 +405,7 @@ function fm.UpdateQuickRims(strip)
         b.rimOn = on
     end
     Rim(strip.walk, fm.castBar.Due("walk"))
-    Rim(strip.auto, fm.db.keyPrepares ~= false and fm.db.autoSupplies ~= false)
+    Rim(strip.auto, fm.db.autoSupplies ~= false)
     local choice = fm.db.mountChoice
     Rim(strip.mount, type(choice) == "string" and fm.FormActive(choice) or (type(choice) ~= "string" and IsMounted and IsMounted()))
 end
@@ -427,12 +427,12 @@ function fm.UpdateQuickBar(strip) -- `strip`: only for the tests
         strip:SetShown(bar ~= nil and bar:IsShown())
     end
     if not strip:IsShown() then return end
-    local on = fm.db.keyPrepares ~= false and fm.db.autoSupplies ~= false
+    local on = fm.db.autoSupplies ~= false
     Dress(strip.auto, "Interface/Icons/INV_Misc_Gear_01", not on, 0)
     local walk, mount = strip.walk, strip.mount
     local have = fm.ItemCount(walk.itemID)
     Dress(walk, fm.ItemIcon(walk.itemID) or walk.fallback, have == 0, have, have == 0)
-    walk.auto:SetShown(fm.db.keyPrepares ~= false and fm.db.autoWalk == true)
+    walk.auto:SetShown(fm.db.autoWalk == true)
     Sweep(walk, ItemCooldown(walk.itemID))
     local choice = fm.db.mountChoice
     local _, spellID, mountIcon = fm.MountInfo(choice or -1)
@@ -454,7 +454,7 @@ fm.OnLogin(function()
     line:SetSize(quick:GetWidth() - 18, 1)
     quick.auto = AutoButton(quick)
     quick.walk = UseIcon(quick, fm.steps.WALK_POTION, "Interface/Icons/INV_Potion_08", "Draught of Water Walking", "Lets you walk on water.",
-        "autoWalk", "The cast key drinks the draught when the effect has less than a minute left or is missing. Off by default: it costs a draught each time.")
+        "autoWalk", "The cast key drinks the draught when the effect has less than 30 seconds left or is missing. Off by default: it costs a draught each time.")
     quick.walk.auto = quick.walk:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     quick.walk.auto:SetPoint("TOPLEFT", 1, -1)
     quick.walk.auto:SetText("|cffffd100A|r")

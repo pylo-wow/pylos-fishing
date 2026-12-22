@@ -25,7 +25,7 @@ function mode.Set(on, opts)
         fm.ExpireSession()
         if fm.session then fm.StartClock() else fm.NewSession() end
         fm.StartReal()
-        if #fm.keys.Bound() > 0 and fm.db.keyReels and not fm.keys.CanInteract() then
+        if #fm.keys.Bound() > 0 and not fm.keys.CanInteract() then
             fm.Print("This client has no interact key, so you have to click the bobber yourself.")
         end
     else

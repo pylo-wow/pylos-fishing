@@ -15,7 +15,7 @@ local ns = { boxes = { Is = function(id) return id == 21150 end },
     IsPoolName = function(n) return n:find("School") ~= nil or n:find("Wreckage") ~= nil end,
     ItemIcon = function(id) return "icon" .. id end,
     GetItemInfo = function(id) return "n", "l", 3 end,
-    db = { poolLoot = { ["Sagefish School"] = { [21153] = 12, [21150] = 2 }, ["Floating Wreckage"] = { [21150] = 8, [3820] = 1 } },
+    db = { poolMapSize = 24, poolMapOpacity = 100, poolMiniSize = 16, poolMiniOpacity = 100, poolLoot = { ["Sagefish School"] = { [21153] = 12, [21150] = 2 }, ["Floating Wreckage"] = { [21150] = 8, [3820] = 1 } },
         poolSpots = { [7] = { { name = "Sagefish School", x = 0.5, y = 0.2, n = 3, visits = 1 }, { name = "Floating Wreckage", x = 0.3, y = 0.3, n = 2 }, { name = "Oily Blackmouth School", x = 0.5002, y = 0.2, n = 4, visits = 2 },
             { name = "Fishing Bobber", x = 0.1, y = 0.1, n = 1 } } } } }
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
@@ -41,7 +41,7 @@ assert(sliders == 4, "two sliders for each map")
 for _, fr in ipairs(ALL_FRAMES) do if fr.scripts.OnValueChanged then fr.scripts.OnValueChanged(fr, 40, true) end end
 assert(ns.db.poolMapSize == 40 and ns.db.poolMapOpacity == 40, "sliders store size and opacity")
 assert(ns.db.poolMiniSize == 40 and ns.db.poolMiniOpacity == 40, "of the minimap too")
-ns.db.poolMiniSize, ns.db.poolMiniOpacity = nil, nil
+ns.db.poolMiniSize, ns.db.poolMiniOpacity = 16, 100
 
 -- the minimap: the places inside its circle, north up or turned with the player
 local now, cvar, facing, radius, px, py = 100, "0", 0, 100, 0.5, 0.25

@@ -16,7 +16,7 @@ ns.skill.Rank = function() end
 local handlers = {}
 ns.char = ns.char or {}; ns.On = function(event, fn) handlers[event] = fn end; ns.OnInit = function() end; ns.OnLogin = function() end; ns.OnTick = function() end
 ns.supply.lureSeconds = 60 -- lure active
-ns.db = { keyPrepares = true }
+ns.db = {}
 
 local function run(file) assert(loadfile(dir .. "/" .. file))("PylosFishing", ns) end
 run("Locale.lua")

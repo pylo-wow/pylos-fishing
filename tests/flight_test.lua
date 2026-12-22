@@ -398,10 +398,10 @@ assert(not stage.shown, "light faded without a target")
 local said
 ns.Print = function(m) said = m end
 panelOpen = true
-ns.PlayLight(); assert(said:find("cast bar at 500/100") and said:find("skill bar at 820/600"), said)
+ns.PlayLight(); assert(said:find("cast timer at 500/100") and said:find("skill bar at 820/600"), said)
 Run(3); assert(not stage.shown)
 meter.shown = false
-ns.PlayLight(); assert(said:find("cast bar not visible"), said)
+ns.PlayLight(); assert(said:find("cast timer not visible"), said)
 Run(3); assert(not stage.shown, "hidden cast bar: the light still ends")
 meter.shown = true
 

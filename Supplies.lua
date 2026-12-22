@@ -244,7 +244,7 @@ fm.OnInit(function()
 end)
 
 local function hintsOn()
-    return fm.db.keyPrepares and fm.db.autoSupplies ~= false
+    return fm.db.autoSupplies ~= false
 end
 
 -- no lure at all, or only lures that are too demanding: say so once until a usable one has been there

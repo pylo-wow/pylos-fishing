@@ -82,7 +82,8 @@ end
 -- option.dep: the field of the option this one depends on; while that is off the row is dim (it stays clickable)
 -- option.visible: a function; the row is left out while it says no (an option for an addon that is not there)
 local function shownOption(option) return not option.visible or option.visible() end
-local function dim(option) return option.dep and not fm.db[option.dep] and 0.45 or 1 end
+-- option.idle: a function; says why the option does nothing now ("" = only dim), else nil
+local function dim(option) return (option.dep and not fm.db[option.dep] or option.idle and option.idle()) and 0.45 or 1 end
 
 local function allRefresh()
     for _, entry in ipairs(entries) do
@@ -103,7 +104,6 @@ function builders.check(option, row)
     check:SetSize(22, 22)
     check:SetPoint("TOPLEFT", row, "TOPLEFT", -4, 1)
     local label = makeLabel(row, 20)
-    label:SetText(L(option.label))
     local function toggle()
         local old = fm.db[option.field]
         local new = not old
@@ -116,7 +116,11 @@ function builders.check(option, row)
         if button == "LeftButton" then toggle() end
     end)
     attachTip(check, option.label, option.tip)
-    return 26, function() check:SetChecked(fm.db[option.field] and true or false) end
+    return 26, function()
+        check:SetChecked(fm.db[option.field] and true or false)
+        local why = option.idle and option.idle()
+        label:SetText(L(option.label) .. (why and why ~= "" and " (" .. L(why) .. ")" or ""))
+    end
 end
 
 function builders.step(option, row)
@@ -150,7 +154,7 @@ end
 -- mouse is let go, not while dragging (the window size would change under the mouse)
 function builders.slider(option, row)
     local slider = CreateFrame("Frame", nil, row, "MinimalSliderWithSteppersTemplate")
-    slider:SetSize(230, 40)
+    slider:SetSize(150, 40) -- leaves the label about 170 of the 408 px
     -- the value stands right of the slider, outside its frame (25 px away, about 45 px wide): room for it, or the
     -- window clips it
     slider:SetPoint("RIGHT", row, "RIGHT", -80, 0)
@@ -319,8 +323,10 @@ function builders.key(option, row)
 end
 
 function builders.pad(option, row)
+    local clear = makeButton(row, "X", 22)
+    clear:SetPoint("RIGHT", row, "RIGHT", 0, 0)
     local bind = makeButton(row, L("Bind"), 100)
-    bind:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    bind:SetPoint("RIGHT", clear, "LEFT", -4, 0)
     local label = makeLabel(row, 0, bind)
     local waiting = false
     local function finished()
@@ -332,11 +338,22 @@ function builders.pad(option, row)
         allRefresh()
         if fm.pad.Catch(finished, option.field) == false then finished() end
     end)
+    clear:SetScript("OnClick", function()
+        fm.pad.Clear(option.field)
+        allRefresh()
+    end)
+    attachTip(clear, option.label or option.title, option.tip)
     attachTip(bind, option.label or option.title, option.tip)
     return 28, function()
         label:SetText(L(option.title) .. ": " .. currentKeyText(option.field))
         bind:SetText(waiting and L("Which button?") or L("Bind"))
     end
+end
+
+-- only says something
+function builders.text(option, row)
+    makeLabel(row, 0):SetText(L(option.label))
+    return 22, function() end
 end
 
 function builders.buttons(option, row)

@@ -50,8 +50,6 @@ local function walkStep()
 end
 
 function steps.Now()
-    local db = fm.db
-    if not db.keyPrepares then return nil end
     if not fm.rod.Held() then
         local favourite, poles = fm.rod.Favourite()
         if favourite then return "pole", favourite end
@@ -70,7 +68,7 @@ end
 
 -- step and item id of the press after `current`, for the preview (nil current = a cast)
 function steps.After(current)
-    if not fm.db.keyPrepares or not fm.mode.on then return nil end
+    if not fm.mode.on then return nil end
     if current ~= "walk" then
         local walk = walkStep()
         if walk then return "walk", walk end

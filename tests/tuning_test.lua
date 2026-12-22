@@ -38,7 +38,7 @@ eq(cv.cooldownViewerEnabled, nil, "a game without the setting is left alone")
 
 -- ---- Apply: options, notes, thresholds
 reset()
-fm.db = { rightClickCast = true, loudSplash = true, keyReels = true, quickLoot = true }
+fm.db = { rightClickCast = true, loudSplash = true, quickLoot = true }
 cv.autoInteract = "1"
 cv.Sound_EnableAllSound, cv.Sound_EnableSFX, cv.Sound_SFXVolume = "0", "1", "0.5"
 cv.Sound_MusicVolume, cv.Sound_AmbienceVolume, cv.Sound_EnablePetSounds = "0.50", "0.4", "1"
@@ -87,11 +87,10 @@ eq(#fm.texts, 1, "still told once")
 -- options off, refused, thresholds of the frame rate
 reset()
 fm.db = { noSoftEnemy = false }
-cv.SoftTargetEnemy, cv.SoftTargetInteract, cv.Sound_EnableAllSound, cv.autoInteract = "1", "0", "0", "1"
+cv.SoftTargetEnemy, cv.SoftTargetInteract, cv.Sound_EnableAllSound, cv.autoInteract = "1", "3", "0", "1"
 cv.maxFPSBk = "59"
 tuning.Apply()
 eq(cv.SoftTargetEnemy, "1", "noSoftEnemy false")
-eq(cv.SoftTargetInteract, "0", "keyReels off")
 eq(cv.Sound_EnableAllSound, "0", "loudSplash off")
 eq(cv.autoInteract, "1", "rightClickCast off")
 eq(cv.maxFPSBk, "60", "59 raised")
@@ -108,7 +107,7 @@ eq(cv.Sound_MusicVolume, "0.00", "tiny music volume goes to 0")
 
 -- ---- Restore
 reset()
-fm.db = { loudSplash = true, keyReels = true }
+fm.db = { loudSplash = true }
 cv.Sound_SFXVolume, cv.SoftTargetInteract, cv.SoftTargetInteractArc = "0.5", "0", "1"
 cv.Sound_MusicVolume = "0.40"
 tuning.Apply()
@@ -122,7 +121,7 @@ eq(cv.Sound_MusicVolume, "0.40", "music volume back")
 
 -- in combat: later
 reset()
-fm.db = { keyReels = true }
+fm.db = {}
 cv.SoftTargetInteract = "0"
 tuning.Apply()
 H.combat = true
@@ -150,23 +149,24 @@ eq(cv.SoftTargetInteract, "0", "restore again")
 
 -- Reapply out of combat: restore then apply with the changed option
 reset()
-fm.db = { keyReels = true }
-cv.SoftTargetInteract, cv.autoInteract = "0", "1"
+fm.db = {}
+cv.SoftTargetInteract, cv.autoInteract, cv.autoLootDefault = "0", "1", "0"
+fm.db.quickLoot = true
 tuning.Apply()
-fm.db.keyReels = false
+fm.db.quickLoot = false
 fm.db.rightClickCast = true
 fm.mode.on = true
 tuning.Reapply()
-eq(cv.SoftTargetInteract, "0", "option off: put back")
+eq(cv.autoLootDefault, "0", "option off: put back")
 eq(cv.autoInteract, "0", "option on: applied")
 fm.mode.on = false
-fm.db.keyReels = true
+fm.db.quickLoot = true
 tuning.Reapply()
-eq(cv.SoftTargetInteract, "0", "mode off: an option changes nothing in the game")
+eq(cv.autoLootDefault, "0", "mode off: an option changes nothing in the game")
 
 -- atLogout copies the notes
 reset()
-fm.db = { keyReels = true }
+fm.db = {}
 cv.SoftTargetInteract = "0"
 tuning.Apply()
 tuning.Restore(true)
@@ -216,7 +216,7 @@ fm.zenActive = false
 fm.mode.on = false
 tuning.HideNames(false)
 eq(cv.UnitNameNPC .. cv.nameplateShowEnemies, "11", "names back, mode off")
-fm.db = { keyReels = true }
+fm.db = {}
 cv.SoftTargetInteract = "0"
 tuning.HideNames(true)
 fm.mode.on = true
@@ -240,7 +240,7 @@ tuning.Restore()
 
 -- ---- login and logout
 reset()
-fm.db = { keyReels = true }
+fm.db = {}
 cv.SoftTargetInteract, cv.Sound_SFXVolume = "0", "0.5"
 tuning.Apply()
 fm.db.tunedAtLogout = { Sound_SFXVolume = { before = "0.5", ours = "1" }, X = { before = "1", ours = "2" } }
@@ -250,7 +250,7 @@ eq(cv.SoftTargetInteract, "0", "login: left over from the last run is put back")
 eq(cv.Sound_SFXVolume, "0.5", "login: copy from logout is applied")
 eq(cv.X, "5", "login: not ours any more, left alone")
 eq(fm.db.tunedAtLogout, nil, "login: copy cleared")
-fm.db = { keyReels = true }
+fm.db = {}
 cv.SoftTargetInteract = "0"
 tuning.Apply()
 H.emit(fm, "PLAYER_LOGOUT")

@@ -28,7 +28,7 @@ assert(ns.ItemCount(nil) == 0 and ns.ItemName(nil) == nil and ns.ItemLink(nil) =
 
 -- defaults fill missing keys without touching saved ones, and copy tables
 local order, ticks = {}, 0
-PylosFishingDB = { rightClickCast = false, zoneStats = { zone = 1 }, achievements = { 1 }, zenNames = true }
+PylosFishingDB = { keyPrepares = false, keyReels = false, rightClickCast = false, zoneStats = { zone = 1 }, achievements = { 1 }, zenNames = true }
 ns.OnInit(function() order[#order + 1] = "init" end)
 ns.OnLogin(function() order[#order + 1] = "login" end)
 ns.OnTick(function() ticks = ticks + 1 end)
@@ -38,6 +38,7 @@ assert(registered.UNIT_AURA == "player", "unit events only for the player")
 frameScripts.OnEvent(nil, "ADDON_LOADED", "Other"); assert(#order == 0, "other addons ignored")
 frameScripts.OnEvent(nil, "ADDON_LOADED", "PylosFishing")
 assert(PylosFishingDB.achievements == nil and PylosFishingDB.zenNames == nil and PylosFishingDB.deadKeysGone, "dead keys dropped once")
+assert(PylosFishingDB.autoSupplies == false and PylosFishingDB.autoWalk == false and PylosFishingDB.keyPrepares == nil and PylosFishingDB.keyReels == nil, "preparing was off: nothing is used unasked")
 assert(PylosFishingDB.rightClickCast == false and PylosFishingDB.zoneStats, "live keys kept")
 assert(PylosFishingDB.rightClickCast == false and PylosFishingDB.zoneStats.zone == 1, "saved values kept")
 assert(PylosFishingDB.castTimer == true and PylosFishingDB.minimapButton == true, "defaults filled")
