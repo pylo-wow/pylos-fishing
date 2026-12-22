@@ -26,9 +26,11 @@ local BUY = 3 -- more trouble than two things from the bank; to go without weigh
 local function InShop(id) return InBank(id) or id ~= SECRET_BAIT and not fm.data.FREE[id] and BUY or nil end
 
 -- What it takes for 100 % when the bags are not enough: { bank = { ids to get there }, lure, food = bonus of the one to buy },
--- or { gear = true } (only with better gear), or {} (not at all). `best`: the piece planned for each slot, `gain`: see rod.Plan.
+-- { line = true } (the line from the bags is enough), { gear = true } (only with better gear), or {} (not at all). `best`: the piece planned for each slot, `gain`: see rod.Plan.
 local function Way(place, best, gain, rank)
     local data, pole = fm.data, best[fm.MAIN_HAND]
+    local line = pole and rank >= data.LINE.skill and data.LINE.bonus or 0
+    if line > 0 and not pole.line and fm.ItemCount(data.LINE.id) > 0 and PlanWith(place, gain + line, pole).enough then return { line = true } end
     local function Found(plan, piece)
         local way = { bank = { piece } }
         for key, id in pairs({ lure = plan.newLure, food = plan.newFood }) do
@@ -42,7 +44,6 @@ local function Way(place, best, gain, rank)
     local plan = PlanWith(place, gain, pole, InBank)
     if plan.enough then return Found(plan) end
     -- one piece of gear from the bank, the smallest that is enough; and what the best of all pieces would add
-    local line = pole and rank >= data.LINE.skill and data.LINE.bonus or 0
     local piece, least, most, side = nil, nil, {}, UnitFactionGroup("player")
     local function Try(id, more)
         if more > 0 and (not least or more < least) and fm.BankCount(id) > 0 then
@@ -117,6 +118,7 @@ local function Hint(info)
         if lure == 0 then return LF("You need food (+%d) here, no lure.", food) end
         return LF("You need a lure (+%d) and food (+%d) here.", lure, food)
     end
+    if way.line then return L("Put the fishing line on your pole for 100%.") end
     if way.gear then return L("Lure and food are not enough. You need better gear, see below.") end
     if not way.bank then return L("Too hard for now. Raise your fishing skill first.") end
     if #way.bank == 0 then

@@ -572,6 +572,7 @@ de["Your skill is enough. Save your lures and food."] = "Dein Skill reicht. Spar
 de["You need a lure (+%d) here, no food."] = "Hier brauchst du einen Köder (+%d), kein Essen."
 de["You need food (+%d) here, no lure."] = "Hier brauchst du Essen (+%d), keinen Köder."
 de["You need a lure (+%d) and food (+%d) here."] = "Hier brauchst du einen Köder (+%d) und Essen (+%d)."
+de["Put the fishing line on your pole for 100%."] = "Mach die Angelschnur an deine Rute für 100%."
 de["Get %s from the bank for 100%%."] = "Hol %s aus der Bank für 100%%."
 de["Get %s from the bank and buy a lure (+%d) for 100%%. See Lure below."] = "Hol %s aus der Bank und kauf einen Köder (+%d) für 100%%. Schau unten bei Köder."
 de["Get %s from the bank and buy food (+%d) for 100%%. See Food below."] = "Hol %s aus der Bank und kauf Essen (+%d) für 100%%. Schau unten bei Nahrung."

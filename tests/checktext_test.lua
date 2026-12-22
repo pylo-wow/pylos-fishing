@@ -59,6 +59,10 @@ bags = { [BRIGHT] = 1 }; Says("82" .. PART .. "Get Redgill from the bank for 100
 bank = { [6365] = 1, [19970] = 1 }; skill = 345; Says("95" .. PART .. "Get Strong from the bank for 100%.", "gear: the smallest that is enough")
 bank = { [LINE] = 1 }; Says("95" .. PART .. "Get Line from the bank for 100%.", "the line")
 rank = 149; Says("95" .. PART .. "Buy food (+5) for 100%. See Food below.", "no line below 150"); rank = 300
+bank, bags, skill = { [REDGILL] = 1 }, { [BRIGHT] = 1, [LINE] = 1 }, 345; Says("95" .. PART .. "Put the fishing line on your pole for 100%.", "the line from the bags: before the bank")
+skill = 344; Says("94" .. PART .. "Get Redgill from the bank for 100%.", "the line is not enough"); skill = 345
+POLE.line = true; Says("95" .. PART .. "Get Redgill from the bank for 100%.", "a line is on the pole"); POLE.line = nil
+rank = 149; Says("95" .. PART .. "Get Redgill from the bank for 100%.", "not below 150"); rank = 300
 -- buying: the weakest pair, what is there comes first
 bank, bags, skill = {}, {}, 340; Says("15" .. PART .. "Buy a lure (+75) and food (+12) for 100%. See the lists below.", "85 short: the weakest pair, not +100")
 bags = { [REDGILL] = 1 }; Says("33" .. PART .. "Buy a lure (+75) for 100%. See Lure below.", "with the meal from the bags"); bags = {}
