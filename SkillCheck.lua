@@ -468,7 +468,7 @@ local function DrawRow(row, line)
         if auto.none then notes[#notes + 1] = L(auto.none) end
         row.head:SetText(L(line.name) .. (#notes > 0 and "  " .. GREY .. L("Auto") .. ": " .. table.concat(notes, ", ") .. "|r" or ""))
         row.bonus:SetWidth(90)
-        row.bonus:SetText((line.active and "+" .. line.active or "?") .. (line.reach and " (+" .. line.reach .. ")" or ""))
+        row.bonus:SetText((line.active and "+" .. line.active or "?") .. (line.reach and " (" .. line.reach .. ")" or ""))
         row.bonus:SetTextColor(1, 0.82, 0)
         return
     end

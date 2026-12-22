@@ -145,9 +145,9 @@ do
     items = { { id = 6256, slot = 16, bonus = 0, total = 0, worn = true, kind = "pole" }, { id = 19972, slot = 1, bonus = 5, total = 5, kind = "gear" }, { id = 1, bonus = 3, total = 3, worn = true, kind = "gear" } }
     counts, bank = { [19972] = 1 }, { [6367] = 1, [19969] = 1 }
     fm.db.checkFolded = { ["Pole and line"] = true }; check.Draw()
-    eq(rows[1].bonus.text, "+0 (+20)", "the pole in the bank"); eq(rows[2].bonus.text, "+3 (+13)", "hat of the bags, boots of the bank, the ring that is worn")
-    bank[19971] = 1; check.Draw(); eq(rows[1].bonus.text, "+0 (+25)", "with the line")
-    items, counts, bank, fm.db.checkFolded = {}, {}, {}, { ["Pole and line"] = true }; check.Draw(); eq(rows[1].bonus.text, "+0 (+0)", "nothing there")
+    eq(rows[1].bonus.text, "+0 (20)", "the pole in the bank"); eq(rows[2].bonus.text, "+3 (13)", "hat of the bags, boots of the bank, the ring that is worn")
+    bank[19971] = 1; check.Draw(); eq(rows[1].bonus.text, "+0 (25)", "with the line")
+    items, counts, bank, fm.db.checkFolded = {}, {}, {}, { ["Pole and line"] = true }; check.Draw(); eq(rows[1].bonus.text, "+0 (0)", "nothing there")
     items, counts, fm.db.checkFolded = keep, keepCounts, {}; check.Draw()
 end
 
