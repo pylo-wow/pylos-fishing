@@ -141,9 +141,9 @@ local function gearSlot(id)
     return ok and GEAR_SLOT[loc] or nil
 end
 
--- worn whenever carried: Lucky Fishing Hat, Nat Pagle's Extreme Anglin' Boots, Hook of the Master Angler (second trinket slot)
+-- worn whenever carried: Lucky Fishing Hat, Nat Pagle's Extreme Anglin' Boots
 local ALWAYS = { [19972] = 1, [19969] = 8 }
-local HOOK = 19979 -- Hook of the Master Angler (client data; by its English name it was never found on a German client)
+local HOOK = 19979 -- Hook of the Master Angler: listed as fishing gear, never put on by itself
 local FISHING_ENCHANT = fm.data.GLOVE_ENCHANT.enchant
 
 local function enchantOf(link)
@@ -171,7 +171,6 @@ function rod.GearWants(keepPole)
     end
     fm.EachBagItem(function(id, bag, bagSlot)
         if ALWAYS[id] then return offer(ALWAYS[id], id, math.huge) end
-        if id == HOOK then return offer(14, id, math.huge) end
         local slot = gearSlot(id)
         if not slot then return end
         if slot == 10 and enchantOf(bagLink(bag, bagSlot)) == FISHING_ENCHANT then return offer(10, id, math.huge, true) end
@@ -182,8 +181,7 @@ function rod.GearWants(keepPole)
     for slot, pick in pairs(best) do
         local link = GetInventoryItemLink("player", slot)
         local current = worn(slot)
-        local have = pick.id == current or (slot == 14 and worn(13) == pick.id)
-            or (pick.enchanted and enchantOf(link) == FISHING_ENCHANT)
+        local have = pick.id == current or (pick.enchanted and enchantOf(link) == FISHING_ENCHANT)
         if not have and pick.bonus > (link and statOf(link) or 0) then
             if current and not fm.char.usualArmor[slot] then fm.char.usualArmor[slot] = current end
             wants[#wants + 1] = { slot = slot, id = pick.id }

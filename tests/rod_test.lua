@@ -220,10 +220,10 @@ fm.EachBagItem = function(fn) scans = scans + 1; for i, id in ipairs(bags) do fn
 reset(); worn[16], worn[13], worn[14], worn[10] = POLE_A, 7, 8, GLOVES
 bags = { 19972, 19969, HOOK, GLOVES_E, POLE_B }
 fm.mode.on = true; rod.WearGear()
-is(worn[1], 19972, "lucky hat"); is(worn[8], 19969, "boots"); is(worn[14], HOOK, "hook in second trinket slot"); is(worn[13], 7, "first trinket stays")
+is(worn[1], 19972, "lucky hat"); is(worn[8], 19969, "boots"); is(worn[13] .. "/" .. worn[14], "7/8", "the hook stays in the bags, both trinkets stay on")
 is(worn[10], GLOVES_E, "enchanted gloves"); is(fm.char.usualArmor[10], GLOVES, "plain gloves noted"); is(worn[16], POLE_B, "better pole")
-orders = {}; bags = { POLE_A }; rod.WearGear(); is(#orders, 0, "all on: nothing more")
-reset(); worn[13] = HOOK; bags = { HOOK }; rod.WearGear(); is(worn[14], nil, "hook already in first slot")
+orders = {}; bags = { POLE_A, HOOK }; rod.WearGear(); is(#orders, 0, "all on: nothing more")
+reset(); bags = { HOOK }; rod.WearGear(); is(worn[14], nil, "not into an empty trinket slot either")
 reset(); bags = { POLE_A, POLE_B }; handlers.BAG_UPDATE_DELAYED(); is((rod.Favourite()), POLE_B, "best pole is the favourite")
 fm.db.autoGear = false; fm.char.poleID = POLE_A; is((rod.Favourite()), POLE_A, "option off: own choice")
 GetTime = GetTime or function() return 0 end
