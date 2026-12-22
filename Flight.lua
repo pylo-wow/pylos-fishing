@@ -496,7 +496,11 @@ local function StepCopy(c, now, y)
     end
     local e = (now - c.copyAt) / TO_BAR.fly
     local tx, ty, size = fm.castBar.Target(c.id, c.demo)
-    if e >= 1 or not tx then Release(c) return end
+    if e >= 1 or not tx then
+        Release(c)
+        if fm.castBar.Soon then fm.castBar.Soon() end -- the big icon takes over with the next picture
+        return
+    end
     local s = Smooth(e)
     PlaceAt(copy, Lerp(c.copyX, tx, s), Lerp(c.copyY, ty, s) + math.sin(math.pi * e) * ARC / 2)
     size = Lerp(ICON_SIZE * c.f.k, size, s)

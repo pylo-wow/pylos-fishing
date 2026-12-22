@@ -32,7 +32,7 @@ local leaving, shade = nil, 1 -- a flight that was cut off fades where it is; ho
 local nextStep, nextID -- what the press after that does
 local burst, ring -- the light where the icon lands
 local want = {}  -- the bar as it should be now: about (cast or act), outcome, color, part or since and length, turn
-local seen = { w = 1, color = { 0.5, 0.5, 0.5 }, turn = 0, spark = 0, span = 0, edge = 0 } -- what is on the screen
+local seen = { w = 1, color = { 0.5, 0.5, 0.5 }, turn = 0, spark = 0, effect = 0, span = 0, edge = 0 } -- what is on the screen
 local blend      -- on the way from one to the other: { t0, w, color }
 local sheenAt, shakeAt, springAt, turnAt -- when they began
 local fresh      -- the window just opened: everything is in its place at once
@@ -227,7 +227,7 @@ local function BuildFrame()
         count:SetPoint("BOTTOMRIGHT", 1, 0)
         local none = fm.NoneMark(hit)
         icon:Hide(); edge:Hide(); left:Hide(); hit:Hide()
-        local light, halo = motion.NewLight(hit, icon)
+        local light, halo = motion.NewLight(frame, icon)
         buffIcons[i] = { icon = icon, edge = edge, left = left, hit = hit, count = count, none = none, burst = light, ring = halo, level = 0, x = 0 }
     end
     local above = CreateFrame("Frame", nil, frame) -- over the row of buttons, where the flying icon starts
@@ -251,6 +251,8 @@ function castBar.Build()
     if not frame then BuildFrame() end
     return frame
 end
+
+castBar.Soon = Soon -- a container's icon landed in the big one (Flight.lua)
 
 -- The alpha of the window and of its row of buttons is set here alone.
 local function ShowAlpha()
@@ -290,7 +292,7 @@ local function Close(now)
     Clear()
     if not (frame and frame:IsShown()) then return end
     closing = true
-    if now then open = 0; ShowAlpha(); frame:Hide() end
+    if now or open == 0 then open = 0; ShowAlpha(); frame:Hide() end -- open 0: closed again before its first picture
 end
 
 --------------------------------------------------------------------
@@ -332,8 +334,8 @@ local function Draw(name, right, color, part, text, outcome, since, length)
     local other = about ~= want.about
     if other or outcome ~= want.outcome then
         if fresh or not about then -- nothing began and nothing ended
-        elseif outcome == "done" then sheenAt = sheenAt or now
-        elseif outcome == "failed" then shakeAt = now
+        elseif outcome == "done" then sheenAt, shakeAt, seen.effect = sheenAt or now, nil, 1
+        elseif outcome == "failed" then shakeAt, sheenAt, seen.effect = now, nil, 1
         else springAt = springAt or now end
     end
     Say(title, fm.L(name))
@@ -553,9 +555,11 @@ local function StepBar(now, dt)
     recast:SetAlpha(seen.span)
     recast:SetShown(seen.span > 0)
 
+    if not want.outcome then seen.effect = motion.Toward(seen.effect, 0, dt, motion.FADE) end -- the next thing runs: the last one's sheen or shake ends
+    if seen.effect == 0 then shakeAt, sheenAt = nil, nil end
     local s = shakeAt and (now - shakeAt) / motion.SHAKE or 1
     if s >= 1 then shakeAt = nil end
-    bar:SetPoint("TOPLEFT", 51 + (s < 1 and 3 * math.sin(s * 6 * math.pi) * (1 - s) or 0), -22) -- the fill hangs on it
+    bar:SetPoint("TOPLEFT", 51 + (s < 1 and 3 * seen.effect * math.sin(s * 6 * math.pi) * (1 - s) or 0), -22) -- the fill hangs on it
 
     local g = sheenAt and (now - sheenAt) / motion.SHEEN or 1
     if g >= 1 then sheenAt = nil end
@@ -566,7 +570,7 @@ local function StepBar(now, dt)
             side.t:SetWidth(half)
             side.t:ClearAllPoints()
             side.t:SetPoint(side.side, fill, "LEFT", half + (w - 2 * half) * g, 0)
-            side.t:SetAlpha(0.7 * math.sin(math.pi * g))
+            side.t:SetAlpha(0.7 * seen.effect * math.sin(math.pi * g))
         end
     end
 end
@@ -752,6 +756,7 @@ local function DrawBuffs()
     end
     for _, b in ipairs(buffIcons) do
         if b.key and not taken[b] and not b.gone then b.gone, b.step, b.hit.tip = true, nil, nil; HideBuffTip(b.hit) end
+        if fresh and b.gone then b.level = 0 end -- left over from the last time
     end
 end
 
@@ -783,7 +788,9 @@ local function Update()
     local duration = cast.duration or USUAL_LENGTH
     local first = fm.db.recastEarly ~= false and fm.line.FIRST or nil
     DrawSpan(first, duration)
-    if cast.result then DrawFinishedCast(duration) else DrawRunningCast(now - cast.start, duration, first) end
+    -- cast again: the old line ends a moment before the new one is out, that is no failure to show
+    local again = (cast.result == "early" or cast.result == "cut") and cast.seconds and now < cast.start + cast.seconds + 0.15
+    if cast.result and not again then DrawFinishedCast(duration) else DrawRunningCast(now - cast.start, duration, first) end
 end
 
 local reported = false -- a drawing error is said once, not swallowed
@@ -921,7 +928,7 @@ end
 
 -- /pf fx all: a cast of `seconds` that ends well or is cut off after `cutAt`; whatever really happens takes its place
 function castBar.Demo(seconds, cutAt)
-    if not (frame and frame:IsShown()) or cast and not cast.result then return end
+    if not (frame and frame:IsShown()) or cast and not cast.result or act and not act.result then return end
     local now = GetTime()
     local demo = { kind = "mount", spell = 0, start = now, ends = now + seconds }
     act, hideAt = demo, nil

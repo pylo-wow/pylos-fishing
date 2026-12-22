@@ -230,7 +230,7 @@ do
     local function Outcome(what, begin, finish, good)
         begin(); Run(0.9, what); local w = Part("fill").w
         assert(Part("want").outcome == nil and Part("spark").alpha > 0, what .. ": runs with a light at its edge")
-        finish(); Run(0.1, what)
+        finish(); Run(0.22, what)
         assert((Part("sheenAt") ~= nil) == good and (Part("shakeAt") ~= nil) == not good, what .. ": sheen or shake")
         Run(0.6, what); local c = Part("fill").color
         assert(good and c[2] == 0.9 or not good and c[1] == 0.9, what .. ": color")
@@ -249,6 +249,17 @@ do
     Outcome("meal", Meal, function() auras[1249521] = { expirationTime = now + 900 }; auras[1127] = nil; fire("UNIT_AURA", "player") end, true)
     C_Timer.After = function() end
 end
+-- cast again in the yellow start, the new line a few pictures later: nothing red, no shake
+for _, pictures in ipairs({ 1, 3, 6 }) do
+    LineOut(); Run(1, "cast"); Result("early")
+    local function Calm(p) assert(not Part("shakeAt") and p.title ~= "Too early" and p.color[1] >= p.color[2] * 0.5 and not (p.color[1] > 0.85 and p.color[2] < 0.5), "no failure shown") end
+    Run(pictures / 60, "cast again", Calm); LineOut(); Run(1, "cast again", Calm)
+    Result("catch"); Run(0.05, "catch"); LineOut(); Run(0.2, "cast right after a catch"); assert(not Part("sheenAt"), "the sheen does not run over the new cast")
+    Result("cut"); Run(5, "cast cut off")
+end
+-- opened and closed before the first picture: gone, not there unseen with buttons that can be clicked
+ns.mode.on = false; ns.modeCb(); Run(0.5, "mode off"); ns.mode.on = true; ns.modeCb(); ns.mode.on = false; ns.modeCb(); Run(0.3, "on and off at once")
+assert(not Part("frame").shown, "closed"); ns.mode.on = true; ns.modeCb(); Run(0.5, "mode on")
 -- the catch and the next cast in the same moment: the catch never shows
 LineOut(); Run(4, "cast"); Result("catch"); LineOut(); Run(0.3, "cast in the same moment"); assert(not Part("sheenAt") and Part("want").outcome == nil); Result("cut"); Run(5, "cast cut off")
 -- immersion mode dims it: opening and closing go up to that and no further
@@ -269,7 +280,7 @@ do
         function() plan.noLure = not plan.noLure and "none needed here" or nil end,
         function() ns.mode.on = not ns.mode.on; ns.modeCb() end,
     }
-    for _ = 1, 3000 do acts[math.random(#acts)](); Run(math.random() ^ 3 * 1.2, "anything after anything") end
+    for _ = 1, 3000 do acts[math.random(#acts)](); Run(math.random() ^ 3 * 1.2, "anything after anything"); assert(Part("frame").shown == ns.mode.on or Part("closing"), "up or gone") end
 end
 
 local list = {}
