@@ -519,9 +519,10 @@ local function Cells(line)
         return { bags = missing and "" or table.concat(where, ", ") }
     end
     local price = fm.ShortMoney(fm.worth.Cost(item.id)):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") -- without the colors of the coins
+    local none = not missing and (bags > 0 or item.bank > 0) and "-" or "" -- only next to a number
     return {
-        bags = missing and "" or bags > 0 and tostring(bags) or "",
-        bank = missing and "" or item.bank > 0 and tostring(item.bank) or "",
+        bags = not missing and bags > 0 and tostring(bags) or none,
+        bank = not missing and item.bank > 0 and tostring(item.bank) or none,
         price = price:gsub(" (%d%a)", " 0%1"), -- "2s 05c": the coins stay below each other
     }
 end

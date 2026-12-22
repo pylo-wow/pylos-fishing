@@ -135,7 +135,7 @@ do
     counts, bank, skip, autoLure = { [6532] = 3, [6530] = 20, [19970] = 1, [19972] = 1 }, { [6533] = 7, [6530] = 8, [19969] = 1 }, false, 6532
     check.Draw()
     eq(Tabs(), "Gear +48|<Lure +75>|Food +18", "the lure open")
-    eq(Rows(), "(Item) 6533//7 6532/3/* 7307// 291005// 6530/20/8 6811// 6529//", "all by their bonus; one mark over the choice and what is as strong")
+    eq(Rows(), "(Item) 6533/-/7 6532/3/-* 7307// 291005// 6530/20/8 6811// 6529//", "all by their bonus; one mark over the choice and what is as strong")
     local function Prices() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.price.text end return table.concat(s, " ") end
     local function Bonuses() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.bonus.text .. (f.line.shown and "_" or "") end return table.concat(s, " ") end
     eq(Bonuses(), " +100_ +75  +60_ +50 _ +25_", "each bonus once, a line under its last item unless it is marked")
