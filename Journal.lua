@@ -1614,7 +1614,9 @@ local function Build(panel)
     search:SetScript("OnTextChanged", function(self)
         local text = self:GetText() or ""
         hint:SetShown(text == "")
-        query = text:lower():match("^%s*(.-)%s*$")
+        local new = text:lower():match("^%s*(.-)%s*$")
+        if new == query then return end -- also reported when nothing changed: the list stays where it is
+        query = new
         ScrollToTop()
         Refresh()
     end)
@@ -1642,6 +1644,23 @@ function fm.ToggleJournal()
     if not frame then Build(fm.PanelFrame()) end
     if not frame:IsShown() then fm.db.journalView = "collection"; ScrollToTop() end -- it opens on the collection
     frame:SetShown(not frame:IsShown())
+end
+
+-- What is open in the journal, to have it again after a reload (Flyout.lua); nil while it is closed.
+function fm.JournalState()
+    if not (frame and frame:IsShown()) then return nil end
+    return { view = View(), offset = frame.panes[1].offset, open = open, selected = selected, search = frame.search:GetText(),
+        place = fm.check.place, spot = fm.flyout.Spot(frame) }
+end
+
+function fm.ReopenJournal(state)
+    if not frame then Build(fm.PanelFrame()) end
+    fm.db.journalView, fm.check.place = state.view, state.place
+    open, selected = state.open or {}, state.selected or {}
+    if (state.search or "") ~= "" then frame.search:SetText(state.search) end
+    frame.panes[1].offset = state.offset or 0
+    fm.flyout.SetSpot(frame, state.spot)
+    frame:Show()
 end
 
 function fm.JournalFrame() return frame end

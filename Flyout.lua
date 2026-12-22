@@ -65,6 +65,7 @@ local function PinButton(f)
     if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then icon:SetAtlas(atlas) else icon:SetTexture("Interface/Icons/INV_Misc_Map_01") end
     local function Look() icon:SetAlpha(f.free and 1 or 0.55) end
     Look()
+    f.PinLook = Look
     b:SetScript("OnClick", function()
         if InCombatLockdown() then fm.Print(L("The window stays as it is until the fight is over.")) return end
         f.free = not f.free or nil
@@ -179,3 +180,44 @@ function flyout.DockAll()
     for _, f in ipairs(all) do f.Dock() end
 end
 fm.DockJournal = flyout.DockAll
+
+---------------------------------------------------------------- open again after a reload
+
+-- Where a window pinned off stands, to save it: { left, top, side }; nil while it is docked. flyout.SetSpot puts a window not shown yet there.
+function flyout.Spot(f)
+    local left, top = f:GetLeft(), f:GetTop()
+    return f.free and left and top and { left = left, top = top, side = f.side } or nil
+end
+
+function flyout.SetSpot(f, spot)
+    if not spot then return end
+    f.free, f.side = true, spot.side
+    f.PinLook()
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", spot.left, spot.top) -- both in the scale of the window
+end
+
+-- char.reopen: what was open at the reload, { journal = its state, settings = its state }; nil: not even the fish window.
+-- The page of the extra window is saved for itself (Extras.lua).
+fm.On("PLAYER_LOGOUT", function()
+    local panel = fm.PanelFrame and fm.PanelFrame()
+    if not fm.char then return end
+    fm.char.reopen = fm.db.reopen and panel and panel:IsShown() and { journal = fm.JournalState(), settings = fm.settings.State() } or nil
+end)
+
+local waiting -- for the end of a fight
+local function Reopen()
+    local saved = waiting
+    if not saved or InCombatLockdown() then return end
+    waiting = nil
+    if not fm.ShowWindow(true) then return end
+    if saved.journal then fm.ReopenJournal(saved.journal) end
+    if saved.settings then fm.settings.Reopen(saved.settings) end
+end
+
+fm.On("PLAYER_ENTERING_WORLD", function(_, isReload)
+    if isReload then waiting = fm.char.reopen end
+    fm.char.reopen = nil
+    Reopen()
+end)
+fm.On("PLAYER_REGEN_ENABLED", Reopen)

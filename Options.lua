@@ -132,6 +132,8 @@ local function display()
         { name = "Windows", options = {
             { kind = "check", field = "showOnLogin", label = "Open the fish window at login",
               tip = "Only on characters who can fish." },
+            { kind = "check", field = "reopen", label = "Open windows again after a reload",
+              tip = "After /reload the fish window, the journal and the settings are open again on the same page." },
             { kind = "check", field = "castTimer", label = "Cast timer", changed = function() fm.castBar.Apply() end,
               tip = "Shows the line time, the bite window and the next key step." },
             { kind = "check", field = "quickBar", label = "Quick buttons on the cast timer", dep = "castTimer", changed = function() fm.UpdateQuickBar() end,

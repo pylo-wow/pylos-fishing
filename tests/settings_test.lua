@@ -309,6 +309,13 @@ H.eq(win.shown, false, "closed")
 win.scripts.OnHide(win)
 H.eq(redraws > 0, true, "redrawn")
 
+-- the state for the time after a reload: closed nothing, else page and place in it
+H.eq(settings.State(), nil, "closed: nothing to save")
+settings.Reopen({ page = 2, offset = 0 })
+H.eq(win.shown, true, "open again")
+H.eq(settings.State().page, 2, "on the page")
+win:Hide()
+
 -- the entry in the game's settings; missing or throwing functions do not matter
 H.runAll(fm.logins)
 local registered = {}

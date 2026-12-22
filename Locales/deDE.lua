@@ -72,6 +72,8 @@ de["Break: fishing mode off, or on without a cast. Reloads do not count."] = "Pa
 -- display page
 de["Open the fish window at login"] = "Angelfenster beim Anmelden öffnen"
 de["Only on characters who can fish."] = "Nur bei Charakteren, die angeln können."
+de["Open windows again after a reload"] = "Fenster nach einem Reload wieder öffnen"
+de["After /reload the fish window, the journal and the settings are open again on the same page."] = "Nach /reload sind Angelfenster, Journal und Einstellungen wieder auf derselben Seite offen."
 de["Shows the line time, the bite window and the next key step."] = "Zeigt die Schnurzeit, das Bissfenster und den nächsten Tastenschritt."
 de["Quick buttons on the cast timer"] = "Schnellknöpfe an der Wurfzeitanzeige"
 de["Draught and mount buttons above the timer. Right click the mount button to choose a mount."] = "Trank- und Reittierknopf über der Anzeige. Rechtsklick auf den Reittierknopf wählt ein Reittier."

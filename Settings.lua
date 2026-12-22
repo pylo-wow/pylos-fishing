@@ -495,7 +495,9 @@ end
 local function searchChanged()
     local raw = box:GetText() or ""
     hint:SetShown(raw == "")
-    query = normalise(raw)
+    local new = normalise(raw)
+    if new == query then return end -- also reported when nothing changed: the page stays where it is
+    query = new
     offset = 0
     render()
 end
@@ -627,6 +629,22 @@ function settings.Toggle()
     if not win then build() end
     settings.Dock()
     win:Show()
+end
+
+-- What is open here, to have it again after a reload (Flyout.lua); nil while it is closed.
+function settings.State()
+    if not (win and win:IsShown()) then return nil end
+    return { page = pageIndex, offset = offset, search = box:GetText(), spot = fm.flyout.Spot(win) }
+end
+
+function settings.Reopen(state)
+    if not win then build() end
+    if pages[state.page] then selectPage(state.page) end
+    if (state.search or "") ~= "" then box:SetText(state.search) end
+    fm.flyout.SetSpot(win, state.spot)
+    win:Show()
+    offset = state.offset or 0 -- the page has its height now
+    updateScroll()
 end
 
 ---------------------------------------------------------------- entry in the game's settings

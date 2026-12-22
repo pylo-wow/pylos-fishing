@@ -653,4 +653,26 @@ for _, row in ipairs(list.rows) do if row.shown and row.open then open = open + 
 assert(open == 1, "one part opened, not both: " .. open)
 
 ns.ToggleJournal(); assert(not j.shown, "closes")
+
+-- open again after a reload as it was
+do
+    local fight, shows, options = false, 0, nil
+    InCombatLockdown = function() return fight end
+    ns.settings = { State = function() end, Reopen = function(state) options = state end }
+    ns.ShowWindow = function(shown) shows, panel.shown = shows + 1, shown; return true end
+    local function Reload(isReload) panel.shown, j.shown = false, false; handlers.PLAYER_ENTERING_WORLD(not isReload, isReload) end
+    db.reopen = true
+    ns.ToggleJournal(); Tab("zones").scripts.OnClick(); j.panes[1].offset = 0; ns.check.place = { map = 7, name = "Here" }
+    handlers.PLAYER_LOGOUT(); assert(ns.char.reopen.journal.view == "zones", "the page is saved")
+    db.journalView, ns.check.place = "pools", nil
+    Reload(true); assert(panel.shown and j.shown and db.journalView == "zones" and ns.check.place.name == "Here" and not options, "both windows, on the page")
+    assert(ns.char.reopen == nil, "only once")
+    handlers.PLAYER_LOGOUT(); Reload(false); assert(not panel.shown and not j.shown, "not after a login")
+    panel.shown, j.shown, j.free, j.side = true, true, true, "right"; j.GetLeft, j.GetTop = function() return 40 end, function() return 700 end
+    handlers.PLAYER_LOGOUT(); j.free = nil; fight = true; Reload(true); assert(not panel.shown, "waits for the end of the fight")
+    fight = false; handlers.PLAYER_REGEN_ENABLED(); assert(panel.shown and j.shown and j.free and j.side == "right", "then, pinned off as it was")
+    j.shown = false; handlers.PLAYER_LOGOUT(); Reload(true); assert(panel.shown and not j.shown, "only the fish window")
+    db.reopen = false; handlers.PLAYER_LOGOUT(); Reload(true); assert(not panel.shown, "switched off")
+    db.reopen = true; handlers.PLAYER_LOGOUT(); shows = 0; Reload(true); assert(shows == 0, "nothing was open")
+end
 print("journal tests ok")

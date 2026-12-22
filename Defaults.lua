@@ -45,6 +45,7 @@ fm.DEFAULTS.account = {
     mountChoice = nil,         -- mount id picked for the mount button (nil = a random favorite)
     ahMinOverVendor = 0,       -- the auction price counts only when it is this many percent above the vendor price (else the vendor price)
     showOnLogin = false,       -- the fish window is shown at login
+    reopen = true,             -- after a /reload the windows are open again as they were (Flyout.lua)
     tsmSource = "chain",      -- TSM price source for the value of catches ("chain" = sale avg, else market, else min buyout)
     windowFolded = false,      -- the fish window shows only the mode and immersion buttons
     useBaganator = true,       -- what is in the bank comes from Baganator when it is there (Bank.lua)
