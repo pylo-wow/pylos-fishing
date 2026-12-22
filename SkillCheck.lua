@@ -117,7 +117,7 @@ function check.Words(info)
         hint = GOLD .. L(fm.supply.Luremaster() and "No lure and no food needed. Use the cheapest lure anyway for Luremaster."
             or "No lure and no food needed.") .. "|r"
     elseif info.tip then
-        hint = GOLD .. LF("With %s (+%d, %s): %d%%", fm.ItemName(info.tip.id) or "?", info.tip.gain, L(info.tip.bank and "bank" or "bags"),
+        hint = GOLD .. LF("With %s (+%d, %s): %d%%", fm.ItemName(info.tip.id) or "?", info.tip.gain, L(info.tip.bank and "bank" or "bag"),
             math.max(0, math.min(100, 100 - info.missing + info.tip.gain))) .. "|r"
     elseif s == "part" then
         hint = GOLD .. LF("Your items give no more than that. %d missing.", info.missing) .. "|r"
@@ -139,7 +139,7 @@ function check.Auto(place)
     else lure.id = pole and supply.Lure(false, place, gain) or nil end
     local food = { off = db.keyPrepares == false or db.autoFood == false, id = supply.Food() }
     for _, auto in ipairs({ lure, food }) do
-        if not auto.id then auto.none = auto.none or "nothing usable in the bags" end
+        if not auto.id then auto.none = auto.none or "nothing usable in the bag" end
     end
     return lure, food
 end
@@ -511,13 +511,13 @@ local function Cells(line)
     local item = line.item
     if not item then
         if not line.cols then return {} end
-        return { bags = L("bags"), bank = L("bank"), price = L("price") }
+        return { bags = L("bag"), bank = L("bank"), price = L("price") }
     end
     local missing = item.state == "missing"
     local bags = item.state == "bag" and math.max(1, item.count) or item.count -- a line on a pole in the bags
     if not line.price then -- gear: where it is, not how many
         local where = {}
-        if bags > 0 then where[1] = L("bags") end
+        if bags > 0 then where[1] = L("bag") end
         if item.bank > 0 then where[#where + 1] = L("bank") end
         return { bags = missing and "" or table.concat(where, ", ") }
     end

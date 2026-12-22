@@ -50,7 +50,7 @@ fm.supply.lureSeconds = nil
 total, base, skip = 300, 330, false; eq(State(), "part 0", "125 missing"); bank = { [6532] = 1 }; eq(Hint(), "With Item6532 (+75, bank): 50%", "25 below the 5 % at the base: that counts too"); bank = {}; eq(Hint(), "Your items give no more than that. 125 missing.", "nothing there")
 counts = { [6532] = 3, [6529] = 9, [8957] = 2 }; autoLure = 6532; gain = 35
 info = check.Look(); eq(info.gear .. " " .. info.lure .. " " .. info.food, "35 75 0", "gear and lure"); eq(info.percent, 85, "80 over the base"); assert(select(2, check.Words(info)):find("Skill 300 + 110 = 410, needed 425", 1, true), "the sum in the text"); eq(info.missing, 15, "of 425")
-eq(Hint(), "With Item8957 (+18, bags): 100%", "the meal is not in the choice, but there")
+eq(Hint(), "With Item8957 (+18, bag): 100%", "the meal is not in the choice, but there")
 fm.db.autoLure, fm.db.autoGear, fm.db.keyPrepares = false, false, false; info = check.Look(); eq(info.gear .. " " .. info.lure, "35 75", "switched off: counted all the same")
 fm.db.autoLure, fm.db.autoGear, fm.db.keyPrepares = nil, nil, nil
 fm.supply.lureID, fm.supply.lureSeconds, total = 6529, 500, 325; 
@@ -105,7 +105,7 @@ local function Marked(place)
     return table.concat(s, "|")
 end
 local there = { map = 2 }; gain = 12
-eq(Marked(there), "none needed here|nothing usable in the bags", "no lure needed, no food"); eq(askedPlace, there, "asked for the chosen zone"); eq(askedExtra, 12, "with the gear from the bags on")
+eq(Marked(there), "none needed here|nothing usable in the bag", "no lure needed, no food"); eq(askedPlace, there, "asked for the chosen zone"); eq(askedExtra, 12, "with the gear from the bags on")
 skip, autoLure, autoFood = false, 6529, 8957; bank = { [6529] = 3 }; eq(Marked(there), "6529bag|13930bag|8957bag", "the ones it takes, and what is as strong"); bank = {}
 fm.db.autoGear = false; Marked(there); eq(askedExtra, 12, "also while the automatic gear is off"); fm.db.autoGear = nil
 fm.db.autoLure = false; eq(Marked(), "off|6529bag|13930bag|8957bag", "lures off: still what it would take"); fm.db.autoLure = nil
@@ -146,7 +146,7 @@ do
     check.Draw(); eq(at.bags, "CENTER-163", "how many: in the middle of its column"); eq(at.price, "RIGHT-8", "prices at the right"); eq(at.title, "CENTER-33", "their title over the middle of them")
     eq(depth, -29, "the mark covers both rows"); eq(middle, -15, "the bonus in their middle")
     eq(Prices(), "price  2s 05c   25c  ", "what one costs, two digits after the first coin")
-    Click("Gear"); assert(not Prices():find("%S"), "no price for gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "(Owned) 19970/bags/ 6256 (in use)// 19971/bags/ 19969/bank/ 19972/bags/ 1 (in use)// (Not owned) 273495//", "pole, line, gear; no marks: the best is always worn")
+    Click("Gear"); assert(not Prices():find("%S"), "no price for gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "(Owned) 19970/bag/ 6256 (in use)// 19971/bag/ 19969/bank/ 19972/bag/ 1 (in use)// (Not owned) 273495//", "pole, line, gear; no marks: the best is always worn")
     eq(table.concat({ Bonuses():match((("(+%d+)[ _]+"):rep(6))) }, " "), "+35 +0 +5 +5 +5 +3", "gear: each its own bonus")
     fm.db.checkSlot = "Pole and line"; check.Draw(); eq(Tabs():match("<(%a+)"), "Lure", "a tab that is no more: the lure")
     -- a low page scrolls
@@ -155,7 +155,7 @@ do
     for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, -1) end; eq(all:sub(-#Rows()), Rows(), "to the end")
     for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, 1) end; eq(Rows(), first, "and back"); tall = 900
     counts, bank, items, autoLure = {}, {}, {}, nil; check.Draw()
-    eq(Rows():sub(1, 48), "(Auto: nothing usable in the bags) (Item) 6533//", "nothing there, and why the key takes none")
+    eq(Rows():sub(1, 47), "(Auto: nothing usable in the bag) (Item) 6533//", "nothing there, and why the key takes none")
     fm.supply.lureID, fm.supply.lureSeconds = nil, 500; check.Draw(); eq(Tabs(), "Gear +0|<Lure ?>|Food +18", "an unknown lure is on"); fm.supply.lureSeconds = nil
     base = 205; eq(Hint(), "No lure and no food needed.", "enough without them"); luremaster = true; eq(Hint(), "No lure and no food needed. Use the cheapest lure anyway for Luremaster.", "with the talent a lure is still worth it")
     base = 330; assert(not (Hint() or ""):find("Luremaster", 1, true), "only where none is needed"); luremaster = false
