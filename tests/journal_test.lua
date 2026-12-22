@@ -242,8 +242,10 @@ for _, view in ipairs({ "zones", "skill", "collection", "pools", "extravaganza" 
     Tab(view).scripts.OnClick()
     assert(db.journalView == view, "tab sets the view")
     local j = ns.JournalFrame()
+    j.SetTitle = function(self, t) self.title = t end; Tab(view).scripts.OnClick()
+    assert(j.title == "Journal - " .. ({ zones = "Zones", skill = "Skill check", collection = "Collection", pools = "Pools", extravaganza = "STV Fishing Extravaganza" })[view], "the title names the page")
     assert(j.skill.shown == (view == "skill") and j.panes[1].shown == (view ~= "skill"), "the skill check has the page to itself")
-    assert(skillDrawn == (view == "zones" and 0 or 1), "drawn only while its tab is open")
+    assert((skillDrawn > 0) == (view ~= "zones"), "drawn only while its tab is open")
 end
 db.catchPrices = { [10] = { n = 2, sum = 300 }, [11] = { n = 1, sum = 500 } }
 -- pools tab: catches, zones, learned loot with share

@@ -1520,6 +1520,9 @@ end
 Refresh = function()
     if not frame or not frame:IsShown() then return end
     local view = View()
+    for _, def in ipairs(TABS) do
+        if def.key == view then frame:SetTitle(L("Journal") .. " - " .. L(def.name)) end
+    end
     local pane, page = frame.panes[1], frame.skill
     -- the same fixed height as the settings window; more than fits scrolls
     local height = fm.SideHeight(frame:GetParent())
