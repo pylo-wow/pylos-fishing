@@ -169,6 +169,9 @@ ns.db.zenOwnPos = true; ns.Immerse(true); combat = true; placed = 0
 ns.PlaceWindows(); assert(placed == 0, "combat: wait")
 combat = false; events.PLAYER_REGEN_ENABLED(); assert(placed == 2, "after combat: moved")
 ns.Immerse(false)
+-- immersion that ends in a fight gives Esc back after it
+ns.Immerse(true); combat = true; ns.Immerse(false); assert(escBind, "combat: the binding stays")
+combat = false; events.PLAYER_REGEN_ENABLED(); assert(escBind == nil, "after combat: Esc is free")
 
 -- the root holds protected buttons: no showing, hiding or scaling in a fight, it catches up after
 local r = frame_PylosFishingRoot

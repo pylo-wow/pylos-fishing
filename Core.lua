@@ -303,18 +303,10 @@ function fm.BagSize(bag)
     return fn and fn(bag) or 0
 end
 
-local function slotItemID(bag, slot)
-    if C_Container and C_Container.GetContainerItemInfo then
-        local info = C_Container.GetContainerItemInfo(bag, slot)
-        return info and info.itemID
-    end
-    if GetContainerItemInfo then return fm.LinkID((select(7, GetContainerItemInfo(bag, slot)))) end
-end
-
 function fm.EachBagItem(fn)
     for bag = 0, NUM_BAG_SLOTS or 4 do
         for slot = 1, fm.BagSize(bag) do
-            local id = slotItemID(bag, slot)
+            local id = C_Container.GetContainerItemID(bag, slot)
             if id then fn(id, bag, slot) end
         end
     end

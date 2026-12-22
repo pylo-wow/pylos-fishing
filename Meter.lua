@@ -433,14 +433,14 @@ function castBar.Due(step)
     return nextStep == step or bigKey ~= nil and bigKey:sub(1, #step + 1) == step .. ":"
 end
 
-local function DrawSteps()
+local function DrawSteps(due) -- due: look again what comes next (it reads the bags; else only when the step changed)
     local step, id = Current()
     local key = (step or "cast") .. ":" .. (id or "")
     if leaving and key ~= bigKey then return end -- one change after the other: the last one is still fading
     local oldNext = nextStep
-    nextStep, nextID = fm.steps.After(step)
-    local texture = StepIcon(step, id)
     local changed = key ~= bigKey
+    if due or changed then nextStep, nextID = fm.steps.After(step) end
+    local texture = StepIcon(step, id)
     if changed then
         local from = bigKey and Origin(step)
         local shownNow = grow and grow.texture or iconTexture
@@ -743,8 +743,9 @@ local function Update()
         Clear()
         fm.keys.Refresh()
     end
-    if fresh or not buffsAt or now - buffsAt >= 0.2 then buffsAt = now; DrawBuffs(); ReadOdds() end
-    DrawSteps()
+    local due = fresh or not buffsAt or now - buffsAt >= 0.2
+    if due then buffsAt = now; DrawBuffs(); ReadOdds() end
+    DrawSteps(due)
     if act then
         local duration = math.max(0.1, act.ends - act.start)
         if act.kind == "food" then duration = math.min(duration, fm.data.FOOD_BUFF_AFTER) end

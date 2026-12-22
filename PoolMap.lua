@@ -108,7 +108,8 @@ end
 --------------------------------------------------------------------
 
 local MINI_MIN, MINI_MAX = 8, 32
-local MINI_STEP = 0.05  -- seconds between two placings
+local MINI_STEP = 0.05  -- seconds between two placings ...
+local MINI_REST = 0.5   -- ... and while none is in sight
 local MINI_READ = 10    -- seconds between two readings of the spots, for new numbers in the tooltip
 local MINI_EDGE = 0.9   -- of the radius: further out an icon would lie on the frame
 local mini, near = nil, {}
@@ -123,7 +124,8 @@ local function MiniPlaces(mapID)
     return places
 end
 
-local function UpdateMini()
+local function UpdateMini() -- true while an icon is in sight
+    local any = false
     local mapID = fm.Whereabouts()
     local list = mapID and MiniPlaces(mapID) or {}
     local x, y, w, h, radius
@@ -160,7 +162,9 @@ local function UpdateMini()
         end
         if pin then pin:SetShown(inside) end
         near[i] = pin or false
+        any = any or inside
     end
+    return any
 end
 
 -- The options of the group "Pools".
@@ -171,12 +175,12 @@ function fm.poolMap.Refresh()
         mini = CreateFrame("Frame", nil, Minimap)
         mini:SetAllPoints(Minimap)
         mini:SetFrameLevel(Minimap:GetFrameLevel() + 1)
-        local since = 0
+        local since, step = 0, MINI_STEP
         mini:SetScript("OnUpdate", function(_, elapsed)
             since = since + elapsed
-            if since < MINI_STEP then return end
+            if since < step then return end
             since = 0
-            UpdateMini()
+            step = UpdateMini() and MINI_STEP or MINI_REST
         end)
     end
     mini:SetShown(fm.db.poolMinimap ~= false)

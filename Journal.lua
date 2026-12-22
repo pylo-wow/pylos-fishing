@@ -880,7 +880,7 @@ end
 local QUESTION = "Interface/Icons/INV_Misc_QuestionMark"
 
 local function CardDetail(c)
-    if not c.tier then return { { note = "Catch this fish once to unlock its card." } } end
+    if not c.tier then return { { note = L("Catch this fish once to unlock its card.") } } end
     local nextTier = fm.CardNext(c.n)
     local rows = { { tiles = { { tostring(c.n), "caught" }, { L(c.tier.name), "card" },
         { nextTier and tostring(nextTier.n - c.n) or "-", nextTier and (L("to") .. " " .. L(nextTier.name)) or "complete" } } } }
@@ -891,7 +891,7 @@ local function CardDetail(c)
     end
     table.sort(zones, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
     local price = AveragePrice(c.id)
-    if price then rows[#rows + 1] = { note = ("Worth %s on average when caught"):format(Money(price)) } end
+    if price then rows[#rows + 1] = { note = LF("Worth %s on average when caught", Money(price)) } end
     for _, row in ipairs(fm.spots.Rows(c.id)) do rows[#rows + 1] = row end -- where it was caught, with a map
     if zones[1] then rows[#rows + 1] = { head = { "Zone", "Caught" } } end
     for _, z in ipairs(zones) do rows[#rows + 1] = { name = z.name, text = tostring(z.n), fill = z.n / zones[1].n } end

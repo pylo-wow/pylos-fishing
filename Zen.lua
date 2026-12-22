@@ -90,6 +90,15 @@ function fm.PlaceWindows()
     if fm.castBar then fm.castBar.Place() end
 end
 
+-- Esc bound to our own button while immersion runs (more at ListenForEsc)
+local keys, escPending
+
+local function EscBinding(on)
+    if InCombatLockdown() then escPending = not on or nil; return end
+    escPending = nil
+    if on then SetOverrideBindingClick(keys, true, "ESCAPE", "PylosFishingZenEsc") else ClearOverrideBindings(keys) end
+end
+
 fm.On("PLAYER_REGEN_ENABLED", function() -- what had to wait for the end of combat
     if escPending then EscBinding(false) end
     if homePending then HomeRoot() end
@@ -183,14 +192,6 @@ end
 -- Esc is taken by an override binding on a button of our own while immersion runs. Should this client not let ESCAPE
 -- be bound, the key frame ends immersion a moment later (then the game sees Esc too). Bindings change only out of
 -- combat: one left in a fight is cleared after it.
-local keys, escPending
-
-local function EscBinding(on)
-    if InCombatLockdown() then escPending = not on or nil; return end
-    escPending = nil
-    if on then SetOverrideBindingClick(keys, true, "ESCAPE", "PylosFishingZenEsc") else ClearOverrideBindings(keys) end
-end
-
 local function ListenForEsc(on)
     if on and not keys then
         keys = CreateFrame("Frame", "PylosFishingZenKeys", WorldFrame)

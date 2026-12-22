@@ -518,7 +518,7 @@ fm.OnTick(function() fm.UpdateQuickBar() end)
 fm.On("UPDATE_SHAPESHIFT_FORM", function() fm.UpdateQuickRims() end)
 -- at once, not with the tick: the count after a draught, the sweep after a use
 for _, event in ipairs({ "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN" }) do
-    fm.On(event, function() fm.UpdateQuickBar() end)
+    fm.On(event, function() if quick and quick:IsShown() then fm.UpdateQuickBar() end end)
 end
-fm.On("UNIT_AURA", function(unit) if unit == "player" then fm.UpdateQuickRims(); fm.UpdateQuickBar() end end) -- mounted, water walking on or off
+fm.On("UNIT_AURA", function(unit) if unit == "player" and quick and quick:IsShown() then fm.UpdateQuickBar() end end) -- mounted, water walking on or off
 if fm.WhenMode then fm.WhenMode(function() fm.UpdateQuickBar() end) end -- only in fishing mode

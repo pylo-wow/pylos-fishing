@@ -127,7 +127,7 @@ H.eq(fm.SetCVar("x", 1), true, "setcvar")
 
 -- bags
 C_Container = { GetContainerNumSlots = function(bag) return bag == 1 and 2 or 0 end,
-    GetContainerItemInfo = function(bag, slot) if slot == 2 then return { itemID = 77 } end end }
+    GetContainerItemID = function(bag, slot) if slot == 2 then return 77 end end }
 local seen = {}
 fm.EachBagItem(function(id, bag, slot) seen[#seen + 1] = id .. "@" .. bag .. ":" .. slot end)
 H.eq(table.concat(seen, ","), "77@1:2", "bag items")
