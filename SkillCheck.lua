@@ -93,23 +93,25 @@ function check.Words(info)
     return ORANGE .. LF("Even with the best of your items %d are missing: about %d%% of the fish get away.", info.need - info.all, info.loss) .. "|r"
 end
 
--- What the cast key would take there, lure and food: an item id, or a text why it takes none. The lure is chosen with the
--- gear from the bags on, as the key puts that on first.
+-- What the cast key would take there, for lure and food { id = item id, off = true when the option is off (it says what the
+-- key would take if it were on), none = why it takes none }. The lure is chosen with the gear from the bags on, as the key
+-- puts that on first.
 function check.Auto(place)
     local db, supply = fm.db, fm.supply
-    if db.keyPrepares == false then return "Auto: off", "Auto: off" end
     local gain, pole = fm.rod.Plan()
     if db.autoGear == false then gain = 0 end
-    local lure, food
-    if db.autoLure == false then lure = "Auto: off"
-    elseif supply.SkipLure(place, gain) then lure = "Auto: none needed here"
-    else lure = pole and supply.Lure(false, place, gain) or "Auto: nothing usable in the bags" end
-    if db.autoFood == false then food = "Auto: off" else food = supply.Food() or "Auto: nothing usable in the bags" end
+    local lure = { off = db.keyPrepares == false or db.autoLure == false }
+    if supply.SkipLure(place, gain) then lure.none = "none needed here"
+    else lure.id = pole and supply.Lure(false, place, gain) or nil end
+    local food = { off = db.keyPrepares == false or db.autoFood == false, id = supply.Food() }
+    for _, auto in ipairs({ lure, food }) do
+        if not auto.id then auto.none = auto.none or "nothing usable in the bags" end
+    end
     return lure, food
 end
 
 -- The list: { { name, active = skill it gives now (nil: not known), items = { { id, bonus, state = "on" | "bag" | "bank" |
--- "missing", count = in the bags, bank = in the bank, auto = true for the one the cast key would take }, ... }, note = why it would take none }, ... }, in a
+-- "missing", count = in the bags, bank = in the bank, auto = true for the one the cast key would take }, ... }, auto = the answer of check.Auto }, ... }, in a
 -- group the strongest first. Missing gear only when it beats what is there; lures and food all
 -- but the "Secret" Bait.
 function check.Groups(place)
@@ -166,7 +168,7 @@ function check.Groups(place)
     Group("Pole and line", poleOn + (lineOn and line.bonus or 0), poles)
     Group("Gear", gearOn, gear)
 
-    -- lures and food: all there are. `auto`: the one the cast key would take, else a text why none
+    -- lures and food: all there are. `auto`: what the cast key would take (check.Auto)
     local function Used(name, set, bonusOf, active, activeID, auto)
         local items = {}
         for id, value in pairs(set) do
@@ -174,11 +176,11 @@ function check.Groups(place)
             local on = active ~= nil and active > 0 and id == activeID
             if id ~= SECRET_BAIT or on or count > 0 or fm.BankCount(id) > 0 then
                 items[#items + 1] = { id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
-                    auto = id == auto }
+                    auto = id == auto.id }
             end
         end
         Group(name, active, items)
-        groups[#groups].note = type(auto) == "string" and auto or nil
+        groups[#groups].auto = auto
     end
     local lure, food = check.Auto(place)
     Used("Lure", data.LURES, LureBonus, lureOn, supply.lureID, lure)
@@ -393,7 +395,10 @@ local function DrawRow(row, line)
     row.name:SetShown(item ~= nil)
     row.state:SetShown(item ~= nil)
     if not item then
-        row.head:SetText(L(line.name) .. (line.note and "  " .. GREY .. L(line.note) .. "|r" or ""))
+        local notes, auto = {}, line.auto or {}
+        if auto.off then notes[1] = L("off") end
+        if auto.none then notes[#notes + 1] = L(auto.none) end
+        row.head:SetText(L(line.name) .. (#notes > 0 and "  " .. GREY .. L("Auto") .. ": " .. table.concat(notes, ", ") .. "|r" or ""))
         row.bonus:SetText(line.active and "+" .. line.active or "?")
         row.bonus:SetTextColor(1, 0.82, 0)
         return

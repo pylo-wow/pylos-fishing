@@ -96,18 +96,20 @@ counts[268880] = 2; assert(Show():find("268880x2", 1, true), "the Secret Bait on
 local function Marked(place)
     local s = {}
     for _, g in ipairs(check.Groups(place)) do
-        if g.note then s[#s + 1] = g.note end
+        if g.auto and g.auto.off then s[#s + 1] = "off" end
+        if g.auto and g.auto.none then s[#s + 1] = g.auto.none end
         for _, e in ipairs(g.items) do if e.auto then s[#s + 1] = e.id .. e.state end end
     end
     return table.concat(s, "|")
 end
 local there = { map = 2 }; gain = 12
-eq(Marked(there), "Auto: none needed here|Auto: nothing usable in the bags", "no lure needed, no food"); eq(askedPlace, there, "asked for the chosen zone"); eq(askedExtra, 12, "with the gear from the bags on")
+eq(Marked(there), "none needed here|nothing usable in the bags", "no lure needed, no food"); eq(askedPlace, there, "asked for the chosen zone"); eq(askedExtra, 12, "with the gear from the bags on")
 skip, autoLure, autoFood = false, 6529, 8957; bank = { [6529] = 3 }; eq(Marked(there), "6529bag|8957bag", "the ones in the bags are marked, not those in the bank"); bank = {}
 fm.db.autoGear = false; Marked(there); eq(askedExtra, 0, "without the automatic gear"); fm.db.autoGear = nil
-fm.db.autoLure = false; eq(Marked(), "Auto: off|8957bag", "lures off"); fm.db.autoLure = nil
-fm.db.autoFood = false; eq(Marked(), "6529bag|Auto: off", "food off"); fm.db.autoFood = nil
-fm.db.keyPrepares = false; eq(Marked(), "Auto: off|Auto: off", "all off"); fm.db.keyPrepares = nil
+fm.db.autoLure = false; eq(Marked(), "off|6529bag|8957bag", "lures off: still what it would take"); fm.db.autoLure = nil
+fm.db.autoFood = false; eq(Marked(), "6529bag|off|8957bag", "food off"); fm.db.autoFood = nil
+fm.db.keyPrepares = false; eq(Marked(), "off|6529bag|off|8957bag", "all off")
+fm.db.keyPrepares = nil
 gain = 0
 
 -- the page: rows, more than fit scroll
@@ -143,6 +145,10 @@ near(at.nowStroke, 272 * 0.5 - 1.5, "now 200 of 400"); near(at.allStroke, 272 * 
 total = 500; check.Draw(); near(at.allStroke, 269, "over the end: at the end"); near(at.nowStroke, 265, "side by side")
 gain = 0; check.Draw(); eq(bar.allStroke.shown, false, "nothing to add: one stroke"); near(at.nowStroke, 269, "at the end")
 total, gain, counts, fm.supply.lureSeconds = 300, keepGain, keepCounts, keepLure
+
+-- the heading: switched off, and why it takes none
+skip = true; fm.db.autoLure = false; tall = 900; check.Draw(); local head; for _, f in ipairs(ALL_FRAMES) do local t = rawget(f, "head") and rawget(f, "bonus") and f.shown and f.head.shown and f.head.text; if t and t:find("^Lure") then head = t end end
+eq(head, "Lure  |cff999999Auto: off, none needed here|r", "both in the heading"); skip, tall, fm.db.autoLure = false, 340, nil; check.Draw()
 
 -- another zone: the list with its search, a pick, back to where you stand
 fm.supply.lureSeconds = nil
