@@ -402,7 +402,8 @@ end
 
 local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, missing = { 0.66, 0.66, 0.66 } }
 -- Under the texts a tab for each group (db.checkSlot is the open one), and joined to it a framed panel with its list.
-local TAB_H, TAB_X, TAB_GAP = 28, 16, 6 -- above the panel; TAB_X: beside the ornaments in the corners of the frame
+local TAB_H, TAB_X, TAB_GAP = 28, 20, 2 -- above the panel; TAB_X: beside the ornaments in the corners of the frame
+local TAB_SCALE = 1.25 -- the art of the game is too low for an icon
 local JOIN = 5 -- from the edge of the frame's art to its line, where the tabs end
 local PANEL_X, PANEL_Y = 12, 10 -- from the frame of the panel to the list
 local ITEM_H, ICON = 30, 22 -- a row of the list
@@ -440,11 +441,11 @@ local function Tab(i)
     local tab = CreateFrame("Button", nil, parts.panel, "PanelTopTabButtonTemplate") -- its own text stays empty: no icon there
     tab.text = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     tab.text:SetWordWrap(false)
-    Bigger(tab.text)
+    tab:SetScale(TAB_SCALE)
     tab.icon = tab:CreateTexture(nil, "ARTWORK")
-    tab.icon:SetSize(18, 18)
+    tab.icon:SetSize(13, 13)
     tab.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    tab.icon:SetPoint("RIGHT", tab.text, "LEFT", -5, 0)
+    tab.icon:SetPoint("RIGHT", tab.text, "LEFT", -4, 0)
     tab:SetScript("OnClick", function()
         fm.db.checkSlot, parts.scroll.offset = tab.group, 0
         check.Draw()
@@ -454,16 +455,16 @@ local function Tab(i)
 end
 
 local function DrawTabs(groups, width)
-    local w = (width - 2 * TAB_X - (#groups - 1) * TAB_GAP) / math.max(1, #groups)
+    local w = (width - 2 * TAB_X - (#groups - 1) * TAB_GAP) / math.max(1, #groups) / TAB_SCALE
     parts.panel.minTabWidth, parts.panel.maxTabWidth = w, w -- the template sizes the tab by these on each show
     for i, group in ipairs(groups) do
         local tab, open = parts.tabs[i] or Tab(i), group.name == OpenTab()
         tab.group, tab.open = group.name, open
         tab:SetWidth(w)
-        tab:SetPoint("BOTTOMLEFT", parts.panel, "TOPLEFT", TAB_X + (i - 1) * (w + TAB_GAP), -JOIN)
+        tab:SetPoint("BOTTOMLEFT", parts.panel, "TOPLEFT", TAB_X / TAB_SCALE + (i - 1) * (w + TAB_GAP / TAB_SCALE), -JOIN / TAB_SCALE)
         tab:SetFrameLevel(parts.border:GetFrameLevel() + (open and 1 or -1)) -- the open one covers the line of the frame
         if open then PanelTemplates_SelectTab(tab) else PanelTemplates_DeselectTab(tab) end
-        tab.text:SetPoint("CENTER", 11, open and -1 or -3)
+        tab.text:SetPoint("CENTER", 8, open and -3 or -5) -- the middle of what is seen of the art
         if open then tab.text:SetTextColor(1, 1, 1) else tab.text:SetTextColor(1, 0.82, 0) end
         tab.text:SetText(L(group.name) .. " " .. Worth(group))
         SetIcon(tab.icon, group.best[1] or ICONS[group.name], group.best[1] == nil)
