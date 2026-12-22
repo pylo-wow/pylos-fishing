@@ -58,7 +58,7 @@ local function MenuButton(i)
             GameTooltip:AddLine(LF("Bonus +%s", menu.bonus(self.pick)), 0.6, 1, 0.6)
         else
             GameTooltip:SetText(L("Auto"), 1, 1, 1)
-            GameTooltip:AddLine(L(menu.choiceKey == "lureChoice" and "Uses the weakest one that reaches 100% catch chance here, else the strongest."
+            GameTooltip:AddLine(L(menu.choiceKey == "lureChoice" and "Uses the weakest one that reaches 100% catch chance here, else the strongest. None when your skill is enough without one, unless you have the talent Luremaster: then the cheapest."
                 or "Uses the best one from your bags."), 1, 0.82, 0, true)
         end
         GameTooltip:Show()
@@ -370,7 +370,7 @@ local function FoodBonus(id) return fm.data.FOODS[id][1] end
 function fm.CreateBuffRow(parent, width)
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(width, SIZE)
-    row.lure = BuffIcon(row, 0, "autoLure", "lureChoice", OwnedIDs(fm.data.LURES, LureBonus), LureBonus, "Lure", "The cast key applies the chosen lure when none is on the pole. Auto: the weakest one in your bags that reaches 100% catch chance, else the strongest.")
+    row.lure = BuffIcon(row, 0, "autoLure", "lureChoice", OwnedIDs(fm.data.LURES, LureBonus), LureBonus, "Lure", "The cast key applies the chosen lure when none is on the pole. Auto: the weakest one in your bags that reaches 100% catch chance, else the strongest. None when your skill is enough without one, unless you have the talent Luremaster: then the cheapest.")
     row.food = BuffIcon(row, SIZE + 8, "autoFood", "foodChoice", OwnedIDs(fm.data.FOODS, FoodBonus), FoodBonus, "Fishing food", "The cast key eats the chosen or the best fishing food from your bags when the buff is missing.")
     -- the draught is an auto-use like lure and food; it is off until switched on
     row.walk = BuffIcon(row, 2 * (SIZE + 8), "autoWalk", nil, nil, nil, "Water walking", "The cast key drinks the draught when the effect has less than a minute left or is missing. Off by default: it costs a draught each time.")
@@ -651,6 +651,7 @@ function fm.UpdateBuffRow(row)
     local info
     if not fm.rod.Held() and not fm.supply.lureSeconds then info = GREY .. L("Pole not equipped") .. "|r"
     elseif fm.supply.lureSeconds then info = "|cff33ff33" .. LF("Still works for %s", fm.Duration(fm.supply.lureSeconds)) .. "|r"
+    elseif fm.supply.SkipLure() then info = GREY .. L("No lure needed here") .. "|r"
     elseif count > 0 then info = "|cffffcc00" .. L("No lure on the pole") .. "|r"
     else info = GREY .. L("No lure in the bags") .. "|r" end
     SetBuff(row.lure, lureID, "Interface/Icons/INV_Misc_Orb_03", fm.supply.lureSeconds, count, info, db.keyPrepares ~= false and db.autoLure ~= false)

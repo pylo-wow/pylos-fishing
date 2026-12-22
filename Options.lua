@@ -90,7 +90,7 @@ local function fishing()
             { kind = "check", field = "keyPrepares", label = "Prepare before casting", changed = remacro,
               tip = "The key first does what is missing, one step per press: pole, lure, food, draught, containers. Switch single steps off below." },
             { kind = "check", field = "autoLure", label = "Put on a lure", dep = "keyPrepares", changed = remacro,
-              tip = "Applies the lure picked on the fish window (right click the icon). Auto: the weakest that reaches 100%, else the strongest." },
+              tip = "Applies the lure picked on the fish window (right click the icon). Auto: the weakest that reaches 100%, else the strongest. None when your skill is enough without one, unless you have the talent Luremaster: then the cheapest." },
             { kind = "check", field = "autoFood", label = "Eat fishing food", dep = "keyPrepares", changed = remacro,
               tip = "Eats the picked or best fishing food when the buff is missing." },
             { kind = "check", field = "autoWalk", label = "Drink the water walking draught", dep = "keyPrepares", changed = remacro,

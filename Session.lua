@@ -58,6 +58,11 @@ function fm.LegacyTalents()
     return legacy
 end
 
+-- points in a legacy talent, by its spell; 0 when it is not picked or the trees cannot be read
+function fm.LegacyRank(spellID)
+    return tonumber(((fm.LegacyTalents() or "") .. ","):match(":(%d+):" .. spellID .. ",")) or 0
+end
+
 -- Starts a new session; the old one goes into the journal.
 function fm.NewSession()
     if fm.session and fm.ArchiveSession then fm.ArchiveSession(fm.session) end -- the old one goes into the journal

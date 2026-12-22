@@ -13,7 +13,7 @@ local function reset()
     fm.char = {}
     fm.mode = { on = true }
     fm.line = {}
-    fm.supply = { ateAt = nil, lureID = nil, foodID = nil }
+    fm.supply = { SkipLure = function() return false end, ateAt = nil, lureID = nil, foodID = nil }
     used, refreshes, casting, enchant = {}, 0, nil, { false, 0 }
     H.combat = false
 end

@@ -32,6 +32,8 @@ dofile(dir .. "/tests/frame_stub.lua")()
 run("Steps.lua")
 ns.mode.on = true
 ns.supply.Lure = function() return nil end
+ns.supply.SkipLure = function() return false end
+ns.MatPrice = function() end
 
 local function step() local s, id = ns.steps.Now(); return tostring(s) .. ":" .. tostring(id) end
 assert(step() == "nil:nil", "no food in bags -> cast")
@@ -85,6 +87,9 @@ assert(step() == "food:13930", "25 s left: the lure still holds")
 ns.supply.lureSeconds = 24
 assert(step() == "lure:6529", "under 25 s: renewed before the next cast")
 ns.supply.lureSeconds = nil
+ns.supply.SkipLure = function() return true end
+assert(step() == "food:13930", "no lure needed: food next")
+ns.supply.SkipLure = function() return false end
 -- picks from the fish window menu: the choice wins while the bags hold it, an empty choice falls back to auto
 level = 40
 bag[4594], bag[13930], bag[6316] = 2, 1, 5

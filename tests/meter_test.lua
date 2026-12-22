@@ -34,7 +34,7 @@ UnitChannelInfo = function() end
 C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return auras[id] end }
 local handlers = {}
 local ns = { boxes = {},
-    supply = { FoodOn = function() end },
+    supply = { SkipLure = function() return false end, FoodOn = function() end },
     Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end }
 ns.On = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end
 local listens = {}

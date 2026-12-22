@@ -25,6 +25,7 @@ local function lureStep()
     local left = fm.supply.lureSeconds
     if fm.IsHidden(left) or (left and left >= LURE_LOW) then return nil end
     if lureAt and GetTime() - lureAt <= RETRY then return nil end
+    if fm.supply.SkipLure() then return nil end
     return fm.supply.Lure()
 end
 

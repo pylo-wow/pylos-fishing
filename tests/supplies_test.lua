@@ -8,6 +8,7 @@ local auras, auraThrows = {}, false
 local minLevel = { [FOOD_HI] = 45, [FOOD_LO] = 5 }
 local zone, total = { 80, 175 }, 150
 local macro, init = 0, nil
+local talent, prices = 0, {}
 
 local fm = { mode = {},
     data = {
@@ -20,6 +21,7 @@ local fm = { mode = {},
         Rank = function() return combatRank end,
         ZoneNeeds = function() return zone[1], zone[2] end, Total = function() return total end,
     },
+    LegacyRank = function(id) assert(id == 1225455, "Luremaster"); return talent end, MatPrice = function(id) return prices[id] end,
     IsHidden = function(v) return v == SECRET end,
     ItemCount = function(id) return bags[id] or 0 end,
     ItemName = function() return nil end, ItemLink = function(id) return "[" .. id .. "]" end,
@@ -96,6 +98,16 @@ fm.supply.lureID = WORM; is(supply.Lure(), BRIGHT, "total without a 50 lure is 1
 supply.lureSeconds = 10; fm.supply.lureID = nil; is(supply.Lure(), BRIGHT, "lure on pole unknown: strongest")
 supply.lureSeconds = nil; total = nil; is(supply.Lure(), BRIGHT, "no skill: strongest")
 total = 150; zone = { nil }; is(supply.Lure(), BRIGHT, "no zone data: strongest"); zone = { 80, 175 }
+-- skill is enough without a lure: none, with Luremaster the cheapest
+total = 175; is(supply.SkipLure(), true, "exactly enough: no lure"); total = 174; is(supply.SkipLure(), false, "one short: a lure")
+total = 175; talent = 1; is(supply.SkipLure(), false, "Luremaster: always a lure"); is(supply.Lure(), BAUBLE, "no prices: the weakest")
+prices = { [BAUBLE] = 50, [WORM] = 40, [BRIGHT] = 45 }; is(supply.Lure(), WORM, "the cheapest")
+prices[BAUBLE] = nil; is(supply.Lure(), BAUBLE, "price of the weakest unknown: the weakest")
+prices = { [BAUBLE] = 50, [WORM] = 40 }; total = 174; is(supply.Lure(), BAUBLE, "short: the weakest that is enough, not the price"); prices = {}
+talent = 0; total = 200; supply.lureSeconds = 10; fm.supply.lureID = BAUBLE; is(supply.SkipLure(), true, "175 without the lure on the pole")
+total = 199; is(supply.SkipLure(), false, "enough only because of the lure on the pole"); supply.lureSeconds = nil
+total = 200; fm.db.lureChoice = WORM; is(supply.SkipLure(), false, "a pick is always used"); fm.db.lureChoice = nil
+zone = { nil }; is(supply.SkipLure(), false, "no zone data: not skipped"); zone = { 80, 175 }; total = 150
 -- the player's pick
 fm.db.lureChoice = WORM; is(supply.Lure(), WORM, "pick wins"); is(supply.Lure(true), BRIGHT, "strongest ignores the pick")
 combatRank = 40; is(supply.Lure(), BAUBLE, "pick too demanding: falls back"); is(fm.db.lureChoice, WORM, "and is kept")

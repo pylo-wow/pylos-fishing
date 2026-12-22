@@ -121,5 +121,6 @@ assert(ns.LegacyTalents() == nil, "read again only after 30 s")
 now = now + 30
 assert(ns.LegacyTalents() == "1188:5:2:5000,1188:7:1:7000", "bought nodes only: " .. tostring(ns.LegacyTalents()))
 ns.NewSession(); assert(ns.session.legacy == "1188:5:2:5000,1188:7:1:7000", "the session keeps them")
+assert(ns.LegacyRank(5000) == 2 and ns.LegacyRank(7000) == 1 and ns.LegacyRank(500) == 0 and ns.LegacyRank(1188) == 0, "rank by spell")
 Constants, C_Traits = nil, nil
 print("session tests ok")

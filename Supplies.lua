@@ -27,6 +27,7 @@ local function lookup(name, ...)
 end
 
 local CAMPER = 291005 -- Camper's Lure (free from camping)
+local LUREMASTER = 1225455 -- legacy talent: a chance of an extra fish while a lure is active
 
 local function usableLure(id)
     local rank = fm.skill.Rank()
@@ -79,6 +80,24 @@ local function lureGap()
     return certain - (total - active)
 end
 
+-- The skill is enough here without a lure, and without Luremaster a lure does nothing else: the cast key leaves it out.
+-- Not with a pick of the player, and not when the need is unknown.
+function supply.SkipLure()
+    if picked("lureChoice", LURES, usableLure) or fm.LegacyRank(LUREMASTER) > 0 then return false end
+    local gap = lureGap()
+    return gap ~= nil and gap <= 0
+end
+
+-- the cheapest to buy of list (weakest first); the weakest when its price is not known
+local function cheapest(list)
+    local best, price = list[1], fm.MatPrice(list[1])
+    for i = 2, price and #list or 1 do
+        local other = fm.MatPrice(list[i])
+        if other and other < price then best, price = list[i], other end
+    end
+    return best
+end
+
 function supply.Lure(strongest)
     local id = picked("lureChoice", LURES, usableLure, strongest)
     if id then return id, LURES[id] end
@@ -87,6 +106,10 @@ function supply.Lure(strongest)
     local gap = not strongest and lureGap()
     -- the Camper's Lure costs nothing: when it is enough, it comes before the cheapest of the paid ones
     if gap and LURES[CAMPER] and usableLure(CAMPER) and LURES[CAMPER] >= gap then return CAMPER, LURES[CAMPER] end
+    if gap and gap <= 0 then -- any will do
+        id = cheapest(list)
+        return id, LURES[id]
+    end
     for _, candidate in ipairs(list) do
         if gap and LURES[candidate] >= gap then return candidate, LURES[candidate] end
     end

@@ -578,7 +578,7 @@ local function DrawBuffs()
     if fm.supply.lureSeconds then
         places.lure = n + 1
         Add(fm.ItemIcon(fm.supply.lureID or fm.supply.Lure()) or "Interface/Icons/INV_Misc_Orb_03", fm.supply.lureSeconds, "pole")
-    elseif fm.db.keyPrepares ~= false and fm.db.autoLure ~= false then -- the key would apply one: show that it is not there
+    elseif fm.db.keyPrepares ~= false and fm.db.autoLure ~= false and not fm.supply.SkipLure() then -- the key would apply one: show that it is not there
         local id = fm.supply.Lure() or fm.supply.lureID
         places.lure = n + 1
         Add(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_Orb_03", nil, { item = id, name = "No lure" }, true)
