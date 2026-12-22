@@ -107,6 +107,7 @@ function check.Groups(place)
             if item.state == "missing" and item.bank > 0 then item.state = "bank" end
         end
         table.sort(items, function(a, b)
+            if a.last ~= b.last then return b.last == true end
             if a.bonus ~= b.bonus then return a.bonus > b.bonus end
             return a.id < b.id
         end)
@@ -143,12 +144,12 @@ function check.Groups(place)
             into[#into + 1] = { id = id, bonus = bonus, state = count > 0 and "bag" or "missing", count = count }
         end
     end
-    Group("Pole", poleOn, poles)
-    Group("Gear", gearOn, gear)
     local line, lineOn = data.LINE, held and held.line
     local lines = fm.ItemCount(line.id)
-    Group("Line", lineOn and line.bonus or 0,
-        { { id = line.id, bonus = line.bonus, count = lines, state = lineOn and "on" or (anyLine or lines > 0) and "bag" or "missing" } })
+    poles[#poles + 1] = { id = line.id, bonus = line.bonus, count = lines, last = true, -- it stays on the pole once it is put on
+        state = lineOn and "on" or (anyLine or lines > 0) and "bag" or "missing" }
+    Group("Pole and line", poleOn + (lineOn and line.bonus or 0), poles)
+    Group("Gear", gearOn, gear)
 
     -- lures and food: all there are. `auto`: the one the cast key would take, else a text why none
     local function Used(name, set, bonusOf, active, activeID, auto)

@@ -63,17 +63,17 @@ local function Show()
     return table.concat(s, "|")
 end
 counts, items = {}, {}
-eq(Show(), "Pole+0: 19970? 6367? 6365? 12225? 6256?|Gear+0: 7996? 19969? 19972? 273495?|Line+0: 19971?|Lure+0: 6533? 6532? 7307? 291005? 6530? 6811? 6529?"
+eq(Show(), "Pole and line+0: 19970? 6367? 6365? 12225? 6256? 19971?|Gear+0: 7996? 19969? 19972? 273495?|Lure+0: 6533? 6532? 7307? 291005? 6530? 6811? 6529?"
     .. "|Food+0: 8957? 13930? 4594? 4593? 5476? 6316?", "nothing there: all there is, no pole of the Horde")
 items = { { id = 6367, bonus = 20, slot = 16, worn = true, kind = "pole", line = true }, { id = 6256, bonus = 0, slot = 16, worn = false, kind = "pole" },
     { id = 7996, bonus = 5, slot = 1, worn = true, kind = "gear" }, { id = 19979, bonus = 0, worn = false, kind = "gear" } }
 counts = { [6532] = 3, [6529] = 9, [8957] = 2, [13930] = 5 }
 fm.supply.lureID, fm.supply.lureSeconds = 6532, 500
-eq(Show(), "Pole+20: 19970? 6367! 6256x1|Gear+5: 7996! 19969? 273495?|Line+5: 19971!|Lure+75: 6533? 6532! 7307? 291005? 6530? 6811? 6529x9"
+eq(Show(), "Pole and line+25: 19970? 6367! 6256x1 19971!|Gear+5: 7996! 19969? 273495?|Lure+75: 6533? 6532! 7307? 291005? 6530? 6811? 6529x9"
     .. "|Food+0: 8957x2 13930x5 4594? 4593? 5476? 6316?", "gear: what is there and what beats it; lures and food: all")
 local without = check.Look().bags
 bank = { [6365] = 1, [19969] = 1, [19971] = 2, [6532] = 20, [6530] = 4, [4594] = 6 }
-eq(Show(), "Pole+20: 19970? 6367! 6365b1 6256x1|Gear+5: 7996! 19969b1 273495?|Line+5: 19971!b2|Lure+75: 6533? 6532!b20 7307? 291005? 6530b4 6811? 6529x9"
+eq(Show(), "Pole and line+25: 19970? 6367! 6365b1 6256x1 19971!b2|Gear+5: 7996! 19969b1 273495?|Lure+75: 6533? 6532!b20 7307? 291005? 6530b4 6811? 6529x9"
     .. "|Food+0: 8957x2 13930x5 4594b6 4593? 5476? 6316?", "the bank: in the same line, also the weaker ones, and not missing")
 eq(check.Look().bags, without, "the number with the bags leaves the bank out")
 bank = {}
@@ -106,7 +106,7 @@ local tall = 340; content.GetHeight = function() return tall end
 check.Build(content); check.Draw()
 local rows = {}
 for _, f in ipairs(ALL_FRAMES) do if rawget(f, "bonus") and rawget(f, "head") then rows[#rows + 1] = f end end
-assert(#rows > 5 and #rows <= 16, "as many rows as fit: " .. #rows); eq(rows[1].head.text, "Pole", "a group first"); eq(rows[2].name.text, "Item19970", "its strongest"); eq(rows[2].state.text, "", "missing: no text")
+assert(#rows > 5 and #rows <= 16, "as many rows as fit: " .. #rows); eq(rows[1].head.text, "Pole and line", "a group first"); eq(rows[2].name.text, "Item19970", "its strongest"); eq(rows[2].state.text, "", "missing: no text")
 eq(rows[4].state.text, "in use", "worn");
 do -- the texts: bags and bank in one line
     local texts = {}
@@ -118,7 +118,7 @@ end
  eq(rows[4].bonus.text, "+20", "its skill")
 local wheel; for _, f in ipairs(ALL_FRAMES) do wheel = f.scripts.OnMouseWheel and f or wheel end
 wheel.scripts.OnMouseWheel(wheel, -1); eq(rows[1].state.text, "in use", "scrolled by three")
-wheel.scripts.OnMouseWheel(wheel, 9); eq(rows[1].head.text, "Pole", "back to the top, not over it")
+wheel.scripts.OnMouseWheel(wheel, 9); eq(rows[1].head.text, "Pole and line", "back to the top, not over it")
 tall = 200; check.Draw(); eq(rows[#rows].shown, false, "a lower page: fewer rows"); eq(rows[1].shown, true, "the first stay"); tall = 340
 total = nil; check.Draw(); eq(rows[1].shown, false, "no rows"); total = 300
 
