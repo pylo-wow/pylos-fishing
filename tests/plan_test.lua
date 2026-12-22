@@ -31,37 +31,30 @@ assert(loadfile(dir .. "/Supplies.lua"))("PylosFishing", fm)
 local supply = fm.supply
 
 local function all() return { [BAUBLE] = 5, [CRAWLER] = 5, [LENS] = 5, [BRIGHT] = 5, [WORM] = 5, [ATTRACTOR] = 5, [DELIGHT] = 5, [FRENZY] = 5, [CATFISH] = 5, [COD] = 5, [SPINEFIN] = 5, [REDGILL] = 5 } end
-local function prices(t) price = t; now = now + 100 end -- the kept ones are too old then
-local REAL = { [BAUBLE] = 15, [CRAWLER] = 25, [LENS] = 75, [BRIGHT] = 225, [WORM] = 269, [ATTRACTOR] = 700,
-    [DELIGHT] = 225, [FRENZY] = 249, [CATFISH] = 7, [COD] = 6, [SPINEFIN] = 8400, [REDGILL] = 10 }
 -- "lure food": what the key has to use
 local function New(how) supply.RefreshLure(); local p = supply.Plan(how); return tostring(p.newLure or "-") .. " " .. tostring(p.newFood or "-") end
 local function Why(how) supply.RefreshLure(); local p = supply.Plan(how); return tostring(p.noLure) .. ", " .. tostring(p.noFood) end
 local function Pair(l, f) return tostring(l or "-") .. " " .. tostring(f or "-") end
-prices(REAL)
 
 -- 340 of 425: 85 short
-bags = all(); eq(New(), Pair(BRIGHT, COD), "+75 and +12 together, not +100")
-bags[BRIGHT], bags[WORM] = nil, nil; eq(New(), Pair(ATTRACTOR), "without a +75: +100 alone is enough")
-bags = all(); skill = 400; eq(New(), Pair(BAUBLE), "25 short: a lure for 15c in 10 min, no food gives that much")
-skill = 407; eq(New(), Pair(nil, REDGILL), "18 short: the meal alone, 10c for 15 min")
-skill = 413; eq(New(), Pair(nil, COD), "12 short: the cheaper meal")
-skill = 350; eq(New(), Pair(BRIGHT), "75 short: no meal on top")
+bags = all(); eq(New(), Pair(BRIGHT, COD), "+75 and +12 together, not +100 or +18")
+bags[BRIGHT] = nil; eq(New(), Pair(WORM, COD), "the other +75"); bags[WORM] = nil; eq(New(), Pair(ATTRACTOR), "without a +75: +100 alone is enough")
+bags = all(); skill = 400; eq(New(), Pair(BAUBLE), "25 short")
+skill = 407; eq(New(), Pair(nil, REDGILL), "18 short: the meal alone, Redgill before Spinefin"); skill = 422; eq(New(), Pair(nil, DELIGHT), "3 short: the smallest")
+skill = 385; eq(New(), Pair(BAUBLE, REDGILL), "40 short: +43, not +50"); skill = 375; eq(New(), Pair(CRAWLER), "50 short: Nightcrawlers before the Lens")
+bags[CAMPER] = 1; skill = 347; eq(New(), Pair(CAMPER, REDGILL), "78 short: of two with +78 the one with the weaker lure"); bags[CAMPER] = nil
 -- enough or nothing to be had
 skill = 425; eq(New(), Pair(), "enough: nothing"); eq(Why(), "none needed here, none needed here", "and why")
-talent = 1; eq(New(), Pair(BAUBLE), "with Luremaster the cheapest lure, no meal"); eq(Why(), "nil, none needed here", "only the meal is not needed")
+talent = 1; eq(New(), Pair(BAUBLE), "with Luremaster the weakest lure, no meal"); eq(Why(), "nil, none needed here", "only the meal is not needed")
 bags = {}; eq(Why(), "nothing usable in the bag, none needed here", "Luremaster without a lure"); talent = 0
 skill = 340; eq(Why(), "nothing usable in the bag, nothing usable in the bag", "empty bags")
-bags = all(); skill = 200; eq(New(), Pair(ATTRACTOR, REDGILL), "never enough: the strongest, of equal ones the cheaper")
+bags = all(); skill = 200; eq(New(), Pair(ATTRACTOR, REDGILL), "never enough: the strongest")
 need = nil; skill = 400; eq(New(), Pair(ATTRACTOR, REDGILL), "need not known: the same"); need = 425
 skill = nil; eq(New(), Pair(ATTRACTOR, REDGILL), "skill not known: the same")
--- cost per minute, equal bonus, the free one, prices not known
-prices({ [BRIGHT] = 300, [WORM] = 200, [ATTRACTOR] = 160 }); bags = { [BRIGHT] = 1, [WORM] = 1, [ATTRACTOR] = 1 }; skill = 350
-eq(New(), Pair(WORM), "20 a minute beats 30, and 32 of the one that lasts 5 minutes")
-prices({ [BAUBLE] = 1 }); bags = { [BAUBLE] = 1, [CAMPER] = 1 }; skill = 410; eq(New(), Pair(CAMPER), "the free one first")
-prices({}); eq(New(), Pair(CAMPER), "also without any price"); bags[CAMPER] = nil; bags[CRAWLER] = 1; eq(New(), Pair(BAUBLE), "no prices: the weaker")
-prices({ [CRAWLER] = 500 }); eq(New(), Pair(CRAWLER), "a price that is not known comes last")
-asked = 0; New(); New(); eq(asked, 2, "only the unknown one is asked for again"); prices(REAL)
+-- the price is only shown: of a minute, known or not
+eq(asked, 0, "the plan asks for no price"); price = { [BAUBLE] = 15, [ATTRACTOR] = 700, [REDGILL] = 30 }
+local function Cost(id) local c, unknown = supply.PerMinute(id); return c .. " " .. unknown end
+eq(Cost(BAUBLE), "1.5 0", "10 minutes"); eq(Cost(ATTRACTOR), "140 0", "5 minutes"); eq(Cost(REDGILL), "2 0", "a meal 15"); eq(Cost(CAMPER), "0 0", "free"); eq(Cost(COD), "0 1", "not known")
 -- what skill and level allow
 bags = all(); skill, rank = 200, 60; eq(New(), Pair(CRAWLER, REDGILL), "skill 60: no +75"); rank = 300
 level = 40; bags[REDGILL] = nil; eq(New(), Pair(ATTRACTOR, COD), "level 40: no Spinefin"); level = 60; eq(New(), Pair(ATTRACTOR, SPINEFIN), "level 60: it, when it is the only one")
@@ -87,8 +80,8 @@ enchant = { 600, 265 }; supply.lureID, supply.triedLure = WORM, WORM; New(); eq(
 
 -- the last meal is being eaten: it counts, no lure for its share
 skill = 407; bags = all(); bags[REDGILL] = nil; supply.foodID, supply.ateAt, eating = REDGILL, now - 5, true
-eq(New(), Pair(), "eating: nothing more"); eating = false; now = now + 1; eq(New(), Pair(BAUBLE), "broken off: something else"); eating = true; now = now + 20
-eq(New(), Pair(BAUBLE), "long after the key: another meal, it gives nothing"); eating = false; bags = all(); supply.foodID = nil
+eq(New(), Pair(), "eating: nothing more"); eating = false; now = now + 1; eq(New(), Pair(nil, SPINEFIN), "broken off: another one"); eating = true; now = now + 20
+eq(New(), Pair(nil, SPINEFIN), "long after the key: another meal, it gives nothing"); eating = false; bags = all(); supply.foodID = nil
 
 enchant, meal, skill, bags, supply.foodID, supply.ateAt, eating = { 500, 265 }, { 20, 18 }, 425, { [ATTRACTOR] = 1 }, REDGILL, now - 5, true
 eq(New(), Pair(), "the last meal over one that runs out: the lure stays")

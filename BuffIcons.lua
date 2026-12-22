@@ -325,8 +325,8 @@ end
 function fm.CreateBuffRow(parent, width)
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(width, SIZE)
-    row.lure = BuffIcon(row, 0, "autoLure", "Lure", "The cast key puts on a lure when one is needed: with the food the cheapest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure.")
-    row.food = BuffIcon(row, SIZE + 8, "autoFood", "Fishing food", "The cast key eats when it is needed: with the lure the cheapest pair from your bags with which no fish gets away, else the strongest.")
+    row.lure = BuffIcon(row, 0, "autoLure", "Lure", "The cast key puts on a lure when one is needed: with the food the weakest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure.")
+    row.food = BuffIcon(row, SIZE + 8, "autoFood", "Fishing food", "The cast key eats when it is needed: with the lure the weakest pair from your bags with which no fish gets away, else the strongest.")
     -- the draught is an auto-use like lure and food; it is off until switched on
     row.walk = BuffIcon(row, 2 * (SIZE + 8), "autoWalk", "Water walking", "The cast key drinks the draught when the effect has less than a minute left or is missing. Off by default: it costs a draught each time.")
     row.walk.itemID = fm.steps.WALK_POTION

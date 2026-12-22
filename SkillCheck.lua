@@ -107,7 +107,7 @@ function check.Words(info)
     local color = info.percent == 100 and GREEN or info.percent >= 50 and GOLD or ORANGE
     local hint
     if s == "plain" then
-        hint = GOLD .. L(fm.supply.Luremaster() and "No lure and no food needed. Use the cheapest lure anyway for Luremaster."
+        hint = GOLD .. L(fm.supply.Luremaster() and "No lure and no food needed. Use the weakest lure anyway for Luremaster."
             or "No lure and no food needed.") .. "|r"
     elseif info.tip then
         hint = GOLD .. LF("With %s (+%d, %s): %d%%", fm.ItemName(info.tip.id) or "?", info.tip.gain, L(info.tip.bank and "bank" or "bag"),
@@ -143,15 +143,12 @@ function check.Groups(place)
     local function Group(name, active, items, reach)
         for _, item in ipairs(items) do
             item.bank = fm.BankCount(item.id)
-            item.cost, item.unknown = item.cost or 0, item.unknown or 0
             if item.state == "missing" and item.bank > 0 then item.state = "bank" end
         end
         table.sort(items, function(a, b)
             if a.order ~= b.order then return a.order < b.order end
             if a.bonus ~= b.bonus then return a.bonus > b.bonus end
-            if a.unknown ~= b.unknown then return a.unknown < b.unknown end
-            if a.cost ~= b.cost then return a.cost < b.cost end
-            return a.id < b.id
+            return supply.Rank(a.id) < supply.Rank(b.id)
         end)
         groups[#groups + 1] = { name = name, active = active, items = items, reach = reach }
     end

@@ -64,6 +64,7 @@ data.FOODS = {
 }
 data.FOOD_BUFF = 1249521      -- the "Well Fed" buff that carries the bonus
 data.FOOD_MINUTES = 15
+data.SPARE = { [8957] = true } -- of two with the same bonus the other one first: Spinefin Halibut sells for far more than Redgill
 data.FOOD_BUFF_AFTER = 10     -- seconds of eating before that buff appears
 
 -- Base fishing skill per zone (uiMapID, same as Classic), listed by base value. Catch chance is

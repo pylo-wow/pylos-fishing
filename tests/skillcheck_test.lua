@@ -33,6 +33,7 @@ local gain, pole, items = 0, { id = 6256 }, {}
 fm.rod = { Plan = function() return gain, pole end, FishingItems = function() return items end }
 UnitFactionGroup = function() return "Alliance" end
 local MINUTE = { [6532] = 205, [6530] = 2.5, [13930] = 0.67, [8957] = 560, [291005] = 0 }
+fm.supply.Rank = function(id) return id == 8957 and 1e7 or id end
 fm.supply.PerMinute = function(id) return MINUTE[id] or 0, MINUTE[id] and 0 or 1 end
 fm.ShortMoney = function(c) return c >= 100 and math.floor(c / 100) .. "|cffc7c7cfs|r " .. c % 100 .. "|cffeda55fc|r" or c .. "|cffeda55fc|r" end
 assert(loadfile(dir .. "/SkillCheck.lua"))("PylosFishing", fm)
@@ -165,7 +166,7 @@ do
     counts, bank, items, autoLure = {}, {}, {}, nil; check.Draw()
     eq(Rows():sub(1, 47), "(Auto: nothing usable in the bag) (Item) 6533//", "nothing there, and why the key takes none")
     fm.supply.lureID, fm.supply.lureSeconds = nil, 500; check.Draw(); eq(Tabs(), "Gear +0|<Lure ?>|Food +18", "an unknown lure is on"); fm.supply.lureSeconds = nil
-    base = 205; eq(Hint(), "No lure and no food needed.", "enough without them"); luremaster = true; eq(Hint(), "No lure and no food needed. Use the cheapest lure anyway for Luremaster.", "with the talent a lure is still worth it")
+    base = 205; eq(Hint(), "No lure and no food needed.", "enough without them"); luremaster = true; eq(Hint(), "No lure and no food needed. Use the weakest lure anyway for Luremaster.", "with the talent a lure is still worth it")
     base = 330; assert(not (Hint() or ""):find("Luremaster", 1, true), "only where none is needed"); luremaster = false
     total = nil; check.Draw(); eq(Rows(), "", "not learned: no list"); total = 300
     items, counts, skip, autoLure, content.GetWidth = unpack(keep, 1, 5); tall = 340; check.Draw()

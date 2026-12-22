@@ -48,18 +48,15 @@ supply.UsableLure, supply.UsableFood = usableLure, usableFood -- in the bags and
 
 function supply.Luremaster() return fm.LegacyRank(LUREMASTER) > 0 end
 
--- what a minute of a lure or meal costs, and 1 when its price is not known (0 else)
-local PRICE_SECONDS = 60
-local prices = {} -- id -> { value, at }: asking for a price is slow, the plan is made several times a second
+-- what a minute of a lure or meal costs, and 1 when its price is not known (0 else); only shown, the plan does not ask for it
 function supply.PerMinute(id)
     local minutes = FOODS[id] and fm.data.FOOD_MINUTES or fm.data.LURE_MINUTES[id] or fm.data.LURE_MINUTES.other
-    local kept = prices[id]
-    if not kept or GetTime() - kept.at > PRICE_SECONDS then
-        kept = { value = fm.worth.Cost(id), at = GetTime() }
-        if kept.value > 0 then prices[id] = kept end
-    end
-    return kept.value / minutes, kept.value == 0 and not fm.data.FREE[id] and 1 or 0
+    local cost = fm.worth.Cost(id)
+    return cost / minutes, cost == 0 and not fm.data.FREE[id] and 1 or 0
 end
+
+-- of two with the same bonus: the lower number first
+function supply.Rank(id) return (fm.data.SPARE[id] and 1e7 or 0) + (id or 0) end
 
 -- What is on, for the plan: { id, bonus } (bonus nil: not known, it stays in the skill and is never replaced), nil when
 -- nothing is or it runs out; then the bonus of it that is part of the skill now.
@@ -83,21 +80,20 @@ end
 
 -- The choices for one side: what is on (or nothing), then each usable item that gives more.
 local function choices(set, bonusOf, usable, on, may)
-    local list = { { id = on and on.id, bonus = on and on.bonus or 0, cost = 0, unknown = 0, swap = 0 } }
+    local list = { { id = on and on.id, bonus = on and on.bonus or 0, swap = 0 } }
     if not may or on and not on.bonus then return list end
     for id in pairs(set) do
         local bonus = bonusOf(id)
         if bonus > list[1].bonus and usable(id) then
-            local cost, unknown = supply.PerMinute(id)
-            list[#list + 1] = { id = id, new = id, bonus = bonus, cost = cost, unknown = unknown, swap = on and 1 or 0 }
+            list[#list + 1] = { id = id, new = id, bonus = bonus, swap = on and 1 or 0 }
         end
     end
     return list
 end
 
 -- Is pair a the better one? Enough skill first; when it is not to be had, the most. Then the one that replaces less of what
--- is on, the cheaper one (unknown prices last), the weaker one.
-local ORDER = { "swap", "unknown", "cost", "bonus", "lureID", "foodID" }
+-- is on, then the weaker one, then a fixed order (supply.Rank).
+local ORDER = { "swap", "bonus", "lureBonus", "lureRank", "foodRank" }
 local function better(a, b)
     if a.enough ~= b.enough then return a.enough end
     if not a.enough and a.bonus ~= b.bonus then return a.bonus > b.bonus end
@@ -107,8 +103,8 @@ local function better(a, b)
     return false
 end
 
--- The one rule for lure and food: the cheapest pair from the bags with which no fish gets away, else the strongest.
--- What is on counts and costs nothing. With Luremaster there is always a lure.
+-- The one rule for lure and food: the weakest pair from the bags with which no fish gets away, else the strongest.
+-- What is on counts. With Luremaster there is always a lure.
 -- how: place = { map, sub } of another zone (nothing is on there), extra = skill that comes on top, all = also what is switched
 -- off, noPole = there is none for a lure.
 -- Returns { lure, food = the ids that are to be on (nil: none, or not known), lureBonus, foodBonus, newLure, newFood = the
@@ -133,7 +129,7 @@ function supply.Plan(how)
         for _, f in ipairs(foods) do
             local bonus = l.bonus + f.bonus
             local pair = { l = l, f = f, bonus = bonus, enough = need ~= nil and total ~= nil and base + bonus >= need, swap = l.swap + f.swap,
-                unknown = l.unknown + f.unknown, cost = l.cost + f.cost, lureID = l.id or 0, foodID = f.id or 0 }
+                lureBonus = l.bonus, lureRank = supply.Rank(l.id), foodRank = supply.Rank(f.id) }
             if not best or better(pair, best) then best = pair end
         end
     end
