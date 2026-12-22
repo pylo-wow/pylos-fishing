@@ -1,9 +1,10 @@
--- Bank.lua: what of the fishing things lies in the bank of this character. Looked through while the bank is open and
--- remembered (char.bank); before the first visit the data of Baganator (its addon Syndicator) is taken if it is there.
+-- Bank.lua: what of the fishing things lies in the bank of this character. The data of Baganator (its addon Syndicator)
+-- comes first (db.useBaganator); without it, or when it has not seen this bank, what was found at the last visit counts:
+-- the bank is looked through while it is open and remembered (char.bank).
 local _, fm = ...
 
 local TABS = 9 -- the tabs of the bank are bags of their own (Enum.BagIndex.CharacterBankTab_1 and on)
-local WAIT = 10 -- seconds until the data of Baganator is read again
+local WAIT = 2 -- seconds until the data of Baganator is read again
 local isOpen = false
 
 -- the things the skill check lists: only they are remembered
@@ -39,10 +40,14 @@ fm.On("BANKFRAME_OPENED", function() isOpen = true; Scan() end)
 fm.On("BANKFRAME_CLOSED", function() isOpen = false end)
 for _, event in ipairs({ "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED", "BANK_TABS_CHANGED" }) do fm.On(event, Scan) end
 
--- the same from Baganator: { [item id] = count }, nil when it is not there or has not seen this bank either
-local function FromBaganator()
+function fm.HasBaganator()
     local api = Syndicator and Syndicator.API
-    if not (api and api.GetCurrentCharacter and api.GetCharacter) then return end
+    return api ~= nil and api.GetCurrentCharacter ~= nil and api.GetCharacter ~= nil
+end
+
+-- the same from Baganator: { [item id] = count }, nil when it has not seen this bank
+local function FromBaganator()
+    local api = Syndicator.API
     local name = api.GetCurrentCharacter()
     local character = name and api.GetCharacter(name)
     local tabs = character and character.bankTabs
@@ -59,8 +64,8 @@ end
 
 local other, otherAt = nil, -WAIT
 function fm.BankCount(id)
-    local bank = fm.char.bank
-    if not bank then
+    local bank
+    if fm.db.useBaganator ~= false and fm.HasBaganator() then
         if GetTime() - otherAt >= WAIT then
             otherAt = GetTime()
             local ok, counts = pcall(FromBaganator) -- the data of another addon: its form may change
@@ -68,5 +73,6 @@ function fm.BankCount(id)
         end
         bank = other
     end
+    bank = bank or fm.char.bank
     return bank and bank[id] or 0
 end

@@ -121,6 +121,8 @@ local function fishing()
               tip = "Files the running session in the journal and starts at zero." },
             { kind = "step", field = "sessionGapMin", label = "Session ends after a break of", min = 5, max = 60, step = 5, unit = " min",
               tip = "Break: fishing mode off, or on without a cast. Reloads do not count." },
+            { kind = "check", field = "useBaganator", label = "Use the bank data of Baganator", visible = fm.HasBaganator,
+              tip = "The skill check in the journal takes what is in your bank from Baganator. Off, or when Baganator has not seen this bank: what this addon found at your last visit." },
         } },
     } }
 end

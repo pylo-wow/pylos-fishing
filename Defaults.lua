@@ -47,6 +47,7 @@ fm.DEFAULTS.account = {
     showOnLogin = false,       -- the fish window is shown at login
     tsmSource = "chain",      -- TSM price source for the value of catches ("chain" = sale avg, else market, else min buyout)
     windowFolded = false,      -- the fish window shows only the mode and immersion buttons
+    useBaganator = true,       -- what is in the bank comes from Baganator when it is there (Bank.lua)
     journalView = nil,         -- the page of the journal
     lureChoice = nil,          -- lure and food picked in the fish window (nil = auto)
     foodChoice = nil,
