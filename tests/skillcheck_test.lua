@@ -5,16 +5,19 @@ local H = dofile(dir .. "/tests/harness.lua")
 local eq = H.eq
 local fm = H.newFm()
 local module
-fm.extras = { Add = function(m) module = m end, Dress = function() end }
+local redraws = 0
+fm.extras = { Add = function(m) module = m end, Dress = function() end, Refresh = function() redraws = redraws + 1 end }
+fm.ApplyWindowStyle = function() end
 local counts, total, rank, base, held = {}, 300, 300, 330, true
 fm.data = { LURES = { [6529] = 25, [6530] = 50, [6532] = 75, [6533] = 100, [291005] = 60 },
     LURE_MIN_SKILL = { [6530] = 50, [6532] = 100, [6533] = 100, [291005] = 50 }, FOODS = { [4594] = { 12 }, [13930] = { 18 } } }
 fm.ItemCount = function(id) return counts[id] or 0 end
 fm.ItemName = function(id) return "Item" .. id end
 fm.ItemIcon = function(id) return "icon" .. id end
-fm.Whereabouts = function() return 1430 end
+fm.Whereabouts = function() return 1430, "Deadwind Pass" end
 fm.mode = { on = true }
 fm.skill = { Total = function() if total then return total, rank end end,
+    NeedsOf = function(map, sub) local b = sub and fm.data.SUBZONE_BASE[map][sub] or fm.data.ZONE_BASE[map]; if b then return b, b + 95 end end,
     ZoneNeeds = function() if base then return base, base + 95 end end }
 local function has(id) return (counts[id] or 0) > 0 end
 local foodOn, foodPoints = false, nil
@@ -78,4 +81,39 @@ held = true; module.Draw(content)
 eq(cells[2].attrs.type, "item", "pole in hand: the lure is used"); eq(cells[2].attrs.item, "Item6532", "by name"); eq(cells[2].attrs["target-slot"], 16, "on the pole")
 eq(module.attention(), true, "the dot while fish get away"); fm.mode.on = false; eq(module.attention(), false, "not outside fishing mode")
 base = 100; assert(module.Draw(content) < high, "enough: a small page"); eq(cells[1].shown, false, "no buttons")
+
+-- another zone: the list with its search, a pick, back to where you stand
+fm.data.ZONE_BASE = { [1] = -20, [2] = 205, [3] = -70, [4] = -70, [5] = 55 }
+fm.data.SUBZONE_BASE = { [2] = { ["Bay of Storms"] = 330 } }
+local names = { "Westfall", "Azshara", "Zephras Isle", "Zephras Isle" } -- 5: a map the game does not know
+C_Map = { GetMapInfo = function(id) return names[id] and { name = names[id] } end }
+local function Names(q) local s = {} for i, p in ipairs(check.Places(q)) do s[i] = p.name end return table.concat(s, "|") end
+eq(Names(), "Azshara|Azshara: Bay of Storms|Westfall|Zephras Isle", "all by name, each once")
+eq(Names(" STORM "), "Azshara: Bay of Storms", "any part, upper or lower case"); eq(Names("xyz"), "", "nothing found")
+eq(Names("a.s"), "", "no patterns"); names[1] = "\195\150stliche Pestl\195\164nder"; eq(Names("\195\182st"), names[1], "umlauts")
+names[1] = "Westfall"
+total, base = 300, 330
+eq(check.Look().need, 425, "where you stand"); eq(check.Look({ map = 2 }).state, "free", "300 is enough in Azshara")
+eq(check.Look({ map = 2, sub = "Bay of Storms" }).need, 425, "its sub-zone asks for more")
+
+local field
+for _, f in ipairs(ALL_FRAMES) do if rawget(f, "SetMenuOpen") then field = f end end
+field.GetEffectiveScale = function() return 1 end; fm.Root = function() return field end
+field.GetWidth = function() return 270 end; field.GetBottom = function() return 500 end
+local shownText; field.OverrideText = function(_, t) shownText = t end
+module.Draw(content); eq(shownText, "Here: Deadwind Pass", "the dropdown names the place")
+local plain = CreateFrame -- the list needs real texts and sizes
+CreateFrame = function(...) local f = plain(...); f.GetText = function(self) return self.text end; f.GetHeight = function() return 250 end; return f end
+field:SetMenuOpen(true)
+local list = _G.frame_PylosFishingPlaceList
+eq(list.shown, true, "open"); eq(#list.places, 5, "where I am and four places"); eq(list.places[1], false, "where I am first")
+list.search:SetText("west"); list.search.scripts.OnTextChanged(list.search)
+eq(list.rows[1].text.text, "Westfall", "found"); eq(list.rows[2].shown, false, "nothing else")
+list.search.scripts.OnEnterPressed(list.search)
+eq(list.shown, false, "picked: closed"); eq(check.place.map, 1, "Enter takes the first"); eq(redraws, 1, "drawn at once")
+module.Draw(content); eq(shownText, "Westfall", "its name on the dropdown")
+fm.mode.on = true; eq(module.attention(), true, "the dot stays with the place you stand at")
+field:SetMenuOpen(true); eq(#list.places, 5, "the search starts empty")
+list.rows[1].scripts.OnClick(list.rows[1]); eq(check.place, nil, "back to where you stand")
+field:SetMenuOpen(true); field:SetMenuOpen(true); eq(list.shown, false, "a second click closes")
 print("skill check tests ok")

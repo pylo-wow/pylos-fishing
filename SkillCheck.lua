@@ -1,13 +1,14 @@
 -- SkillCheck.lua: a page of the extra window (Extras.lua) that answers one question: is my fishing skill enough for this
 -- water, and if not, what closes the gap? Enough: it says so, and that lure and food are not needed. Too little: how many
 -- fish get away, and only the things from the bags that help, as buttons. What is worn and what buffs run is not listed:
--- the fish window shows that.
+-- the fish window shows that. A dropdown with a search box asks the same for another zone (check.place).
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local check = {}
 fm.check = check
 
-local TOP, PAD, BUTTON_X = 28, 14, 14 -- the heading as on the page of the Extravaganza
+local PLACE_H = 32 -- the dropdown with the zone, over the heading
+local TOP, PAD, BUTTON_X = PLACE_H + 28, 14, 14 -- under the heading (as on the page of the Extravaganza)
 local ICON, GAP, LABEL_H, BOTTOM = 40, 16, 34, 6 -- the buttons as on the Camping page
 local GREEN, ORANGE, GREY = "|cff40ff40", "|cffff9933", "|cff999999"
 local CAMPER = 291005 -- the Camper's Lure costs nothing
@@ -49,10 +50,13 @@ end
 --   "unlearned", "unknown" (no numbers for this water), "free" (enough without lure and food), "held" (enough while they
 --   last), "short" (loss = percent of the fish that get away now, rest = what is missing even with all steps,
 --   get = a lure not in the bags that would help)
-function check.Look()
+-- `place`: { map, sub } of a chosen zone, nil = where you stand
+function check.Look(place)
     local now, rank = fm.skill.Total()
     if not now then return { state = "unlearned" } end
-    local base, need = fm.skill.ZoneNeeds((fm.Whereabouts()))
+    local base, need
+    if place then base, need = fm.skill.NeedsOf(place.map, place.sub)
+    else base, need = fm.skill.ZoneNeeds((fm.Whereabouts())) end
     if not base then return { state = "unknown", now = now } end
     local data, supply = fm.data, fm.supply
     local info = { now = now, need = need }
@@ -104,7 +108,7 @@ function check.Words(info)
     end
     local number = ("%d / %d"):format(info.now, info.need)
     if s == "free" then
-        return GREEN .. L("Skill is enough") .. "|r", number, L("Nothing gets away here, even without lure and food.")
+        return GREEN .. L("Skill is enough") .. "|r", number, L("Nothing gets away, even without lure and food.")
     elseif s == "held" then
         return GREEN .. L("Skill is enough") .. "|r", number, L("Nothing gets away as long as lure and food last.")
     end
@@ -116,6 +120,155 @@ function check.Words(info)
         text = text .. "\n" .. LF("Better: get %s (+%d).", fm.ItemName(info.get) or "...", fm.data.LURES[info.get])
     end
     return ORANGE .. LF("%d skill short", info.need - info.now) .. "|r", number, text
+end
+
+-- upper case to lower case, the umlauts and accents of UTF-8 too (string.lower leaves them)
+local function Fold(text)
+    return (text:lower():gsub("\195([\128-\158])", function(c) return "\195" .. string.char(c:byte() + 32) end))
+end
+
+-- Every zone (and sub-zone with a skill of its own) of the table whose name contains `query`, by name:
+-- { map, sub, name }. Names come from the game; a zone it does not know is left out, one with two maps is there once.
+function check.Places(query)
+    local list, seen = {}, {}
+    query = Fold(query or ""):match("^%s*(.-)%s*$")
+    local function Add(map, name, sub)
+        if seen[name] or not Fold(name):find(query, 1, true) then return end
+        seen[name] = true
+        list[#list + 1] = { map = map, sub = sub, name = name }
+    end
+    for map in pairs(fm.data.ZONE_BASE) do
+        local info = C_Map.GetMapInfo(map)
+        if info and info.name then
+            Add(map, info.name)
+            for sub in pairs(fm.data.SUBZONE_BASE[map] or {}) do Add(map, info.name .. ": " .. sub, sub) end
+        end
+    end
+    table.sort(list, function(a, b) return Fold(a.name) < Fold(b.name) end)
+    return list
+end
+
+local ROWS, ROW_H, SEARCH_H, LIST_PAD, BAR_W = 12, 18, 26, 8, 14
+local field, list -- the dropdown on the page and its list
+
+local function PlaceName()
+    if check.place then return check.place.name end
+    local _, name = fm.Whereabouts()
+    return LF("Here: %s", name or "?")
+end
+
+local function Pick(place) -- false = where you stand
+    check.place = place or nil
+    list:Hide()
+    fm.extras.Refresh()
+end
+
+local function DrawList()
+    local last = math.max(0, #list.places - ROWS)
+    list.offset = math.max(0, math.min(list.offset, last))
+    for i, row in ipairs(list.rows) do
+        local place = list.places[i + list.offset]
+        row.place = place
+        if place ~= nil then
+            row.text:SetText(place and place.name or L("Where I am"))
+            local chosen = (place and place.name) == (check.place and check.place.name)
+            row.text:SetTextColor(1, chosen and 0.82 or 1, chosen and 0 or 1)
+        end
+        row:SetShown(place ~= nil)
+    end
+    list.none:SetShown(#list.places == 0)
+    list.bar:SetShown(last > 0)
+    if last > 0 then
+        list.syncing = true -- setting the bar reports a scroll of its own
+        list.bar:SetVisibleExtentPercentage(ROWS / #list.places)
+        list.bar:SetPanExtentPercentage(1 / last)
+        list.bar:SetScrollPercentage(list.offset / last)
+        list.syncing = false
+    end
+end
+
+local function Search()
+    local text = list.search:GetText() or ""
+    list.places, list.offset = check.Places(text), 0
+    list.hint:SetShown(text == "")
+    if text == "" then table.insert(list.places, 1, false) end
+    DrawList()
+end
+
+-- On fm.Root(), not on the page: the page is hidden and shown again with every tick, the search box would lose the cursor.
+local function CreateList()
+    list = CreateFrame("Frame", "PylosFishingPlaceList", fm.Root())
+    list:SetFrameStrata("FULLSCREEN_DIALOG")
+    list:SetClampedToScreen(true)
+    list:EnableMouse(true)
+    list:SetHeight(2 * LIST_PAD + SEARCH_H + ROWS * ROW_H)
+    fm.ApplyWindowStyle(list, 4)
+    local search = CreateFrame("EditBox", nil, list, "InputBoxTemplate")
+    search:SetHeight(20)
+    search:SetPoint("TOPLEFT", LIST_PAD + 6, -LIST_PAD)
+    search:SetPoint("TOPRIGHT", -LIST_PAD, -LIST_PAD)
+    search:SetAutoFocus(false)
+    search:SetMaxLetters(40)
+    list.hint = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    list.hint:SetPoint("LEFT", 2, 0)
+    list.hint:SetText(L("Search"))
+    search:SetScript("OnTextChanged", Search)
+    search:SetScript("OnEscapePressed", function() list:Hide() end)
+    search:SetScript("OnEnterPressed", function() -- the first hit
+        if list.places[1] ~= nil then Pick(list.places[1]) end
+    end)
+    list.search, list.rows, list.places, list.offset = search, {}, {}, 0
+    for i = 1, ROWS do
+        local row = CreateFrame("Button", nil, list)
+        row:SetHeight(ROW_H)
+        row:SetPoint("TOPLEFT", LIST_PAD, -(LIST_PAD + SEARCH_H + (i - 1) * ROW_H))
+        row:SetPoint("TOPRIGHT", -(LIST_PAD + BAR_W), -(LIST_PAD + SEARCH_H + (i - 1) * ROW_H))
+        row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
+        row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.text:SetPoint("LEFT", 4, 0)
+        row.text:SetPoint("RIGHT", -4, 0)
+        row.text:SetJustifyH("LEFT")
+        row.text:SetWordWrap(false)
+        row:SetScript("OnClick", function(self) Pick(self.place) end)
+        list.rows[i] = row
+    end
+    list.none = list:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    list.none:SetPoint("TOPLEFT", LIST_PAD + 4, -(LIST_PAD + SEARCH_H + 2))
+    list.none:SetText(L("No zone found"))
+    local bar = CreateFrame("EventFrame", nil, list, "MinimalScrollBar")
+    bar:SetPoint("TOPRIGHT", -LIST_PAD, -(LIST_PAD + SEARCH_H))
+    bar:SetPoint("BOTTOMRIGHT", -LIST_PAD, LIST_PAD)
+    if ScrollBarMixin then
+        bar:RegisterCallback(ScrollBarMixin.Event.OnScroll, function(_, percent)
+            if list.syncing then return end
+            list.offset = math.floor(percent * math.max(0, #list.places - ROWS) + 0.5)
+            DrawList()
+        end, list)
+    end
+    list.bar = bar
+    list:EnableMouseWheel(true)
+    list:SetScript("OnMouseWheel", function(_, delta) list.offset = list.offset - delta * 3; DrawList() end)
+    list:SetScript("OnShow", function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
+    list:SetScript("OnHide", function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN"); search:ClearFocus() end)
+    list:SetScript("OnEvent", function(self) -- a mouse press outside the list and the dropdown closes it
+        if not self:IsMouseOver() and not field:IsMouseOver() then self:Hide() end
+    end)
+    list:SetScript("OnUpdate", function(self) if not field:IsVisible() then self:Hide() end end) -- the page was closed
+    list:Hide()
+end
+
+local function ToggleList()
+    if not list then CreateList() end
+    if list:IsShown() then list:Hide() return end
+    list:SetScale(field:GetEffectiveScale() / fm.Root():GetEffectiveScale())
+    list:SetWidth(field:GetWidth())
+    list:ClearAllPoints()
+    local under = (field:GetBottom() or 0) >= list:GetHeight() + 8
+    list:SetPoint(under and "TOP" or "BOTTOM", field, under and "BOTTOM" or "TOP", 0, under and -6 or 6)
+    list.search:SetText("")
+    Search()
+    list:Show()
+    list.search:SetFocus()
 end
 
 local parts = { cells = {} }
@@ -167,10 +320,14 @@ end
 
 local function Build(content)
     parts.content = content
+    field = CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate") -- the game's look with a list of our own
+    field:SetPoint("TOPLEFT", BUTTON_X, -2)
+    field:SetPoint("TOPRIGHT", -PAD, -2)
+    field.SetMenuOpen = ToggleList -- what a click on it calls; the game's menu has no search box
     parts.head = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    parts.head:SetPoint("TOPLEFT", BUTTON_X, -4)
+    parts.head:SetPoint("TOPLEFT", BUTTON_X, -PLACE_H - 4)
     parts.number = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    parts.number:SetPoint("TOPRIGHT", -PAD, -2)
+    parts.number:SetPoint("TOPRIGHT", -PAD, -PLACE_H - 2)
     parts.text = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     parts.text:SetPoint("TOPLEFT", BUTTON_X, -TOP)
     parts.text:SetPoint("TOPRIGHT", -PAD, -TOP)
@@ -180,7 +337,8 @@ end
 
 -- returns the height of the page (drawn only out of combat, Extras.lua)
 local function Draw(content)
-    local info = check.Look()
+    field:OverrideText(PlaceName())
+    local info = check.Look(check.place)
     local head, number, text = check.Words(info)
     parts.head:SetText(head)
     parts.number:SetText(number)
