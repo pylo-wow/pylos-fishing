@@ -1,5 +1,5 @@
--- Zone block of the fish window: does a fish get away here right now, and what helps? A bar from 5 to 100 % filled up
--- to your skill, the four things that make it up, the advice of the skill check (SkillCheck.lua), and until 300
+-- Zone block of the fish window: does a fish get away here, and what helps? A bar from 5 to 100 % filled up to the skill
+-- you reach with what you carry, the four things that make it up, the advice of the skill check (SkillCheck.lua), and until 300
 -- how far the fishing skill is.
 
 local _, fm = ...
@@ -13,8 +13,9 @@ local GAP, AIR = 6, 8 -- under a bar; around the line between the two parts
 --------------------------------------------------------------------
 
 -- check.Look for where you stand, and: title, maxRank, next = what the next rank takes (skill.NextRank), per = catches for a skill point (nil at
--- the cap); live = your skill with the best gear and the lure and food that are on now (lureOn, foodOn),
--- percent = the chance with that. No percent without a pole or numbers for the water.
+-- the cap); live = your skill with the best gear and the lure and food that are on now (lureOn, foodOn), have = the same with
+-- those from the bags where they are needed (haveLure, haveFood), percent = the chance with that: the key puts them on anyway.
+-- top = the most you could have, only when `have` is not enough and it is more. No percent without a pole or numbers for the water.
 function fm.ZoneInfo()
     local _, mapID, zoneName = fm.tally.Zone(true)
     local info = fm.check.Look()
@@ -24,7 +25,11 @@ function fm.ZoneInfo()
     if info.poleID and info.need then
         info.lureOn, info.foodOn = fm.supply.Working()
         info.live = info.rank + info.gear + info.lureOn + info.foodOn
-        info.percent = fm.skill.Percent(info.need, info.live)
+        info.haveLure, info.haveFood = info.lureOn, info.foodOn
+        if info.live < info.need then info.haveLure, info.haveFood = math.max(info.lure, info.lureOn), math.max(info.food, info.foodOn) end
+        info.have = info.rank + info.gear + info.haveLure + info.haveFood
+        info.percent = fm.skill.Percent(info.need, info.have)
+        if info.have >= info.need or info.top and info.top <= info.have then info.top = nil end
     end
     local rank, maxRank = fm.skill.Rank()
     if rank then
@@ -43,7 +48,10 @@ end
 
 -- the advice of the skill check
 function fm.ZoneAdvice(info)
-    if info.percent == 100 and (info.state ~= "plain" or info.lureOn > 0) then return L("No fish gets away.") end -- it is on
+    if info.live and info.live >= info.need and (info.state ~= "plain" or info.lureOn > 0) then return L("No fish gets away.") end -- it is on
+    if info.state == "part" and info.have and info.have >= info.need then -- the last lure or meal is on: it counts here
+        return (fm.check.Hint({ state = "full", poleID = info.poleID, lure = info.haveLure, food = info.haveFood }))
+    end
     return (fm.check.Hint(info)) -- without the list that helps
 end
 
@@ -52,9 +60,10 @@ local function Tip(owner)
     if not (info and info.rank) then return end
     local lines = { "Chance to land a fish here" }
     if info.live then
-        lines[2] = { LF("Fishing %d, gear +%d, lure +%d, food +%d", info.rank, info.gear, info.lureOn, info.foodOn), 0.8, 0.8, 0.8 }
-        lines[3] = { LF("Together %d, needed %d", info.live, info.need), 0.8, 0.8, 0.8 }
-        if info.live < info.need and (info.lure > info.lureOn or info.food > info.foodOn) then lines[4] = { "Gold: with lure and food from your bags.", 0.8, 0.8, 0.8, true } end
+        lines[2] = { LF("Fishing %d, gear +%d, lure +%d, food +%d", info.rank, info.gear, info.haveLure, info.haveFood), 0.8, 0.8, 0.8 }
+        lines[3] = { LF("Together %d, needed %d", info.have, info.need), 0.8, 0.8, 0.8 }
+        if info.live < info.have then lines[#lines + 1] = { LF("Right now, with what is on: %d, %d%%", info.live, fm.skill.Percent(info.need, info.live)), 0.8, 0.8, 0.8 } end
+        if info.top then lines[#lines + 1] = { LF("Gold: %d with the best gear you own and the best lure and food you can use, %d%%", info.top, fm.skill.Percent(info.need, info.top)), 1, 0.82, 0, true } end
     end
     lines[#lines + 1] = { "Click: skill check", 0.25, 1, 0.25 }
     fm.ShowTip(owner, "ANCHOR_RIGHT", lines)
@@ -116,7 +125,7 @@ local function Row(block, left, right, y)
 end
 
 --------------------------------------------------------------------
--- The gauge: the chance now, what makes up your skill, and the bar filled up to it
+-- The gauge: the chance with what you carry, what makes up your skill, and the bar filled up to it
 --------------------------------------------------------------------
 
 local GLOSS = "Interface/TargetingFrame/UI-StatusBar"
@@ -127,7 +136,7 @@ local LURE_ICON, FOOD_ICON = 6532, 13930 -- shown grey while there is none: Brig
 -- The parts of the bar: the chance to land a fish, and the colour. A third of the bar each; where nothing gets away the first
 -- two are only as wide as their text.
 local BANDS = { { "5-50%", 0.80, 0.34, 0.17 }, { "50-100%", 0.86, 0.66, 0.12 }, { "100%", 0.25, 0.64, 0.25 } }
-local BAG, MISSING = 0.55, 0.22 -- how bright a part is that lure and food from the bags would fill, and one still missing
+local MORE, MISSING = 0.55, 0.22 -- how bright a part is that better things would fill, and one out of reach
 
 -- An arrow pointing down at the bar, drawn row by row: no art needed.
 local function Arrow(bar, r, g, b)
@@ -173,22 +182,22 @@ local function Divide(gauge, short)
 end
 
 -- the arrows and the numbers over them; two numbers that would overlap move apart, both stay inside the bar
-local function Point(gauge, now, bag)
-    local bar, value, plan = gauge.bar, gauge.value, gauge.plan
-    local half, planHalf = Half(value), Half(plan)
-    local x, planX = math.max(half, math.min(bar.width - half, now)), bag and math.max(planHalf, math.min(bar.width - planHalf, bag))
-    local gap = half + planHalf + 4
-    if bag and planX - x < gap then
-        x = math.max(half, math.min(bar.width - planHalf - gap, (x + planX - gap) / 2))
-        planX = x + gap
+local function Point(gauge, have, top)
+    local bar, value, best = gauge.bar, gauge.value, gauge.best
+    local half, bestHalf = Half(value), Half(best)
+    local x, bestX = math.max(half, math.min(bar.width - half, have)), top and math.max(bestHalf, math.min(bar.width - bestHalf, top))
+    local gap = half + bestHalf + 4
+    if top and bestX - x < gap then
+        x = math.max(half, math.min(bar.width - bestHalf - gap, (x + bestX - gap) / 2))
+        bestX = x + gap
     end
     value:SetPoint("BOTTOM", bar, "TOPLEFT", x, 9)
-    gauge.now:SetPoint("BOTTOM", bar, "TOPLEFT", now, 3)
-    plan:SetShown(bag ~= nil)
-    gauge.bag:SetShown(bag ~= nil)
-    if bag then
-        plan:SetPoint("BOTTOM", bar, "TOPLEFT", planX, 9)
-        gauge.bag:SetPoint("BOTTOM", bar, "TOPLEFT", bag, 3)
+    gauge.have:SetPoint("BOTTOM", bar, "TOPLEFT", have, 3)
+    best:SetShown(top ~= nil)
+    gauge.top:SetShown(top ~= nil)
+    if top then
+        best:SetPoint("BOTTOM", bar, "TOPLEFT", bestX, 9)
+        gauge.top:SetPoint("BOTTOM", bar, "TOPLEFT", top, 3)
     end
 end
 
@@ -204,34 +213,33 @@ local function FillSlot(slot, icon, on, plan, missing)
 end
 
 local function FillGauge(gauge, info)
-    local need, live = info.need, info.live
-    local short = live < need
-    -- with what lies in the bags, where it helps; what is on already stays on
-    local plan = short and live + math.max(0, info.lure - info.lureOn) + math.max(0, info.food - info.foodOn) or live
+    local need, short = info.need, info.have < info.need
     Divide(gauge, short)
-    local now, reach = X(gauge, need, live), X(gauge, need, plan)
-    local filled = short and now or gauge.bar.width -- nothing is missing any more: all of it
+    local have, top = X(gauge, need, info.have), info.top and X(gauge, need, info.top)
+    local filled = short and have or gauge.bar.width -- nothing is missing: all of it
+    local reach = top or filled
     for i, band in ipairs(gauge.bands) do
         local from, to = gauge.edges[i], gauge.edges[i + 1]
-        Band(band.now, from, math.min(to, filled))
-        Band(band.bag, math.max(from, filled), math.min(to, reach))
-        local shade = (from + to) / 2 <= math.max(filled, reach) and 1 or 0.55
+        Band(band.have, from, math.min(to, filled))
+        Band(band.more, math.max(from, filled), math.min(to, reach))
+        local shade = (from + to) / 2 <= reach and 1 or 0.55
         band.label:SetTextColor(shade, shade, shade)
     end
     gauge.need:SetText(need)
     gauge.half:SetText(need > 50 and need - 50 or "") -- a starter zone has no such skill
-    gauge.value:SetText(live)
-    gauge.plan:SetText(plan)
-    Point(gauge, now, plan > live and reach or nil)
+    gauge.value:SetText(info.have)
+    gauge.best:SetText(info.top or "")
+    Point(gauge, have, top)
     gauge.percent:SetText(fm.ZonePercent(info))
 
     local supply, slots = fm.supply, gauge.slots
+    local lacking = info.live < need -- lure and food have to go on
     FillSlot(slots[1], "Interface/Icons/Trade_Fishing", info.rank, 0)
     slots[1].text:SetText(info.rank)
     FillSlot(slots[2], fm.ItemIcon(info.poleID), info.gear, 0)
     FillSlot(slots[3], fm.ItemIcon(info.lureOn > 0 and supply.lureID or info.lureID or LURE_ICON), info.lureOn, info.lure,
-        short or info.lureOn == 0 and supply.Luremaster())
-    FillSlot(slots[4], fm.ItemIcon(info.foodOn > 0 and supply.foodID or info.foodID or FOOD_ICON), info.foodOn, info.food, short)
+        lacking or info.lureOn == 0 and supply.Luremaster())
+    FillSlot(slots[4], fm.ItemIcon(info.foodOn > 0 and supply.foodID or info.foodID or FOOD_ICON), info.foodOn, info.food, lacking)
 end
 
 local function Gauge(parent, width)
@@ -242,7 +250,7 @@ local function Gauge(parent, width)
     gauge.percent:SetPoint("TOPLEFT", 0, -EDGE)
     local caption = Text(gauge, "LEFT")
     caption:SetPoint("TOPLEFT", 0, -(EDGE + SLOT + 4))
-    caption:SetText(GREY .. L("catch chance") .. "|r")
+    caption:SetText(GREY .. L("with your items") .. "|r")
     for i = 1, 4 do
         local slot = CreateFrame("Frame", nil, gauge)
         slot:SetSize(SLOT, SLOT)
@@ -264,7 +272,7 @@ local function Gauge(parent, width)
     gauge.bar = bar
     for i, c in ipairs(BANDS) do
         local band = {}
-        for level, part in ipairs({ { "missing", MISSING }, { "bag", BAG }, { "now", 1 } }) do
+        for level, part in ipairs({ { "missing", MISSING }, { "more", MORE }, { "have", 1 } }) do
             local tex, k = bar:CreateTexture(nil, "ARTWORK", nil, level), part[2]
             tex:SetTexture(GLOSS)
             tex:SetVertexColor(c[2] * k, c[3] * k, c[4] * k)
@@ -278,11 +286,11 @@ local function Gauge(parent, width)
         end
         gauge.bands[i] = band
     end
-    gauge.now, gauge.bag = Arrow(bar, 1, 1, 1), Arrow(bar, 1, 0.82, 0)
-    gauge.value, gauge.plan, gauge.need = Text(bar, "CENTER"), Text(bar, "CENTER"), Text(bar, "CENTER")
+    gauge.have, gauge.top = Arrow(bar, 1, 1, 1), Arrow(bar, 1, 0.82, 0)
+    gauge.value, gauge.best, gauge.need = Text(bar, "CENTER"), Text(bar, "CENTER"), Text(bar, "CENTER")
     gauge.value:SetFontObject("GameFontHighlight")
-    gauge.plan:SetFontObject("GameFontHighlight")
-    gauge.plan:SetTextColor(1, 0.82, 0)
+    gauge.best:SetFontObject("GameFontHighlight")
+    gauge.best:SetTextColor(1, 0.82, 0)
     gauge.half = Text(bar, "CENTER")
     gauge.half:SetFontObject("GameFontHighlight")
     gauge.half:SetTextColor(1, 0.82, 0.35)

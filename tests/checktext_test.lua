@@ -108,4 +108,13 @@ bank, cap, rank, need, skill = {}, 300, 300, 425, 200
 bank = { [19970] = 1 }; rank = 200; items = {}; Says("0%/Every fish gets away here./You need a fishing pole first. See Gear below.", "the pole in the bank asks for more skill")
 rank = 300; Says("0%/Every fish gets away here./Get your fishing pole from the bank.", "the pole is in the bank"); bank = {}
 items = {}; Says("0%/Every fish gets away here./You need a fishing pole first. See Gear below.", "no pole")
+-- the most you could have (check.Look: top): what you own, bank included, and the strongest lure and meal you may use
+skill, rank, need, cap, level, talent, lureOn, mealOn, bags, bank, items = 300, 300, 425, 300, 60, 0, nil, nil, {}, {}, { POLE }
+local function Top() return fm.check.Look().top end
+local plain = Top(); assert(plain > 393 and plain < 430, "a shop is enough: " .. plain)
+bank = { [LINE] = 1 }; eq(Top(), plain + 5, "the line from the bank")
+bank = { [LINE] = 1, [6365] = 1, [19970] = 1 }; eq(Top(), plain + 40, "the best pole of the bank, once")
+items = { { id = 19970, slot = 16, total = 40, bonus = 35, line = true, worn = true, kind = "pole" } }; bank = { [6365] = 1, [LINE] = 1 }; need = 600; eq(Top(), plain, "nothing better in the bank, the line is on")
+items = { POLE }; rank, skill, cap = 60, 60, 75; bank = { [19970] = 1, [LINE] = 1 }; assert(Top() < 60 + 100, "not what the skill does not allow yet: " .. Top()); need, skill, rank = 100, 300, 300; eq(Top(), nil, "enough: not asked")
+
 print("checktext_test ok")

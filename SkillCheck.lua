@@ -66,9 +66,24 @@ local function Way(place, best, gain, rank)
     return way
 end
 
+-- The most skill lure, food and gear could add to your best from the bags: the best pieces and the line you own, bank included, and the
+-- strongest lure and meal you can use, wherever they come from.
+local function Most(best, rank)
+    local data, pole, more, gain = fm.data, best[fm.MAIN_HAND], {}, 0
+    for _, entry in ipairs(data.FISHING_GEAR) do
+        local id, slot = entry[1], entry[3]
+        if fm.BankCount(id) > 0 and fm.rod.Usable(id) then more[slot] = math.max(more[slot] or 0, entry[2] - (best[slot] and best[slot].total or 0)) end
+    end
+    for _, bonus in pairs(more) do gain = gain + bonus end
+    local line = data.LINE
+    if not pole.line and rank >= line.skill and fm.ItemCount(line.id) + fm.BankCount(line.id) > 0 then gain = gain + line.bonus end
+    local plan = PlanWith(nil, -1000, pole, InShop) -- so far from enough that it takes the strongest
+    return gain + plan.lureBonus + plan.foodBonus
+end
+
 -- Fishing there with the best gear, lure and food from the bags (check.Auto). What is on right now does not count: this is
 -- to plan with. { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that are caught, poleID, lureID, foodID,
--- way = see Way }. `place`: { map, sub } of a chosen zone, nil = where you stand:
+-- way = see Way, top = the skill with the most you could have (see Most; "part" with a pole only) }. `place`: { map, sub } of a chosen zone, nil = where you stand:
 --   "unlearned", "unknown" (no numbers for this water), "plain" (enough without lure and food), "full" (enough with them),
 --   "part" (some get away)
 function check.Look(place)
@@ -105,7 +120,7 @@ function check.Look(place)
             end
             if rank + points <= fm.skill.Reach(maxRank) then way.level = points end
             way.cap, way.hard = rank == maxRank, info.percent < 50
-            info.way = way
+            info.way, info.top = way, rank + gear + Most(best, rank)
         end
     end
     return info

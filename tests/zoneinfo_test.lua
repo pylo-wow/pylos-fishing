@@ -35,11 +35,11 @@ end
 local function Says(want, what) local i = ns.ZoneInfo(); eq(Plain(ns.ZonePercent(i) .. "/" .. ns.ZoneAdvice(i)), want, what) end
 
 -- the sentence of the skill check without its lists
--- and the chance with what is on now, not with what is in the bags
+-- and the chance with what lies in the bags, as the key puts it on
 Look(); Says("10%/Hint part", "fish get away");
 Look({ state = "plain", need = 150 }); Says("100%/Hint plain", "enough");
-Look({ state = "full", lure = 75, food = 18, skill = 428 }); Says("10%/Hint full", "lure and food are still in the bags");
-lureOn = 75; Says("85%/Hint full", "the lure is on"); foodOn = 18; Says("100%/No fish gets away.", "both are on"); lureOn, foodOn = 0, 0
+Look({ state = "full", lure = 75, food = 18, skill = 428 }); Says("100%/Hint full", "lure and food are still in the bags: they have to go on");
+lureOn = 75; Says("100%/Hint full", "only the lure is on"); foodOn = 18; Says("100%/No fish gets away.", "both are on"); lureOn, foodOn = 0, 0
 Look({ state = "part", need = 353 }); foodOn = 18; Says("100%/No fish gets away.", "the last meal is on, none left in the bags"); foodOn = 0
 Look({ poleID = false }); Says("/Hint part", "no pole: no number")
 look = { state = "unknown", rank = 300, gear = 35, lure = 0, food = 0, skill = 335, poleID = 6256 }; Says("/Hint unknown", "unknown water")
@@ -55,12 +55,12 @@ block.SetHeight = function(_, h) height = h end
 local function Width(tex) tex.SetWidth = function(self, w) self.w = w end end
 Width(block.skill.fill)
 local gauge = block.gauge
-for i = 1, 3 do Width(gauge.bands[i].now); Width(gauge.bands[i].bag); gauge.bands[i].label.GetStringWidth = function() return i == 2 and 44 or 32 end end
+for i = 1, 3 do Width(gauge.bands[i].have); Width(gauge.bands[i].more); gauge.bands[i].label.GetStringWidth = function() return i == 2 and 44 or 32 end end
 local function At(f) f.SetPoint = function(self, _, _, _, x) self.x = x end end
-At(gauge.now); At(gauge.bag); At(gauge.value); At(gauge.plan)
-gauge.value.GetStringWidth = function() return 24 end; gauge.plan.GetStringWidth = gauge.value.GetStringWidth
--- how much of each part is filled: now, and from the bags
-local function Parts() local s = {}; for i, band in ipairs(gauge.bands) do for j, tex in ipairs({ band.now, band.bag }) do s[#s + 1] = tex.shown and ("%.1f"):format(tex.w) or "-" end end; return table.concat(s, " ") end
+At(gauge.have); At(gauge.top); At(gauge.value); At(gauge.best)
+gauge.value.GetStringWidth = function() return 24 end; gauge.best.GetStringWidth = gauge.value.GetStringWidth
+-- how much of each part is filled: with what you carry, and with better things
+local function Parts() local s = {}; for i, band in ipairs(gauge.bands) do for j, tex in ipairs({ band.have, band.more }) do s[#s + 1] = tex.shown and ("%.1f"):format(tex.w) or "-" end end; return table.concat(s, " ") end
 local function Fill(animate) block.Fill(ns.ZoneInfo(), animate) end
 
 look = { state = "unlearned" }; rank = nil; Fill()
@@ -69,25 +69,34 @@ block.click.scripts.OnEnter(block.click); assert(tip == nil, "no tooltip"); rank
 block.click.scripts.OnClick(); eq(opened, 1, "a click opens the skill check")
 
 -- a water of 425, the bar 196 px wide: 5 % at 330, 50 % at 375, 100 % from 425 on, then slower and slower
-Look({ state = "full", lure = 75, food = 18, skill = 428, lureID = 6532, foodID = 13930 }); Fill(true)
 local T = 196 / 3
-assert(gauge.shown and height > 90, "the gauge"); eq(Plain(gauge.percent.text), "10%", "the chance"); eq(gauge.value.text, 335, "your skill"); eq(gauge.plan.text, 428, "with the bags"); eq(gauge.need.text, 425, "where nothing gets away"); eq(gauge.half.text, 375, "where half of them do")
-eq(Parts(), "7.3 58.1 - 65.3 - 4.6", "a bit is there, the bags fill it up to the green"); near(gauge.now.x, T * 5 / 45, "white arrow"); near(gauge.bag.x, T * (2 + 3 / 43), "gold arrow"); assert(gauge.bag.shown and gauge.plan.shown, "both shown")
-near(gauge.value.x, 12, "the number stays inside")
-block.advice.SetPoint = function(self, _, _, y) self.y = y end; Fill(); assert(block.advice.y < -100, "the advice stands under the bar"); assert(block.advice.text:find("^|cffffd100"), "in gold")
 local function Slots() local s = {}; for i, slot in ipairs(gauge.slots) do s[i] = Plain(tostring(slot.text.text)) .. (slot.want and "!" or "") end; return table.concat(s, " ") end
-eq(Slots(), "300 +35 +75! +18!", "what makes up the skill, what is missing in gold")
-block.click.scripts.OnEnter(block.click); eq(tip[2][1], "Fishing 300, gear +35, lure +0, food +0", "tooltip: what is on"); eq(tip[4][1], "Gold: with lure and food from your bags.", "and the gold arrow")
--- they go on
-lureOn, foodOn = 75, 18; Fill(true); eq(gauge.value.text, 428, "with both"); eq(Plain(gauge.percent.text), "100%", "all of them"); eq(Parts(), "42.0 - 54.0 - 100.0 -", "all filled, green takes what the texts leave"); near(gauge.now.x, 96 + 100 * 3 / 43, "just inside the green"); assert(not gauge.bag.shown and not gauge.plan.shown, "nothing in gold")
-eq(Slots(), "300 +35 +75 +18", "nothing missing"); lureOn, foodOn = 0, 0
+-- not enough in the bags: filled to what you carry, on to the most you could have
+Look({ lure = 25, skill = 360, top = 428, lureID = 6529 }); Fill(true)
+assert(gauge.shown and height > 90, "the gauge"); eq(Plain(gauge.percent.text), "35%", "the chance"); eq(gauge.value.text, 360, "with what you carry"); eq(gauge.best.text, 428, "the most"); eq(gauge.need.text, 425, "where nothing gets away"); eq(gauge.half.text, 375, "where half of them do")
+eq(Parts(), "43.6 21.8 - 65.3 - 4.6", "filled to 360, on to 428"); near(gauge.have.x, T * 30 / 45, "white arrow"); near(gauge.top.x, T * (2 + 3 / 43), "gold arrow"); assert(gauge.top.shown and gauge.best.shown, "both shown")
+eq(Slots(), "300 +35 +25! -", "the lure from the bags in gold")
+block.advice.SetPoint = function(self, _, _, y) self.y = y end; Fill(); assert(block.advice.y < -100, "the advice stands under the bar"); assert(block.advice.text:find("^|cffffd100"), "in gold")
+block.click.scripts.OnEnter(block.click); eq(tip[2][1], "Fishing 300, gear +35, lure +25, food +0", "tooltip: what you carry"); eq(tip[3][1], "Together 360, needed 425", "the sum")
+eq(tip[4][1], "Right now, with what is on: 335, 10%", "without the lure"); eq(tip[5][1], "Gold: 428 with the best gear you own and the best lure and food you can use, 100%", "the gold arrow")
+-- the lure goes on: only the icon and the tooltip change
+lureOn = 25; Fill(); eq(gauge.value.text .. " " .. Slots(), "360 300 +35 +25 -", "it was counted already"); block.click.scripts.OnEnter(block.click); eq(tip[4][1]:sub(1, 5), "Gold:", "nothing else to say about now"); lureOn = 0
+-- nothing better to be had: no gold
+Look({ top = 335 }); Fill(); eq(Parts(), "7.3 - - - - -", "a bit"); assert(not gauge.top.shown and not gauge.best.shown, "no second arrow"); near(gauge.value.x, 12, "the number stays inside")
+-- enough in the bags: one arrow in the green, all filled, however little is on
+Look({ state = "full", lure = 75, food = 18, skill = 428, lureID = 6532, foodID = 13930 })
+for _, on in ipairs({ { 0, 0, "300 +35 +75! +18!" }, { 75, 0, "300 +35 +75 +18!" }, { 75, 18, "300 +35 +75 +18" } }) do
+    lureOn, foodOn = on[1], on[2]; Fill(true); eq(gauge.value.text .. " " .. Plain(gauge.percent.text), "428 100%", "enough"); eq(Slots(), on[3], "what has to go on, in gold")
+    eq(Parts(), "42.0 - 54.0 - 100.0 -", "all filled, green takes what the texts leave"); near(gauge.have.x, 96 + 100 * 3 / 43, "just inside the green"); assert(not gauge.top.shown and not gauge.best.shown, "one arrow")
+end
+lureOn, foodOn = 0, 0
 -- the last lure is on, food still in the bags
-Look({ state = "part", food = 18, skill = 353 }); lureOn = 75; Fill(); eq(gauge.value.text .. " " .. gauge.plan.text, "410 428", "the food on top"); assert(gauge.plan.shown, "in gold"); lureOn = 0
+Look({ state = "part", food = 18, skill = 353, top = 380 }); lureOn = 75; Fill(); eq(gauge.value.text, 428, "both count"); assert(not gauge.top.shown, "enough: the most does not matter"); assert(block.advice.text:find("Hint full", 1, true), "nothing to buy"); lureOn = 0
 -- two numbers close together move apart
-Look({ state = "part", food = 10, skill = 385, gear = 75 }); Fill(); near(gauge.bag.x - gauge.now.x, T / 5, "13 px"); near(gauge.plan.x - gauge.value.x, 28, "their numbers 28"); near(gauge.plan.x + gauge.value.x, gauge.bag.x + gauge.now.x, "to both sides")
+Look({ state = "part", food = 10, skill = 385, gear = 75, top = 395 }); Fill(); near(gauge.top.x - gauge.have.x, T / 5, "13 px"); near(gauge.best.x - gauge.value.x, 28, "their numbers 28"); near(gauge.best.x + gauge.value.x, gauge.top.x + gauge.have.x, "to both sides")
 -- far above it the arrow keeps off the end of the bar
-Look({ state = "plain", need = 150 }); Fill(true); near(gauge.now.x, 96 + 100 * 185 / 225, "185 over: four fifths of the green"); eq(Parts(), "42.0 - 54.0 - 100.0 -", "all filled"); eq(Slots(), "300 +35 - -", "nothing needed")
-luremaster, look.lure, look.skill = true, 25, 360; Fill(true); eq(Slots(), "300 +35 +25! -", "Luremaster: a lure is worth it"); assert(not gauge.bag.shown, "but nothing in gold on the bar"); luremaster = false
+Look({ state = "plain", need = 150 }); Fill(true); near(gauge.have.x, 96 + 100 * 185 / 225, "185 over: four fifths of the green"); eq(Parts(), "42.0 - 54.0 - 100.0 -", "all filled"); eq(Slots(), "300 +35 - -", "nothing needed")
+luremaster, look.lure, look.skill = true, 25, 360; Fill(true); eq(Slots(), "300 +35 +25! -", "Luremaster: a lure is worth it"); assert(not gauge.top.shown, "but nothing in gold on the bar"); luremaster = false
 Look({ state = "plain", need = 25 }); Fill(); eq(Parts(), "42.0 - 54.0 - 100.0 -", "a starter zone"); eq(gauge.half.text, "", "no skill for 50 % there")
 Look({ need = 450 }); Fill(); eq(Parts(), "- - - - - -", "every fish gets away: empty"); eq(Plain(gauge.percent.text), "0%", "0 %")
 
