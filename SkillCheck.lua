@@ -403,6 +403,7 @@ local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, 
 local TAB_H, TAB_X, TAB_GAP = 28, 20, 2 -- above the panel; TAB_X: beside the ornaments in the corners of the frame
 local TAB_SCALE = 1.25 -- the art of the game is low for this window
 local JOIN = 5 -- from the edge of the frame's art to its line, where the tabs end
+local MORE_X, MORE_Y = 3.5, 7 -- the frame reaches this much further right and down: as near to the metal of the window as on the left
 local PANEL_X, PANEL_Y = 12, 10 -- from the frame of the panel to the list
 local ITEM_H, ICON = 30, 22 -- a row of the list
 local COLUMNS, COLUMN_GAP = { "bonus", "price", "bank", "bags" }, 12 -- right of the name, from the right; as wide as their texts
@@ -670,10 +671,10 @@ function check.Draw()
     parts.panel:SetShown(learned)
     parts.panel:ClearAllPoints()
     parts.panel:SetPoint("TOPLEFT", PAD, -y)
-    parts.panel:SetPoint("BOTTOMRIGHT", -PAD, 0)
-    DrawTabs(groups, width)
+    parts.panel:SetPoint("BOTTOMRIGHT", MORE_X - PAD, -MORE_Y)
+    DrawTabs(groups, width + MORE_X)
     parts.lines = Lines(groups)
     Measure(parts.lines)
-    parts.fit = math.max(1, math.floor((content:GetHeight() - y - 2 * PANEL_Y) / ITEM_H))
+    parts.fit = math.max(1, math.floor((content:GetHeight() + MORE_Y - y - 2 * PANEL_Y) / ITEM_H))
     DrawRows()
 end
