@@ -153,7 +153,7 @@ function steps.Pressed()
         steps.WhenUsed(item, "Potion")
     elseif step == "food" then
         fm.supply.ateAt = now
-        fm.supply.foodID = item
+        fm.supply.foodID, fm.char.foodID = item, item
         steps.WhenUsed(item, "Fishing food")
     end
 end

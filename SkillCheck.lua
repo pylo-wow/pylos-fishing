@@ -7,7 +7,6 @@ local check = {}
 fm.check = check
 
 local SECRET_BAIT = 268880 -- "Secret" Bait: only listed when it is there
-local SPINEFIN = 8957 -- Spinefin Halibut: below the Filet of Redgill, which gives the same
 local PAD = 10
 local PLACE_H = 34 -- the dropdown with the zone; under it the catch chance, a hint, the tabs, the list
 local PERCENT_W = 88 -- room of the big number
@@ -134,7 +133,7 @@ end
 
 -- The list: { { name, active = skill it gives now (nil: not known), reach = what the sum at the top counts of it,
 -- items = { { id, bonus, state = "on" | "bag" | "bank" | "missing", count = in the bags, bank = in
--- the bank, auto = true for the one the cast key would take and those with the same bonus }, ... }, auto = the answer of
+-- the bank, cost = of a minute, unknown = 1 without a price, auto = true for the one of the plan }, ... }, auto = the answer of
 -- check.Auto (lure and food only) }, ... }, in a group the strongest first. Missing gear only when it beats what is there;
 -- lures and food all but the "Secret" Bait.
 function check.Groups(place)
@@ -144,12 +143,14 @@ function check.Groups(place)
     local function Group(name, active, items, reach)
         for _, item in ipairs(items) do
             item.bank = fm.BankCount(item.id)
+            item.cost, item.unknown = item.cost or 0, item.unknown or 0
             if item.state == "missing" and item.bank > 0 then item.state = "bank" end
         end
         table.sort(items, function(a, b)
             if a.order ~= b.order then return a.order < b.order end
             if a.bonus ~= b.bonus then return a.bonus > b.bonus end
-            if a.id == SPINEFIN or b.id == SPINEFIN then return b.id == SPINEFIN and a.id ~= SPINEFIN end
+            if a.unknown ~= b.unknown then return a.unknown < b.unknown end
+            if a.cost ~= b.cost then return a.cost < b.cost end
             return a.id < b.id
         end)
         groups[#groups + 1] = { name = name, active = active, items = items, reach = reach }
@@ -207,8 +208,9 @@ function check.Groups(place)
             local bonus, count = bonusOf(value), fm.ItemCount(id)
             local on = active ~= nil and active > 0 and id == activeID
             if id ~= SECRET_BAIT or on or count > 0 or fm.BankCount(id) > 0 then
-                items[#items + 1] = { order = 1, id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
-                    auto = bonus == auto.bonus }
+                local cost, unknown = supply.PerMinute(id)
+                items[#items + 1] = { order = 1, cost = cost, unknown = unknown, id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
+                    auto = id == auto.id }
             end
         end
         Group(name, active, items, reach or 0)
@@ -467,8 +469,9 @@ end
 local function Row(i)
     local row = CreateFrame("Frame", nil, parts.list)
     row:SetHeight(ITEM_H)
-    row.mark = Atlas(parts.list, "Options_List_Active", "BACKGROUND", 0) -- what the cast key would take; of the list, so it lies under all rows it spans
-    row.mark:SetPoint("TOPLEFT", row, 0, -1)
+    row.mark = Atlas(row, "Options_List_Active", "BACKGROUND", 0) -- what the cast key would take
+    row.mark:SetPoint("TOPLEFT", 0, -1)
+    row.mark:SetPoint("BOTTOMRIGHT", 0, 1)
     row.head = Atlas(row, "common-button-list-collapseExpand", "BACKGROUND", 0) -- the bar of the journal's heads
     row.head:SetPoint("TOPLEFT", 0, -2)
     row.head:SetPoint("BOTTOMRIGHT", 0, 2)
@@ -499,7 +502,7 @@ local function Cells(line)
     local item = line.item
     if not item then
         if not line.cols then return {} end
-        return { bags = L("bag"), bank = L("bank"), price = L("price") }
+        return { bags = L("bag"), bank = L("bank"), price = L("price/min") }
     end
     local missing = item.state == "missing"
     local bags = item.state == "bag" and math.max(1, item.count) or item.count -- a line on a pole in the bags
@@ -509,7 +512,7 @@ local function Cells(line)
         if item.bank > 0 then where[#where + 1] = L("bank") end
         return { bags = missing and "" or table.concat(where, ", ") }
     end
-    local price = fm.ShortMoney(fm.worth.Cost(item.id), fm.data.FREE[item.id]):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") -- without the colors of the coins
+    local price = item.unknown == 1 and "" or item.cost > 0 and item.cost < 9.95 and ("%.1fc"):format(item.cost) or fm.ShortMoney(item.cost, true):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") -- without the colors of the coins
     local none = not missing and (bags > 0 or item.bank > 0) and "-" or "" -- only next to a number
     return {
         bags = not missing and bags > 0 and tostring(bags) or none,
@@ -543,11 +546,10 @@ local function Measure(lines)
 end
 
 -- `first`: the first row in sight, which shows its bonus also in the middle of a group
--- `span`: how many rows from this one on share its bonus and mark, 0 for a row that an earlier one covers
+-- `span`: how many rows from this one on share its bonus, 0 for a row that an earlier one covers
 local function DrawRow(row, line, span)
     local item, more = line.item, math.max(span - 1, 0) * ITEM_H
-    row.mark:SetShown(span > 0 and item.auto == true)
-    row.mark:SetPoint("BOTTOMRIGHT", row, 0, 1 - more)
+    row.mark:SetShown(item ~= nil and item.auto == true)
     row.bonus:SetPoint("RIGHT", row, "LEFT", BONUS_W, -more / 2)
     row.head:SetShown(line.head == true)
     row.line:SetShown(line.last == true and not item.auto)
@@ -634,7 +636,7 @@ local function DrawRows()
             local at = i + parts.scroll.offset
             while i + span <= parts.fit and lines[at + span] and lines[at + span].item and not lines[at + span].first do span = span + 1 end
         end
-        if line then DrawRow(row, line, span) else row.mark:Hide() end
+        if line then DrawRow(row, line, span) end
         row:SetPoint("TOPLEFT", 0, -(i - 1) * ITEM_H)
         row:SetPoint("TOPRIGHT", parts.scroll.last > 0 and -SCROLL_W or 0, -(i - 1) * ITEM_H) -- room for the scroll bar only while there is one
         row:SetShown(line ~= nil)

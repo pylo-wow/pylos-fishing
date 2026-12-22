@@ -63,7 +63,7 @@ data.FOODS = {
     [13930] = { 18, 1249514, 1129 },    -- Filet of Redgill
 }
 data.FOOD_BUFF = 1249521      -- the "Well Fed" buff that carries the bonus
-data.FOOD_MINUTES = { other = 15 }
+data.FOOD_MINUTES = 15
 data.FOOD_BUFF_AFTER = 10     -- seconds of eating before that buff appears
 
 -- Base fishing skill per zone (uiMapID, same as Classic), listed by base value. Catch chance is

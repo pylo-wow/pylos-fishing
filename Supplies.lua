@@ -48,10 +48,11 @@ supply.UsableLure, supply.UsableFood = usableLure, usableFood -- in the bags and
 
 function supply.Luremaster() return fm.LegacyRank(LUREMASTER) > 0 end
 
--- what a minute of it costs, and 1 when its price is not known
+-- what a minute of a lure or meal costs, and 1 when its price is not known (0 else)
 local PRICE_SECONDS = 60
 local prices = {} -- id -> { value, at }: asking for a price is slow, the plan is made several times a second
-local function costOf(id, minutes)
+function supply.PerMinute(id)
+    local minutes = FOODS[id] and fm.data.FOOD_MINUTES or fm.data.LURE_MINUTES[id] or fm.data.LURE_MINUTES.other
     local kept = prices[id]
     if not kept or GetTime() - kept.at > PRICE_SECONDS then
         kept = { value = fm.worth.Cost(id), at = GetTime() }
@@ -81,13 +82,13 @@ local function foodOn()
 end
 
 -- The choices for one side: what is on (or nothing), then each usable item that gives more.
-local function choices(set, bonusOf, usable, minutes, on, may)
+local function choices(set, bonusOf, usable, on, may)
     local list = { { id = on and on.id, bonus = on and on.bonus or 0, cost = 0, unknown = 0, swap = 0 } }
     if not may or on and not on.bonus then return list end
     for id in pairs(set) do
         local bonus = bonusOf(id)
         if bonus > list[1].bonus and usable(id) then
-            local cost, unknown = costOf(id, minutes[id] or minutes.other)
+            local cost, unknown = supply.PerMinute(id)
             list[#list + 1] = { id = id, new = id, bonus = bonus, cost = cost, unknown = unknown, swap = on and 1 or 0 }
         end
     end
@@ -123,8 +124,8 @@ function supply.Plan(how)
     local food, foodIn = foodOn()
     if place then lure, food = nil, nil end
     local base = (total or 0) - lureIn - foodIn + (how.extra or 0)
-    local lures = choices(LURES, lureBonus, usableLure, fm.data.LURE_MINUTES, lure, not how.noPole and (how.all or db.autoLure ~= false))
-    local foods = choices(FOODS, foodBonus, usableFood, fm.data.FOOD_MINUTES, food, how.all or db.autoFood ~= false)
+    local lures = choices(LURES, lureBonus, usableLure, lure, not how.noPole and (how.all or db.autoLure ~= false))
+    local foods = choices(FOODS, foodBonus, usableFood, food, how.all or db.autoFood ~= false)
     local master = supply.Luremaster()
     if master and not lure and #lures > 1 then table.remove(lures, 1) end
     local best
@@ -225,7 +226,7 @@ function supply.RefreshLure()
 end
 fm.OnTick(supply.RefreshLure)
 
-fm.OnInit(function() supply.lureID = fm.char.lureID end)
+fm.OnInit(function() supply.lureID, supply.foodID = fm.char.lureID, fm.char.foodID end)
 
 local function hintsOn()
     return fm.db.keyPrepares and fm.db.autoLure ~= false
