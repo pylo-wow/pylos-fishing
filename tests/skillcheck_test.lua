@@ -151,16 +151,14 @@ do
     items, counts, fm.db.checkFolded = keep, keepCounts, {}; check.Draw()
 end
 
--- two of the same bonus: both rows marked, one "Auto" between them
+-- two of the same bonus: both rows marked, without a text
 do
     local keep = { counts, skip, autoLure }
     counts, skip, autoLure = { [6532] = 3 }, false, 6532; fm.db.checkFolded = { ["Pole and line"] = true, Gear = true, Food = true }; tall = 900; check.Draw()
-    local at, tags = {}, {}
+    local at = {}
     for i, row in ipairs(rows) do if row.shown and row.mark.shown then at[#at + 1] = i .. row.name.text end end
     eq(table.concat(at, "|"), "5Item6532|6Item7307", "both rows")
-    for _, f in ipairs(ALL_FRAMES) do if rawget(f, "text") == "Auto" and f.shown then tags[#tags + 1] = f end end
-    eq(#tags, 1, "written once")
-    local y; tags[1].SetPoint = function(_, _, _, _, _, v) y = v end; check.Draw(); eq(y, -5 * 18, "on the line between row 5 and 6")
+    for _, f in ipairs(ALL_FRAMES) do assert(rawget(f, "text") ~= "Auto", "the colour says it") end
     counts, skip, autoLure = keep[1], keep[2], keep[3]; fm.db.checkFolded, tall = {}, 340; check.Draw()
 end
 
@@ -169,7 +167,7 @@ rows[1].scripts.OnClick(); eq(fm.db.checkFolded["Pole and line"], true, "kept");
 rows[2].scripts.OnClick(); eq(rows[3].head.text:find("^Lure") ~= nil, true, "each by itself")
 rows[1].scripts.OnClick(); eq(fm.db.checkFolded["Pole and line"], nil, "open again"); eq(rows[2].name.text, "Item19970", "its items are back"); fm.db.checkFolded = {}; check.Draw()
 
--- the sum: boxes in lines (50 px a text, 272 px wide), gone when nothing is needed
+-- the sum: boxes in lines (50 px a text, 280 px wide), gone when nothing is needed
 local chips = {}
 local function Chips()
     chips = {}
@@ -180,7 +178,7 @@ local keepItems = items
 base, total, skip, autoLure, autoFood = 330, 312, false, 6532, 8957; counts[6532], counts[8957] = 1, 1; check.Draw()
 eq(Chips(), "300 Skill +12 Gear +75 Lure +18 Food =405", "all parts")
 local at = {}; for _, f in ipairs(ALL_FRAMES) do if rawget(f, "sign") then f.SetPoint = function(_, _, x, y) at[f.text.text] = x .. "," .. y end end end
-check.Draw(); eq(at["300 Skill"] .. " " .. at["75 Lure"] .. " " .. at["18 Food"], "14,-54 177,-54 27,-76", "what does not fit goes into the next line")
+check.Draw(); eq(at["300 Skill"] .. " " .. at["75 Lure"] .. " " .. at["18 Food"], "10,-54 175,-54 23,-78", "what does not fit goes into the next line")
 base = 205; check.Draw(); eq(Chips(), "", "enough without: no sum")
 base, total, skip, autoLure, autoFood = 330, 300, false, nil, nil; items = keepItems
 

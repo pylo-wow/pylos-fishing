@@ -7,11 +7,11 @@ local check = {}
 fm.check = check
 
 local SECRET_BAIT = 268880 -- "Secret" Bait: only listed when it is there
-local PAD = 14
+local PAD = 10
 local PLACE_H = 34 -- the dropdown with the zone; under it the catch chance, what it is made of, a hint, the list
 local PERCENT_W = 82 -- room of the big number
-local CHIP_H, CHIP_GAP, SIGN_W = 18, 4, 13
-local ROW_H, SCROLL_W = 18, 14
+local CHIP_H, CHIP_GAP, SIGN_W = 20, 4, 13
+local ROW_H, SCROLL_W = 20, 14
 local GREEN, ORANGE, GREY, GOLD = "|cff40ff40", "|cffff9933", "|cff999999", "|cffffd100"
 
 -- what works now: bonus of the lure (nil: one this addon did not put on) and of the meal
@@ -404,6 +404,12 @@ end
 
 local parts = { rows = {}, fit = 0 } -- fit: the rows there is room for
 
+-- the game's font a point bigger
+local function Bigger(fs)
+    local file, size, flags = fs:GetFont()
+    if file then fs:SetFont(file, size + 1, flags) end
+end
+
 local function Row(i)
     local row = CreateFrame("Button", nil, parts.list)
     row:SetHeight(ROW_H)
@@ -417,7 +423,6 @@ local function Row(i)
     row.fold:SetSize(12, 12)
     row.fold:SetPoint("LEFT")
     row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
-    row:SetPoint("TOPRIGHT", -SCROLL_W, -(i - 1) * ROW_H)
     row.head = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     row.head:SetPoint("LEFT", 16, 0)
     row.rule = row:CreateTexture(nil, "BACKGROUND")
@@ -441,8 +446,10 @@ local function Row(i)
     row.state:SetJustifyH("RIGHT")
     row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.name:SetPoint("LEFT", ROW_H + 6, 0)
+    row.name:SetPoint("RIGHT", row.state, "LEFT", -6, 0)
     row.name:SetJustifyH("LEFT")
     row.name:SetWordWrap(false)
+    for _, fs in ipairs({ row.head, row.bonus, row.state, row.name }) do Bigger(fs) end
     parts.rows[i] = row
     return row
 end
@@ -476,7 +483,6 @@ local function DrawRow(row, line)
     row.icon:SetDesaturated(item.state == "missing")
     row.icon:SetAlpha(item.state == "missing" and 0.6 or 1)
     row.name:SetText(fm.ItemName(item.id) or "...")
-    row.name:SetPoint("RIGHT", row.state, "LEFT", -6, 0)
     local where = {} -- none of it: empty, the grey says it
     local function Add(what, count) where[#where + 1] = L(what) .. (count > 1 and " x" .. count or "") end
     if item.state == "on" then Add("in use", 1) end
@@ -496,31 +502,9 @@ local function DrawRows()
         local line = i <= parts.fit and lines[i + parts.scroll.offset] or nil
         local row = parts.rows[i] or Row(i)
         if line then DrawRow(row, line) end
+        row:SetPoint("TOPRIGHT", parts.scroll.last > 0 and -SCROLL_W or 0, -(i - 1) * ROW_H) -- room for the scroll bar only while there is one
         row:SetShown(line ~= nil)
     end
-    -- "Auto" once for marked rows that follow each other, in the middle of their height, left of the longest text
-    local used, i = 0, 1
-    while i <= parts.fit do
-        local first, wide = i, 0
-        while i <= parts.fit and (lines[i + parts.scroll.offset] or {}).auto == true do
-            wide = math.max(wide, parts.rows[i].state:GetStringWidth())
-            i = i + 1
-        end
-        if i > first then
-            used = used + 1
-            local tag = parts.tags[used] or parts.over:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            parts.tags[used] = tag
-            tag:SetText(L("Auto"))
-            local right = -36 - wide - (wide > 0 and 8 or 0)
-            tag:ClearAllPoints()
-            tag:SetPoint("RIGHT", parts.over, "TOPRIGHT", right - SCROLL_W, -(first + i - 2) * ROW_H / 2)
-            for k = first, i - 1 do parts.rows[k].name:SetPoint("RIGHT", right - tag:GetStringWidth() - 6, 0) end
-            tag:Show()
-        else
-            i = i + 1
-        end
-    end
-    for k = used + 1, #parts.tags do parts.tags[k]:Hide() end
 end
 
 -- builds the page into `content`, a frame of the journal
@@ -534,6 +518,7 @@ function check.Build(content)
         local fs = content:CreateFontString(nil, "OVERLAY", font)
         fs:SetJustifyH("LEFT")
         fs:SetWordWrap(true)
+        Bigger(fs)
         return fs
     end
     parts.percent = Text("GameFontNormalHuge4")
@@ -541,10 +526,6 @@ function check.Build(content)
     parts.text, parts.hint = Text("GameFontHighlight"), Text("GameFontHighlight")
     parts.chips = {}
     parts.list = CreateFrame("Frame", nil, content)
-    parts.over = CreateFrame("Frame", nil, parts.list) -- the "Auto" of the rows, above them
-    parts.over:SetAllPoints()
-    parts.over:SetFrameLevel(parts.list:GetFrameLevel() + 5)
-    parts.tags = {}
     parts.scroll = Scroller(parts.list, DrawRows)
     parts.scroll.bar:SetPoint("TOPRIGHT")
     parts.scroll.bar:SetPoint("BOTTOMRIGHT")
@@ -567,6 +548,8 @@ local function Chip(i)
     chip.sign = chip:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     chip.sign:SetPoint("CENTER", chip, "LEFT", -SIGN_W / 2, 0)
     chip.text = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    Bigger(chip.sign)
+    Bigger(chip.text)
     parts.chips[i] = chip
     return chip
 end
