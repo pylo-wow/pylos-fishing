@@ -57,7 +57,7 @@ local function Show()
     local s = {}
     for _, g in ipairs(check.Groups()) do
         local t = {}
-        for i, e in ipairs(g.items) do t[i] = e.id .. (e.state == "on" and "!" or e.state == "bag" and "x" .. e.count or e.state == "bank" and "b" .. e.count or "?") end
+        for i, e in ipairs(g.items) do t[i] = e.id .. (e.state == "on" and "!" or e.state == "bag" and "x" .. e.count or e.state == "bank" and "" or "?") .. (e.bank > 0 and "b" .. e.bank or "") end
         s[#s + 1] = g.name .. "+" .. tostring(g.active) .. ": " .. table.concat(t, " ")
     end
     return table.concat(s, "|")
@@ -73,8 +73,8 @@ eq(Show(), "Pole+20: 19970? 6367! 6256x1|Gear+5: 7996! 19969? 273495?|Line+5: 19
     .. "|Food+0: 8957x2 13930x5 4594? 4593? 5476? 6316?", "gear: what is there and what beats it; lures and food: all")
 local without = check.Look().bags
 bank = { [6365] = 1, [19969] = 1, [19971] = 2, [6532] = 20, [6530] = 4, [4594] = 6 }
-eq(Show(), "Pole+20: 19970? 6367! 6365b1 6256x1|Gear+5: 7996! 19969b1 273495?|Line+5: 19971! 19971b2|Lure+75: 6533? 6532! 6532b20 7307? 291005? 6530b4 6811? 6529x9 268880?"
-    .. "|Food+0: 8957x2 13930x5 4594b6 4593? 5476? 6316?", "the bank: a line of its own, also for the weaker ones, and not missing")
+eq(Show(), "Pole+20: 19970? 6367! 6365b1 6256x1|Gear+5: 7996! 19969b1 273495?|Line+5: 19971!b2|Lure+75: 6533? 6532!b20 7307? 291005? 6530b4 6811? 6529x9 268880?"
+    .. "|Food+0: 8957x2 13930x5 4594b6 4593? 5476? 6316?", "the bank: in the same line, also the weaker ones, and not missing")
 eq(check.Look().bags, without, "the number with the bags leaves the bank out")
 bank = {}
 fm.supply.lureID = nil; assert(Show():find("Lure+nil: 6533? 6532x3", 1, true), "an unknown lure is on: " .. Show()); fm.supply.lureSeconds = nil
@@ -105,7 +105,15 @@ check.Build(content); check.Draw()
 local rows = {}
 for _, f in ipairs(ALL_FRAMES) do if rawget(f, "bonus") and rawget(f, "head") then rows[#rows + 1] = f end end
 assert(#rows > 5 and #rows <= 16, "as many rows as fit: " .. #rows); eq(rows[1].head.text, "Pole", "a group first"); eq(rows[2].name.text, "Item19970", "its strongest"); eq(rows[2].state.text, "", "missing: no text")
-eq(rows[4].state.text, "in use", "worn"); eq(rows[4].bonus.text, "+20", "its skill")
+eq(rows[4].state.text, "in use", "worn");
+do -- the texts: bags and bank in one line
+    local texts = {}
+    counts[6532] = 3; bank = { [6532] = 20, [6530] = 7, [6365] = 1 }; tall = 900; check.Draw()
+    for _, f in ipairs(ALL_FRAMES) do if rawget(f, "bonus") and rawget(f, "head") and f.shown and f.name.text then texts[f.name.text] = f.state.text end end
+    eq(texts.Item6532, "bags x3, bank x20", "both"); eq(texts.Item6530, "bank x7", "bank only"); eq(texts.Item6365, "bank", "one: no number"); eq(texts.Item6533, "", "none: empty")
+    bank = {}; tall = 340; check.Draw()
+end
+ eq(rows[4].bonus.text, "+20", "its skill")
 local wheel; for _, f in ipairs(ALL_FRAMES) do wheel = f.scripts.OnMouseWheel and f or wheel end
 wheel.scripts.OnMouseWheel(wheel, -1); eq(rows[1].state.text, "in use", "scrolled by three")
 wheel.scripts.OnMouseWheel(wheel, 9); eq(rows[1].head.text, "Pole", "back to the top, not over it")

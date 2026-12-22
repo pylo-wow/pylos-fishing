@@ -93,35 +93,32 @@ function check.Auto(place)
 end
 
 -- The list: { { name, active = skill it gives now (nil: not known), items = { { id, bonus, state = "on" | "bag" | "bank" |
--- "missing", count, auto = true for the one the cast key would take }, ... }, note = why it would take none }, ... }, in a
+-- "missing", count = in the bags, bank = in the bank, auto = true for the one the cast key would take }, ... }, note = why it would take none }, ... }, in a
 -- group the strongest first. Missing gear only when it beats what is there; lures and food all.
--- What is in the bags and the bank has a line for each.
 function check.Groups(place)
     local data, supply = fm.data, fm.supply
     local lureOn, foodOn = Active()
     local groups = {}
     local function Group(name, active, items)
+        for _, item in ipairs(items) do
+            item.bank = fm.BankCount(item.id)
+            if item.state == "missing" and item.bank > 0 then item.state = "bank" end
+        end
         table.sort(items, function(a, b)
             if a.bonus ~= b.bonus then return a.bonus > b.bonus end
-            if a.id ~= b.id then return a.id < b.id end
-            return a.state ~= "bank" and b.state == "bank"
+            return a.id < b.id
         end)
         groups[#groups + 1] = { name = name, active = active, items = items }
     end
 
-    -- adds a line for what of it is in the bank; returns whether there is any
-    local function Bank(items, id, bonus)
-        local count = fm.BankCount(id)
-        if count > 0 then items[#items + 1] = { id = id, bonus = bonus, state = "bank", count = count } end
-        return count > 0
-    end
-
     local poles, gear, best, poleOn, gearOn = {}, {}, {}, 0, 0
     local held, anyLine
+    local listed = {}
     for _, item in ipairs(fm.rod.FishingItems()) do
         if item.kind == "pole" or item.bonus > 0 then
             local into = item.kind == "pole" and poles or gear
-            into[#into + 1] = { id = item.id, bonus = item.bonus, state = item.worn and "on" or "bag", count = 1 }
+            into[#into + 1] = { id = item.id, bonus = item.bonus, state = item.worn and "on" or "bag", count = item.worn and 0 or 1 }
+            listed[item.id] = true
         end
         if item.slot then best[item.slot] = math.max(best[item.slot] or -1, item.bonus) end
         if item.worn then
@@ -131,15 +128,15 @@ function check.Groups(place)
     end
     local side, stored = UnitFactionGroup("player"), {}
     for _, entry in ipairs(data.FISHING_GEAR) do
-        local id, bonus, slot = entry[1], entry[2], entry[3]
-        if Bank(slot == fm.MAIN_HAND and poles or gear, id, bonus) then stored[slot] = math.max(stored[slot] or -1, bonus) end
+        local bonus, slot = entry[2], entry[3]
+        if fm.BankCount(entry[1]) > 0 then stored[slot] = math.max(stored[slot] or -1, bonus) end
     end
     for _, entry in ipairs(data.FISHING_GEAR) do
         local id, bonus, slot = entry[1], entry[2], entry[3]
         local count = fm.ItemCount(id)
         local beat = best[slot] or (slot == fm.MAIN_HAND and -1 or 0)
         if count == 0 then beat = math.max(beat, stored[slot] or -1) end
-        if bonus > beat and (not entry.side or entry.side == side) then
+        if not listed[id] and (fm.BankCount(id) > 0 or bonus > beat and (not entry.side or entry.side == side)) then
             local into = slot == fm.MAIN_HAND and poles or gear
             into[#into + 1] = { id = id, bonus = bonus, state = count > 0 and "bag" or "missing", count = count }
         end
@@ -148,12 +145,8 @@ function check.Groups(place)
     Group("Gear", gearOn, gear)
     local line, lineOn = data.LINE, held and held.line
     local lines = fm.ItemCount(line.id)
-    local lineItems = {}
-    local state = lineOn and "on" or (anyLine or lines > 0) and "bag" or "missing"
-    if not Bank(lineItems, line.id, line.bonus) or state ~= "missing" then
-        lineItems[#lineItems + 1] = { id = line.id, bonus = line.bonus, count = lines, state = state }
-    end
-    Group("Line", lineOn and line.bonus or 0, lineItems)
+    Group("Line", lineOn and line.bonus or 0,
+        { { id = line.id, bonus = line.bonus, count = lines, state = lineOn and "on" or (anyLine or lines > 0) and "bag" or "missing" } })
 
     -- lures and food: all there are. `auto`: the one the cast key would take, else a text why none
     local function Used(name, set, bonusOf, active, activeID, auto)
@@ -161,11 +154,8 @@ function check.Groups(place)
         for id, value in pairs(set) do
             local bonus, count = bonusOf(value), fm.ItemCount(id)
             local on = active ~= nil and active > 0 and id == activeID
-            local banked = Bank(items, id, bonus)
-            if on or count > 0 or not banked then
-                items[#items + 1] = { id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
-                    auto = id == auto }
-            end
+            items[#items + 1] = { id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
+                auto = id == auto }
         end
         Group(name, active, items)
         groups[#groups].note = type(auto) == "string" and auto or nil
@@ -393,9 +383,12 @@ local function DrawRow(row, line)
     row.icon:SetDesaturated(item.state == "missing")
     row.icon:SetAlpha(item.state == "missing" and 0.6 or 1)
     row.name:SetText(fm.ItemName(item.id) or "...")
-    local text = item.state == "on" and L("in use") or item.state == "missing" and "" -- grey says it
-        or item.state == "bank" and L("bank") or L("bags")
-    if item.count > 1 then text = text .. " x" .. item.count end
+    local where = {} -- none of it: empty, the grey says it
+    local function Add(what, count) where[#where + 1] = L(what) .. (count > 1 and " x" .. count or "") end
+    if item.state == "on" then Add("in use", 1) end
+    if item.count > 0 or item.state == "bag" then Add("bags", item.count) end
+    if item.bank > 0 then Add("bank", item.bank) end
+    local text = table.concat(where, ", ")
     if item.auto then text = "|cffffd100" .. L("Auto") .. "|r  " .. text end
     row.state:SetText(text)
     row.bonus:SetText("+" .. item.bonus)
