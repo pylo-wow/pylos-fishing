@@ -23,7 +23,6 @@ end
 local bag = { [6529] = 3, [4594] = 2 }
 C_Item = { GetItemIconByID = function(id) return "icon" .. id end }
 local foodLeft, foodBonus, eating, pole = nil, nil, false, true
-local walkLeft
 local info = { [13758] = { "Raw Redgill", nil, 1, nil, nil, nil, nil, nil, nil, "rg" }, [6291] = { "Raw Brilliant Smallfish", nil, 1, nil, nil, nil, nil, nil, nil, "bs" } }
 local ns = { boxes = { Is = function(id) return id == 5000 end },
     rod = { Held = function() return pole end }, supply = { Plan = function() return { lure = 6529, newLure = 6529, food = bag[4594] > 0 and 4594 or nil } end, RefreshLure = function() end, Eating = function() return eating end, FoodTimer = function() return foodLeft, foodBonus end}, worth = { Of = function(id) return ({ [13758] = 12345, [6291] = 250, [4000] = 5 })[id] or 0 end },
@@ -38,7 +37,7 @@ ns.ItemIcon = nil -- CatchList.lua defines it
 local function Lit() local t = {}; function t:SetShown(v) self.shown = v end; return t end
 local quick = { SetShown = function(self, v) self.on = v end, IsShown = function(self) return self.on end }
 for _, key in ipairs({ "auto", "walk", "mount" }) do
-    local b = UseRow(); b.low, b.auto, b.active = Sub(), Lit(), Lit(); quick[key] = b
+    local b = UseRow(); b.auto, b.active = Lit(), Lit(); quick[key] = b
 end
 quick.walk.itemID, quick.walk.fallback = 8827, "fw"
 local due, barShown = {}, true
@@ -46,14 +45,12 @@ ns.castBar = { Frame = function() return { IsShown = function() return barShown 
 ns.On = function() end
 GetTime = GetTime or function() return 0 end
 ns.OnLogin, ns.OnTick, ns.IsHidden = function() end, function() end, function() return false end
-ns.supply.WaterWalk = function() return walkLeft end
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/CatchList.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/BuffIcons.lua"))("PylosFishing", ns)
 local db = ns.db
 InCombatLockdown = function() return false end
 local function update() ns.UpdateQuickBar(quick) end
-local function low(key) return quick[key].low.vals.text end
 local rowsOf = ns.CatchRows
 
 barShown = false; update(); assert(quick.on == false and quick.auto.icon.vals.tex == nil, "no bar: no row, nothing drawn"); barShown = true
@@ -73,11 +70,11 @@ ns.UpdateQuickBar(quick); assert(quick.walk.cooldown.set and quick.walk.cooldown
 GetItemCooldown = function() return 0, 0 end
 ns.UpdateQuickBar(quick); assert(quick.walk.cooldown.set == nil, "ready: no sweep")
 GetItemCooldown = nil
--- the draught: time left, the mark while the key drinks it
-walkLeft = 0; bag[8827] = 2; db.autoWalk = true; update()
-assert(quick.walk.icon.vals.desat == false and quick.walk.count.vals.text == 2 and low("walk") == "" and quick.walk.auto.shown, "in the bags, no effect, auto")
-walkLeft = 300; bag[8827] = 0; db.autoWalk = nil; update()
-assert(low("walk") == "300s" and quick.walk.icon.vals.desat == false and not quick.walk.none.shown and not quick.walk.auto.shown, "the last one works: time left, by hand"); walkLeft = nil
+-- the draught: how many, the mark while the key drinks it
+bag[8827] = 2; db.autoWalk = true; update()
+assert(quick.walk.icon.vals.desat == false and quick.walk.count.vals.text == 2 and quick.walk.auto.shown, "in the bags, no effect, auto")
+bag[8827] = 0; db.autoWalk = nil; update()
+assert(quick.walk.icon.vals.desat and quick.walk.none.shown and not quick.walk.auto.shown, "none left, by hand")
 update()
 assert(quick.mount.icon.vals.tex == "Interface/Icons/Ability_Mount_RidingHorse", "no mount chosen: the horse icon")
 C_MountJournal = { GetMountInfoByID = function() return "Horse", 1, "mounticon" end }; db.mountChoice = 7; ns.UpdateQuickBar(quick)

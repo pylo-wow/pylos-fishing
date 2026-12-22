@@ -416,15 +416,14 @@ function fm.UpdateQuickRims(strip)
     Rim(strip.mount, type(choice) == "string" and fm.FormActive(choice) or (type(choice) ~= "string" and IsMounted and IsMounted()))
 end
 
--- grey: it does nothing now; none: crossed out; low: the text at the bottom
-local function Dress(b, texture, grey, count, none, low)
+-- grey: it does nothing now; none: crossed out
+local function Dress(b, texture, grey, count, none)
     b.icon:SetTexture(texture)
     b.icon:SetDesaturated(grey and true or false)
     b.alpha = grey and 0.6 or 1
     if not b.popAt then b.icon:SetAlpha(b.alpha) end -- the pop up sets it itself
     b.count:SetText(count > 0 and count or "")
     b.none:SetShown(none and true or false)
-    b.low:SetText(low or "")
 end
 
 function fm.UpdateQuickBar(strip) -- `strip`: only for the tests
@@ -439,9 +438,8 @@ function fm.UpdateQuickBar(strip) -- `strip`: only for the tests
     local on = fm.db.keyPrepares ~= false and fm.db.autoSupplies ~= false
     Dress(strip.auto, "Interface/Icons/INV_Misc_Gear_01", not on, 0)
     local walk, mount = strip.walk, strip.mount
-    local have, left = fm.ItemCount(walk.itemID), fm.supply.WaterWalk()
-    if fm.IsHidden(left) or left == 0 then left = nil end
-    Dress(walk, fm.ItemIcon(walk.itemID) or walk.fallback, have == 0 and not left, have, have == 0 and not left, left and fm.castBar.ShortTime(left))
+    local have = fm.ItemCount(walk.itemID)
+    Dress(walk, fm.ItemIcon(walk.itemID) or walk.fallback, have == 0, have, have == 0)
     walk.auto:SetShown(fm.db.keyPrepares ~= false and fm.db.autoWalk == true)
     Sweep(walk, ItemCooldown(walk.itemID))
     local choice = fm.db.mountChoice
@@ -473,8 +471,6 @@ fm.OnLogin(function()
     for i, key in ipairs(ORDER) do -- like the big icon of the bar: cut rim, black edge all round
         local b = quick[key]
         b:SetPoint("TOPLEFT", quick, "TOPLEFT", BUTTON_X[key], BUTTON_Y) -- explicit frame: a protected frame refuses an implicit anchor
-        b.low = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-        b.low:SetPoint("BOTTOM", 0, 1)
         b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         local edge = b:CreateTexture(nil, "BACKGROUND")
         edge:SetColorTexture(0, 0, 0, 1)
