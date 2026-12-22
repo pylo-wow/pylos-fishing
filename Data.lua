@@ -46,6 +46,7 @@ end
 data.LURE_MINUTES = { [291005] = 5, [6533] = 5, other = 10 }
 -- The enchant on the pole (4th value of GetWeaponEnchantInfo) -> an item that puts it on. The one of the Camper's Lure is not known.
 data.LURE_ENCHANTS = { [263] = 6529, [264] = 6530, [265] = 6532, [266] = 6533 }
+data.UNKNOWN_LURE = 60 -- so a lure with an enchant that is not in the list is taken for that one
 data.FREE = { [291005] = true } -- costs nothing: not to be taken for "price not known"
 
 -- Item spells shown on the cast bar while a lure is applied (used by the cast meter).

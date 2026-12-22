@@ -19,14 +19,13 @@ local function has(id) return (counts[id] or 0) > 0 end
 local foodOn, foodPoints = false, nil
 local function usable(id, anywhere) return anywhere or has(id) end
 local luremaster = false
-fm.supply = { Luremaster = function() return luremaster end, UsableLure = usable, UsableFood = usable, FoodOn = function() return foodOn end, FoodTimer = function() return 900, foodPoints end }
+local lureIn, foodIn = 0, 0
+fm.supply = { Working = function() return lureIn, foodIn end, Luremaster = function() return luremaster end, UsableLure = usable, UsableFood = usable, FoodOn = function() return foodOn end, FoodTimer = function() return 900, foodPoints end }
 local skip, autoLure, autoFood, askedPlace, askedExtra = true, nil, nil, nil, nil
 fm.supply.Plan = function(how) -- what is on, else what the test wants; the real one: tests/plan_test.lua
-    askedPlace, askedExtra = how.place, how.extra; assert(how.all, "also what is switched off")
+    askedPlace, askedExtra = how.place, how.extra; assert(how.all and how.fresh, "also what is switched off, and not what is on")
     local lure, food = not skip and not how.noPole and autoLure or nil, autoFood
-    if not how.place and fm.supply.lureSeconds then lure = fm.supply.lureID or false end
-    if not how.place and foodOn then food = fm.supply.foodID end
-    return { lure = lure or nil, lureBonus = fm.data.LURES[lure] or 0, food = food, foodBonus = foodOn and not how.place and foodPoints or food and fm.data.FOODS[food][1] or 0,
+    return { lure = lure or nil, lureBonus = fm.data.LURES[lure] or 0, food = food, foodBonus = food and fm.data.FOODS[food][1] or 0,
         noLure = lure == nil and (skip and "none needed here" or "nothing usable in the bag") or nil, noFood = not food and "nothing usable in the bag" or nil }
 end
 local gain, pole, items = 0, { id = 6256 }, {}
@@ -39,40 +38,18 @@ fm.ShortMoney = function(c) return c >= 100 and math.floor(c / 100) .. "|cffc7c7
 assert(loadfile(dir .. "/SkillCheck.lua"))("PylosFishing", fm)
 local check = fm.check
 
--- the states: rank 300, the pole in the hand
+-- the states: rank 300, the pole in the hand (the texts: tests/checktext_test.lua)
 local function State() local i = check.Look(); return i.state .. " " .. tostring(i.percent) end
-local function Hint() local _, _, hint = check.Words(check.Look()); return hint and hint:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
 items = { { id = 6256, slot = fm.MAIN_HAND, total = 0, bonus = 0, worn = true, kind = "pole" } }
 total = nil; eq(State(), "unlearned nil", "no fishing"); total = 300
 base = nil; eq(State(), "unknown nil", "water not in the table"); base = 205
-eq(State(), "plain 100", "300 of 300: enough without anything"); eq(Hint(), "No lure and no food needed.", "nothing to add")
-skip, autoLure, autoFood = false, 6532, 8957; local _, words = check.Words(check.Look()); eq(words:find("Skill 300, needed 300", 1, true) ~= nil, true, "the skill without the lure and food it would still take"); skip, autoLure, autoFood = true, nil, nil
-fm.supply.lureID, fm.supply.lureSeconds, total = 6532, 500, 375
-eq(State(), "plain 100", "a lure is on that is not needed")
-base = 280; eq(State(), "full 100", "375 of 375: only with the lure"); eq(Hint(), nil, "nothing to add")
-total = 393; foodOn, foodPoints = true, 18; local info = check.Look()
-eq(info.rank .. "+" .. info.gear .. "+" .. info.lure .. "+" .. info.food .. "=" .. info.skill, "300+0+75+18=393", "the parts")
-total = 375; fm.supply.lureID, foodOn, foodPoints = nil, false, nil; base = 205; eq(State(), "full 100", "an unknown lure is on: no promise without it")
-fm.supply.lureSeconds = nil
-
--- what the cast key would take, and the hint
-total, base, skip = 300, 330, false; eq(State(), "part 0", "125 missing"); bank = { [6532] = 1 }; eq(Hint(), "With Item6532 (+75, bank): 50%", "25 below the 5 % at the base: that counts too"); bank = {}; eq(Hint(), "Your items give no more than that. 125 missing.", "nothing there")
-counts = { [6532] = 3, [6529] = 9, [8957] = 2 }; autoLure = 6532; gain = 35
-info = check.Look(); eq(info.gear .. " " .. info.lure .. " " .. info.food, "35 75 0", "gear and lure"); eq(info.percent, 85, "80 over the base"); assert(select(2, check.Words(info)):find("Skill 300 + 110 = 410, needed 425", 1, true), "the sum in the text"); eq(info.missing, 15, "of 425")
-eq(Hint(), "With Item8957 (+18, bag): 100%", "the meal is not in the choice, but there")
+eq(State(), "plain 100", "300 of 300: enough without anything")
+skip, autoLure, autoFood = false, 6532, 8957; local _, words = check.Words(check.Look()); eq(words:find("Skill 300, needed 300", 1, true) ~= nil, true, "the skill without the lure and food it would still take")
+base, gain = 330, 35; local info = check.Look(); eq(info.gear .. " " .. info.lure .. " " .. info.food .. " " .. info.percent, "35 75 18 100", "gear from the bags, lure, food")
+total, lureIn, foodIn = 393, 75, 18; info = check.Look(); eq(info.gear .. " " .. info.skill, "35 428", "what is on is not counted twice"); total, lureIn, foodIn = 300, 0, 0
+autoFood = nil; info = check.Look(); eq(info.percent, 85, "80 over the base"); assert(select(2, check.Words(info)):find("Skill 300 + 110 = 410, needed 425", 1, true), "the sum in the text")
 fm.db.autoLure, fm.db.autoGear, fm.db.keyPrepares = false, false, false; info = check.Look(); eq(info.gear .. " " .. info.lure, "35 75", "switched off: counted all the same")
 fm.db.autoLure, fm.db.autoGear, fm.db.keyPrepares = nil, nil, nil
-fm.supply.lureID, fm.supply.lureSeconds, total = 6529, 500, 325; 
-eq(check.Look().lure, 25, "here what is on counts"); eq(check.Look({ map = 2 }).lure, 75, "elsewhere it is over by then")
-fm.supply.lureID, fm.supply.lureSeconds, total = nil, nil, 300
--- the bank, and which thing it names
-counts[8957] = nil; bank = { [8957] = 2 }; eq(Hint(), "With Item8957 (+18, bank): 100%", "from the bank")
-bank = { [6533] = 7, [8957] = 2 }; eq(check.Look().tip.id, 8957, "both are enough: the smaller")
-base = 380; eq(check.Look().tip.id, 6533, "neither is enough: the bigger"); base = 330
-bank = { [19971] = 1 }; eq(Hint(), "With Item19971 (+5, bank): 90%", "the line"); rank = 149; eq(check.Look().tip, nil, "not below 150"); rank = 300
-bank = { [6365] = 1 }; eq(check.Look().tip.gain, 5, "a better pole"); items[1].total = 20; eq(check.Look().tip, nil, "not better than this one")
-items[1].total = 0; bank = {}; counts[19972] = 1; items[2] = { id = 19972, slot = 1, total = 5, bonus = 5, kind = "gear" }; eq(check.Look().tip, nil, "gear in the bags is planned with")
-items = { { id = 19972, slot = 1, total = 5, bonus = 5, kind = "gear" } }; bank = { [6533] = 7 }; eq(check.Look().tip, nil, "no pole: no lure")
 counts, bank, items, gain, autoLure, skip = {}, {}, {}, 0, nil, true
 
 -- the list: worn or working, in the bags, missing only when better
@@ -81,24 +58,22 @@ local function Show()
     for _, g in ipairs(check.Groups()) do
         local t = {}
         for i, e in ipairs(g.items) do t[i] = e.id .. (e.state == "on" and "!" or e.state == "bag" and "x" .. e.count or e.state == "bank" and "" or "?") .. (e.bank > 0 and "b" .. e.bank or "") end
-        s[#s + 1] = g.name .. "+" .. tostring(g.active) .. ": " .. table.concat(t, " ")
+        s[#s + 1] = g.name .. ": " .. table.concat(t, " ")
     end
     return table.concat(s, "|")
 end
 counts, items = {}, {}
-eq(Show(), "Gear+0: 19970? 6367? 6365? 12225? 6256? 19971? 7996? 19969? 19972? 273495?|Lure+0: 6533? 6532? 7307? 291005? 6530? 6811? 6529?"
-    .. "|Food+0: 13930? 8957? 4594? 4593? 5476? 6316?", "nothing there: all there is, no pole of the Horde")
+eq(Show(), "Gear: 19970? 6367? 6365? 12225? 6256? 19971? 7996? 19969? 19972? 273495?|Lure: 6533? 6532? 7307? 291005? 6530? 6811? 6529?"
+    .. "|Food: 13930? 8957? 4594? 4593? 5476? 6316?", "nothing there: all there is, no pole of the Horde")
 items = { { id = 6367, bonus = 20, total = 20, slot = 16, worn = true, kind = "pole", line = true }, { id = 6256, bonus = 0, total = 0, slot = 16, worn = false, kind = "pole" },
     { id = 7996, bonus = 5, total = 5, slot = 1, worn = true, kind = "gear" }, { id = 19979, bonus = 0, total = 0, worn = false, kind = "gear" } }
 counts = { [6532] = 3, [6529] = 9, [8957] = 2, [13930] = 5 }
-fm.supply.lureID, fm.supply.lureSeconds = 6532, 500
-eq(Show(), "Gear+30: 19970? 6367! 6256x1 19971! 7996! 19969? 273495?|Lure+75: 6533? 6532! 7307? 291005? 6530? 6811? 6529x9"
-    .. "|Food+0: 13930x5 8957x2 4594? 4593? 5476? 6316?", "gear: what is there and what beats it; lures and food: all")
+eq(Show(), "Gear: 19970? 6367! 6256x1 19971! 7996! 19969? 273495?|Lure: 6533? 6532x3 7307? 291005? 6530? 6811? 6529x9"
+    .. "|Food: 13930x5 8957x2 4594? 4593? 5476? 6316?", "gear: what is there and what beats it; lures and food: all")
 bank = { [6365] = 1, [19969] = 1, [19971] = 2, [6532] = 20, [6530] = 4, [4594] = 6 }
-eq(Show(), "Gear+30: 19970? 6367! 6365b1 6256x1 19971!b2 7996! 19969b1 273495?|Lure+75: 6533? 6532!b20 7307? 291005? 6530b4 6811? 6529x9"
-    .. "|Food+0: 13930x5 8957x2 4594b6 4593? 5476? 6316?", "the bank: in the same line, also the weaker ones, and not missing")
+eq(Show(), "Gear: 19970? 6367! 6365b1 6256x1 19971!b2 7996! 19969b1 273495?|Lure: 6533? 6532x3b20 7307? 291005? 6530b4 6811? 6529x9"
+    .. "|Food: 13930x5 8957x2 4594b6 4593? 5476? 6316?", "the bank: in the same line, also the weaker ones, and not missing")
 bank = {}
-fm.supply.lureID = nil; assert(Show():find("Lure+nil: 6533? 6532x3", 1, true), "an unknown lure is on: " .. Show()); fm.supply.lureSeconds = nil
 UnitFactionGroup = function() return "Horde" end; assert(Show():find("19970? 19022? 6367!", 1, true), "the pole of the Horde")
 
 counts[268880] = 2; assert(Show():find("268880x2", 1, true), "the Secret Bait only when it is there"); counts[268880] = nil
@@ -165,9 +140,6 @@ do
     for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, 1) end; eq(Rows(), first, "and back"); tall = 900
     counts, bank, items, autoLure = {}, {}, {}, nil; check.Draw()
     eq(Rows():sub(1, 47), "(Auto: nothing usable in the bag) (Item) 6533//", "nothing there, and why the key takes none")
-    fm.supply.lureID, fm.supply.lureSeconds = nil, 500; check.Draw(); eq(Tabs(), "Gear +0|<Lure ?>|Food +18", "an unknown lure is on"); fm.supply.lureSeconds = nil
-    base = 205; eq(Hint(), "No lure and no food needed.", "enough without them"); luremaster = true; eq(Hint(), "No lure and no food needed. Use the weakest lure anyway for Luremaster.", "with the talent a lure is still worth it")
-    base = 330; assert(not (Hint() or ""):find("Luremaster", 1, true), "only where none is needed"); luremaster = false
     total = nil; check.Draw(); eq(Rows(), "", "not learned: no list"); total = 300
     items, counts, skip, autoLure, content.GetWidth = unpack(keep, 1, 5); tall = 340; check.Draw()
 end
@@ -177,7 +149,6 @@ skip = true; fm.db.autoLure = false; tall = 900; check.Draw()
 eq(Rows():match("^%b()"), "(Auto: off, none needed here)", "both in the heading"); skip, tall, fm.db.autoLure = false, 340, nil; check.Draw()
 
 -- another zone: the list with its search, a pick, back to where you stand
-fm.supply.lureSeconds = nil
 fm.data.ZONE_BASE = { [1] = -20, [2] = 205, [3] = -70, [4] = -70, [5] = 55 }
 fm.data.SUBZONE_BASE = { [2] = { ["Bay of Storms"] = 330 } }
 local names = { "Westfall", "Azshara", "Zephras Isle", "Zephras Isle" } -- 5: a map the game does not know

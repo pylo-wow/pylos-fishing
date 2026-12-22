@@ -13,109 +13,133 @@ local PERCENT_W = 88 -- room of the big number
 local ROW_H, SCROLL_W = 20, 14
 local GREEN, ORANGE, GREY, GOLD = "|cff40ff40", "|cffff9933", "|cff999999", "|cffffd100"
 
--- what works now: bonus of the lure (nil: one this addon did not put on) and of the meal
-local function Active()
-    local supply = fm.supply
-    local lure = 0
-    if supply.lureSeconds then lure = fm.data.LURES[supply.lureID] end
-    local food = 0
-    if supply.FoodOn() then
-        local _, points = supply.FoodTimer()
-        local eaten = fm.data.FOODS[supply.foodID]
-        food = points or eaten and eaten[1] or 0
-    end
-    return lure, food
-end
-
 local function FoodBonus(value) return value[1] end
 local function LureBonus(value) return value end
 
--- The one thing not planned with (in the bags or the bank) that helps most:
--- { id, gain, bank = true when it is only there }. The bags come first, then the smallest that is enough.
--- `best`: the piece planned for each slot.
-local function Tip(best, lure, food, missing, rank)
-    local data, supply = fm.data, fm.supply
-    local tip
-    local function Try(id, gain)
-        local bags = fm.ItemCount(id) > 0
-        if gain <= 0 or not bags and fm.BankCount(id) == 0 then return end
-        local new = { id = id, gain = gain, bank = not bags, helps = math.min(gain, missing) }
-        if tip then
-            if new.helps ~= tip.helps then if new.helps < tip.helps then return end
-            elseif new.bank ~= tip.bank then if new.bank then return end
-            elseif gain ~= tip.gain then if gain > tip.gain then return end
-            elseif id > tip.id then return end
-        end
-        tip = new
-    end
-    local function Total(slot) return best[slot] and best[slot].total or 0 end
-    for _, entry in ipairs(data.FISHING_GEAR) do Try(entry[1], entry[2] - Total(entry[3])) end
-    local pole = best[fm.MAIN_HAND]
-    if pole then -- line and lure go on a pole
-        if not pole.line and rank >= data.LINE.skill then Try(data.LINE.id, data.LINE.bonus) end
-        for id, bonus in pairs(lure and data.LURES or {}) do
-            if supply.UsableLure(id, true) then Try(id, bonus - lure) end
-        end
-    end
-    for id, value in pairs(data.FOODS) do
-        if supply.UsableFood(id, true) then Try(id, value[1] - food) end
-    end
-    return tip
+-- The plan there as if no lure and no meal were on, also while those options are off. from: see supply.Plan.
+local function PlanWith(place, gain, pole, from)
+    return fm.supply.Plan({ place = place, fresh = true, extra = gain, all = true, noPole = not pole, from = from })
 end
 
--- Fishing there with the best gear and the lure and food of the plan (supply.Plan), also while those options are off: { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that
--- are caught, poleID, lureID, foodID, missing, tip = see Tip }. `place`: { map, sub } of a chosen zone, nil = where you stand:
--- there a lure or meal that is on counts.
+local function InBank(id) return fm.ItemCount(id) > 0 and 0 or fm.BankCount(id) > 0 and 1 or nil end
+local function InShop(id) return InBank(id) or id ~= SECRET_BAIT and not fm.data.FREE[id] and 3 or nil end -- buying is more trouble than two things from the bank
+
+-- What it takes for 100 % when the bags are not enough: { bank = { ids to get there }, lure, food = bonus of the one to buy },
+-- or { gear = true } (only with better gear), or {} (not at all). `best`: the piece planned for each slot, `gain`: see rod.Plan.
+local function Way(place, best, gain, rank)
+    local data, pole = fm.data, best[fm.MAIN_HAND]
+    local function Found(plan, piece)
+        local way = { bank = { piece } }
+        for key, id in pairs({ lure = plan.newLure, food = plan.newFood }) do
+            if fm.ItemCount(id) > 0 then -- it is there
+            elseif fm.BankCount(id) > 0 then way.bank[#way.bank + 1] = id
+            else way[key] = plan[key .. "Bonus"] end
+        end
+        table.sort(way.bank)
+        return way
+    end
+    local plan = PlanWith(place, gain, pole, InBank)
+    if plan.enough then return Found(plan) end
+    -- one piece of gear from the bank, the smallest that is enough; and what the best of all pieces would add
+    local line = pole and rank >= data.LINE.skill and data.LINE.bonus or 0
+    local piece, least, most, side = nil, nil, {}, UnitFactionGroup("player")
+    local function Try(id, more)
+        if more > 0 and (not least or more < least) and fm.BankCount(id) > 0 then
+            local with = PlanWith(place, gain + more, pole, InBank)
+            if with.enough then piece, least, plan = id, more, with end
+        end
+    end
+    for _, entry in ipairs(data.FISHING_GEAR) do
+        local id, slot = entry[1], entry[3]
+        local more = entry[2] - (best[slot] and best[slot].total or 0)
+        Try(id, more)
+        if slot == fm.MAIN_HAND then more = more + line end
+        if not entry.side or entry.side == side then most[slot] = math.max(most[slot] or 0, more) end
+    end
+    if pole and not pole.line and line > 0 then
+        Try(data.LINE.id, line)
+        most[fm.MAIN_HAND] = math.max(most[fm.MAIN_HAND], line)
+    end
+    if piece then return Found(plan, piece) end
+    plan = PlanWith(place, gain, pole, InShop)
+    if plan.enough then return Found(plan) end
+    for _, more in pairs(most) do gain = gain + more end
+    return { gear = PlanWith(place, gain, pole, InShop).enough }
+end
+
+-- Fishing there with the best gear, lure and food from the bags (check.Auto). What is on right now does not count: this is
+-- to plan with. { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that are caught, poleID,
+-- way = see Way }. `place`: { map, sub } of a chosen zone, nil = where you stand:
 --   "unlearned", "unknown" (no numbers for this water), "plain" (enough without lure and food), "full" (enough with them),
 --   "part" (some get away)
 function check.Look(place)
     local now, rank = fm.skill.Total()
     if not now then return { state = "unlearned" } end
-    local lureOn, foodOn = Active()
-    local gear, best = now - rank - (lureOn or 0) - foodOn, {} -- an unknown lure stays in it
+    local lureIn, foodIn = fm.supply.Working()
+    local best = {}
     for _, item in ipairs(fm.rod.FishingItems()) do
         local slot = item.slot
         if slot and (not best[slot] or item.total > best[slot].total) then best[slot] = item end
     end
-    gear = gear + fm.rod.Plan()
+    local gain = fm.rod.Plan()
+    local gear = now - rank - lureIn - foodIn + gain
     local autoLure, autoFood = check.Auto(place)
     local lure, food = autoLure.bonus, autoFood.bonus
     local base, need
     if place then base, need = fm.skill.NeedsOf(place.map, place.sub)
     else base, need = fm.skill.ZoneNeeds((fm.Whereabouts())) end
     local pole = best[fm.MAIN_HAND]
-    local info = { rank = rank, gear = gear, lure = lure, food = food, skill = rank + gear + lure + food, need = need,
-        poleID = pole and pole.id, lureID = autoLure.id, foodID = autoFood.id }
+    local info = { rank = rank, gear = gear, lure = lure, food = food, skill = rank + gear + lure + food, need = need, poleID = pole and pole.id }
     if not base then info.state = "unknown" return info end
     info.percent = math.max(0, math.min(100, 5 + info.skill - base)) -- 5 % are caught at the base, 1 % more per point
-    if lureOn and rank + gear >= need then info.state = "plain"
+    if rank + gear >= need then info.state = "plain"
     elseif info.skill >= need then info.state = "full"
     else
-        info.state, info.missing = "part", need - info.skill
-        info.tip = Tip(best, lureOn and lure, food, info.missing, rank)
+        info.state = "part"
+        if pole then info.way = Way(place, best, gain, rank) end
     end
     return info
 end
 
--- the texts: the big number, what it means, and the hint under it (nil: none)
+-- the one thing to do next
+local function Hint(info)
+    local s, lure, food, way = info.state, info.lure, info.food, info.way
+    if s == "unlearned" then return L("A fishing trainer teaches you.") end
+    if not info.poleID then return L("You need a fishing pole first. See Gear below.") end
+    if s == "unknown" then return L("Use the strongest lure and food you have.") end
+    if s == "plain" then
+        return L(fm.supply.Luremaster() and "No lure and no food needed. Use the weakest lure anyway for Luremaster."
+            or "Your skill is enough. Save your lures and food.")
+    end
+    if s == "full" then
+        if food == 0 then return LF("You need a lure (+%d) here, no food.", lure) end
+        if lure == 0 then return LF("You need food (+%d) here, no lure.", food) end
+        return LF("You need a lure (+%d) and food (+%d) here.", lure, food)
+    end
+    if way.gear then return L("Lure and food are not enough. You need better gear, see below.") end
+    if not way.bank then return L("Too hard for now. Raise your fishing skill first.") end
+    if #way.bank == 0 then
+        if way.lure and way.food then return LF("Buy a lure (+%d) and food (+%d) for 100%%. See the lists below.", way.lure, way.food) end
+        if way.lure then return LF("Buy a lure (+%d) for 100%%. See Lure below.", way.lure) end
+        return LF("Buy food (+%d) for 100%%. See Food below.", way.food)
+    end
+    local names = {}
+    for i, id in ipairs(way.bank) do names[i] = fm.ItemName(id) or "?" end
+    names = table.concat(names, " + ")
+    if way.lure then return LF("Get %s from the bank and buy a lure (+%d) for 100%%. See Lure below.", names, way.lure) end
+    if way.food then return LF("Get %s from the bank and buy food (+%d) for 100%%. See Food below.", names, way.food) end
+    return LF("Get %s from the bank for 100%%.", names)
+end
+
+-- the texts: the big number, what it means, and the hint under it
 function check.Words(info)
-    local s = info.state
-    if s == "unlearned" then return "", GREY .. L("You have not learned Fishing") .. "|r" end
+    local s, hint = info.state, GOLD .. Hint(info) .. "|r"
+    if s == "unlearned" then return "", GREY .. L("You have not learned Fishing") .. ".|r", hint end
     if s == "unknown" then
-        return GREY .. "?|r", L("Nobody has measured yet what this water asks for.") .. "\n" .. GREY .. LF("Skill %d", info.skill) .. "|r"
+        return GREY .. "?|r", L("Nobody has measured yet what this water asks for.") .. "\n" .. GREY .. LF("Skill %d", info.skill) .. "|r", hint
     end
     local color = info.percent == 100 and GREEN or info.percent >= 50 and GOLD or ORANGE
-    local hint
-    if s == "plain" then
-        hint = GOLD .. L(fm.supply.Luremaster() and "No lure and no food needed. Use the weakest lure anyway for Luremaster."
-            or "No lure and no food needed.") .. "|r"
-    elseif info.tip then
-        hint = GOLD .. LF("With %s (+%d, %s): %d%%", fm.ItemName(info.tip.id) or "?", info.tip.gain, L(info.tip.bank and "bank" or "bag"),
-            math.max(0, math.min(100, 100 - info.missing + info.tip.gain))) .. "|r"
-    elseif s == "part" then
-        hint = GOLD .. LF("Your items give no more than that. %d missing.", info.missing) .. "|r"
-    end
-    local text = s == "part" and "of the fish on the hook are yours." or "No fish gets away."
+    local text = s ~= "part" and "No fish gets away." or info.percent > 0 and "of the fish on the hook are yours." or "Every fish gets away here."
     local skill = s == "plain" and info.rank + info.gear or info.skill
     return color .. info.percent .. "%|r", L(text) .. "\n" .. GREY .. (skill > info.rank
         and LF("Skill %d + %d = %d, needed %d", info.rank, skill - info.rank, skill, info.need) or LF("Skill %d, needed %d", skill, info.need)) .. "|r", hint
@@ -126,21 +150,20 @@ end
 function check.Auto(place)
     local db = fm.db
     local gain, pole = fm.rod.Plan()
-    local plan = fm.supply.Plan({ place = place, extra = gain, all = true, noPole = not pole })
+    local plan = PlanWith(place, gain, pole)
     return { id = plan.lure, bonus = plan.lureBonus, none = plan.noLure, off = db.keyPrepares == false or db.autoLure == false },
         { id = plan.food, bonus = plan.foodBonus, none = plan.noFood, off = db.keyPrepares == false or db.autoFood == false }
 end
 
--- The list: { { name, active = skill it gives now (nil: not known), reach = what the sum at the top counts of it,
+-- The list: { { name, reach = what the sum at the top counts of it,
 -- items = { { id, bonus, state = "on" | "bag" | "bank" | "missing", count = in the bags, bank = in
 -- the bank, cost = of a minute, unknown = 1 without a price, auto = true for the one of the plan and those with the same bonus }, ... }, auto = the answer of
 -- check.Auto (lure and food only) }, ... }, in a group the strongest first. Missing gear only when it beats what is there;
 -- lures and food all but the "Secret" Bait.
 function check.Groups(place)
     local data, supply = fm.data, fm.supply
-    local lureOn, foodOn = Active()
     local groups = {}
-    local function Group(name, active, items, reach)
+    local function Group(name, items, reach)
         for _, item in ipairs(items) do
             item.bank = fm.BankCount(item.id)
             if item.state == "missing" and item.bank > 0 then item.state = "bank" end
@@ -150,12 +173,12 @@ function check.Groups(place)
             if a.bonus ~= b.bonus then return a.bonus > b.bonus end
             return supply.Rank(a.id) < supply.Rank(b.id)
         end)
-        groups[#groups + 1] = { name = name, active = active, items = items, reach = reach }
+        groups[#groups + 1] = { name = name, items = items, reach = reach }
     end
 
     -- pole, line and gear in one group, in this order
     local POLE, LINE, GEAR = 1, 2, 3
-    local gear, best, gearOn = {}, {}, 0
+    local gear, best = {}, {}
     local held, anyLine
     local listed, tops, loose = {}, {}, 0 -- tops: the best piece for each slot, as rod.Plan takes them
     for _, item in ipairs(fm.rod.FishingItems()) do
@@ -167,10 +190,7 @@ function check.Groups(place)
             best[item.slot] = math.max(best[item.slot] or -1, item.bonus)
             if not tops[item.slot] or item.total > tops[item.slot].total then tops[item.slot] = item end
         elseif item.worn then loose = loose + item.bonus end -- a ring or trinket
-        if item.worn then
-            gearOn = gearOn + item.bonus
-            if item.kind == "pole" then held = item end
-        end
+        if item.worn and item.kind == "pole" then held = item end
         anyLine = anyLine or item.line
     end
     local side, stored = UnitFactionGroup("player"), {}
@@ -196,27 +216,26 @@ function check.Groups(place)
         local item = tops[slot]
         if item then worth = worth + item.total end
     end
-    Group("Gear", gearOn + (lineOn and line.bonus or 0), gear, worth)
+    Group("Gear", gear, worth)
 
     -- lures and food: all there are. `auto`: what the cast key would take (check.Auto)
-    local function Used(name, set, bonusOf, active, activeID, auto, reach)
+    local function Used(name, set, bonusOf, auto, reach)
         local items = {}
         for id, value in pairs(set) do
             local bonus, count = bonusOf(value), fm.ItemCount(id)
-            local on = active ~= nil and active > 0 and id == activeID
-            if id ~= SECRET_BAIT or on or count > 0 or fm.BankCount(id) > 0 then
+            if id ~= SECRET_BAIT or count > 0 or fm.BankCount(id) > 0 then
                 local cost, unknown = supply.PerMinute(id)
-                items[#items + 1] = { order = 1, cost = cost, unknown = unknown, id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
+                items[#items + 1] = { order = 1, cost = cost, unknown = unknown, id = id, bonus = bonus, count = count, state = count > 0 and "bag" or "missing",
                     auto = bonus == auto.bonus }
             end
         end
-        Group(name, active, items, reach or 0)
+        Group(name, items, reach)
         groups[#groups].auto = auto
     end
     local lure, food = check.Auto(place)
     local info = check.Look(place)
-    Used("Lure", data.LURES, LureBonus, lureOn, supply.lureID, lure, info.lure)
-    Used("Food", data.FOODS, FoodBonus, foodOn, supply.foodID, food, info.food)
+    Used("Lure", data.LURES, LureBonus, lure, info.lure)
+    Used("Food", data.FOODS, FoodBonus, food, info.food)
     return groups
 end
 
@@ -420,12 +439,7 @@ local function SetIcon(icon, id, grey)
     icon:SetAlpha(grey and 0.6 or 1)
 end
 
--- what a group gives, green when all of it works now
-local function Worth(group)
-    if not group.active then return "?" end -- a lure this addon does not know
-    local works = group.active > 0 and group.active >= group.reach
-    return (works and GREEN or "|cffffffff") .. "+" .. math.max(group.reach, works and group.active or 0) .. "|r"
-end
+local function Worth(group) return "|cffffffff+" .. group.reach .. "|r" end -- what a group gives
 
 local function Tab(i)
     local tab = CreateFrame("Button", nil, parts.panel, "PanelTopTabButtonTemplate") -- its own text stays empty: it colors and moves it
@@ -692,11 +706,11 @@ function check.Draw()
     parts.text:SetPoint("TOPRIGHT", -PAD, -PLACE_H)
     parts.text:SetText(text)
     local y = PLACE_H + math.max(learned and parts.percent:GetStringHeight() or 0, parts.text:GetStringHeight()) + 8
-    parts.hint:SetText(hint or "")
+    parts.hint:SetText(hint)
     parts.hint:ClearAllPoints()
     parts.hint:SetPoint("TOPLEFT", PAD, -y)
     parts.hint:SetPoint("TOPRIGHT", -PAD, -y)
-    if hint then y = y + parts.hint:GetStringHeight() + 8 end
+    y = y + parts.hint:GetStringHeight() + 8
     local groups = learned and check.Groups(check.place) or {}
     y = y + TAB_H + 4
     parts.panel:SetShown(learned)

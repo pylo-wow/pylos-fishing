@@ -78,14 +78,24 @@ local function foodOn()
     return { id = meal and meal[1] == points and supply.foodID or nil, bonus = points }, points or 0
 end
 
--- The choices for one side: what is on (or nothing), then each usable item that gives more.
-local function choices(set, bonusOf, usable, on, may)
+-- how much of the skill comes from the lure and the meal that are on
+function supply.Working()
+    local _, lure = lureOn()
+    local _, food = foodOn()
+    if supply.lureSeconds and not LURES[supply.lureID] then lure = fm.data.UNKNOWN_LURE end
+    return lure, food
+end
+
+-- The choices for one side: what is on (or nothing), then each usable item that gives more. `from`: see supply.Plan.
+local function choices(set, bonusOf, usable, on, may, from)
     local list = { { id = on and on.id, bonus = on and on.bonus or 0, swap = 0 } }
     if not may or on and not on.bonus then return list end
     for id in pairs(set) do
         local bonus = bonusOf(id)
-        if bonus > list[1].bonus and usable(id) then
-            list[#list + 1] = { id = id, new = id, bonus = bonus, swap = on and 1 or 0 }
+        local swap = on and 1 or 0
+        if from then swap = from(id) end
+        if swap and bonus > list[1].bonus and usable(id, from ~= nil) then
+            list[#list + 1] = { id = id, new = id, bonus = bonus, swap = swap }
         end
     end
     return list
@@ -106,7 +116,8 @@ end
 -- The one rule for lure and food: the weakest pair from the bags with which no fish gets away, else the strongest.
 -- What is on counts. With Luremaster there is always a lure.
 -- how: place = { map, sub } of another zone (nothing is on there), extra = skill that comes on top, all = also what is switched
--- off, noPole = there is none for a lure.
+-- off, noPole = there is none for a lure, fresh = as if nothing were on, from = function(id): items from elsewhere too, it
+-- returns how much trouble one is to get (the least comes first), nil when it is not to be had.
 -- Returns { lure, food = the ids that are to be on (nil: none, or not known), lureBonus, foodBonus, newLure, newFood = the
 -- ids the key has to use for that, noLure, noFood = why there is none, enough = no fish gets away }.
 function supply.Plan(how)
@@ -118,10 +129,13 @@ function supply.Plan(how)
     local total = fm.skill.Total()
     local lure, lureIn = lureOn()
     local food, foodIn = foodOn()
-    if place then lure, food = nil, nil end
+    if place or how.fresh then
+        lure, food = nil, nil
+        lureIn, foodIn = supply.Working()
+    end
     local base = (total or 0) - lureIn - foodIn + (how.extra or 0)
-    local lures = choices(LURES, lureBonus, usableLure, lure, not how.noPole and (how.all or db.autoLure ~= false))
-    local foods = choices(FOODS, foodBonus, usableFood, food, how.all or db.autoFood ~= false)
+    local lures = choices(LURES, lureBonus, usableLure, lure, not how.noPole and (how.all or db.autoLure ~= false), how.from)
+    local foods = choices(FOODS, foodBonus, usableFood, food, how.all or db.autoFood ~= false, how.from)
     local master = supply.Luremaster()
     if master and not lure and #lures > 1 then table.remove(lures, 1) end
     local best
