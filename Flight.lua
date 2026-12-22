@@ -371,7 +371,7 @@ local function NewEntry(b, item, now, appear)
     local f = table.remove(pool) or NewCard()
     local container = fm.boxes and fm.boxes.Is(item.id) and true or false
     local c = { f = f, id = item.id, qty = item.qty, price = PriceOf(item), container = container,
-        batch = b, born = now + appear }
+        batch = b, demo = item.demo, born = now + appear }
     b.live = (b.live or 0) + 1
     -- a caught container flies to the big icon of the cast bar when opening it is next, else into the list
     if container and b.fx == CATCH_FX and fm.castBar then
@@ -480,14 +480,14 @@ local function StepCopy(c, now, y)
     local copy = c.f.copy
     if not c.copyAt then
         if now < c.born + TO_BAR.from then return end
-        if not fm.castBar.Target(c.id) then
+        if not fm.castBar.Target(c.id, c.demo) then
             if now > c.born + TO_BAR.giveUp then c.toBar = nil; fm.flying[c.id] = nil end
             return
         end
         c.copyAt, c.copyX, c.copyY, c.copied = now, c.iconX, y, true
     end
     local e = (now - c.copyAt) / TO_BAR.fly
-    local tx, ty, size = fm.castBar.Target(c.id)
+    local tx, ty, size = fm.castBar.Target(c.id, c.demo)
     if e >= 1 or not tx then Release(c) return end
     local s = Smooth(e)
     PlaceAt(copy, Lerp(c.copyX, tx, s), Lerp(c.copyY, ty, s) + math.sin(math.pi * e) * ARC / 2)
@@ -589,7 +589,7 @@ local function Merge(items)
         if i then
             list[i].qty = list[i].qty + item.qty
         else
-            list[#list + 1] = { id = item.id, qty = item.qty, price = item.price } -- price of /pf fx
+            list[#list + 1] = { id = item.id, qty = item.qty, price = item.price, demo = item.demo } -- price and demo: of /pf fx
             at[item.id] = #list
         end
     end
@@ -1252,6 +1252,31 @@ function fm.PlayStack()
         { 1.6, function() ShowItems({ { id = 13758, qty = 2, price = 1200 }, { id = 6308, qty = 1, price = 500 } }, CATCH_FX) end },
     }
     for _, step in ipairs(steps) do C_Timer.After(step[1], step[2]) end
+end
+
+-- /pf fx all: every effect, one after the other; the chat says which one runs. Best in fishing mode, with the cast bar up.
+function fm.PlayAll()
+    local function Catch(items, append) ShowItems(items, CATCH_FX, nil, append) end
+    local steps = {
+        { 0, "A cheap fish", function() Catch({ { id = 6291, qty = 1, price = 20 } }) end },
+        { 4, "A treasure", function() Catch({ { id = 13907, qty = 1, price = 90000 } }) end },
+        { 10, "Several kinds, every value", fm.PlayCatch },
+        { 16.5, "More out of the same window, and one without a price", function() Catch({ { id = 6291, qty = 2, price = 20 }, { id = 6308, qty = 1, price = 0 } }) end },
+        { 17.5, nil, function() Catch({ { id = 6291, qty = 1, price = 20 }, { id = 13422, qty = 1, price = 8000 } }, true) end },
+        { 22.5, "A caught container", function() Catch({ { id = 21228, qty = 1, demo = true } }) end },
+        { 26.5, "A container is opened", fm.PlayOpen },
+        { 31, "Catches and containers on top of each other", fm.PlayStack },
+        { 39, "A skill-up", function() fm.PlayLight() end },
+        { 43, "Collector cards", fm.db.cardReveal and fm.PlayCards or nil },
+    }
+    for _, step in ipairs(steps) do
+        if step[3] then
+            C_Timer.After(step[1], function()
+                if step[2] then fm.Print(step[2]) end
+                step[3]()
+            end)
+        end
+    end
 end
 
 -- /pf fx: plays the skill-up light and says where the cast bar and the skill bar are (for finding problems).

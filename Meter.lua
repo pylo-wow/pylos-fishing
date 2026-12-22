@@ -349,9 +349,9 @@ local function Flying(key)
     return since and GetTime() - since < 4 or false
 end
 
--- where that icon is, in UIParent coordinates, and how big; nil when something else comes first
-function castBar.Target(id)
-    if not (frame and frame:IsShown()) or bigKey ~= "open:" .. id then return end
+-- where that icon is, in UIParent coordinates, and how big; nil when something else comes first (`demo`: never)
+function castBar.Target(id, demo)
+    if not (frame and frame:IsShown()) or not demo and bigKey ~= "open:" .. id then return end
     local left, top = frame:GetLeft(), frame:GetTop()
     if not (left and top) then return end
     local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()

@@ -14,7 +14,7 @@ local HELP = {
     "minimap: the button on the minimap.",
     "pools: are you in a pool, and which ones are near. poolask: may the addon ask when it cannot tell.",
     "log: what is recorded, and what bit under which buff.",
-    "fx, fx catch, fx open, fx stack, fx card: see the effects.",
+    "fx, fx catch, fx open, fx stack, fx card: see the effects. fx all: every one, one after the other.",
     "chart: the journal's column charts with or without how much was measured behind each column.",
     "wipe yes: erase every record.",
 }
@@ -135,7 +135,7 @@ local COMMANDS = {
             fm.Print("These effects are switched off in the display options.")
             return
         end
-        if rest == "catch" then fm.PlayCatch() elseif rest == "open" then fm.PlayOpen() elseif rest == "stack" then fm.PlayStack() elseif rest == "card" then fm.PlayCards() else fm.PlayLight() end
+        if rest == "all" then fm.PlayAll() elseif rest == "catch" then fm.PlayCatch() elseif rest == "open" then fm.PlayOpen() elseif rest == "stack" then fm.PlayStack() elseif rest == "card" then fm.PlayCards() else fm.PlayLight() end
     end,
     minimap = function()
         fm.db.minimapButton = not fm.db.minimapButton

@@ -48,7 +48,7 @@ function bar:GetCenter() return 800, 600 end
 function bar.mark:GetCenter() return 820, 600 end
 local refreshed = 0
 local held, released = {}, {}
-local ns = { boxes = { Is = function(id) return id == 3 end },
+local ns = { boxes = { Is = function(id) return id == 3 or id == 21228 end },
     castBar = { Frame = function() return meter end, Target = function() end }, mode = {},
     worth = { Of = function(id) return id == 1 and 0 or 100 * id end },
     Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { catchEffects = true }, OnLogin = function(fn) login = fn end,
@@ -151,8 +151,28 @@ ns.PlayStack(); assert(#timed == 4, "the stack sample has four steps")
 for _, step in ipairs(timed) do step[2]() end -- all at once is enough to see that nothing fails
 Run(1.0); assert(stage.shown); Run(10); assert(not stage.shown, "stack sample ends")
 
+-- /pf fx all: every step on its own, in the order of time, and the screen is empty before the next one but the late items
+do
+    local print, last, cards = ns.Print, -1, ns.PlayCards
+    timed, ns.Print, ns.db.cardReveal, ns.PlayCards = {}, function() end, true, function() end
+    ns.PlayAll(); assert(#timed == 10, "ten steps")
+    local steps = timed
+    for i, step in ipairs(steps) do
+        assert(step[1] > last, "in order"); last = step[1]
+        timed = {}
+        step[2]()
+        local from = now
+        while #timed > 0 do local s = table.remove(timed, 1); while now < from + s[1] do Run(0.05) end s[2]() end -- the stack has steps of its own
+        local gap = steps[i + 1] and steps[i + 1][1] - step[1]
+        if gap then while now < from + gap - 0.05 do Run(0.05) end end
+        if gap and i ~= 4 then assert(not stage.shown, "step " .. i .. " is over before the next") end
+    end
+    ns.Print, ns.PlayCards, ns.db.cardReveal = print, cards, nil
+    Run(8); assert(not stage.shown)
+end
+
 -- a container shakes first, then its content shoots out of it
-local function Box() for _, fr in ipairs(made) do if fr.art then return fr end end end
+local function Box() local any; for _, fr in ipairs(made) do if fr.art then any = any or fr; if fr.shown then return fr end end end return any end
 listeners.CONTAINER_OPENED(5000, { { id = 4, qty = 1 }, { id = 5, qty = 2 } })
 Run(0.3); assert(not stage.shown, "not in fishing mode: no animation")
 ns.mode.on = true
