@@ -1,125 +1,177 @@
--- SkillCheck.lua: a page of the extra window (Extras.lua) that answers one question: is my fishing skill enough for this
--- water, and if not, what closes the gap? Enough: it says so, and that lure and food are not needed. Too little: how many
--- fish get away, and only the things from the bags that help, as buttons. What is worn and what buffs run is not listed:
--- the fish window shows that. A dropdown with a search box asks the same for another zone (check.place).
+-- SkillCheck.lua: a page of the extra window (Extras.lua) to plan with: what does the water of a zone ask for, what do I
+-- wear and carry, and what is there that would be better? The zone is where you stand or one picked from a list with a
+-- search box (check.place). Nothing here is used by a click: the cast key and the fish window do that.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local check = {}
 fm.check = check
 
-local PLACE_H = 32 -- the dropdown with the zone, over the heading
-local TOP, PAD, BUTTON_X = PLACE_H + 28, 14, 14 -- under the heading (as on the page of the Extravaganza)
-local ICON, GAP, LABEL_H, BOTTOM = 40, 16, 34, 6 -- the buttons as on the Camping page
-local GREEN, ORANGE, GREY = "|cff40ff40", "|cffff9933", "|cff999999"
-local CAMPER = 291005 -- the Camper's Lure costs nothing
-local SHOP = { 6529, 6530, 6532, 6533 } -- lures anyone can get (trader or auction house), weakest first
+local CAMPER = 291005 -- the Camper's Lure, new in Forever
+local PAD = 14
+local PLACE_H = 34 -- the dropdown with the zone; under it the three numbers, the bar, the verdict, the list
+local NUMBER_H, BAR_H = 16, 10
+local ROWS, ROW_H, SCROLL_W = 13, 18, 14
+local GREEN, ORANGE, GREY, BLUE = "|cff40ff40", "|cffff9933", "|cff999999", "|cffa6d1ff"
 
--- The things of a bag table that add something now, weakest first: { id, bonus, more = skill on top of what is active }
-local function Offers(set, bonusOf, usable, active)
-    local list = {}
-    for id in pairs(set) do
-        local bonus = bonusOf(id)
-        if bonus > active and usable(id) then list[#list + 1] = { id = id, bonus = bonus, more = bonus - active } end
+-- what works now: bonus of the lure (nil: one this addon did not put on) and of the meal
+local function Active()
+    local supply = fm.supply
+    local lure = 0
+    if supply.lureSeconds then lure = fm.data.LURES[supply.lureID] end
+    local food = 0
+    if supply.FoodOn() then
+        local _, points = supply.FoodTimer()
+        local eaten = fm.data.FOODS[supply.foodID]
+        food = points or eaten and eaten[1] or 0
     end
-    table.sort(list, function(a, b)
-        if a.bonus ~= b.bonus then return a.bonus < b.bonus end
-        return a.id < b.id
-    end)
-    return list
+    return lure, food
 end
 
--- The lure and the meal that close `gap`: the weakest pair that does (the free Camper's Lure first), else the strongest.
--- Returns lure, food (each nil when not needed), the skill they add.
-function check.Pair(gap, lures, foods)
-    local best
-    for i = 0, #lures do
-        for k = 0, #foods do
-            local lure, food = lures[i], foods[k]
-            local more = (lure and lure.more or 0) + (food and food.more or 0)
-            local cost = (lure and lure.id ~= CAMPER and lure.bonus + 0.1 or 0) + (food and food.bonus + 0.1 or 0)
-            local enough = more >= gap
-            local better = not best or (enough and not best.enough)
-                or (enough == best.enough and (enough and cost < best.cost or not enough and more > best.more))
-            if better then best = { lure = lure, food = food, more = more, cost = cost, enough = enough } end
-        end
+local function FoodBonus(value) return value[1] end
+local function LureBonus(value) return value end
+
+-- the strongest thing of a bag table that can be used now
+local function Best(set, bonusOf, usable)
+    local best = 0
+    for id, value in pairs(set) do
+        if bonusOf(value) > best and usable(id) then best = bonusOf(value) end
     end
-    return best.lure, best.food, best.more
+    return best
 end
 
--- What the page says: { state, now, need, loss, rest, get, steps = { { kind = "gear" | "lure" | "food", id, more }, ... } }
+-- The numbers: { state, now, bags = with the best of everything carried, base, need, loss = percent of the fish that get away
+-- even then }. `place`: { map, sub } of a chosen zone, nil = where you stand.
 --   "unlearned", "unknown" (no numbers for this water), "free" (enough without lure and food), "held" (enough while they
---   last), "short" (loss = percent of the fish that get away now, rest = what is missing even with all steps,
---   get = a lure not in the bags that would help)
--- `place`: { map, sub } of a chosen zone, nil = where you stand
+--   last), "bags" (enough with what is carried), "short"
 function check.Look(place)
     local now, rank = fm.skill.Total()
     if not now then return { state = "unlearned" } end
+    local data, supply = fm.data, fm.supply
+    local lureOn, foodOn = Active()
+    local gain, pole = fm.rod.Plan()
+    local bags = now + gain + math.max(0, Best(data.FOODS, FoodBonus, supply.UsableFood) - foodOn)
+    if pole then -- line and lure go on a pole
+        if not pole.line and rank >= data.LINE.skill and fm.ItemCount(data.LINE.id) > 0 then bags = bags + data.LINE.bonus end
+        if lureOn then bags = bags + math.max(0, Best(data.LURES, LureBonus, supply.UsableLure) - lureOn) end
+    end
     local base, need
     if place then base, need = fm.skill.NeedsOf(place.map, place.sub)
     else base, need = fm.skill.ZoneNeeds((fm.Whereabouts())) end
-    if not base then return { state = "unknown", now = now } end
-    local data, supply = fm.data, fm.supply
-    local info = { now = now, need = need }
-    local lureOn = supply.lureSeconds and data.LURES[supply.lureID] -- nil also for a lure this addon did not put on
-    local lureUnknown = supply.lureSeconds and not lureOn
-    lureOn = lureOn or 0
-    local foodOn = 0
-    if supply.FoodOn() then
-        local _, points = supply.FoodTimer()
-        local eaten = data.FOODS[supply.foodID]
-        foodOn = points or eaten and eaten[1] or 0
-    end
-    if now >= need then
-        info.state = (now - lureOn - foodOn >= need and not lureUnknown) and "free" or "held"
-        return info
-    end
-    info.state, info.steps = "short", {}
-    info.loss = math.min(100, 95 - (now - base)) -- 5 % at the base, 1 % more per point
-    local gain, pieces = fm.rod.Better()
-    if pieces[1] then info.steps[1] = { kind = "gear", id = pieces[1].id, more = gain, pieces = pieces } end
-    local gap = need - now - gain
-    if gap <= 0 then return info end
-    local lures = lureUnknown and {} or Offers(data.LURES, function(id) return data.LURES[id] end, supply.UsableLure, lureOn)
-    local foods = Offers(data.FOODS, function(id) return data.FOODS[id][1] end, supply.UsableFood, foodOn)
-    local lure, food, more = check.Pair(gap, lures, foods)
-    if lure then info.steps[#info.steps + 1] = { kind = "lure", id = lure.id, more = lure.more } end
-    if food then info.steps[#info.steps + 1] = { kind = "food", id = food.id, more = food.more } end
-    if gap <= more or lureUnknown then
-        info.rest = gap > more and gap - more or nil
-        return info
-    end
-    info.rest = gap - more
-    local have = lure and lure.bonus or lureOn
-    for _, id in ipairs(SHOP) do -- the weakest that is enough, else the strongest
-        if rank >= (data.LURE_MIN_SKILL[id] or 1) and data.LURES[id] > have then
-            info.get = id
-            if data.LURES[id] - have >= info.rest then break end
-        end
+    local info = { now = now, bags = bags, base = base, need = need }
+    if not base then info.state = "unknown"
+    elseif now >= need then info.state = lureOn and now - lureOn - foodOn >= need and "free" or "held"
+    elseif bags >= need then info.state = "bags"
+    else
+        info.state = "short"
+        info.loss = math.min(100, 95 - (bags - base)) -- 5 % are caught at the base, 1 % more per point
     end
     return info
 end
 
--- heading, its number, the text under it
 function check.Words(info)
     local s = info.state
-    if s == "unlearned" then return GREY .. L("You have not learned Fishing") .. "|r", "", "" end
-    if s == "unknown" then
-        return GREY .. L("Not known here") .. "|r", tostring(info.now), L("Nobody has measured yet what this water asks for.")
+    if s == "unlearned" then return GREY .. L("You have not learned Fishing") .. "|r" end
+    if s == "unknown" then return GREY .. L("Nobody has measured yet what this water asks for.") .. "|r" end
+    if s == "free" then return GREEN .. L("Nothing gets away, even without lure and food.") .. "|r" end
+    if s == "held" then return GREEN .. L("Nothing gets away as long as lure and food last.") .. "|r" end
+    if s == "bags" then return BLUE .. L("Enough with the best from your bags.") .. "|r" end
+    return ORANGE .. LF("Even with the best from your bags %d are missing: about %d%% of the fish get away.", info.need - info.bags, info.loss) .. "|r"
+end
+
+-- The list: { { name, active = skill it gives now (nil: not known), items = { { id, bonus, state = "on" | "bag" | "missing",
+-- count }, ... } }, ... }, in a group the strongest first. Missing things only when they beat what is there.
+function check.Groups()
+    local data, supply = fm.data, fm.supply
+    local lureOn, foodOn = Active()
+    local groups = {}
+    local function Group(name, active, items)
+        table.sort(items, function(a, b)
+            if a.bonus ~= b.bonus then return a.bonus > b.bonus end
+            return a.id < b.id
+        end)
+        groups[#groups + 1] = { name = name, active = active, items = items }
     end
-    local number = ("%d / %d"):format(info.now, info.need)
-    if s == "free" then
-        return GREEN .. L("Skill is enough") .. "|r", number, L("Nothing gets away, even without lure and food.")
-    elseif s == "held" then
-        return GREEN .. L("Skill is enough") .. "|r", number, L("Nothing gets away as long as lure and food last.")
+
+    local poles, gear, best, poleOn, gearOn = {}, {}, {}, 0, 0
+    local held, anyLine
+    for _, item in ipairs(fm.rod.FishingItems()) do
+        if item.kind == "pole" or item.bonus > 0 then
+            local into = item.kind == "pole" and poles or gear
+            into[#into + 1] = { id = item.id, bonus = item.bonus, state = item.worn and "on" or "bag", count = 1 }
+        end
+        if item.slot then best[item.slot] = math.max(best[item.slot] or -1, item.bonus) end
+        if item.worn then
+            if item.kind == "pole" then poleOn, held = item.bonus, item else gearOn = gearOn + item.bonus end
+        end
+        anyLine = anyLine or item.line
     end
-    local text = LF("About %d%% of the fish get away.", info.loss)
-    if info.steps[1] then
-        text = text .. " " .. (info.rest and LF("This helps, but %d are still missing:", info.rest) or L("This is enough:"))
+    local side = UnitFactionGroup("player")
+    for _, entry in ipairs(data.FISHING_GEAR) do
+        local id, bonus, slot = entry[1], entry[2], entry[3]
+        if bonus > (best[slot] or (slot == fm.MAIN_HAND and -1 or 0)) and (not entry.side or entry.side == side) then
+            local into = slot == fm.MAIN_HAND and poles or gear
+            into[#into + 1] = { id = id, bonus = bonus, state = fm.ItemCount(id) > 0 and "bag" or "missing", count = fm.ItemCount(id) }
+        end
     end
-    if info.get then
-        text = text .. "\n" .. LF("Better: get %s (+%d).", fm.ItemName(info.get) or "...", fm.data.LURES[info.get])
+    Group("Pole", poleOn, poles)
+    Group("Gear", gearOn, gear)
+    local line, lineOn = data.LINE, held and held.line
+    local lines = fm.ItemCount(line.id)
+    Group("Line", lineOn and line.bonus or 0,
+        { { id = line.id, bonus = line.bonus, count = lines, state = lineOn and "on" or (anyLine or lines > 0) and "bag" or "missing" } })
+
+    -- lures and food: all that is carried or works; of the missing ones one for each strength, a sold one if there is one
+    local function Used(name, set, bonusOf, active, activeID)
+        local items, top, missing = {}, 0, {}
+        for id, value in pairs(set) do
+            local bonus, count = bonusOf(value), fm.ItemCount(id)
+            local on = active ~= nil and active > 0 and id == activeID
+            if on or count > 0 then
+                items[#items + 1] = { id = id, bonus = bonus, count = count, state = on and "on" or "bag" }
+                if count > 0 then top = math.max(top, bonus) end
+            else
+                local other = missing[bonus]
+                local sold, otherSold = data.ITEM_SOURCE[id] ~= nil, other and data.ITEM_SOURCE[other] ~= nil
+                if not other or (sold and not otherSold) or (sold == otherSold and id < other) then missing[bonus] = id end
+            end
+        end
+        for bonus, id in pairs(missing) do
+            if bonus > top then items[#items + 1] = { id = id, bonus = bonus, count = 0, state = "missing" } end
+        end
+        Group(name, active, items)
     end
-    return ORANGE .. LF("%d skill short", info.need - info.now) .. "|r", number, text
+    Used("Lure", data.LURES, LureBonus, lureOn, supply.lureID)
+    Used("Food", data.FOODS, FoodBonus, foodOn, supply.foodID)
+    return groups
+end
+
+-- A scroll bar and the wheel for a frame that shows `rows` lines of a longer list: s.offset is the first line less one,
+-- s.Fit(count) keeps it in range and sets the bar, `draw` is called after a scroll.
+local function Scroller(frame, rows, draw)
+    local s = { offset = 0, last = 0 }
+    local bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
+    s.bar = bar
+    if ScrollBarMixin then
+        bar:RegisterCallback(ScrollBarMixin.Event.OnScroll, function(_, percent)
+            if s.syncing then return end
+            s.offset = math.floor(percent * s.last + 0.5)
+            draw()
+        end, s)
+    end
+    frame:EnableMouseWheel(true)
+    frame:SetScript("OnMouseWheel", function(_, delta) s.offset = s.offset - delta * 3; draw() end)
+    function s.Fit(count)
+        s.last = math.max(0, count - rows)
+        s.offset = math.max(0, math.min(s.offset, s.last))
+        bar:SetShown(s.last > 0)
+        if s.last == 0 then return end
+        s.syncing = true -- setting the bar reports a scroll of its own
+        bar:SetVisibleExtentPercentage(rows / count)
+        bar:SetPanExtentPercentage(1 / s.last)
+        bar:SetScrollPercentage(s.offset / s.last)
+        s.syncing = false
+    end
+    return s
 end
 
 -- upper case to lower case, the umlauts and accents of UTF-8 too (string.lower leaves them)
@@ -148,7 +200,7 @@ function check.Places(query)
     return list
 end
 
-local ROWS, ROW_H, SEARCH_H, LIST_PAD, BAR_W = 12, 18, 26, 8, 14
+local PLACES, SEARCH_H, LIST_PAD = 12, 26, 8
 local field, list -- the dropdown on the page and its list
 
 local function PlaceName()
@@ -164,10 +216,9 @@ local function Pick(place) -- false = where you stand
 end
 
 local function DrawList()
-    local last = math.max(0, #list.places - ROWS)
-    list.offset = math.max(0, math.min(list.offset, last))
+    list.scroll.Fit(#list.places)
     for i, row in ipairs(list.rows) do
-        local place = list.places[i + list.offset]
+        local place = list.places[i + list.scroll.offset]
         row.place = place
         if place ~= nil then
             row.text:SetText(place and place.name or L("Where I am"))
@@ -177,31 +228,23 @@ local function DrawList()
         row:SetShown(place ~= nil)
     end
     list.none:SetShown(#list.places == 0)
-    list.bar:SetShown(last > 0)
-    if last > 0 then
-        list.syncing = true -- setting the bar reports a scroll of its own
-        list.bar:SetVisibleExtentPercentage(ROWS / #list.places)
-        list.bar:SetPanExtentPercentage(1 / last)
-        list.bar:SetScrollPercentage(list.offset / last)
-        list.syncing = false
-    end
 end
 
 local function Search()
     local text = list.search:GetText() or ""
-    list.places, list.offset = check.Places(text), 0
+    list.places, list.scroll.offset = check.Places(text), 0
     list.hint:SetShown(text == "")
     if text == "" then table.insert(list.places, 1, false) end
     DrawList()
 end
 
--- On fm.Root(), not on the page: the page is hidden and shown again with every tick, the search box would lose the cursor.
+-- On fm.Root(), not on the page: it lies over all windows and may reach out of the page.
 local function CreateList()
     list = CreateFrame("Frame", "PylosFishingPlaceList", fm.Root())
     list:SetFrameStrata("FULLSCREEN_DIALOG")
     list:SetClampedToScreen(true)
     list:EnableMouse(true)
-    list:SetHeight(2 * LIST_PAD + SEARCH_H + ROWS * ROW_H)
+    list:SetHeight(2 * LIST_PAD + SEARCH_H + PLACES * ROW_H)
     fm.ApplyWindowStyle(list, 4)
     local search = CreateFrame("EditBox", nil, list, "InputBoxTemplate")
     search:SetHeight(20)
@@ -217,12 +260,12 @@ local function CreateList()
     search:SetScript("OnEnterPressed", function() -- the first hit
         if list.places[1] ~= nil then Pick(list.places[1]) end
     end)
-    list.search, list.rows, list.places, list.offset = search, {}, {}, 0
-    for i = 1, ROWS do
+    list.search, list.rows, list.places = search, {}, {}
+    for i = 1, PLACES do
         local row = CreateFrame("Button", nil, list)
         row:SetHeight(ROW_H)
         row:SetPoint("TOPLEFT", LIST_PAD, -(LIST_PAD + SEARCH_H + (i - 1) * ROW_H))
-        row:SetPoint("TOPRIGHT", -(LIST_PAD + BAR_W), -(LIST_PAD + SEARCH_H + (i - 1) * ROW_H))
+        row:SetPoint("TOPRIGHT", -(LIST_PAD + SCROLL_W), -(LIST_PAD + SEARCH_H + (i - 1) * ROW_H))
         row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
         row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         row.text:SetPoint("LEFT", 4, 0)
@@ -235,19 +278,9 @@ local function CreateList()
     list.none = list:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     list.none:SetPoint("TOPLEFT", LIST_PAD + 4, -(LIST_PAD + SEARCH_H + 2))
     list.none:SetText(L("No zone found"))
-    local bar = CreateFrame("EventFrame", nil, list, "MinimalScrollBar")
-    bar:SetPoint("TOPRIGHT", -LIST_PAD, -(LIST_PAD + SEARCH_H))
-    bar:SetPoint("BOTTOMRIGHT", -LIST_PAD, LIST_PAD)
-    if ScrollBarMixin then
-        bar:RegisterCallback(ScrollBarMixin.Event.OnScroll, function(_, percent)
-            if list.syncing then return end
-            list.offset = math.floor(percent * math.max(0, #list.places - ROWS) + 0.5)
-            DrawList()
-        end, list)
-    end
-    list.bar = bar
-    list:EnableMouseWheel(true)
-    list:SetScript("OnMouseWheel", function(_, delta) list.offset = list.offset - delta * 3; DrawList() end)
+    list.scroll = Scroller(list, PLACES, DrawList)
+    list.scroll.bar:SetPoint("TOPRIGHT", -LIST_PAD, -(LIST_PAD + SEARCH_H))
+    list.scroll.bar:SetPoint("BOTTOMRIGHT", -LIST_PAD, LIST_PAD)
     list:SetScript("OnShow", function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
     list:SetScript("OnHide", function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN"); search:ClearFocus() end)
     list:SetScript("OnEvent", function(self) -- a mouse press outside the list and the dropdown closes it
@@ -271,100 +304,181 @@ local function ToggleList()
     list.search:SetFocus()
 end
 
-local parts = { cells = {} }
-local LABELS = { gear = "Gear", lure = "Lure", food = "Food" }
+local parts = { rows = {} }
 
-local function Cell(i)
-    local b = CreateFrame("Button", nil, parts.content, "SecureActionButtonTemplate")
-    b:SetSize(ICON, ICON)
-    b:SetPoint("TOP", parts.content, "TOPLEFT", 0, -TOP) -- explicit frame: a protected frame refuses an implicit anchor
-    b:RegisterForClicks("LeftButtonUp")
-    b:SetAttribute("useOnKeyDown", false)
-    b:SetHighlightTexture("Interface/Buttons/ButtonHilight-Square", "ADD")
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetAllPoints()
-    fm.extras.Dress(b, ICON)
-    b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    b.count:SetPoint("BOTTOMRIGHT", -2, 2)
-    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    b.label:SetPoint("TOP", b, "BOTTOM", 0, -12)
-    b:SetScript("OnEnter", function(self)
-        local step = self.step
-        if not step then return end
-        local lines = { fm.ItemName(step.id) or "..." }
-        for n, piece in ipairs(step.pieces or {}) do if n > 1 then lines[#lines + 1] = fm.ItemName(piece.id) or "..." end end
-        lines[#lines + 1] = { self.blocked and "First take the fishing pole in your hand." or step.kind == "gear" and "Click: put on" or "Click: use",
-            0.6, 0.6, 0.6 }
-        fm.ShowTip(self, "ANCHOR_RIGHT", lines)
-    end)
-    b:SetScript("OnLeave", function() fm.HideTooltip() end)
-    b:HookScript("PostClick", function(self)
-        local step = self.step
-        if not step or self.blocked then return end
-        if step.kind == "gear" then fm.rod.WearBest() else fm.steps.Used(step.kind, step.id) end
-    end)
-    parts.cells[i] = b
-    return b
+-- the tooltip of the item, and for a missing one where it comes from
+local function ShowItem(row)
+    local item = row.item
+    if not item then return end
+    local tip = fm.Tooltip()
+    tip:SetOwner(row, "ANCHOR_RIGHT")
+    tip:SetHyperlink("item:" .. item.id)
+    if item.state == "missing" then
+        local source = fm.data.ITEM_SOURCE[item.id]
+        tip:AddLine(item.id == CAMPER and L("Free from camping") or source and LF("Source (Classic): %s", L(source))
+            or L("Source not known"), 1, 0.82, 0, true)
+    end
+    tip:Show()
 end
 
--- the button of a step: a lure is used as an item on the pole (as Keys.lua does), a meal by a macro, gear by Rod.lua
-local function Load(b, step)
-    b.step = step
-    b.blocked = step.kind == "lure" and not fm.rod.Held()
-    local lure = step.kind == "lure" and not b.blocked and fm.ItemName(step.id) or nil
-    b:SetAttribute("type", lure and "item" or step.kind == "food" and "macro" or nil)
-    b:SetAttribute("item", lure)
-    b:SetAttribute("target-slot", lure and fm.MAIN_HAND or nil)
-    b:SetAttribute("macrotext", step.kind == "food" and "/use item:" .. step.id or nil)
+local function Row(i)
+    local row = CreateFrame("Frame", nil, parts.list)
+    row:SetHeight(ROW_H)
+    row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+    row:SetPoint("TOPRIGHT", -SCROLL_W, -(i - 1) * ROW_H)
+    row:EnableMouse(true)
+    row.head = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    row.head:SetPoint("LEFT")
+    row.rule = row:CreateTexture(nil, "BACKGROUND")
+    row.rule:SetColorTexture(1, 0.82, 0, 0.25)
+    row.rule:SetHeight(1)
+    row.rule:SetPoint("BOTTOMLEFT", 0, 1)
+    row.rule:SetPoint("BOTTOMRIGHT", 0, 1)
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(ROW_H - 3, ROW_H - 3)
+    row.icon:SetPoint("LEFT", 4, 0)
+    row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    row.bonus = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.bonus:SetPoint("RIGHT")
+    row.bonus:SetWidth(34)
+    row.bonus:SetJustifyH("RIGHT")
+    row.state = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.state:SetPoint("RIGHT", -36, 0)
+    row.state:SetJustifyH("RIGHT")
+    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.name:SetPoint("LEFT", ROW_H + 6, 0)
+    row.name:SetPoint("RIGHT", row.state, "LEFT", -6, 0)
+    row.name:SetJustifyH("LEFT")
+    row.name:SetWordWrap(false)
+    row:SetScript("OnEnter", ShowItem)
+    row:SetScript("OnLeave", function() fm.HideTooltip() end)
+    parts.rows[i] = row
+    return row
+end
+
+local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, missing = { 0.55, 0.55, 0.55 } }
+
+local function DrawRow(row, line)
+    local item = line.id and line or nil
+    row.item = item
+    row.head:SetShown(not item)
+    row.rule:SetShown(not item)
+    row.icon:SetShown(item ~= nil)
+    row.name:SetShown(item ~= nil)
+    row.state:SetShown(item ~= nil)
+    if not item then
+        row.head:SetText(L(line.name))
+        row.bonus:SetText(line.active and "+" .. line.active or "?")
+        row.bonus:SetTextColor(1, 0.82, 0)
+        return
+    end
+    local c = COLORS[item.state]
+    row.icon:SetTexture(fm.ItemIcon(item.id) or "Interface/Icons/INV_Misc_QuestionMark")
+    row.icon:SetDesaturated(item.state == "missing")
+    row.icon:SetAlpha(item.state == "missing" and 0.6 or 1)
+    row.name:SetText(fm.ItemName(item.id) or "...")
+    local text = item.state == "on" and L("in use") or item.state == "missing" and L("missing") or L("in bags")
+    if item.count > 1 then text = text .. " x" .. item.count end
+    row.state:SetText(text)
+    row.bonus:SetText("+" .. item.bonus)
+    for _, part in ipairs({ row.name, row.state, row.bonus }) do part:SetTextColor(c[1], c[2], c[3]) end
+end
+
+local function DrawRows()
+    local lines = parts.lines
+    parts.scroll.Fit(#lines)
+    for i = 1, ROWS do
+        local line = lines[i + parts.scroll.offset]
+        local row = parts.rows[i] or Row(i)
+        if line then DrawRow(row, line) end
+        row:SetShown(line ~= nil)
+    end
 end
 
 local function Build(content)
-    parts.content = content
     field = CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate") -- the game's look with a list of our own
-    field:SetPoint("TOPLEFT", BUTTON_X, -2)
+    field:SetPoint("TOPLEFT", PAD, -2)
     field:SetPoint("TOPRIGHT", -PAD, -2)
     field.SetMenuOpen = ToggleList -- what a click on it calls; the game's menu has no search box
-    parts.head = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    parts.head:SetPoint("TOPLEFT", BUTTON_X, -PLACE_H - 4)
-    parts.number = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    parts.number:SetPoint("TOPRIGHT", -PAD, -PLACE_H - 2)
+    local function Number(point, x)
+        local fs = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        fs:SetPoint(point, x, -PLACE_H)
+        return fs
+    end
+    parts.now, parts.bags, parts.need = Number("TOPLEFT", PAD), Number("TOP", 0), Number("TOPRIGHT", -PAD)
+    -- the bar: up to what the water asks for; the skill now, and in blue what the bags add
+    local bar = CreateFrame("Frame", nil, content)
+    bar:SetHeight(BAR_H)
+    bar:SetPoint("TOPLEFT", PAD, -(PLACE_H + NUMBER_H))
+    bar:SetPoint("TOPRIGHT", -PAD, -(PLACE_H + NUMBER_H))
+    local edge = bar:CreateTexture(nil, "BACKGROUND", nil, -2)
+    edge:SetPoint("TOPLEFT", -1, 1)
+    edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    edge:SetColorTexture(0.40, 0.38, 0.34, 1)
+    local back = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
+    back:SetAllPoints()
+    back:SetColorTexture(0.08, 0.08, 0.08, 1)
+    bar.more = bar:CreateTexture(nil, "ARTWORK", nil, 1)
+    bar.more:SetColorTexture(0.30, 0.50, 0.75, 1)
+    bar.have = bar:CreateTexture(nil, "ARTWORK", nil, 2)
+    for _, part in ipairs({ bar.more, bar.have }) do
+        part:SetPoint("TOPLEFT")
+        part:SetPoint("BOTTOMLEFT")
+    end
+    parts.bar = bar
     parts.text = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    parts.text:SetPoint("TOPLEFT", BUTTON_X, -TOP)
-    parts.text:SetPoint("TOPRIGHT", -PAD, -TOP)
     parts.text:SetJustifyH("LEFT")
     parts.text:SetWordWrap(true)
+    parts.list = CreateFrame("Frame", nil, content)
+    parts.scroll = Scroller(parts.list, ROWS, DrawRows)
+    parts.scroll.bar:SetPoint("TOPRIGHT")
+    parts.scroll.bar:SetPoint("BOTTOMRIGHT")
 end
 
 -- returns the height of the page (drawn only out of combat, Extras.lua)
 local function Draw(content)
     field:OverrideText(PlaceName())
     local info = check.Look(check.place)
-    local head, number, text = check.Words(info)
-    parts.head:SetText(head)
-    parts.number:SetText(number)
-    parts.text:SetText(text)
-    local height = TOP + (text ~= "" and parts.text:GetStringHeight() or 0)
-    local steps = info.steps or {}
-    local width = content:GetWidth()
-    local column = (type(width) == "number" and width > 0 and width or 300) / math.max(1, #steps)
-    for i, step in ipairs(steps) do
-        local b = parts.cells[i] or Cell(i)
-        Load(b, step)
-        b:ClearAllPoints()
-        b:SetPoint("TOP", content, "TOPLEFT", column * (i - 0.5), -(height + GAP))
-        b.icon:SetTexture(fm.ItemIcon(step.id) or "Interface/Icons/INV_Misc_QuestionMark")
-        b.icon:SetAlpha(b.blocked and 0.5 or 1)
-        local n = step.kind ~= "gear" and fm.ItemCount(step.id) or 1
-        b.count:SetText(n > 1 and n or "")
-        b.label:SetText(L(LABELS[step.kind]) .. (step.more > 0 and " |cffffffff+" .. step.more .. "|r" or ""))
-        b:Show()
+    local learned, known = info.now ~= nil, info.need ~= nil
+    parts.now:SetText(learned and GREY .. L("Now") .. "|r " .. info.now or "")
+    parts.bags:SetText(learned and GREY .. L("With bags") .. "|r " .. BLUE .. info.bags .. "|r" or "")
+    parts.need:SetText(known and GREY .. L("Needed") .. "|r " .. info.need or "")
+    parts.bar:SetShown(known)
+    local y = PLACE_H + (learned and NUMBER_H or 0)
+    if known then
+        local width = content:GetWidth()
+        width = (type(width) == "number" and width > 0 and width or 300) - 2 * PAD
+        local function Part(value) return math.max(1, width * math.min(1, math.max(0, value) / info.need)) end
+        parts.bar.have:SetWidth(Part(info.now))
+        parts.bar.more:SetWidth(Part(info.bags))
+        local enough = info.now >= info.need
+        parts.bar.have:SetColorTexture(enough and 0.20 or 0.80, enough and 0.60 or 0.60, enough and 0.20 or 0.15, 1)
+        y = y + BAR_H + 7
     end
-    for i = #steps + 1, #parts.cells do parts.cells[i].step = nil; parts.cells[i]:Hide() end
-    if #steps > 0 then return height + GAP + ICON + LABEL_H + BOTTOM end
-    return height + 10 + BOTTOM
+    parts.text:ClearAllPoints()
+    parts.text:SetPoint("TOPLEFT", PAD, -y)
+    parts.text:SetPoint("TOPRIGHT", -PAD, -y)
+    parts.text:SetText(check.Words(info))
+    y = y + parts.text:GetStringHeight() + 6
+    parts.lines = {}
+    for _, group in ipairs(learned and check.Groups() or {}) do
+        parts.lines[#parts.lines + 1] = group
+        for _, item in ipairs(group.items) do parts.lines[#parts.lines + 1] = item end
+    end
+    local height = math.min(#parts.lines, ROWS) * ROW_H
+    parts.list:ClearAllPoints()
+    parts.list:SetPoint("TOPLEFT", PAD, -y)
+    parts.list:SetPoint("TOPRIGHT", -PAD, -y)
+    parts.list:SetHeight(math.max(1, height))
+    DrawRows()
+    return y + height + 6
 end
 
 fm.extras.Add{ key = "boosts", name = "Skill check", icon = "Interface/Icons/INV_Misc_Food_26", -- the key is saved (extrasPage)
     visible = function() return true end,
-    attention = function() return fm.mode.on and check.Look().state == "short" or false end, -- the dot: fish get away now
+    attention = function() -- the dot: fish get away now
+        if not fm.mode.on then return false end
+        local state = check.Look().state
+        return state == "bags" or state == "short"
+    end,
     Build = Build, Draw = Draw }

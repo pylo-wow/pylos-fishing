@@ -88,6 +88,33 @@ data.SUBZONE_BASE = {
     [1447] = { ["Hetaera's Clutch"] = 330, ["Bay of Storms"] = 330, ["Scalebeard's Cave"] = 330 }, -- Azshara
 }
 
+-- What gives fishing skill besides lures and food (Forever client data, build 1.60.1.71346), the strongest first:
+-- { item id, bonus, slot, side = only for this faction }. The hat 259846 is not here: it puts a +25 lure on the pole.
+data.FISHING_GEAR = {
+    { 19970, 35, 16 },                    -- Arcanite Fishing Pole
+    { 19022, 25, 16, side = "Horde" },    -- Nat Pagle's Extreme Angler FC-5000
+    { 6367, 20, 16 },                     -- Big Iron Fishing Pole
+    { 6365, 5, 16 },                      -- Strong Fishing Pole
+    { 12225, 3, 16, side = "Alliance" },  -- Blump Family Fishing Pole
+    { 6256, 0, 16 },                      -- Fishing Pole
+    { 19972, 5, 1 },                      -- Lucky Fishing Hat
+    { 7996, 5, 1 },                       -- Worn Fishing Hat
+    { 19969, 5, 8 },                      -- Nat Pagle's Extreme Anglin' Boots
+    { 273495, 2, 10 },                    -- Enchant Gloves - Fishing (enchant 846)
+}
+data.LINE = { id = 19971, bonus = 5, skill = 150, enchant = 2603 } -- High Test Eternium Fishing Line, stays on the pole
+data.GLOVE_ENCHANT = { bonus = 2, enchant = 846 }
+-- Where they come from (vmangos 1.12 server data, Forever not checked); no entry: not known.
+do
+    local supplier, contest = "fishing suppliers", "Stranglethorn Fishing Extravaganza"
+    data.ITEM_SOURCE = {
+        [19970] = contest, [19972] = contest, [19969] = contest, [19971] = contest,
+        [19022] = "a quest in The Hinterlands", [12225] = "a quest in Darkshore", [6367] = "Shellfish Traps in Desolace (rare)",
+        [273495] = "Enchanting", [6365] = supplier, [6256] = supplier, [6529] = supplier, [6530] = supplier, [6532] = supplier, [6533] = supplier,
+        [4594] = supplier, [8957] = supplier, [6316] = "Cooking", [5476] = "Cooking", [4593] = "Cooking", [13930] = "Cooking",
+    }
+end
+
 -- the fish of the collector cards (Cards.lua), in the order they are shown: the common
 -- fish by fishing skill, the special ones, the trophy fish by weight, the Stranglethorn tournament fish and
 -- what Forever added. Item ids from the Forever client data (build 1.60.1.70450); containers (bloated fish, clams,

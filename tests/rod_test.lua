@@ -15,7 +15,7 @@ end
 local tip
 tip = { SetOwner = function() end, SetHyperlink = function(_, l) tip.link = l end, Show = function() end }
 local fm = {
-    data = { POLE_CLASS = 2, POLE_SUBCLASS = 20 }, MAIN_HAND = 16, OFF_HAND = 17, char = {},
+    data = { POLE_CLASS = 2, POLE_SUBCLASS = 20, LINE = { bonus = 5, enchant = 2603 }, GLOVE_ENCHANT = { bonus = 2, enchant = 846 } }, MAIN_HAND = 16, OFF_HAND = 17, char = {},
     ItemClass = function(id) if classes[id] then return classes[id][1], classes[id][2] end end,
     ItemCount = count, ItemLink = function(id) return "[" .. id .. "]" end, ItemIcon = function(id) return id end,
     EachBagItem = function(fn) scans = scans + 1; for i, id in ipairs(bags) do fn(id, 0, i) end end,
@@ -228,6 +228,7 @@ reset(); bags = { POLE_A, POLE_B }; handlers.BAG_UPDATE_DELAYED(); is((rod.Favou
 fm.db.autoGear = false; fm.char.poleID = POLE_A; is((rod.Favourite()), POLE_A, "option off: own choice")
 GetTime = GetTime or function() return 0 end
 -- every pole and piece of gear with fishing skill, worn and in the bags
+local enchanted = links["0:4"]; links["0:4"] = nil
 reset(); bonus(HAT, 5); bonus(CAP, 0); stats["[" .. POLE_A .. "]"] = { ITEM_MOD_FISHING_SHORT = 5 }; stats["[" .. POLE_B .. "]"] = { ITEM_MOD_FISHING_SHORT = 20 }
 worn[16] = POLE_A; worn[10] = BOOTS; bonus(BOOTS, 3); bags = { POLE_B, HAT, SWORD, CAP, 19972 }
 handlers.BAG_UPDATE_DELAYED()
@@ -238,12 +239,19 @@ is(byId[POLE_A].worn and byId[POLE_A].kind, "pole", "the pole in the hand: worn"
 is(byId[POLE_B].worn, false, "the other pole in the bags"); is(byId[POLE_B].bonus, 20, "its skill")
 is(byId[BOOTS].worn, true, "boots worn"); is(byId[HAT].worn, false, "hat in the bags"); is(byId[HAT].kind, "gear", "gear")
 is(byId[CAP], nil, "no fishing skill: not listed"); is(byId[19972].bonus, 0, "the lucky hat counts without skill from the game")
--- what the bags hold that is better: pole 20 for 5, hat 5 for nothing; the lucky hat gives nothing here
-local sum, pieces = rod.Better()
-is(sum, 20, "15 of the pole, 5 of the hat"); is(#pieces, 2, "two pieces"); is(pieces[1].id, POLE_B, "the pole first"); is(pieces[2].id, HAT, "the hat")
+-- the best for every slot: pole 20 for 5, hat 5 for nothing
+local sum, pole = rod.Plan()
+is(sum, 20, "15 of the pole, 5 of the hat"); is(pole.id, POLE_B, "the better pole")
 local scansBefore = scans; rod.FishingItems(); is(scans, scansBefore, "kept until a change")
 bags = {}; handlers.BAG_UPDATE_DELAYED(); is(#rod.FishingItems(), 2, "looked up again after a change: pole in hand and boots")
-reset(); worn[16], worn[1] = SWORD, CAP; bags = { POLE_B, HAT }; handlers.BAG_UPDATE_DELAYED(); fm.db.autoGear, fm.mode.on = false, false
-rod.WearBest(); is(worn[16], POLE_B, "pole put on, also without the option"); is(worn[1], HAT, "and the hat")
-is(fm.char.usualGear[16], SWORD, "the weapon is noted"); is(fm.char.usualArmor[1], CAP, "and the cap")
+-- the line on a pole counts with it, and gloves with the fishing enchant are a piece of gear
+local slotLink = GetInventoryItemLink
+GetInventoryItemLink = function(unit, slot) return slot == 16 and "|Hitem:1:2603:0|h[x]|h" or slotLink(unit, slot) end
+stats["[" .. POLE_B .. "]"].ITEM_MOD_FISHING_SHORT = 9
+links["0:4"] = enchanted
+reset(); worn[16] = POLE_A; bags = { POLE_B, SWORD, HAT, GLOVES_E }; handlers.BAG_UPDATE_DELAYED() -- the enchanted gloves are in bag slot 4
+sum, pole = rod.Plan()
+is(pole.id, POLE_A, "5 with the line beats 9 without"); is(pole.line, true, "the line is on it"); is(sum, 7, "hat 5, gloves 2")
+GetInventoryItemLink = slotLink
+reset(); bags = {}; handlers.BAG_UPDATE_DELAYED(); sum, pole = rod.Plan(); is(sum, 0, "nothing carried"); is(pole, nil, "no pole")
 print("rod gear 2 ok")

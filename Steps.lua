@@ -137,12 +137,7 @@ end
 
 function steps.Pressed()
     if InCombatLockdown() then return end
-    steps.Used(steps.step, steps.item)
-end
-
--- notes what a step did, by the cast key or by a button of the skill check
-function steps.Used(step, item)
-    local now = GetTime()
+    local step, item, now = steps.step, steps.item, GetTime()
     if step == "pole" then
         fm.CountItemUse(item, "Fishing pole")
     elseif step == "open" then

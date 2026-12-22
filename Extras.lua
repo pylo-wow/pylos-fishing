@@ -216,8 +216,8 @@ function extras.Refresh()
             if module.key == fm.db.extrasPage then chosen = module end
         end
         module.button:SetShown(false)
-        module.frame:SetShown(false)
     end
+    for _, module in ipairs(mods) do module.frame:SetShown(module == chosen) end -- the open page stays: hidden and shown again, its tooltip would blink
     local ordered = {} -- side by side from the left, the tabs with `last` at the end
     for _, module in ipairs(list) do if not module.last then ordered[#ordered + 1] = module end end
     for _, module in ipairs(list) do if module.last then ordered[#ordered + 1] = module end end
@@ -225,7 +225,6 @@ function extras.Refresh()
     if not (panel:IsShown() and #list > 0) then holder:Hide() return end
     local pageH = 0
     if chosen then
-        chosen.frame:Show()
         pageH = PAGE_PAD + chosen.Draw(chosen.frame) + PAGE_FOOT
     end
     -- room for the tabs and the page under the fish window, else above it

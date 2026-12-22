@@ -1,4 +1,4 @@
--- Offline check of SkillCheck.lua: is the skill enough for the water, and which things from the bags close the gap.
+-- Offline check of SkillCheck.lua: is the skill enough for the water, now and with the bags; the list of what is there.
 local dir = arg[1]
 local Frame = dofile(dir .. "/tests/frame_stub.lua")()
 local H = dofile(dir .. "/tests/harness.lua")
@@ -6,11 +6,10 @@ local eq = H.eq
 local fm = H.newFm()
 local module
 local redraws = 0
-fm.extras = { Add = function(m) module = m end, Dress = function() end, Refresh = function() redraws = redraws + 1 end }
+fm.extras = { Add = function(m) module = m end, Refresh = function() redraws = redraws + 1 end }
 fm.ApplyWindowStyle = function() end
-local counts, total, rank, base, held = {}, 300, 300, 330, true
-fm.data = { LURES = { [6529] = 25, [6530] = 50, [6532] = 75, [6533] = 100, [291005] = 60 },
-    LURE_MIN_SKILL = { [6530] = 50, [6532] = 100, [6533] = 100, [291005] = 50 }, FOODS = { [4594] = { 12 }, [13930] = { 18 } } }
+assert(loadfile(dir .. "/Data.lua"))("PylosFishing", fm) -- the real lists of items
+local counts, total, rank, base = {}, 300, 300, 330
 fm.ItemCount = function(id) return counts[id] or 0 end
 fm.ItemName = function(id) return "Item" .. id end
 fm.ItemIcon = function(id) return "icon" .. id end
@@ -22,12 +21,11 @@ fm.skill = { Total = function() if total then return total, rank end end,
 local function has(id) return (counts[id] or 0) > 0 end
 local foodOn, foodPoints = false, nil
 fm.supply = { UsableLure = has, UsableFood = has, FoodOn = function() return foodOn end, FoodTimer = function() return 900, foodPoints end }
-local gain, pieces, worn, used = 0, {}, 0, {}
-fm.rod = { Better = function() return gain, pieces end, Held = function() return held end, WearBest = function() worn = worn + 1 end }
-fm.steps = { Used = function(kind, id) used[#used + 1] = kind .. id end }
+local gain, pole, items = 0, { id = 6256 }, {}
+fm.rod = { Plan = function() return gain, pole end, FishingItems = function() return items end }
+UnitFactionGroup = function() return "Alliance" end
 assert(loadfile(dir .. "/SkillCheck.lua"))("PylosFishing", fm)
 local check = fm.check
-local function Steps(info) local s = {} for i, step in ipairs(info.steps) do s[i] = step.kind .. step.id .. "+" .. step.more end return table.concat(s, " ") end
 
 -- the states
 total = nil; eq(check.Look().state, "unlearned", "no fishing"); total = 300
@@ -41,48 +39,57 @@ total, base = 393, 205; eq(check.Look().state, "free", "neither is needed")
 fm.supply.lureID = nil; eq(check.Look().state, "held", "an unknown lure is on: no promise")
 fm.supply.lureSeconds, foodOn, foodPoints = nil, false, nil
 
--- too little: the share that gets away, and the weakest things that are enough
-total, base = 375, 330 -- 50 short, 45 over the base: 50 % are caught
-local info = check.Look()
-eq(info.state, "short", "short"); eq(info.loss, 50, "half gets away"); eq(Steps(info), "", "nothing in the bags")
-eq(info.rest, 50, "all of it missing"); eq(info.get, 6530, "the weakest lure of the trader that is enough")
-counts[6532], counts[6533] = 3, 1
-info = check.Look(); eq(Steps(info), "lure6532+75", "75 is enough, not the 100"); eq(info.rest, nil, "nothing missing"); eq(info.get, nil, "nothing to get")
-counts[291005] = 2; eq(Steps(check.Look()), "lure291005+60", "the free Camper's Lure first")
-total = 415; counts[13930], counts[4594] = 5, 5; counts[291005] = nil
-eq(Steps(check.Look()), "food4594+12", "10 short: a meal is enough, the weaker one"); total = 340
-eq(Steps(check.Look()), "lure6532+75 food4594+12", "85 short: lure and meal")
-counts[6533] = nil; total = 300; info = check.Look()
-eq(Steps(info), "lure6532+75 food13930+18", "125 short: the strongest of both"); eq(info.rest, 32, "still missing"); eq(info.get, 6533, "a stronger lure helps")
--- what is active counts only with what is better
-fm.supply.lureID, fm.supply.lureSeconds, total = 6532, 500, 375; counts[6533] = 1
-eq(Steps(check.Look()), "lure6533+25 food13930+18", "on top of the lure that is on"); fm.supply.lureID = nil
-eq(Steps(check.Look()), "food13930+18", "an unknown lure is on: no guess about another"); eq(check.Look().get, nil, "and nothing to get")
-fm.supply.lureSeconds = nil; total = 300
--- a lure above the rank is not named
-rank = 60; counts = {}; eq(check.Look().get, 6530, "rank 60: the strongest that rank allows"); rank = 300
--- gear comes first and may be enough
-gain, pieces, total = 35, { { id = 19970, slot = 16, gain = 35 } }, 390
-eq(Steps(check.Look()), "gear19970+35", "the pole in the bags is enough")
+-- with the best of the bags
+total, base = 300, 330
+local info = check.Look(); eq(info.state, "short", "125 missing"); eq(info.bags, 300, "nothing carried"); eq(info.loss, 100, "nothing is caught")
+gain, counts = 35, { [6532] = 3, [6529] = 9, [13930] = 5 }
+info = check.Look(); eq(info.bags, 428, "35 gear, 75 lure, 18 food: the strongest of each"); eq(info.state, "bags", "enough with that")
+counts[13930] = nil; info = check.Look(); eq(info.bags, 410, "without the meal"); eq(info.loss, 15, "80 over the base: 85 % are caught")
+counts[19971] = 1; eq(check.Look().bags, 415, "the line goes on the pole"); rank = 149; eq(check.Look().bags, 410, "not below 150"); rank = 300
+pole.line = true; eq(check.Look().bags, 410, "it is on it already"); pole.line = nil
+pole = nil; eq(check.Look().bags, 335, "no pole: no lure, no line"); pole = { id = 6256 }
+fm.supply.lureID, fm.supply.lureSeconds, total = 6529, 500, 325
+eq(check.Look().bags, 415, "the lure that is on counts once"); fm.supply.lureID = nil; eq(check.Look().bags, 365, "an unknown one: nothing added")
+fm.supply.lureSeconds, total, gain = nil, 300, 0
 
--- the page: three buttons, the lure waits for the pole
-total, held, counts = 300, false, { [6532] = 3, [13930] = 5 }
+-- the list: worn or working, in the bags, missing only when better
+local function Show()
+    local s = {}
+    for _, g in ipairs(check.Groups()) do
+        local t = {}
+        for i, e in ipairs(g.items) do t[i] = e.id .. (e.state == "on" and "!" or e.state == "bag" and "x" .. e.count or "?") end
+        s[#s + 1] = g.name .. "+" .. tostring(g.active) .. ": " .. table.concat(t, " ")
+    end
+    return table.concat(s, "|")
+end
+counts, items = {}, {}
+eq(Show(), "Pole+0: 19970? 6367? 6365? 12225? 6256?|Gear+0: 7996? 19969? 19972? 273495?|Line+0: 19971?|Lure+0: 6533? 6532? 291005? 6530? 6529?"
+    .. "|Food+0: 8957? 4594? 4593? 5476? 6316?", "nothing there: all there is, one lure and meal for each strength, no pole of the Horde")
+items = { { id = 6367, bonus = 20, slot = 16, worn = true, kind = "pole", line = true }, { id = 6256, bonus = 0, slot = 16, worn = false, kind = "pole" },
+    { id = 7996, bonus = 5, slot = 1, worn = true, kind = "gear" }, { id = 19979, bonus = 0, worn = false, kind = "gear" } }
+counts = { [6532] = 3, [6529] = 9, [8957] = 2, [13930] = 5 }
+fm.supply.lureID, fm.supply.lureSeconds = 6532, 500
+eq(Show(), "Pole+20: 19970? 6367! 6256x1|Gear+5: 7996! 19969? 273495?|Line+5: 19971!|Lure+75: 6533? 6532! 6529x9|Food+0: 8957x2 13930x5",
+    "what is there, and only what beats it")
+fm.supply.lureID = nil; assert(Show():find("Lure+nil: 6533? 6532x3", 1, true), "an unknown lure is on: " .. Show()); fm.supply.lureSeconds = nil
+UnitFactionGroup = function() return "Horde" end; assert(Show():find("19970? 19022? 6367!", 1, true), "the pole of the Horde")
+
+-- the page: rows, more than fit scroll
 local content = Frame(); content.GetWidth = function() return 300 end
 module.Build(content)
 local high = module.Draw(content)
-local cells = {}
-for _, f in ipairs(ALL_FRAMES) do if f.scripts.PostClick then cells[#cells + 1] = f end end
-eq(#cells, 3, "gear, lure, food")
-eq(cells[1].attrs.type, nil, "gear: put on by the addon"); eq(cells[2].attrs.type, nil, "no pole in hand: no lure")
-eq(cells[3].attrs.macrotext, "/use item:13930", "the meal")
-for _, b in ipairs(cells) do b.scripts.PostClick(b) end
-eq(worn, 1, "gear put on"); eq(table.concat(used, ","), "food13930", "the meal is noted, the blocked lure not")
-held = true; module.Draw(content)
-eq(cells[2].attrs.type, "item", "pole in hand: the lure is used"); eq(cells[2].attrs.item, "Item6532", "by name"); eq(cells[2].attrs["target-slot"], 16, "on the pole")
+local rows = {}
+for _, f in ipairs(ALL_FRAMES) do if rawget(f, "bonus") and rawget(f, "head") then rows[#rows + 1] = f end end
+eq(#rows, 13, "13 rows at most"); eq(rows[1].head.text, "Pole", "a group first"); eq(rows[2].name.text, "Item19970", "its strongest"); eq(rows[2].state.text, "missing", "missing")
+eq(rows[4].state.text, "in use", "worn"); eq(rows[4].bonus.text, "+20", "its skill")
+local wheel; for _, f in ipairs(ALL_FRAMES) do wheel = f.scripts.OnMouseWheel and f or wheel end
+wheel.scripts.OnMouseWheel(wheel, -1); eq(rows[1].state.text, "in use", "scrolled by three")
+wheel.scripts.OnMouseWheel(wheel, 9); eq(rows[1].head.text, "Pole", "back to the top, not over it")
 eq(module.attention(), true, "the dot while fish get away"); fm.mode.on = false; eq(module.attention(), false, "not outside fishing mode")
-base = 100; assert(module.Draw(content) < high, "enough: a small page"); eq(cells[1].shown, false, "no buttons")
+total = nil; assert(module.Draw(content) < high, "not learned: no list"); eq(rows[1].shown, false, "no rows"); total = 300
 
 -- another zone: the list with its search, a pick, back to where you stand
+fm.supply.lureSeconds = nil
 fm.data.ZONE_BASE = { [1] = -20, [2] = 205, [3] = -70, [4] = -70, [5] = 55 }
 fm.data.SUBZONE_BASE = { [2] = { ["Bay of Storms"] = 330 } }
 local names = { "Westfall", "Azshara", "Zephras Isle", "Zephras Isle" } -- 5: a map the game does not know
