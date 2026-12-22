@@ -48,7 +48,8 @@ win.CloseButton.scripts.OnClick(); H.eq(win.shown, false, "closed"); H.eq(fm.db.
 H.eq(Tick(), false, "once")
 -- by hand, any time
 panel.shown = false; news.Show(); H.eq(panel.shown and win.shown, true, "opens the fish window with it")
-panel.shown, win.shown, refused = false, false, true; news.Show(); H.eq(win.shown, false, "in a fight the fish window stays closed"); refused = false
+panel.shown, win.shown, refused = false, false, true; news.Show(); H.eq(win.shown, false, "in a fight the fish window stays closed")
+panel.shown = true; news.Show(); H.eq(win.shown, false, "nor beside an open one: it could not be docked"); refused = false
 -- the next update; a new player
 panel.shown = true; news.version = "9.9.9"; H.eq(Tick(), true, "the next version"); win.shown = false
 fm.db, fm.newPlayer = {}, true; H.runAll(init); H.eq(Tick(), false, "new player: nothing is new")

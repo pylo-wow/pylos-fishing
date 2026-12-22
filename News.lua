@@ -73,11 +73,9 @@ local function Open(panel)
     win:Show()
 end
 
--- by hand: /pf news and the button in the settings
+-- by hand: /pf news and the button in the settings; ShowWindow refuses in a fight, where nothing can be docked
 function news.Show()
-    local panel = fm.PanelFrame()
-    if not panel or not panel:IsShown() and not fm.ShowWindow(true) then return end
-    Open(panel)
+    if fm.ShowWindow(true) then Open(fm.PanelFrame()) end
 end
 
 fm.OnInit(function()
