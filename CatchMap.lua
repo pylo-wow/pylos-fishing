@@ -106,7 +106,7 @@ function spots.Rows(id)
     local fields, subs = spots.Fields(id, zone.key)
     local rows = { { head = { "Where caught", zones[2] and "" or zone.name } } }
     if zones[2] then rows[2] = { zones = zones, zone = zone, item = id } end
-    rows[#rows + 1] = { map = { id = zone.key, fields = fields } }
+    rows[#rows + 1] = { map = { id = zone.key, item = id, fields = fields } }
     for _, s in ipairs(subs) do
         rows[#rows + 1] = { name = Place(s.key), text = tostring(s.n), fill = s.n / subs[1].n }
     end
@@ -118,6 +118,7 @@ end
 --------------------------------------------------------------------
 
 local SMALL, BIG = 8, 18 -- a dot: the more were caught there, the bigger, against the field with the most
+local CLOSEST, MARGIN = 0.3, 0.04 -- the smallest part of the zone shown (closer, its art would blur); room around the outer dots
 local ROUND = "Interface/CharacterFrame/TempPortraitAlphaMask"
 
 function spots.Height(width) return math.floor(width * 2 / 3) end -- the zone maps are 3 to 2
@@ -126,7 +127,7 @@ function spots.Height(width) return math.floor(width * 2 / 3) end -- the zone ma
 local function Piece(row, file, x, y, w, h, fileW, fileH, sub)
     row.used = row.used + 1
     local t = row.pieces[row.used]
-    if not t then t = row.box:CreateTexture(nil, "BACKGROUND"); row.pieces[row.used] = t end
+    if not t then t = row.canvas:CreateTexture(nil, "BACKGROUND"); row.pieces[row.used] = t end
     t:SetDrawLayer("BACKGROUND", sub)
     t:SetTexture(file, nil, nil, "TRILINEAR")
     t:SetTexCoord(0, w / fileW, 0, h / fileH)
@@ -185,7 +186,7 @@ end
 
 local function MakeDot(row, i)
     local dot = CreateFrame("Frame", nil, row.box)
-    dot:SetFrameLevel(row.box:GetFrameLevel() + i)
+    dot:SetFrameLevel(row.box:GetFrameLevel() + 1 + i)
     local function Disc(layer, inset)
         local t, mask = dot:CreateTexture(nil, layer), dot:CreateMaskTexture()
         t:SetPoint("TOPLEFT", inset, -inset)
@@ -204,27 +205,60 @@ local function MakeDot(row, i)
     return dot
 end
 
+-- The part of the zone that holds all the dots: its left and upper edge and its size, as shares of the map.
+local function Part(fields)
+    local left, right, top, bottom = 1, 0, 1, 0
+    for _, field in ipairs(fields) do
+        left, right = math.min(left, field.x), math.max(right, field.x)
+        top, bottom = math.min(top, field.y), math.max(bottom, field.y)
+    end
+    local size = math.max(CLOSEST, right - left + 2 * MARGIN, bottom - top + 2 * MARGIN)
+    if size > 0.85 then return 0, 0, 1 end -- hardly closer than the whole zone
+    local function Edge(from, to) return math.max(0, math.min(1 - size, (from + to - size) / 2)) end
+    return Edge(left, right), Edge(top, bottom), size
+end
+
 function spots.MakeMap(row)
     row.pieces, row.dots = {}, {}
-    row.box = CreateFrame("Frame", nil, row)
+    row.box = CreateFrame("Frame", nil, row) -- the window on the map
     row.box:SetPoint("TOPLEFT")
-    local shade = row.box:CreateTexture(nil, "BORDER") -- the dots stand out better
+    row.box:SetClipsChildren(true)
+    row.canvas = CreateFrame("Frame", nil, row.box) -- the whole map behind it
+    local shade = row.canvas:CreateTexture(nil, "BORDER") -- the dots stand out better
     shade:SetAllPoints()
     shade:SetColorTexture(0, 0, 0, 0.25)
-    row:SetScript("OnHide", function() row.art = nil end) -- what was explored meanwhile is there the next time
+    row.zoom = CreateFrame("Button", nil, row.box, "UIPanelButtonTemplate")
+    row.zoom:SetSize(110, 20)
+    row.zoom:SetPoint("TOPRIGHT", -4, -4)
+    row.zoom:SetScript("OnClick", function()
+        row.whole = row.whole ~= row.shows and row.shows or nil
+        spots.DrawMap(row, row.map, row.width)
+    end)
+    row:SetScript("OnHide", function() row.art, row.whole = nil, nil end) -- what was explored meanwhile is there the next time
 end
 
 function spots.DrawMap(row, map, width)
     local height = spots.Height(width)
+    row.map, row.width, row.shows = map, width, map.item .. ":" .. map.id
+    if row.whole ~= row.shows then row.whole = nil end -- another fish or zone begins with its places again
+    local left, top, size = Part(map.fields)
+    row.zoom:SetShown(size < 1)
+    row.zoom:SetText(row.whole and L("Only the places") or L("Whole zone"))
+    row.zoom:SetFrameLevel(row.box:GetFrameLevel() + #map.fields + 2)
+    if row.whole then left, top, size = 0, 0, 1 end
+    local mapW, mapH = width / size, height / size
     row.box:SetSize(width, height)
-    DrawArt(row, map.id, width)
+    row.canvas:SetSize(mapW, mapH)
+    row.canvas:ClearAllPoints()
+    row.canvas:SetPoint("TOPLEFT", -left * mapW, top * mapH)
+    DrawArt(row, map.id, mapW)
     for i, field in ipairs(map.fields) do -- the big ones first, the small ones lie over them
         local dot = row.dots[i] or MakeDot(row, i)
         row.dots[i], dot.field = dot, field
         dot:ClearAllPoints()
-        dot:SetPoint("CENTER", row.box, "TOPLEFT", field.x * width, -field.y * height)
-        local size = SMALL + (BIG - SMALL) * math.sqrt(field.n / map.fields[1].n)
-        dot:SetSize(size, size)
+        dot:SetPoint("CENTER", row.box, "TOPLEFT", (field.x - left) * mapW, -(field.y - top) * mapH)
+        local d = SMALL + (BIG - SMALL) * math.sqrt(field.n / map.fields[1].n)
+        dot:SetSize(d, d)
         dot:Show()
     end
     for i = #map.fields + 1, #row.dots do row.dots[i]:Hide() end

@@ -59,7 +59,7 @@ C_MapExplorationInfo = { GetExploredMapTextures = function() return {
     { textureWidth = 50, textureHeight = 50, offsetX = 0, offsetY = 0, fileDataIDs = { 203 }, isShownByMouseOver = true } } end }
 local row = Frame()
 spots.MakeMap(row)
-row.box.CreateTexture = function()
+row.canvas.CreateTexture = function()
     local t = Frame()
     t.SetTexture = function(self, f) self.file = f end
     t.SetTexCoord = function(self, _, r, _, b) self.right, self.bottom = r, b end
@@ -68,19 +68,33 @@ row.box.CreateTexture = function()
     return t
 end
 rows = spots.Rows(5)
+local at = {}
+row.canvas.SetPoint = function(_, _, x, y) at.x, at.y = x, y end
+row.canvas.SetSize = function(_, w) at.w = w end
 spots.DrawMap(row, rows[3].map, 500)
+-- first the part with the dots: here the upper left corner, 30 % of the zone; the button shows the whole zone
+assert(row.zoom.shown and row.zoom.text == "Whole zone" and math.abs(at.w - 500 / 0.3) < 1e-6 and at.x == 0 and at.y == 0, "close to the places, not over the edge")
+row.dots[2].SetPoint = function(_, _, _, _, x, y) at.dotX, at.dotY = x, y end
+spots.DrawMap(row, rows[3].map, 500); assert(reads == 1 and math.abs(at.dotX - 50) < 1e-6, "the dot goes with it")
+row.zoom.scripts.OnClick()
+assert(row.zoom.text == "Only the places" and at.w == 500 and math.abs(at.dotX - 15) < 1e-6, "the whole zone")
 assert(row.used == 14, "12 tiles and 2 explored pieces, none for the mouse-over part")
 local last, part = row.pieces[12], row.pieces[14]
 assert(last.file == 112 and last.x == 384 and last.y == -256 and last.w == 116 and last.right == 232 / 256 and last.bottom == 88 / 256, "the last tile is cut")
 assert(part.file == 202 and part.x == 133 and part.y == -10 and part.w == 22 and part.right == 44 / 64 and part.bottom == 100 / 128, "the rest of an explored part")
-spots.DrawMap(row, rows[3].map, 500); assert(reads == 1, "the art is set once")
+spots.DrawMap(row, rows[3].map, 500); assert(reads == 2, "the art is set once per zoom")
 assert(#row.dots == 3, "a dot per field")
 row.dots[2].scripts.OnEnter(row.dots[2])
 assert(shown.title == "B" and shown.line == "4 caught", shown.line)
 local size
 row.dots[2].SetSize = function(_, w) size = w end
 spots.DrawMap(row, rows[3].map, 500); assert(size == 13, "a quarter of the most: half way between small and big")
-spots.DrawMap(row, { id = 1, fields = {} }, 500)
+local function At(x, y) return { key = 1, x = x, y = y, n = 1, sub = "" } end
+spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.6, 0.5), At(0.7, 0.4) } }, 300)
+assert(row.zoom.text == "Whole zone" and math.abs(at.w - 1000) < 1e-6 and math.abs(at.x + 500) < 1e-6 and math.abs(at.y - 200) < 1e-6, "another fish: close again, its places in the middle")
+spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.1, 0.5), At(0.95, 0.4) } }, 300)
+assert(not row.zoom.shown and at.w == 300, "places all over the zone: no button")
+spots.DrawMap(row, { id = 1, item = 9, fields = {} }, 500)
 assert(not row.dots[1].shown, "no dots left")
 C_Map.GetMapArtLayers = function() end
 spots.DrawMap(row, rows[3].map, 400); assert(row.used == 0 and not row.pieces[1].shown and row.dots[1].shown, "no art: only the dots")
