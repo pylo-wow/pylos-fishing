@@ -71,10 +71,12 @@ local function tooEarly(out)
     return out and GetTime() - fm.line.outSince < fm.line.FIRST
 end
 
+-- The controller's button is bound whether or not a controller is there now: one that wakes up at its first button press
+-- (many wired ones do) must work with that very press, and without a controller nothing presses it.
 function keys.Bound()
     local list, db = {}, fm.db
     if db.castKey and db.castKey ~= "" then list[1] = db.castKey end
-    if db.padCast and db.padCast ~= "" and db.padCast ~= db.castKey and fm.pad.Active() then list[#list + 1] = db.padCast end
+    if db.padCast and db.padCast ~= "" and db.padCast ~= db.castKey then list[#list + 1] = db.padCast end
     return list
 end
 
@@ -88,7 +90,9 @@ end
 
 function keys.Names()
     local names = {}
-    for _, key in ipairs(keys.Bound()) do names[#names + 1] = keys.Label(key) end
+    for _, key in ipairs(keys.Bound()) do
+        if key ~= fm.db.padCast or fm.pad.Active() then names[#names + 1] = keys.Label(key) end
+    end
     if #names == 0 then return nil end
     return table.concat(names, " / ")
 end
@@ -189,19 +193,17 @@ function keys.Bind()
     local function click(key, button) SetOverrideBindingClick(owner, true, key, button) end
     local function action(key, name) SetOverrideBinding(owner, true, key, name) end
 
-    if fm.pad.Active() then
-        local function free(key)
-            return key and key ~= "" and key ~= db.padCast and key ~= db.padStop and key ~= db.castKey
-        end
-        local mount, walk = db.padMount, db.padWalk
-        if db.padStop and db.padStop ~= "" and db.padStop ~= db.padCast and (out or applying) then
-            click(db.padStop, "PylosFishingCancel")
-        end
-        if free(mount) then click(mount, "PylosFishingMount") end
-        if free(walk) and walk ~= mount and fm.steps.WalkDue() then click(walk, "PylosFishingWalk") end
-        if free("PADLSTICK") and mount ~= "PADLSTICK" and walk ~= "PADLSTICK" then
-            action("PADLSTICK", "TOGGLEAUTORUN")
-        end
+    local function free(key)
+        return key and key ~= "" and key ~= db.padCast and key ~= db.padStop and key ~= db.castKey
+    end
+    local mount, walk = db.padMount, db.padWalk
+    if db.padStop and db.padStop ~= "" and db.padStop ~= db.padCast and (out or applying) then
+        click(db.padStop, "PylosFishingCancel")
+    end
+    if free(mount) then click(mount, "PylosFishingMount") end
+    if free(walk) and walk ~= mount and fm.steps.WalkDue() then click(walk, "PylosFishingWalk") end
+    if free("PADLSTICK") and mount ~= "PADLSTICK" and walk ~= "PADLSTICK" then
+        action("PADLSTICK", "TOGGLEAUTORUN")
     end
 
     -- the mount and the draught on keys of the keyboard, as on the controller

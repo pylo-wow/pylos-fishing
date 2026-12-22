@@ -26,7 +26,7 @@ ns.db.biteTimes = {}
 
 -- keys
 assert(ns.keys.Valid("F") and ns.keys.Valid("SHIFT-F") and ns.keys.Valid("BUTTON4") and not ns.keys.Valid("f 1"), "key text")
-assert(ns.keys.Names() == "F", "pad button ignored while no controller is active")
+assert(ns.keys.Names() == "F", "pad button not named while no controller is active")
 ns.pad.Active = function() return true end
 assert(ns.keys.Names() == "F / PAD1" and #ns.keys.Bound() == 2, "pad button joins the key")
 ns.pad.Active = function() return false end
@@ -34,6 +34,7 @@ ns.pad.Active = function() return false end
 -- idle: the key casts
 ns.keys.Bind()
 assert(binds.F == "click:PylosFishingKey", "idle: cast button")
+assert(binds.PAD1 == "click:PylosFishingKey", "bound without a controller too: it may wake up with this press")
 ns.mode.on = false; ns.keys.Bind(); assert(next(binds) == nil, "mode off: nothing bound")
 ns.mode.on = true
 
@@ -45,7 +46,6 @@ ns.keys.Bind(); assert(binds.PAD2 == "click:PylosFishingCancel", "line out: B ca
 channel = nil; ns.line.outSince = nil
 ns.keys.Bind(); assert(binds.PAD2 == nil, "line in: free again")
 ns.db.padStop = nil; ns.pad.Active = function() return false end
-ns.keys.Bind(); assert(binds.PADLSTICK == nil, "no controller: the stick stays the game's")
 
 -- Y mounts, X drinks the draught only when it is due (no buff, or under 60 s left) and one is in the bags
 ns.db.padMount, ns.db.padWalk = "PAD4", "PAD3"; ns.pad.Active = function() return true end
