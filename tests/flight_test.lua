@@ -49,7 +49,7 @@ function bar.mark:GetCenter() return 820, 600 end
 local refreshed = 0
 local held, released = {}, {}
 local ns = { boxes = { Is = function(id) return id == 3 or id == 21228 end },
-    castBar = { Frame = function() return meter end, Target = function() end }, mode = {},
+    castBar = { Frame = function() return meter end, Target = function() end, Demo = function() end }, mode = {},
     worth = { Of = function(id) return id == 1 and 0 or 100 * id end },
     Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { catchEffects = true }, OnLogin = function(fn) login = fn end,
     Listen = function(ev, fn) listeners[ev] = fn end,
@@ -70,7 +70,13 @@ local function Run(seconds) for _ = 1, math.ceil(seconds / 0.05) do now = now + 
 
 -- catch: one card per kind above the cast bar (top at 100 + 26), with a total under them
 local function Card(tex) for _, fr in ipairs(made) do if fr.icon and fr.icon.tex == tex and fr.shown then return fr end end end
-local function Sum() for _, fr in ipairs(made) do if fr.big then return fr end end end
+local function Sums() -- the totals on screen, the newest (lowest) first
+    local list = {}
+    for _, fr in ipairs(made) do if fr.big and fr.shown then list[#list + 1] = fr end end
+    table.sort(list, function(p, q) return p.y < q.y end)
+    return list
+end
+local function Sum() return Sums()[1] end
 local function Total() local s = Sum(); return s and s.shown and s.value.text or nil end
 listeners.CATCH({ { id = 1, qty = 1 }, { id = 2, qty = 3 }, { id = 2, qty = 2 } }, nil, { items = { [1] = 4, [2] = 5 } })
 assert(held[2] == true and held[1] == nil, "a kind new to the list is held, a known one is not")
@@ -107,6 +113,7 @@ listeners.CATCH({ { id = 1, qty = 1 } })
 Run(0.5); listeners.CATCH({ { id = 3, qty = 1 } }); Run(0.5)
 assert(Card("icon3").name.text == "item3" and Card("icon3").worth.text == "open it")
 assert(Total() == "-" and Sum().x == PLACE[1] and Sum().y == PLACE[2], "a single kind: the total all the same, in the same place")
+assert(#Sums() == 2 and Sums()[2].value.text == "-" and Sums()[2].y > Card("icon3").y and Sums()[2].y < Card("icon1").y, "the older one took its own total up with it")
 Run(5); assert(not stage.shown)
 listeners.CATCH({ { id = 21, qty = 1 } })
 Run(0.5); listeners.CATCH({ { id = 22, qty = 1 } }); Run(0.8)
@@ -155,7 +162,7 @@ Run(1.0); assert(stage.shown); Run(10); assert(not stage.shown, "stack sample en
 do
     local print, last, cards = ns.Print, -1, ns.PlayCards
     timed, ns.Print, ns.db.cardReveal, ns.PlayCards = {}, function() end, true, function() end
-    ns.PlayAll(); assert(#timed == 10, "ten steps")
+    ns.PlayAll(); assert(#timed == 12, "twelve steps")
     local steps = timed
     for i, step in ipairs(steps) do
         assert(step[1] > last, "in order"); last = step[1]
@@ -299,6 +306,34 @@ listeners.CATCH({ { id = 123, qty = 1 } }); Run(0.5); assert(Card("icon123").wor
 listeners.CATCH_MORE({ { id = 4, qty = 1 } }); ns.worth.Of, KEEP = function() return 12345 end, ns.worth.Of
 Run(8); listeners.CATCH({ { id = 9, qty = 1 } }); Run(0.5); assert(Card("icon9").worth.text == "12300c" and Total() == "12345c", "from a gold on: no copper in the line, all of it in the total")
 ns.worth.Of = KEEP; Run(8)
+-- every catch and every opened container has a total of its own, that of its lines and of nothing else, whatever comes in between
+do
+    local keepMode = ns.mode.on; ns.mode.on = true
+    local function Check(what, want) -- want: the totals from the bottom up
+        local got = {}
+        for _, s in ipairs(Sums()) do got[#got + 1] = s.value.text end
+        assert(table.concat(got, " ") == want, what .. ": " .. table.concat(got, " "))
+        assert(Sum().x == PLACE[1] and Sum().y == PLACE[2], what .. ": the newest total is in its place")
+        local lines, sums = {}, Sums()
+        for _, fr in ipairs(made) do if fr.icon and fr.worth and fr.shown then lines[#lines + 1] = fr end end
+        for i, s in ipairs(sums) do -- what stands between two totals belongs to the lower one
+            local value = 0
+            for _, l in ipairs(lines) do
+                if l.y > s.y and (not sums[i + 1] or l.y < sums[i + 1].y) then value = value + (tonumber((l.worth.text:gsub("c", ""))) or 0) end
+            end
+            assert(value .. "c" == s.value.text or value == 0 and s.value.text == "-", what .. ": the lines over it make " .. value .. ", it says " .. s.value.text)
+        end
+    end
+    listeners.CATCH({ { id = 5, qty = 1 }, { id = 4, qty = 1 } }); Run(0.6); Check("a catch", "900c")
+    listeners.CATCH_MORE({ { id = 2, qty = 1 } }); Run(0.6); Check("more of it", "1100c")
+    listeners.CONTAINER_OPENED(3, { { id = 6, qty = 2 } }); Run(1.1); Check("a container opened", "1200c 1100c")
+    listeners.CATCH_MORE({ { id = 9, qty = 1 } }); Run(0.2)
+    listeners.CATCH({ { id = 7, qty = 1 } }); local y = Sum().y
+    for _ = 1, 12 do now = now + 1 / 60; Frame() end
+    Run(0.5); Check("and the next catch", "700c 900c 1200c 1100c")
+    Run(8); assert(not stage.shown and #Sums() == 0, "all gone")
+    ns.mode.on = keepMode
+end
 -- the display has the scale of the cast bar: smaller offsets, the same middle
 do
     local keep = ns.WindowScale

@@ -61,6 +61,7 @@ ns.supply.FoodTimer = function() local a = auras[1249521]; if a then return a.ex
 ns.supply.WaterWalk, ns.ItemIcon = function() end, function() end
 ns.Duration = function(s) return math.floor(s) .. "s" end
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
+assert(loadfile(dir .. "/Motion.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Meter.lua"))("PylosFishing", ns)
 ns.db.castTimer = true
 local record
@@ -166,7 +167,7 @@ assert(has("Next: Item5") and ns.castBar.Due("lure") and not ns.castBar.Due("foo
 auras[1127] = nil; fire("UNIT_AURA", "player") -- meal cancelled while fishing: ignored
 -- fishing mode off: the meter goes away and does not come back for a meal
 assert(frames.PylosFishingCastBar.shown, "meter was up")
-ns.mode.on = false; ns.modeCb(false)
+ns.mode.on = false; ns.modeCb(false); for _ = 1, 3 do tick() end -- fades out
 assert(not frames.PylosFishingCastBar.shown, "meter hidden when the mode ends")
 ns.line.IsOut = function() return false end
 UnitChannelInfo = function() end
@@ -231,5 +232,5 @@ print("meter tests ok")
 for _, case in ipairs({ { 30, "No catch", "Cast interrupted", "missed" }, { 4, "Cast interrupted", "No catch", "cut" } }) do
     ns.castBar.Apply(); LineOut(); now = now + case[1]
     record.result, record.seconds = case[4], case[1]; listens.CAST_RESULT(case[4], case[1], nil, record)
-    texts = {}; tick(); assert(has(case[2]) and not has(case[3]), "after " .. case[1] .. " s: " .. case[2])
+    tick(); tick(); texts = {}; tick(); assert(has(case[2]) and not has(case[3]), "after " .. case[1] .. " s: " .. case[2])
 end

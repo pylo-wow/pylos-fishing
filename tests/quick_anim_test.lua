@@ -119,6 +119,7 @@ fm.db.mountChoice = nil
 local mounted = false
 IsMounted = function() return mounted end
 C_MountJournal = { GetMountInfoByID = function() return "Horse", 1, "mounticon" end }
+assert(loadfile(dir .. "/Motion.lua"))("PylosFishing", fm)
 assert(loadfile(dir .. "/BuffIcons.lua"))("PylosFishing", fm)
 for _, fn in ipairs(logins) do fn() end
 local quick = fm.QuickFrame()
@@ -172,8 +173,8 @@ for i, b in ipairs(buttons) do
 end
 
 -------------------------------------------------------------- C: clicks
-auto.scripts.OnClick(auto); check(fm.db.autoSupplies == false and auto.icon.alpha == 0.6, "one button switches both off")
-auto.scripts.OnClick(auto); check(fm.db.autoSupplies == true and auto.icon.alpha == 1, "and on")
+auto.scripts.OnClick(auto); run(0.3); check(fm.db.autoSupplies == false and auto.icon.alpha == 0.6, "one button switches both off")
+auto.scripts.OnClick(auto); run(0.3); check(fm.db.autoSupplies == true and auto.icon.alpha == 1, "and on")
 walk.hooks.PostClick[1](walk, "RightButton"); check(fm.db.autoWalk == true and used == 0, "right click: the key drinks it")
 walk.hooks.PostClick[1](walk, "RightButton"); check(fm.db.autoWalk == false, "and no more"); walk.hooks.PostClick[1](walk, "LeftButton"); check(used == 1, "left click: a use")
 check(walk.attrs.type1 == "macro" and walk.attrs.type == nil, "only the left click drinks")
@@ -197,15 +198,15 @@ end
 mounted = false; emit("UNIT_AURA", "player")
 check(not mount.active.shown and mount.flashAt == nil, "on foot: no rim")
 mounted = true; emit("UNIT_AURA", "player")
-check(mount.active.shown and mount.flashAt, "mounted: rim and flash")
+check(mount.flashAt, "mounted: flash")
 local sizes, alphas = flashTrace("F", 0.4)
-monotone(sizes, 1, "burst grows"); monotone(alphas, -1, "burst fades")
+check(mount.active.shown and mount.active.alpha == 1, "mounted: rim"); monotone(sizes, 1, "burst grows"); monotone(alphas, -1, "burst fades")
 check(#sizes >= 10 and #sizes <= 16, "flash lasts about 0.25 s (" .. #sizes .. " frames)")
 check(sizes[1] >= 36 and sizes[#sizes] <= 73, "burst between 36 and 73 px")
 check(not mount.burst.shown and not mount.ring.shown, "flash gone afterwards")
 emit("UNIT_AURA", "player"); run(0.5)
 check(mount.flashAt == nil and not mount.burst.shown, "no second flash while it stays on")
-mounted = false; emit("UNIT_AURA", "player")
+mounted = false; emit("UNIT_AURA", "player"); run(0.1); check(mount.active.shown and mount.active.alpha < 1, "the rim fades"); run(0.2)
 check(not mount.active.shown and mount.flashAt == nil, "dismounted: rim out, no flash")
 mounted = true; emit("UNIT_AURA", "player")
 check(mount.flashAt, "mounted again: flashes again")
@@ -219,14 +220,14 @@ C_Spell = { GetSpellName = function() return "Ghost Wolf" end, GetSpellTexture =
 local active
 GetNumShapeshiftForms = function() return 1 end
 GetShapeshiftFormInfo = function() return "i", active, true, 2645 end
-mounted = true; active = false; fm.UpdateQuickRims()
+mounted = true; active = false; fm.UpdateQuickRims(); run(0.3)
 check(not mount.active.shown, "mounted on something else, the wolf is not on: no rim")
-active = true; fm.UpdateQuickRims()
+active = true; fm.UpdateQuickRims(); run(0.3)
 check(mount.active.shown, "in wolf form: rim")
 fm.db.mountChoice = "travel"; UnitClassBase = function() return "DRUID" end
 IsPlayerSpell = function(id) return id == 783 end
 GetShapeshiftFormInfo = function(i) return "i", true, true, 768 end -- cat form is on
-fm.UpdateQuickRims()
+fm.UpdateQuickRims(); run(0.3)
 check(not mount.active.shown, "another form of the druid does not light the travel form")
 fm.db.mountChoice = nil; mounted = false; fm.UpdateQuickRims()
 UnitClassBase, IsPlayerSpell, C_Spell, GetNumShapeshiftForms, GetShapeshiftFormInfo = nil, nil, nil, nil, nil
@@ -235,8 +236,8 @@ run(0.3)
 -------------------------------------------------------------- L: no riding skill: the mount button is grey, in its place
 IsPlayerSpell = function() return false end
 C_MountJournal = { GetMountIDs = function() return {} end }
-clock = clock + 31; fm.UpdateQuickBar(); check(mount:IsShown() and mount.icon.alpha == 0.6, "grey"); IsPlayerSpell = nil
-fm.UpdateQuickBar(); check(mount.icon.alpha == 1, "can ride")
+clock = clock + 31; fm.UpdateQuickBar(); run(0.3); check(mount:IsShown() and mount.icon.alpha == 0.6, "grey"); IsPlayerSpell = nil
+fm.UpdateQuickBar(); run(0.3); check(mount.icon.alpha == 1, "can ride")
 
 -------------------------------------------------------------- J: sweeps are not restarted by every tick
 local starts = 0
@@ -249,8 +250,8 @@ fm.UpdateQuickBar(); check(starts == 2, "a new sweep starts")
 GetItemCooldown = nil
 
 -------------------------------------------------------------- K: due: rim and flash like the mount
-due.walk = true; fm.UpdateQuickRims(); check(walk.active.shown and walk.flashAt, "due: rim and flash"); run(0.4)
-due.walk = nil; fm.UpdateQuickRims(); check(not walk.active.shown, "drunk: rim out")
+due.walk = true; fm.UpdateQuickRims(); check(walk.flashAt, "due: flash"); run(0.4); check(walk.active.shown, "due: rim")
+due.walk = nil; fm.UpdateQuickRims(); run(0.3); check(not walk.active.shown, "drunk: rim out")
 
 check(#violations == 0, "no protected change anywhere: " .. table.concat(violations, "; "))
 print("quick animation simulation ok")

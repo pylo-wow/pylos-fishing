@@ -39,7 +39,7 @@ local QUALITY_TIER = { [2] = 2, [3] = 3, [4] = 4, [5] = 4 } -- a green or better
 local GOLD, WHITE = { 1, 0.8, 0.2 }, { 1, 1, 1 }
 local COLORS = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 0.9, 0.82, 0.6 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 },
     [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 } }
-local MAX_BATCHES, MAX_CARDS = 4, 14 -- catches that may stand above each other; past either the oldest leaves at once
+local MAX_BATCHES, MAX_CARDS = 4, 16 -- catches, and lines with totals, that may stand above each other; past either the oldest leaves at once
 local BATCH_GAP = 6              -- between two catches
 local DIM_STEP, DIM_MIN = 0.18, 0.55 -- each older catch is this much fainter than the one below it, down to this
 -- Everything below moves by easing: this share of the way to where it should be, per second.
@@ -62,8 +62,7 @@ local stage                      -- frame holding everything; shown only while s
 local icons, pool = {}, {}       -- catch cards, spare ones
 local batch                      -- the newest catch: { cards, total, more, fx, lift, ... } (the one more items are added to)
 local batches = {}               -- every catch on screen, the oldest first; an older one stands above the newer ones
-local sum                        -- the total: one frame, for the newest catch
-local sumOf, sumGone             -- the catch it shows; when its last line left
+local spareSums = {}             -- totals not in use
 local spareBoxes = {}            -- container frames not in use
 local above                      -- sparks and light: a frame over the cards, or they would be drawn behind them
 local base                       -- { x, y }: top middle of the cast bar, kept while the bar is hidden
@@ -361,6 +360,7 @@ end
 
 -- A catch is over: its frames go back to the spares.
 local function DropBatch(b)
+    if b.sum then b.sum:Hide(); spareSums[#spareSums + 1] = b.sum; b.sum = nil end
     if b.boxF then b.boxF:Hide(); spareBoxes[#spareBoxes + 1] = b.boxF; b.boxF = nil end
     for i = #batches, 1, -1 do
         if batches[i] == b then table.remove(batches, i) end
@@ -456,34 +456,29 @@ local function StepBox(b, now)
     box:Show()
 end
 
--- The total of the newest catch that stands (an older one keeps its lines only), always at the same place; it fades with
--- the last line.
-local function StepSum(now)
-    local b
-    for i = #batches, 1, -1 do
-        if now >= batches[i].born and Standing(batches[i]) > 0 then b = batches[i]; break end
-    end
-    if b then sumOf, sumGone = b, nil
-    elseif sumOf then sumGone = sumGone or now end
-    b = sumOf
-    local left = b and (sumGone and 1 - (now - sumGone) / FADE or 1) or 0
+-- Every catch and every opened container is a receipt of its own: its lines and under them their total, nothing else. The
+-- newest total is always at the same place, an older receipt slides up as a whole. A total fades with its last line.
+local function StepSum(b, now)
+    if now < b.born then return end
+    if Standing(b) == 0 then b.sumGone = b.sumGone or now end
+    local left = b.sumGone and 1 - (now - b.sumGone) / FADE or 1
     if left <= 0 then
-        sumOf, sumGone = nil, nil
-        if sum then sum:Hide() end
+        if b.sum then b.sum:Hide(); spareSums[#spareSums + 1] = b.sum; b.sum = nil end
         return
     end
-    sum = sum or NewSum()
-    local x, y = Base()
+    b.sum = b.sum or table.remove(spareSums) or NewSum()
+    local sum = b.sum
+    local x, y = Origin(b)
     sum.k = Scale()
     sum:SetScale(sum.k)
-    PlaceAt(sum, x, y + ABOVE_BAR + SUM_H / 2 * sum.k)
+    PlaceAt(sum, x, y + SUM_H / 2 * sum.k)
     local e = Clamp((now - b.countAt) / COUNT)
     b.shown = b.countFrom + (b.total - b.countFrom) * (1 - (1 - e) * (1 - e)) -- fast, then slower
     sum.text:SetText(L("Total") .. (b.more > 0 and " |cff999999" .. LF("+%d more", b.more) .. "|r" or ""))
     sum.value:SetText(b.total > 0 and fm.Money(b.shown) or "-")
     local punch = (now - b.countAt - COUNT) / PUNCH
     sum.big:SetScale(b.total > 0 and punch > 0 and punch < 1 and 1 + PUNCH_SIZE * (1 - punch) * (1 - punch) or 1)
-    sum:SetAlpha(left)
+    sum:SetAlpha(left * b.dim)
     sum:Show()
 end
 
@@ -617,7 +612,7 @@ local function MakeRoom(now)
     for i = #batches, 1, -1 do
         local b = batches[i]
         if not b.forced then
-            live, cards = live + 1, cards + #b.cards
+            live, cards = live + 1, cards + #b.cards + 1 -- and its total
             if live > MAX_BATCHES or cards > MAX_CARDS then
                 b.forced = true
                 for _, c in ipairs(b.cards) do c.leaveAt = math.min(c.leaveAt, now); c.born = math.min(c.born, now) end
@@ -1152,7 +1147,7 @@ end
 -- The frame
 --------------------------------------------------------------------
 
--- The catches stand above each other, the newest at the total and the brightest; every older one slides to its place and
+-- The catches stand above each other, each with its total, the newest at the bottom and the brightest; every older one slides to its place and
 -- is a little fainter.
 local function Stack(dt)
     local up, rank = 0, 0
@@ -1164,7 +1159,7 @@ local function Stack(dt)
             c.at = c.at + ((#b.cards - k) * (CARD_H + CARD_GAP) - c.at) * math.min(1, dt * LIFT_SPEED)
         end
         local n = Standing(b)
-        if n > 0 then up = up + (n * (CARD_H + CARD_GAP) + BATCH_GAP) * Scale() end
+        if n > 0 then up = up + (SUM_H + n * (CARD_H + CARD_GAP) + BATCH_GAP) * Scale() end
         rank = rank + 1
     end
 end
@@ -1188,15 +1183,15 @@ local function Step()
             DropBatch(b)
         else
             StepBox(b, now)
+            StepSum(b, now)
         end
     end
     Stack(dt)
-    StepSum(now)
     lastStep = now
     if light and not StepLight(now - light.t0, dt) then EndLight() end
     local revealing = StepReveal(now, dt) -- before the sparks, its burst moves at once
     StepSparks(dt)
-    if #icons == 0 and not sumOf and not light and #sparks == 0 and not revealing then stage:Hide() lastStep = nil end
+    if #icons == 0 and #batches == 0 and not light and #sparks == 0 and not revealing then stage:Hide() lastStep = nil end
 end
 
 -- for immersion mode's fade (Zen.lua); nil before the first catch
@@ -1230,8 +1225,7 @@ local function Build()
                 pool[#pool + 1] = table.remove(icons, i).f
             end
             for i = #batches, 1, -1 do DropBatch(batches[i]) end
-            batch, sumOf, sumGone = nil, nil, nil
-            if sum then sum:Hide() end
+            batch = nil
             reveal = nil -- the collector cards too
             for i = #reveals, 1, -1 do reveals[i] = nil end
             if revealCard then revealCard:Hide() end
@@ -1281,7 +1275,9 @@ function fm.PlayAll()
         { 26.5, "A container is opened", fm.PlayOpen },
         { 31, "Catches and containers on top of each other", fm.PlayStack },
         { 39, "A skill-up", function() fm.PlayLight() end },
-        { 43, "Collector cards", fm.db.cardReveal and fm.PlayCards or nil },
+        { 43, "A cast works", function() fm.castBar.Demo(1.5) end },
+        { 47.5, "A cast is cut off", function() fm.castBar.Demo(1.5, 0.8) end },
+        { 52, "Collector cards", fm.db.cardReveal and fm.PlayCards or nil },
     }
     for _, step in ipairs(steps) do
         if step[3] then

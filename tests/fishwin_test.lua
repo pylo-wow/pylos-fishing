@@ -47,10 +47,11 @@ GetTime = GetTime or function() return 0 end
 ns.OnLogin, ns.OnTick, ns.IsHidden = function() end, function() end, function() return false end
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/CatchList.lua"))("PylosFishing", ns)
+assert(loadfile(dir .. "/Motion.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/BuffIcons.lua"))("PylosFishing", ns)
 local db = ns.db
 InCombatLockdown = function() return false end
-local function update() ns.UpdateQuickBar(quick) end
+local function update() ns.UpdateQuickBar(quick); for _, key in ipairs({ "auto", "walk", "mount" }) do local b = quick[key]; b.active.shown, b.icon.vals.desat = b.rimOn, b.grey end end -- faded by AnimateQuick (quick_anim_test)
 local rowsOf = ns.CatchRows
 
 barShown = false; update(); assert(quick.on == false and quick.auto.icon.vals.tex == nil, "no bar: no row, nothing drawn"); barShown = true

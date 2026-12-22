@@ -40,6 +40,9 @@ ns.PanelFrame = function() return panel end
 local meter = CreateFrame("Frame", "m")
 meter.IsMouseOver = function() return over end
 ns.castBar.Frame = function() return meter end
+local quickWin -- the window sets its own alpha and that of its buttons (Meter.lua)
+local veil = 1
+ns.castBar.veil = { GetAlpha = function() return veil end, SetAlpha = function(_, a) veil = a; meter:SetAlpha(a); if quickWin then quickWin:SetAlpha(a) end end }
 assert(loadfile(repo .. "/Zen.lua"))("PylosFishing", ns)
 
 -- the root follows UIParent
@@ -63,7 +66,7 @@ for _, f in ipairs(ALL_FRAMES) do if f.scripts.OnUpdate then fader = f end end
 assert(fader, "fader running")
 fader.scripts.OnUpdate(nil, 1); assert(panel.alpha == 0.35, "faded while the mouse is elsewhere")
 assert(meter.alpha == 0.35, "the cast timer fades too")
-local quickWin = CreateFrame("Frame", "q")
+quickWin = CreateFrame("Frame", "q"); quickWin:SetAlpha(meter.alpha)
 quickWin.IsMouseOver = function() return false end
 ns.QuickFrame = function() return quickWin end
 fader.scripts.OnUpdate(nil, 1); assert(quickWin.alpha == 0.35, "the quick buttons fade with it")

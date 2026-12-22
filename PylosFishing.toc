@@ -36,6 +36,7 @@ Extravaganza.lua
 Pools.lua
 PoolMap.lua
 Line.lua
+Motion.lua
 Meter.lua
 Gamepad.lua
 MapButton.lua

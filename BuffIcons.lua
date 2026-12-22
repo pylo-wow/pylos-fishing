@@ -361,41 +361,36 @@ local function SpellCooldown(id)
     end
 end
 
-local FLASH, POP = 0.25, 0.12
--- Every frame: a button pops up when the bar opens (grows fast, slows down at its size and settles), a rim that comes on
--- lights up in a turning burst and a spreading golden ring.
-local function AnimateQuick(strip)
+local motion = fm.motion
+local POP = 0.12
+-- Every frame, by the rules of Motion.lua: a button pops up when the bar opens (grows fast, slows down at its size and
+-- settles), a rim that comes on lights up, rim and grey fade.
+local function AnimateQuick(strip, dt)
     local now = GetTime()
     for _, key in ipairs(ORDER) do
         local b = strip[key]
+        b.greyLevel = motion.Toward(b.greyLevel or 0, b.grey and 1 or 0, dt, motion.MOVE)
+        b.alpha = 1 - 0.4 * b.greyLevel
+        if b.icon.SetDesaturation then b.icon:SetDesaturation(b.greyLevel) else b.icon:SetDesaturated(b.grey) end
+        if not b.popAt then b.icon:SetAlpha(b.alpha) end
+        b.rim = motion.Toward(b.rim or 0, b.rimOn and 1 or 0, dt, motion.MOVE)
+        b.active:SetAlpha(b.rim)
+        b.active:SetShown(b.rim > 0)
         if b.popAt then
             local q = (now - b.popAt) / POP
             if q <= 0 then
                 b.icon:SetAlpha(0)
             elseif q < 1 then
                 local size = SIZE * q * (1.6 - 0.6 * q)
-                b.icon:SetAlpha(1)
+                b.icon:SetAlpha(b.alpha)
                 b.icon:ClearAllPoints(); b.icon:SetPoint("CENTER"); b.icon:SetSize(size, size)
             else
                 b.icon:ClearAllPoints(); b.icon:SetAllPoints()
                 b.popAt = nil
-                b.icon:SetAlpha(b.alpha or 1)
+                b.icon:SetAlpha(b.alpha)
             end
         end
-        local f = b.flashAt and (now - b.flashAt) / FLASH or 1
-        if f < 1 then
-            local out = 1 - (1 - f) * (1 - f)
-            b.burst:SetSize(SIZE * 1.4 * (1 + out), SIZE * 1.4 * (1 + out))
-            b.burst:SetRotation(out * 1.2)
-            b.burst:SetAlpha(1 - f)
-            b.burst:Show()
-            b.ring:SetSize(SIZE * (1.7 + out), SIZE * (1.7 + out))
-            b.ring:SetAlpha(1 - f)
-            b.ring:Show()
-        else
-            b.flashAt = nil
-            b.burst:Hide(); b.ring:Hide()
-        end
+        if not motion.StepLight(b.burst, b.ring, SIZE, b.flashAt) then b.flashAt = nil end
     end
 end
 
@@ -408,7 +403,6 @@ function fm.UpdateQuickRims(strip)
         on = on and true or false
         if on and not b.rimOn then b.flashAt = GetTime() end -- the same flash as an icon landing on the bar
         b.rimOn = on
-        b.active:SetShown(on)
     end
     Rim(strip.walk, fm.castBar.Due("walk"))
     Rim(strip.auto, fm.db.keyPrepares ~= false and fm.db.autoSupplies ~= false)
@@ -419,9 +413,7 @@ end
 -- grey: it does nothing now; none: crossed out
 local function Dress(b, texture, grey, count, none)
     b.icon:SetTexture(texture)
-    b.icon:SetDesaturated(grey and true or false)
-    b.alpha = grey and 0.6 or 1
-    if not b.popAt then b.icon:SetAlpha(b.alpha) end -- the pop up sets it itself
+    b.grey = grey and true or false -- AnimateQuick fades it
     b.count:SetText(count > 0 and count or "")
     b.none:SetShown(none and true or false)
 end
@@ -497,24 +489,17 @@ fm.OnLogin(function()
             return t
         end
         b.active = Rim(1, 0.82, 0.2, 1)
-        local function Light(path, sublevel) -- as in Meter.lua: where an icon lands
-            local t = b:CreateTexture(nil, "OVERLAY", nil, sublevel)
-            t:SetTexture(path)
-            t:SetBlendMode("ADD")
-            t:SetPoint("CENTER")
-            t:Hide()
-            return t
-        end
-        b.burst = Light("Interface/Cooldown/star4", 4)
-        b.ring = Light("Interface/Buttons/UI-ActionButton-Border", 5)
-        b.ring:SetVertexColor(1, 0.82, 0.2, 1)
+        b.burst, b.ring = motion.NewLight(b, b)
         b:HookScript("OnShow", function(self) -- they pop up one after the other when the window opens
             self.popAt = GetTime() + (i - 1) * 0.04
         end)
         local hover = Rim(1, 1, 1, 0.7)
         b:HookScript("OnEnter", function() hover:Show() end)
         b:HookScript("OnLeave", function() hover:Hide() end)
-        b:HookScript("OnHide", function() hover:Hide() end) -- no OnLeave comes when it goes away under the mouse
+        b:HookScript("OnHide", function() -- no OnLeave and no OnMouseUp come when it goes away under the mouse
+            hover:Hide()
+            b.icon:ClearAllPoints(); b.icon:SetAllPoints()
+        end)
         b:HookScript("OnMouseDown", function()
             b.icon:ClearAllPoints(); b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", 1, -1)
         end)

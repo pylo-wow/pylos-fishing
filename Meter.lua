@@ -19,20 +19,32 @@ local HEIGHT = ROW_Y + 40
 local OLD_COLUMN = 56 -- the saved places still count a column on the left that is gone
 local BAR_WIDTH = 163
 local TEXT_END = 51 + BAR_WIDTH -- where the middle column ends, from the window's left
+local motion = fm.motion -- the rules of how things move
 local GROW = 0.22 -- seconds a due lure, meal or draught flies from its icon into the big one
-local FLASH, ARC = 0.25, 16  -- seconds of light where it lands, height of its flight
+local ARC = 16    -- height of its flight
 local DEFAULT_POS = { "CENTER", "CENTER", 0, -160 }
 
 local cast        -- the cast on the bar, a record of Line.lua; nil when its outcome has been shown
 local act         -- lure cast, mount cast or meal shown on the bar: { kind, start, ends, result, ... }
 local hideAt      -- GetTime() at which the bar disappears
 local bigKey, grow, landed -- what the big icon shows, and the running animation
+local leaving, shade = nil, 1 -- a flight that was cut off fades where it is; how bright the old icon is under a flight
 local nextStep, nextID -- what the press after that does
 local burst, ring -- the light where the icon lands
-local DRAIN = 0.25 -- seconds the bar takes to run back when the line is cast again
-local filled, drain = 1, nil -- the fill's width, and the running back { from, t0 }
+local want = {}  -- the bar as it should be now: about (cast or act), outcome, color, part or since and length, turn
+local seen = { w = 1, color = { 0.5, 0.5, 0.5 }, turn = 0, spark = 0, span = 0, edge = 0 } -- what is on the screen
+local blend      -- on the way from one to the other: { t0, w, color }
+local sheenAt, shakeAt, springAt, turnAt -- when they began
+local fresh      -- the window just opened: everything is in its place at once
+local open, closing = 0, nil -- how far the window has faded in, and whether it is on its way out
+local veil = 1   -- how much immersion mode lets it fade (Zen.lua)
+local elapsedSum = 0
+local function Soon() elapsedSum = 1 end -- something happened: drawn with the next picture, not up to 0.05 s later
 
 local frame, icon, iconEdge, keyText, ghost, bar, fill, recast, title, value, statusText
+local ghost2, spark, sheen, turnRing -- the flight that was cut off, the light at the bar's edge, the sheen, "your turn"
+local lines = {} -- text -> { old = its twin that shows what stood there and fades out, said, at, from }
+local iconTexture -- on the big icon
 local buffIcons    -- what works or is missing, under the bar
 local BUFF_SIZE, BUFF_GAP = 20, 12
 local MISSING_WIDTH = 46 -- room for the word under a missing one
@@ -120,33 +132,40 @@ local function BuildFrame()
     -- the big icon is what the key does now
     icon = frame:CreateTexture(nil, "ARTWORK")
     icon:SetSize(ICON_SIZE, ICON_SIZE)
-    icon:SetPoint("TOPLEFT", 8, -8)
+    icon:SetPoint("CENTER", frame, "TOPLEFT", ICON_MID, -ICON_MID) -- by its middle: it springs
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     iconEdge = frame:CreateTexture(nil, "BACKGROUND")
     iconEdge:SetPoint("TOPLEFT", icon, -1, 1)
     iconEdge:SetPoint("BOTTOMRIGHT", icon, 1, -1)
     keyText = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     keyText:SetPoint("TOPRIGHT", icon, "TOPRIGHT", -1, -2)
-    local function Light(path, sublevel)
-        local t = frame:CreateTexture(nil, "OVERLAY", nil, sublevel)
-        t:SetTexture(path)
-        t:SetBlendMode("ADD")
-        t:SetPoint("CENTER", icon, "CENTER", 0, 0)
-        t:Hide()
-        return t
-    end
-    burst = Light("Interface/Cooldown/star4", 4)
-    ring = Light("Interface/Buttons/UI-ActionButton-Border", 5)
-    ring:SetVertexColor(1, 0.82, 0.2, 1)
-    bigKey, grow, landed = nil, nil, nil
+    burst, ring = motion.NewLight(frame, icon)
+    turnRing = frame:CreateTexture(nil, "OVERLAY", nil, 3)
+    turnRing:SetTexture("Interface/Buttons/UI-ActionButton-Border")
+    turnRing:SetBlendMode("ADD")
+    turnRing:SetVertexColor(1, 0.82, 0.2, 1)
+    turnRing:SetPoint("CENTER", icon, "CENTER", 0, 0)
+    turnRing:SetSize(ICON_SIZE * 1.7, ICON_SIZE * 1.7)
+    turnRing:SetAlpha(0)
+    bigKey, grow, landed, leaving, shade = nil, nil, nil, nil, 1
 
-    value = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    value:SetPoint("TOPRIGHT", TEXT_END - WIDTH, -8)
-    title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    title:SetPoint("TOPLEFT", 51, -8)
-    title:SetPoint("RIGHT", value, "LEFT", -6, 0)
-    title:SetJustifyH("LEFT")
-    title:SetWordWrap(false)
+    local function Line(font, place) -- a text and the twin behind it for the change
+        local texts = {}
+        for i = 1, 2 do
+            texts[i] = frame:CreateFontString(nil, "OVERLAY", font)
+            place(texts[i])
+        end
+        lines[texts[1]] = { old = texts[2] }
+        texts[2]:SetAlpha(0)
+        return texts[1]
+    end
+    value = Line("GameFontHighlightSmall", function(t) t:SetPoint("TOPRIGHT", TEXT_END - WIDTH, -8) end)
+    title = Line("GameFontNormalSmall", function(t)
+        t:SetPoint("TOPLEFT", 51, -8)
+        t:SetPoint("RIGHT", value, "LEFT", -6, 0)
+        t:SetJustifyH("LEFT")
+        t:SetWordWrap(false)
+    end)
 
     bar = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
     bar:SetPoint("TOPLEFT", 51, -22)
@@ -159,12 +178,32 @@ local function BuildFrame()
     fill = frame:CreateTexture(nil, "ARTWORK", nil, 2)
     fill:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
     fill:SetHeight(8)
+    fill:SetColorTexture(0.5, 0.5, 0.5, 1)
+    spark = frame:CreateTexture(nil, "OVERLAY", nil, 1)
+    spark:SetTexture("Interface/CastingBar/UI-CastingBar-Spark")
+    spark:SetBlendMode("ADD")
+    spark:SetSize(14, 20)
+    spark:SetPoint("CENTER", fill, "RIGHT", 0, 0)
+    spark:SetAlpha(0)
+    sheen = {} -- two halves, bright where they meet
+    for i, side in ipairs({ "RIGHT", "LEFT" }) do
+        local half = frame:CreateTexture(nil, "ARTWORK", nil, 3)
+        half:SetColorTexture(1, 1, 1, 1)
+        half:SetBlendMode("ADD")
+        half:SetHeight(8)
+        if half.SetGradient and CreateColor then
+            pcall(half.SetGradient, half, "HORIZONTAL", CreateColor(1, 1, 1, i == 1 and 0 or 1), CreateColor(1, 1, 1, i == 1 and 1 or 0))
+        end
+        half:Hide()
+        sheen[i] = { t = half, side = side }
+    end
 
-    statusText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    statusText:SetPoint("TOPLEFT", 51, -35)
-    statusText:SetWidth(BAR_WIDTH)
-    statusText:SetJustifyH("LEFT")
-    statusText:SetWordWrap(false)
+    statusText = Line("GameFontHighlightSmall", function(t)
+        t:SetPoint("TOPLEFT", 51, -35)
+        t:SetWidth(BAR_WIDTH)
+        t:SetJustifyH("LEFT")
+        t:SetWordWrap(false)
+    end)
     -- textures with a plain hover frame, no secure buttons: the bar is hidden in combat
     buffIcons = {}
     for i = 1, 7 do
@@ -188,13 +227,18 @@ local function BuildFrame()
         count:SetPoint("BOTTOMRIGHT", 1, 0)
         local none = fm.NoneMark(hit)
         icon:Hide(); edge:Hide(); left:Hide(); hit:Hide()
-        buffIcons[i] = { icon = icon, edge = edge, left = left, hit = hit, count = count, none = none }
+        local light, halo = motion.NewLight(hit, icon)
+        buffIcons[i] = { icon = icon, edge = edge, left = left, hit = hit, count = count, none = none, burst = light, ring = halo, level = 0, x = 0 }
     end
     local above = CreateFrame("Frame", nil, frame) -- over the row of buttons, where the flying icon starts
     above:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)
-    ghost = above:CreateTexture(nil, "OVERLAY")
-    ghost:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    ghost:Hide()
+    local function Ghost(sublevel)
+        local t = above:CreateTexture(nil, "OVERLAY", nil, sublevel)
+        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        t:Hide()
+        return t
+    end
+    ghost, ghost2 = Ghost(1), Ghost(0)
     castBar.Place()
     frame:Hide()
 end
@@ -208,12 +252,30 @@ function castBar.Build()
     return frame
 end
 
+-- The alpha of the window and of its row of buttons is set here alone.
+local function ShowAlpha()
+    frame:SetAlpha(open * veil)
+    local row = fm.QuickFrame and fm.QuickFrame()
+    if row then row:SetAlpha(open * veil) end
+end
+
+-- for Zen.lua, which fades windows by these two methods
+castBar.veil = {
+    GetAlpha = function() return veil end,
+    SetAlpha = function(_, alpha) veil = alpha; if frame then ShowAlpha() end end,
+}
+
 -- Opens the window if it may be seen: option on, fishing mode on, no fight.
 local function Open()
     if InCombatLockdown() or not (fm.mode.on and fm.db.castTimer) then return end
     if not frame then BuildFrame() end
-    hideAt = nil
+    hideAt, closing = nil, nil
     if not act and cast and cast.result then hideAt = GetTime() + KEEP.cast end -- its outcome came unseen
+    Soon()
+    if frame:IsShown() then return end -- on its way out: it comes back from where it is
+    open, fresh = 0, true -- no motion left over from the last time
+    blend, sheenAt, shakeAt, springAt, landed, grow, leaving, shade = nil, nil, nil, nil, nil, nil, nil, 1
+    ShowAlpha()
     frame:Show()
 end
 
@@ -223,24 +285,23 @@ local function Clear()
     if cast and cast.result then cast = nil end
 end
 
-local function Close()
+-- It fades out as it stands; `now`: gone at once, for a fight.
+local function Close(now)
     Clear()
-    if frame and frame:IsShown() then frame:Hide() end
+    if not (frame and frame:IsShown()) then return end
+    closing = true
+    if now then open = 0; ShowAlpha(); frame:Hide() end
 end
 
 --------------------------------------------------------------------
 -- Drawing
 --------------------------------------------------------------------
 
-local function Paint(colorName)
-    local c = COLORS[colorName]
-    fill:SetColorTexture(c[1], c[2], c[3], 1)
-end
-
+local spanWidth
 -- The pale yellow start of the bar, where the key casts again. None without `first`.
 local function DrawSpan(first, duration)
-    recast:SetShown(first ~= nil)
-    if first then recast:SetWidth(math.min(BAR_WIDTH, first / duration * BAR_WIDTH)) end
+    spanWidth = first and math.min(BAR_WIDTH, first / duration * BAR_WIDTH) or nil
+    if spanWidth then recast:SetWidth(spanWidth) end
 end
 
 local odds = "" -- the chance to land a hooked fish here, as the bar is
@@ -250,14 +311,39 @@ local function ReadOdds()
     odds = chance and ("%s%d%%|r"):format(color, math.floor(chance * 100 + 0.5)) or ""
 end
 
+-- `quiet`: a number that counts, it changes without a fade
+local function Say(t, text, quiet)
+    local line = lines[t]
+    local was = line.said
+    line.said = text
+    if was and was ~= text and not quiet and not fresh then
+        line.old:SetText(was)
+        line.from = t:GetAlpha() or 1 -- cut off in the middle of a change: from what is there
+        line.at = GetTime()
+        t:SetAlpha(0)
+    end
+    t:SetText(text)
+end
+
 -- One picture of the window: title, the value on the right, bar color and how full (0 to 1), the line below.
-local function Draw(name, right, color, part, text)
-    title:SetText(fm.L(name))
-    value:SetText(right)
-    Paint(color)
-    filled = math.max(1, part * BAR_WIDTH)
-    if not drain then fill:SetWidth(filled) end -- else Animate runs it back
-    statusText:SetText(fm.L(text))
+-- `outcome`: "done", "failed" or nil while it runs; `since`, `length`: the bar grows by itself from picture to picture.
+local function Draw(name, right, color, part, text, outcome, since, length)
+    local about, now = act or cast, GetTime()
+    local other = about ~= want.about
+    if other or outcome ~= want.outcome then
+        if fresh or not about then -- nothing began and nothing ended
+        elseif outcome == "done" then sheenAt = sheenAt or now
+        elseif outcome == "failed" then shakeAt = now
+        else springAt = springAt or now end
+    end
+    Say(title, fm.L(name))
+    Say(value, right, not other and outcome == want.outcome)
+    Say(statusText, fm.L(text))
+    if color ~= want.color or since ~= want.since or not since and part ~= want.part then
+        blend = not fresh and { t0 = now, w = seen.w, color = { unpack(seen.color) } } or nil
+    end
+    want.about, want.outcome, want.color, want.part, want.since, want.length = about, outcome, color, part, since, length
+    want.turn = outcome ~= nil or not about -- nothing runs: the key waits for you
 end
 
 local function ItemIcon(id) return id and fm.ItemIcon(id) end
@@ -279,21 +365,12 @@ local function NextText(idle)
     return idle or fm.LF("Next: %s", fm.L("Cast"))
 end
 
-local function DrawLure(elapsed, duration)
+-- a lure being applied, a mount or the form chosen as mount being cast
+local function DrawCast(elapsed, duration, unit, title_, failed)
     DrawSpan()
-    local right, color, part, text = ("%.0f s"):format(duration - elapsed), "blue", elapsed / duration, NextText()
-    if act.result == "done" then right, color, part, text = "", "green", 1, StepText()
-    elseif act.result == "failed" then right, color, text = "", "red", "Lure interrupted" end
-    Draw(act.name or "Lure", right, color, part, text)
-end
-
--- a mount, or the form chosen as mount, being cast
-local function DrawMount(elapsed, duration)
-    DrawSpan()
-    local right, color, part, text = ("%.1f s"):format(duration - elapsed), "blue", elapsed / duration, NextText()
-    if act.result == "done" then right, color, part, text = "", "green", 1, StepText()
-    elseif act.result == "failed" then right, color, text = "", "red", "Mount interrupted" end
-    Draw(act.name or "Mount", right, color, part, text)
+    if act.result == "done" then return Draw(act.name or title_, "", "green", 1, StepText(), "done") end
+    if act.result == "failed" then return Draw(act.name or title_, "", "red", elapsed / duration, failed, "failed") end
+    Draw(act.name or title_, unit:format(duration - elapsed), "blue", nil, NextText(), nil, act.start, duration)
 end
 
 -- Meal: the whole bar is the time until the buff arrives, the rest of the meal does not matter; then the bar
@@ -302,16 +379,18 @@ local function DrawFood(elapsed, buffAt)
     DrawSpan()
     local name = ItemName(fm.supply.foodID) or "Food"
     if act.result == "done" then
-        Draw(name, "", "red", 1, "Meal ended, no buff")
+        Draw(name, "", "green", 1, StepText(), "done")
+    elseif act.result == "failed" then
+        Draw(name, "", "red", elapsed / buffAt, "Meal ended, no buff", "failed")
     else
-        Draw(name, ("%.0f s"):format(buffAt - elapsed), "blue", elapsed / buffAt, NextText())
+        Draw(name, ("%.0f s"):format(buffAt - elapsed), "blue", nil, NextText(), nil, act.start, buffAt)
     end
 end
 
 -- A container was opened: the window says so for a moment.
 local function DrawOpened()
     DrawSpan()
-    Draw(act.name or "Container", "", "green", 1, fm.steps.step == "open" and "One more to open" or StepText())
+    Draw(act.name or "Container", "", "green", 1, fm.steps.step == "open" and "One more to open" or StepText(), "done")
 end
 
 -- between casts the window stays
@@ -379,6 +458,7 @@ local waiting -- a card is on its way to the big icon
 local function DrawSteps()
     local step, id = Current()
     local key = (step or "cast") .. ":" .. (id or "")
+    if leaving and key ~= bigKey then return end -- one change after the other: the last one is still fading
     local oldNext = nextStep
     nextStep, nextID = fm.steps.After(step)
     local texture = StepIcon(step, id)
@@ -386,62 +466,162 @@ local function DrawSteps()
     elseif waiting then waiting, landed = nil, GetTime() end
     local changed = key ~= bigKey
     if changed then
-        icon:SetVertexColor(1, 1, 1)
         local from = bigKey and Origin(step)
-        grow = from and { t0 = GetTime(), texture = texture, from = from } or nil
-        if grow then ghost:SetTexture(texture) end
+        local shownNow = grow and grow.texture or iconTexture
+        if grow and (from or texture ~= grow.texture) then -- cut off: it fades where it is
+            leaving = { t0 = GetTime(), alpha = ghost:GetAlpha() or 1 }
+            ghost2:SetTexture(grow.texture)
+            ghost2:SetSize(grow.size or 1, grow.size or 1)
+            ghost2:ClearAllPoints()
+            ghost2:SetPoint("CENTER", frame, "TOPLEFT", ICON_MID + (grow.x or 0), -ICON_MID + (grow.y or 0))
+            grow = nil
+        end
+        -- without a place it comes from, the new icon grows out of the middle of the old one
+        if bigKey and not fresh and (from or texture ~= shownNow) and (from or texture ~= iconTexture) then
+            grow = { t0 = GetTime(), texture = texture, from = from or { x = ICON_MID, y = -ICON_MID, size = ICON_SIZE * 0.5 }, flies = from ~= nil, shade = shade }
+            ghost:SetTexture(texture)
+        end
         bigKey = key
     end
-    if not grow then icon:SetTexture(texture) end
+    if not grow then icon:SetTexture(texture); iconTexture = texture end
     if (changed or nextStep ~= oldNext) and fm.UpdateQuickRims then fm.UpdateQuickRims() end
-    if step == "open" then iconEdge:SetColorTexture(1, 0.82, 0, 1) else iconEdge:SetColorTexture(0, 0, 0, 1) end
+    want.edge = step == "open" and 1 or 0
     local keys = fm.keys and fm.keys.Names()
     keyText:SetText(keys and ShortKey(keys:match("^(.-) / ") or keys) or "")
 end
 
--- Every frame: the bar runs back, a due item flies from its button into the big icon.
-local function Animate()
-    local now = GetTime()
-    if drain then
-        local p = math.min(1, (now - drain.t0) / DRAIN)
-        local left = (1 - p) * (1 - p)
-        fill:SetWidth(filled + (drain.from - filled) * left)
-        if p >= 1 then drain = nil end
-    end
+-- The big icon: what is due flies into it, it springs when something begins, it breathes when it is your turn.
+local function StepIcons(now, dt)
     if grow then
-        local p = math.max(0, (now - grow.t0) / GROW)
+        local p = motion.Clamp((now - grow.t0) / GROW)
         if p >= 1 then
             icon:SetTexture(grow.texture)
-            icon:SetVertexColor(1, 1, 1)
-            grow, landed = nil, now
+            iconTexture = grow.texture
+            if grow.flies then landed = now end
+            grow, shade = nil, 1
         else
-            local back = p - 1
-            local ease = 1 + 2.7 * back * back * back + 1.7 * back * back -- shoots past its size and settles
-            local travel = 1 - back * back
-            local from = grow.from
-            local size = from.size + (ICON_SIZE - from.size) * ease
-            local shade = 1 - 0.7 * p -- the old icon sinks into the dark
-            icon:SetVertexColor(shade, shade, shade)
-            ghost:SetSize(size, size)
+            local from, rest = grow.from, 1 - motion.Out(p)
+            grow.size = motion.Lerp(from.size, ICON_SIZE, motion.BackOut(p))
+            grow.x, grow.y = (from.x - ICON_MID) * rest, (from.y + ICON_MID) * rest + (grow.flies and ARC * math.sin(math.pi * p) or 0)
+            shade = motion.Lerp(grow.shade, 0.3, p) -- the old icon sinks into the dark
+            ghost:SetAlpha(math.min(1, p * 4))
+            ghost:SetSize(grow.size, grow.size)
             ghost:ClearAllPoints()
-            ghost:SetPoint("CENTER", icon, "CENTER", (from.x - ICON_MID) * (1 - travel),
-                (from.y + ICON_MID) * (1 - travel) + ARC * math.sin(math.pi * p))
+            ghost:SetPoint("CENTER", frame, "TOPLEFT", ICON_MID + grow.x, -ICON_MID + grow.y)
+        end
+    else
+        shade = motion.Toward(shade, 1, dt, motion.MOVE)
+    end
+    icon:SetVertexColor(shade, shade, shade)
+    ghost:SetShown(grow ~= nil)
+    local gone = leaving and (now - leaving.t0) / motion.FADE or 1
+    if gone < 1 then ghost2:SetAlpha(leaving.alpha * (1 - gone)) else leaving = nil end
+    ghost2:SetShown(leaving ~= nil)
+
+    local q = springAt and (now - springAt) / motion.MOVE or 1
+    if q >= 1 then springAt = nil end
+    local size = ICON_SIZE * (q < 1 and 1 - 0.16 * math.sin(2 * math.pi * q) * (1 - q) or 1) -- in, a bit out, back
+    icon:SetSize(size, size)
+    if not motion.StepLight(burst, ring, ICON_SIZE, landed) then landed = nil end
+
+    seen.edge = motion.Toward(seen.edge, want.edge or 0, dt, motion.MOVE)
+    iconEdge:SetColorTexture(seen.edge, 0.82 * seen.edge, 0, 1)
+    if want.turn and seen.turn == 0 then turnAt = now end
+    seen.turn = motion.Toward(seen.turn, want.turn and 1 or 0, dt, motion.MOVE)
+    turnRing:SetAlpha(seen.turn * 0.45 * motion.Breath(now - (turnAt or now), 2.4))
+end
+
+local function StepBar(now, dt)
+    local part = want.since and motion.Clamp((now - want.since) / want.length) or want.part or 0
+    local w, color = math.max(1, part * BAR_WIDTH), COLORS[want.color] or COLORS.grey
+    local p = blend and (now - blend.t0) / motion.MOVE or 1
+    if p < 1 then
+        local e = motion.Out(p)
+        w = motion.Lerp(blend.w, w, e)
+        for i = 1, 3 do seen.color[i] = motion.Lerp(blend.color[i], color[i], e) end
+    else
+        blend = nil
+        for i = 1, 3 do seen.color[i] = color[i] end
+    end
+    seen.w = w
+    fill:SetWidth(w)
+    fill:SetColorTexture(seen.color[1], seen.color[2], seen.color[3], 1)
+
+    seen.spark = motion.Toward(seen.spark, want.since and part < 1 and 1 or 0, dt, motion.FADE)
+    spark:SetAlpha(seen.spark * 0.8)
+    seen.span = motion.Toward(seen.span, spanWidth and 1 or 0, dt, motion.FADE)
+    recast:SetAlpha(seen.span)
+    recast:SetShown(seen.span > 0)
+
+    local s = shakeAt and (now - shakeAt) / motion.SHAKE or 1
+    if s >= 1 then shakeAt = nil end
+    bar:SetPoint("TOPLEFT", 51 + (s < 1 and 3 * math.sin(s * 6 * math.pi) * (1 - s) or 0), -22) -- the fill hangs on it
+
+    local g = sheenAt and (now - sheenAt) / motion.SHEEN or 1
+    if g >= 1 then sheenAt = nil end
+    local half = math.min(18, w / 2)
+    for _, side in ipairs(sheen) do
+        side.t:SetShown(g < 1)
+        if g < 1 then
+            side.t:SetWidth(half)
+            side.t:ClearAllPoints()
+            side.t:SetPoint(side.side, fill, "LEFT", half + (w - 2 * half) * g, 0)
+            side.t:SetAlpha(0.7 * math.sin(math.pi * g))
         end
     end
-    ghost:SetShown(grow ~= nil)
-    local f = landed and (now - landed) / FLASH or 1
-    if f < 1 then -- a burst that turns and a golden rim that spreads, both fading
-        local out = 1 - (1 - f) * (1 - f)
-        burst:SetSize(50 + 50 * out, 50 + 50 * out)
-        burst:SetRotation(out * 1.2)
-        burst:SetAlpha(1 - f)
-        burst:Show()
-        ring:SetSize(62 + 36 * out, 62 + 36 * out)
-        ring:SetAlpha(1 - f)
-        ring:Show()
-    else
-        burst:Hide(); ring:Hide()
+end
+
+local function StepTexts(now)
+    for t, line in pairs(lines) do
+        if line.at then
+            local p = motion.Clamp((now - line.at) / motion.FADE)
+            t:SetAlpha(p)
+            line.old:SetAlpha(line.from * (1 - p))
+            if p >= 1 then line.at = nil; line.old:SetText("") end
+        end
     end
+end
+
+-- What works or is missing under the window: comes and goes softly, the others slide; what begins to work lights up.
+local function StepBuffs(now, dt)
+    for _, b in ipairs(buffIcons) do
+        if b.key then
+            b.level = motion.Toward(b.level, b.gone and 0 or 1, dt, motion.MOVE)
+            b.x = motion.Glide(b.x, b.goalX, dt)
+            b.grey = motion.Toward(b.grey, b.missing and 1 or 0, dt, motion.MOVE)
+            b.low = motion.Toward(b.low, b.lowAt and now > b.lowAt and motion.Breath(now - b.lowAt, 1.2) or 0, dt, motion.MOVE) -- a lure about to run out breathes
+            b.icon:SetAlpha(b.level * (1 - 0.4 * b.grey) * (1 - 0.7 * b.low))
+            if b.icon.SetDesaturation then b.icon:SetDesaturation(b.grey) else b.icon:SetDesaturated(b.missing or false) end
+            for _, part in ipairs({ b.edge, b.left, b.hit }) do part:SetAlpha(b.level) end
+            b.icon:ClearAllPoints()
+            b.icon:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", b.x, -PAD - 8)
+            if not motion.StepLight(b.burst, b.ring, BUFF_SIZE, b.litAt) then b.litAt = nil end
+            if b.gone and b.level == 0 then
+                b.key, b.gone, b.litAt = nil, nil, nil
+                b.icon:Hide(); b.edge:Hide(); b.left:Hide(); b.hit:Hide()
+            end
+        end
+    end
+end
+
+-- Every frame while the window is up.
+local function Animate(dt)
+    local now = GetTime()
+    if open ~= (closing and 0 or 1) then
+        open = motion.Toward(open, closing and 0 or 1, dt, motion.FADE)
+        ShowAlpha()
+        if open == 0 then frame:Hide() return end
+    end
+    if closing then return end -- it goes as it stands
+    if fresh then -- opened just now: nothing slides to its place
+        seen.edge, seen.spark, seen.span, seen.turn = want.edge or 0, 0, spanWidth and 1 or 0, 0
+        for t, line in pairs(lines) do line.at = nil; t:SetAlpha(1); line.old:SetText("") end
+        fresh = nil
+    end
+    StepIcons(now, dt)
+    StepBar(now, dt)
+    StepTexts(now)
+    StepBuffs(now, dt)
 end
 
 local RESULTS = { -- result of a fishing cast -> title, what to do, color
@@ -453,15 +633,14 @@ local RESULTS = { -- result of a fishing cast -> title, what to do, color
 
 local function DrawFinishedCast(duration)
     local seconds = cast.seconds or 0
-    local r = RESULTS[cast.result] or { "Cast interrupted", "", "grey" }
+    local r = RESULTS[cast.result] or { "Cast interrupted", "", "red" }
     local text = r[2] ~= "" and r[2] or StepText()
-    Draw(r[1], odds, r[3], math.min(1, seconds / duration), text)
+    Draw(r[1], odds, r[3], math.min(1, seconds / duration), text, cast.result == "catch" and "done" or "failed")
 end
 
 local function DrawRunningCast(elapsed, duration, first)
-    local part = math.min(1, elapsed / duration)
-    if first and elapsed < first then return Draw("Too early for a bite", odds, "yellow", part, "Press to cast again") end
-    Draw("Line is out", odds, "blue", part, NextText("Wait for the bite"))
+    if first and elapsed < first then return Draw("Too early for a bite", odds, "yellow", nil, "Press to cast again", nil, cast.start, duration) end
+    Draw("Line is out", odds, "blue", nil, NextText("Wait for the bite"), nil, cast.start, duration)
 end
 
 -- the camping buffs "Uncommon Fishing" (Fishing Rack), "Rare Fishing" (Fishing Hut)
@@ -543,48 +722,60 @@ end
 local function DrawBuffs()
     local list = castBar.Supplies()
     EachCampBuff(function(texture, left, tip) list[#list + 1] = { texture = texture, left = left < math.huge and left or nil, tip = tip } end)
-    local x, last = TEXT_END - WIDTH, nil
-    for i = #buffIcons, 1, -1 do -- from the right: flush with the bar's end
-        local b, s = buffIcons[i], list[i]
-        b.step = s and s.step
-        if not s then
-            b.icon:Hide(); b.edge:Hide(); b.left:Hide(); b.hit:Hide()
-        else
+    local x, last, taken = TEXT_END - WIDTH, nil, {}
+    local settled = not fresh
+    for i = math.min(#list, #buffIcons), 1, -1 do -- from the right: flush with the bar's end
+        local s, b = list[i], nil
+        local key = (s.step or tostring(s.tip)) .. ":" .. tostring(s.texture) -- another lure is another icon
+        for _, one in ipairs(buffIcons) do if one.key == key and not taken[one] then b = one end end
+        for pass = 1, 2 do -- else a free one, else one that is fading out
+            for _, one in ipairs(buffIcons) do if not b and not taken[one] and (not one.key or pass == 2 and one.gone) then b = one end end
+        end
+        if b then
             local width = s.missing and MISSING_WIDTH or BUFF_SIZE + BUFF_GAP
             if last then x = x - (last + width) / 2 end
             last = width
+            taken[b] = true
+            local new = b.key ~= key
+            if new then b.low = 0; b.level, b.x, b.grey, b.litAt = settled and 0 or 1, x, s.missing and 1 or 0, nil end
+            if fresh then b.level, b.x, b.grey = 1, x, s.missing and 1 or 0 end
+            if settled and not s.missing and (new or b.missing) then b.litAt = GetTime() end
+            b.key, b.gone, b.goalX, b.step, b.missing = key, nil, x, s.step, s.missing
             b.icon:SetTexture(s.texture)
-            b.icon:SetDesaturated(s.missing or false)
-            local blink = s.step == "lure" and s.left and s.left < 30 and GetTime() % 0.8 < 0.4
-            b.icon:SetAlpha(blink and 0.2 or s.missing and 0.6 or 1)
+            b.lowAt = s.step == "lure" and s.left and GetTime() + s.left - 30 or nil
             b.left:SetText(s.missing and "|cff999999" .. fm.L("Missing") .. "|r" or s.left and castBar.ShortTime(s.left) or "")
             b.count:SetText((s.count or 0) > 0 and s.count or "")
             b.none:SetShown(s.none or false)
             b.hit.tip = s.tip
             b.icon:Show(); b.edge:Show(); b.left:Show(); b.hit:Show()
-            b.icon:ClearAllPoints()
-            b.icon:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", x, -PAD - 8)
         end
+    end
+    for _, b in ipairs(buffIcons) do
+        if b.key and not taken[b] and not b.gone then b.gone, b.step, b.hit.tip = true, nil, nil; HideBuffTip(b.hit) end
     end
 end
 
 local buffsAt -- when the buff row was drawn last
 local function Update()
-    if not frame or not frame:IsShown() then return end
+    if not frame or not frame:IsShown() or closing then return end
     local now = GetTime()
+    if act and not act.result and (act.kind == "lure" or act.kind == "mount") and now > act.ends + 1 and not UnitCastingInfo("player") then
+        Clear() -- its end was never told
+        fm.keys.Refresh()
+    end
     if hideAt and now >= hideAt then
         Clear()
         fm.keys.Refresh() -- the bar is idle: a waiting container is next
     end
-    if not buffsAt or now - buffsAt >= 0.2 then buffsAt = now; DrawBuffs(); ReadOdds() end
+    if fresh or not buffsAt or now - buffsAt >= 0.2 then buffsAt = now; DrawBuffs(); ReadOdds() end
     DrawSteps()
     if act then
         if act.kind == "open" then DrawOpened() return end
         local duration = math.max(0.1, act.ends - act.start)
         if act.kind == "food" then duration = math.min(duration, fm.data.FOOD_BUFF_AFTER) end
-        local elapsed = math.max(0, math.min(now - act.start, duration))
-        if act.kind == "lure" then DrawLure(elapsed, duration)
-        elseif act.kind == "mount" then DrawMount(elapsed, duration)
+        local elapsed = math.max(0, math.min((act.stopped or now) - act.start, duration))
+        if act.kind == "lure" then DrawCast(elapsed, duration, "%.0f s", "Lure", "Lure interrupted")
+        elseif act.kind == "mount" then DrawCast(elapsed, duration, "%.1f s", "Mount", "Mount interrupted")
         else DrawFood(elapsed, duration) end
         return
     end
@@ -595,18 +786,19 @@ local function Update()
     if cast.result then DrawFinishedCast(duration) else DrawRunningCast(now - cast.start, duration, first) end
 end
 
-local elapsedSum = 0
 local reported = false -- a drawing error is said once, not swallowed
 local function Try(fn, ...)
     local ok, err = pcall(fn, ...)
     if not ok and not reported then reported = true; fm.Print("cast bar error: " .. tostring(err)) end
 end
 CreateFrame("Frame"):SetScript("OnUpdate", function(_, elapsed)
-    if frame and frame:IsShown() then Try(Animate) end
+    if not (frame and frame:IsShown()) then return end
     elapsedSum = elapsedSum + elapsed
-    if elapsedSum < 0.05 then return end
-    elapsedSum = 0
-    Try(Update)
+    if elapsedSum >= 0.05 then
+        elapsedSum = 0
+        Try(Update)
+    end
+    Try(Animate, elapsed)
 end)
 
 --------------------------------------------------------------------
@@ -615,22 +807,21 @@ end)
 
 fm.Listen("LINE_OUT", function(record)
     cast, act = record, nil -- fishing takes over the bar
-    -- cast again over a full bar: it runs back instead of jumping
-    if frame and frame:IsShown() then drain = { from = filled, t0 = GetTime() } end
     Open()
 end)
 
 fm.Listen("CAST_RESULT", function(_, _, _, record)
-    if record == cast and frame and frame:IsShown() then hideAt = GetTime() + KEEP.cast end
+    if record == cast and frame and frame:IsShown() then hideAt = GetTime() + KEEP.cast; Soon() end
 end)
 
 -- The lure's own cast, about 5 s; the spell tells its end apart from that of other casts.
-fm.On("UNIT_SPELLCAST_START", function(caster, _, spell)
+local function Guid(id) return not fm.IsHidden(id) and id or nil end
+fm.On("UNIT_SPELLCAST_START", function(caster, guid, spell)
     if caster ~= "player" or fm.IsHidden(spell) or not fm.data.LURE_SPELLS[spell] then return end
     local info = { UnitCastingInfo("player") } -- name first, begin and end in ms at 4 and 5
     local from, to = info[4], info[5]
     if fm.IsHidden(from) or fm.IsHidden(to) or not (from and to) then return end
-    act = { kind = "lure", spell = spell, name = info[1], start = from / 1000, ends = to / 1000 }
+    act = { kind = "lure", guid = Guid(guid), spell = spell, name = info[1], start = from / 1000, ends = to / 1000 }
     Open()
 end)
 
@@ -643,22 +834,24 @@ local function IsMountSpell(spell)
     return ok and id ~= nil
 end
 
-fm.On("UNIT_SPELLCAST_START", function(caster, _, spell)
+fm.On("UNIT_SPELLCAST_START", function(caster, guid, spell)
     if caster ~= "player" or fm.IsHidden(spell) or not (fm.mode.on and fm.db.castTimer) or InCombatLockdown() then return end
     if (cast and not cast.result) or not IsMountSpell(spell) then return end
     local info = { UnitCastingInfo("player") } -- name first, texture third, begin and end in ms at 4 and 5
     local from, to = info[4], info[5]
     if fm.IsHidden(from) or fm.IsHidden(to) or not (from and to) then return end
-    act = { kind = "mount", spell = spell, name = info[1], icon = info[3], start = from / 1000, ends = to / 1000 }
+    act = { kind = "mount", guid = Guid(guid), spell = spell, name = info[1], icon = info[3], start = from / 1000, ends = to / 1000 }
     Open()
 end)
 
 for event, result in pairs({ UNIT_SPELLCAST_SUCCEEDED = "done", UNIT_SPELLCAST_INTERRUPTED = "failed",
     UNIT_SPELLCAST_FAILED = "failed" }) do
-    fm.On(event, function(caster, _, spell)
+    fm.On(event, function(caster, guid, spell)
         local running = act and (act.kind == "lure" or act.kind == "mount") and not act.result
-        if caster == "player" and running and not fm.IsHidden(spell) and act.spell == spell then
-            act.result, hideAt = result, GetTime() + KEEP[act.kind]
+        if caster == "player" and running and not fm.IsHidden(spell) and act.spell == spell
+            and (not act.guid or not Guid(guid) or act.guid == guid) then -- pressed again while it runs: that second one fails, not this one
+            act.result, act.stopped, hideAt = result, GetTime(), GetTime() + KEEP[act.kind]
+            Soon()
         end
     end)
 end
@@ -678,7 +871,10 @@ fm.On("UNIT_AURA", function(unit)
     if cast and not cast.result then return end -- a fishing cast in progress owns the bar
     local left = fm.supply.FoodTimer()
     if left and left >= 30 then -- the buff is there (an old one about to run out is being renewed): the meal is nothing to wait for any more
-        if act and act.kind == "food" then Clear() end
+        if act and act.kind == "food" and not act.result then
+            act.result, hideAt = "done", GetTime() + KEEP.food
+            Soon()
+        end
         return
     end
     local aura = FoodAura()
@@ -688,8 +884,8 @@ fm.On("UNIT_AURA", function(unit)
             Open()
         end
     elseif act and act.kind == "food" and not act.result then
-        act.result = "done"
-        hideAt = GetTime() + KEEP.food
+        act.result, act.stopped, hideAt = "failed", GetTime(), GetTime() + KEEP.food
+        Soon()
     end
 end)
 
@@ -708,7 +904,7 @@ end
 
 fm.WhenMode(castBar.Apply)
 fm.On("PLAYER_REGEN_ENABLED", castBar.Apply)
-fm.On("PLAYER_REGEN_DISABLED", Close) -- out of the way while fighting
+fm.On("PLAYER_REGEN_DISABLED", function() Close(true) end) -- out of the way while fighting
 
 -- /pf meter switches the bar, /pf meter reset forgets where the bar stood
 function castBar.Toggle(arg)
@@ -721,4 +917,18 @@ function castBar.Toggle(arg)
     fm.char.timerPos, fm.char.zenTimerPos = nil, nil
     castBar.Place()
     fm.Print("The cast bar is back in its place.")
+end
+
+-- /pf fx all: a cast of `seconds` that ends well or is cut off after `cutAt`; whatever really happens takes its place
+function castBar.Demo(seconds, cutAt)
+    if not (frame and frame:IsShown()) or cast and not cast.result then return end
+    local now = GetTime()
+    local demo = { kind = "mount", spell = 0, start = now, ends = now + seconds }
+    act, hideAt = demo, nil
+    Soon()
+    C_Timer.After(cutAt or seconds, function()
+        if act ~= demo then return end
+        act.result, act.stopped, hideAt = cutAt and "failed" or "done", GetTime(), GetTime() + KEEP.mount
+        Soon()
+    end)
 end
