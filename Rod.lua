@@ -230,9 +230,8 @@ function rod.FishingItems()
 end
 
 -- With the best piece for every slot from the bags: the skill that adds, and the pole of that choice (nil without one).
--- `more`: further pieces to choose from, { { slot, total }, ... }.
 -- shortcut: what a piece asks for (skill, level) is not checked
-function rod.Plan(more)
+function rod.Plan()
     local now, best = {}, {}
     for _, item in ipairs(rod.FishingItems()) do
         local slot = item.slot
@@ -240,9 +239,6 @@ function rod.Plan(more)
             if item.worn then now[slot] = item.total end
             if not best[slot] or item.total > best[slot].total then best[slot] = item end -- the worn ones come first
         end
-    end
-    for _, item in ipairs(more or {}) do
-        if not best[item.slot] or item.total > best[item.slot].total then best[item.slot] = item end
     end
     local sum = 0
     for slot, item in pairs(best) do sum = sum + item.total - (now[slot] or 0) end

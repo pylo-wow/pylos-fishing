@@ -86,8 +86,9 @@ end
 
 -- The skill is enough here without a lure, and without Luremaster a lure does nothing else: the cast key leaves it out.
 -- Not with a pick of the player, and not when the need is unknown.
+function supply.Luremaster() return fm.LegacyRank(LUREMASTER) > 0 end
 function supply.SkipLure(place, extra)
-    if picked("lureChoice", LURES, usableLure) or fm.LegacyRank(LUREMASTER) > 0 then return false end
+    if picked("lureChoice", LURES, usableLure) or supply.Luremaster() then return false end
     local gap = lureGap(place, extra)
     return gap ~= nil and gap <= 0
 end

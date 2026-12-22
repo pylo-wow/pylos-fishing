@@ -8,11 +8,11 @@ fm.check = check
 
 local SECRET_BAIT = 268880 -- "Secret" Bait: only listed when it is there
 local PAD = 14
-local PLACE_H = 34 -- the dropdown with the zone; under it the three numbers, the bar, the verdict, the list
-local NUMBER_H, BAR_H = 18, 10
-local STROKE_W = 3
+local PLACE_H = 34 -- the dropdown with the zone; under it the catch chance, what it is made of, a hint, the list
+local PERCENT_W = 82 -- room of the big number
+local CHIP_H, CHIP_GAP, SIGN_W = 18, 4, 13
 local ROW_H, SCROLL_W = 18, 14
-local GREEN, ORANGE, GREY, BLUE = "|cff40ff40", "|cffff9933", "|cff999999", "|cffa6d1ff"
+local GREEN, ORANGE, GREY, GOLD = "|cff40ff40", "|cffff9933", "|cff999999", "|cffffd100"
 
 -- what works now: bonus of the lure (nil: one this addon did not put on) and of the meal
 local function Active()
@@ -31,66 +31,102 @@ end
 local function FoodBonus(value) return value[1] end
 local function LureBonus(value) return value end
 
--- the strongest thing of a bag table that can be used now
-local function Best(set, bonusOf, usable)
-    local best = 0
-    for id, value in pairs(set) do
-        if bonusOf(value) > best and usable(id) then best = bonusOf(value) end
-    end
-    return best
-end
-
--- the skill with the best of everything carried, `bank`: and of what is in the bank
-local function Reach(now, rank, bank)
+-- The one thing not planned with (in the bags, but switched off or no part of it; or in the bank) that helps most:
+-- { id, gain, bank = true when it is only there }. The bags come first, then the smallest that is enough.
+-- `best`: the piece planned for each slot.
+local function Tip(best, lure, food, missing, rank)
     local data, supply = fm.data, fm.supply
-    local lureOn, foodOn = Active()
-    local function Has(id) return fm.ItemCount(id) > 0 or bank and fm.BankCount(id) > 0 end
-    local more = {}
-    for _, entry in ipairs(data.FISHING_GEAR) do
-        if Has(entry[1]) then more[#more + 1] = { slot = entry[3], total = entry[2] } end
+    local tip
+    local function Try(id, gain)
+        local bags = fm.ItemCount(id) > 0
+        if gain <= 0 or not bags and fm.BankCount(id) == 0 then return end
+        local new = { id = id, gain = gain, bank = not bags, helps = math.min(gain, missing) }
+        if tip then
+            if new.helps ~= tip.helps then if new.helps < tip.helps then return end
+            elseif new.bank ~= tip.bank then if new.bank then return end
+            elseif gain ~= tip.gain then if gain > tip.gain then return end
+            elseif id > tip.id then return end
+        end
+        tip = new
     end
-    local gain, pole = fm.rod.Plan(more)
-    local value = now + gain + math.max(0, Best(data.FOODS, FoodBonus, function(id) return Has(id) and supply.UsableFood(id, bank) end) - foodOn)
+    local function Total(slot) return best[slot] and best[slot].total or 0 end
+    for _, item in ipairs(fm.rod.FishingItems()) do
+        if item.slot and not item.worn then Try(item.id, item.total - Total(item.slot)) end
+    end
+    for _, entry in ipairs(data.FISHING_GEAR) do Try(entry[1], entry[2] - Total(entry[3])) end
+    local pole = best[fm.MAIN_HAND]
     if pole then -- line and lure go on a pole
-        if not pole.line and rank >= data.LINE.skill and Has(data.LINE.id) then value = value + data.LINE.bonus end
-        if lureOn then value = value + math.max(0, Best(data.LURES, LureBonus, function(id) return Has(id) and supply.UsableLure(id, bank) end) - lureOn) end
+        if not pole.line and rank >= data.LINE.skill then Try(data.LINE.id, data.LINE.bonus) end
+        for id, bonus in pairs(lure and data.LURES or {}) do
+            if supply.UsableLure(id, true) then Try(id, bonus - lure) end
+        end
     end
-    return value
+    for id, value in pairs(data.FOODS) do
+        if supply.UsableFood(id, true) then Try(id, value[1] - food) end
+    end
+    return tip
 end
 
--- The numbers: { state, now, bags = with the best of everything carried, all = with that of the bank too, base, need, loss = percent of the fish that get away
--- even then }. `place`: { map, sub } of a chosen zone, nil = where you stand.
---   "unlearned", "unknown" (no numbers for this water), "free" (enough without lure and food), "held" (enough while they
---   last), "bags" (enough with what is carried), "bank" (only with the bank), "short"
+-- Fishing there as the options are set: { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that
+-- are caught, poleID, lureID, foodID, missing, tip = see Tip }. `place`: { map, sub } of a chosen zone, nil = where you stand:
+-- there a lure or meal that is on counts as it is, the cast key does not replace it.
+--   "unlearned", "unknown" (no numbers for this water), "plain" (enough without lure and food), "full" (enough with them),
+--   "part" (some get away)
 function check.Look(place)
     local now, rank = fm.skill.Total()
     if not now then return { state = "unlearned" } end
     local lureOn, foodOn = Active()
-    local bags, all = Reach(now, rank, false), Reach(now, rank, true)
+    local gear, best = now - rank - (lureOn or 0) - foodOn, {} -- an unknown lure stays in it
+    for _, item in ipairs(fm.rod.FishingItems()) do
+        local slot = item.slot
+        if slot and (item.worn or fm.db.autoGear ~= false) and (not best[slot] or item.total > best[slot].total) then best[slot] = item end
+    end
+    if fm.db.autoGear ~= false then gear = gear + fm.rod.Plan() end
+    local autoLure, autoFood = check.Auto(place)
+    local function Taken(auto, on, onID, bonusOf, set)
+        if not on or on > 0 and (not place or auto.off) then return on or 0, onID end
+        if auto.off or not auto.id then return 0 end
+        return bonusOf(set[auto.id]), auto.id
+    end
+    local lure, lureID = Taken(autoLure, lureOn, fm.supply.lureID, LureBonus, fm.data.LURES)
+    local food, foodID = Taken(autoFood, foodOn, fm.supply.foodID, FoodBonus, fm.data.FOODS)
     local base, need
     if place then base, need = fm.skill.NeedsOf(place.map, place.sub)
     else base, need = fm.skill.ZoneNeeds((fm.Whereabouts())) end
-    local info = { now = now, bags = bags, all = all, base = base, need = need }
-    if not base then info.state = "unknown"
-    elseif now >= need then info.state = lureOn and now - lureOn - foodOn >= need and "free" or "held"
-    elseif bags >= need then info.state = "bags"
-    elseif all >= need then info.state = "bank"
+    local pole = best[fm.MAIN_HAND]
+    local info = { rank = rank, gear = gear, lure = lure, food = food, skill = rank + gear + lure + food, need = need,
+        poleID = pole and pole.id, lureID = lureID, foodID = foodID }
+    if not base then info.state = "unknown" return info end
+    info.percent = math.max(0, math.min(100, 5 + info.skill - base)) -- 5 % are caught at the base, 1 % more per point
+    if lureOn and rank + gear >= need then info.state = "plain"
+    elseif info.skill >= need then info.state = "full"
     else
-        info.state = "short"
-        info.loss = math.min(100, 95 - (all - base)) -- 5 % are caught at the base, 1 % more per point
+        info.state, info.missing = "part", need - info.skill
+        info.tip = Tip(best, lureOn and lure, food, info.missing, rank)
     end
     return info
 end
 
+-- the texts: the big number, what it means, and the hint under it (nil: none)
 function check.Words(info)
     local s = info.state
-    if s == "unlearned" then return GREY .. L("You have not learned Fishing") .. "|r" end
-    if s == "unknown" then return GREY .. L("Nobody has measured yet what this water asks for.") .. "|r" end
-    if s == "free" then return GREEN .. L("Nothing gets away, even without lure and food.") .. "|r" end
-    if s == "held" then return GREEN .. L("Nothing gets away as long as lure and food last.") .. "|r" end
-    if s == "bags" then return BLUE .. L("Enough with the best from your bags.") .. "|r" end
-    if s == "bank" then return BLUE .. L("Enough with the best of your items, but part of it is in the bank.") .. "|r" end
-    return ORANGE .. LF("Even with the best of your items %d are missing: about %d%% of the fish get away.", info.need - info.all, info.loss) .. "|r"
+    if s == "unlearned" then return "", GREY .. L("You have not learned Fishing") .. "|r" end
+    if s == "unknown" then
+        return GREY .. "?|r", L("Nobody has measured yet what this water asks for.") .. "\n" .. GREY .. LF("Skill %d", info.skill) .. "|r"
+    end
+    local color = info.percent == 100 and GREEN or info.percent >= 50 and GOLD or ORANGE
+    local hint
+    if s == "plain" then
+        hint = GREY .. L(fm.supply.Luremaster() and "No lure and no food needed. Use the cheapest lure anyway for Luremaster."
+            or "No lure and no food needed.") .. "|r"
+    elseif info.tip then
+        hint = GOLD .. LF("With %s (+%d, %s): %d%%", fm.ItemName(info.tip.id) or "?", info.tip.gain, L(info.tip.bank and "bank" or "bags"),
+            math.max(0, math.min(100, info.percent + info.tip.gain))) .. "|r"
+    elseif s == "part" then
+        hint = GOLD .. LF("Your items give no more than that. %d missing.", info.missing) .. "|r"
+    end
+    return color .. info.percent .. "%|r", L(s == "part" and "of the fish on the hook are yours." or "No fish gets away.") .. "\n"
+        .. GREY .. LF("Skill %d, needed %d", info.skill, info.need) .. "|r", hint
 end
 
 -- What the cast key would take there, for lure and food { id = item id, off = true when the option is off (it says what the
@@ -438,47 +474,79 @@ function check.Build(content)
     field:SetPoint("TOPLEFT", PAD, -2)
     field:SetPoint("TOPRIGHT", -PAD, -2)
     field.SetMenuOpen = ToggleList -- what a click on it calls; the game's menu has no search box
-    local function Number(point, x)
-        local fs = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        fs:SetPoint(point, x, -PLACE_H)
+    local function Text(font)
+        local fs = content:CreateFontString(nil, "OVERLAY", font)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(true)
         return fs
     end
-    parts.now, parts.all, parts.need = Number("TOPLEFT", PAD), Number("TOP", 0), Number("TOPRIGHT", -PAD)
-    -- the bar: from 0 to what the water asks for; filled up to the skill now, in blue what the items would add, a stroke at the
-    -- end of both (white and blue, as the numbers)
-    local bar = CreateFrame("Frame", nil, content)
-    bar:SetHeight(BAR_H)
-    bar:SetPoint("TOPLEFT", PAD, -(PLACE_H + NUMBER_H))
-    bar:SetPoint("TOPRIGHT", -PAD, -(PLACE_H + NUMBER_H))
-    local edge = bar:CreateTexture(nil, "BACKGROUND", nil, -2)
-    edge:SetPoint("TOPLEFT", -1, 1)
-    edge:SetPoint("BOTTOMRIGHT", 1, -1)
-    edge:SetColorTexture(0.40, 0.38, 0.34, 1)
-    local back = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
-    back:SetAllPoints()
-    back:SetColorTexture(0.08, 0.08, 0.08, 1)
-    bar.more = bar:CreateTexture(nil, "ARTWORK", nil, 1)
-    bar.more:SetColorTexture(0.30, 0.50, 0.75, 1)
-    bar.have = bar:CreateTexture(nil, "ARTWORK", nil, 2)
-    for _, part in ipairs({ bar.more, bar.have }) do
-        part:SetPoint("TOPLEFT")
-        part:SetPoint("BOTTOMLEFT")
-    end
-    local function Stroke(sub, r, g, b)
-        local t = bar:CreateTexture(nil, "OVERLAY", nil, sub)
-        t:SetColorTexture(r, g, b, 1)
-        t:SetSize(STROKE_W, BAR_H + 6)
-        return t
-    end
-    bar.nowStroke, bar.allStroke = Stroke(2, 1, 1, 1), Stroke(1, 0.65, 0.82, 1)
-    parts.bar = bar
-    parts.text = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    parts.text:SetJustifyH("LEFT")
-    parts.text:SetWordWrap(true)
+    parts.percent = Text("GameFontNormalHuge4")
+    parts.percent:SetPoint("TOPLEFT", PAD, -PLACE_H)
+    parts.text, parts.hint = Text("GameFontHighlight"), Text("GameFontHighlight")
+    parts.chips = {}
     parts.list = CreateFrame("Frame", nil, content)
     parts.scroll = Scroller(parts.list, DrawRows)
     parts.scroll.bar:SetPoint("TOPRIGHT")
     parts.scroll.bar:SetPoint("BOTTOMRIGHT")
+end
+
+-- a box of the sum: a sign in front, an icon, a text; the result has neither icon nor border
+local function Chip(i)
+    local chip = CreateFrame("Frame", nil, parts.content)
+    chip:SetHeight(CHIP_H)
+    chip.edge = chip:CreateTexture(nil, "BACKGROUND", nil, -2)
+    chip.edge:SetAllPoints()
+    chip.edge:SetColorTexture(0.40, 0.38, 0.34, 1)
+    chip.back = chip:CreateTexture(nil, "BACKGROUND", nil, -1)
+    chip.back:SetPoint("TOPLEFT", 1, -1)
+    chip.back:SetPoint("BOTTOMRIGHT", -1, 1)
+    chip.back:SetColorTexture(0.08, 0.08, 0.08, 1)
+    chip.icon = chip:CreateTexture(nil, "ARTWORK")
+    chip.icon:SetSize(CHIP_H - 4, CHIP_H - 4)
+    chip.icon:SetPoint("LEFT", 2, 0)
+    chip.sign = chip:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    chip.sign:SetPoint("CENTER", chip, "LEFT", -SIGN_W / 2, 0)
+    chip.text = chip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    parts.chips[i] = chip
+    return chip
+end
+
+-- rank + gear + lure + food = skill, from `y` down, as many lines as it takes; returns their height
+local function DrawSum(info, y, width)
+    local list = {}
+    if info then
+        list[1] = { text = info.rank .. " " .. L("Skill") }
+        for _, part in ipairs({ { info.gear, "Gear", info.poleID }, { info.lure, "Lure", info.lureID }, { info.food, "Food", info.foodID } }) do
+            if part[1] ~= 0 then
+                list[#list + 1] = { sign = part[1] < 0 and "-" or "+", text = math.abs(part[1]) .. " " .. L(part[2]), icon = part[3] and fm.ItemIcon(part[3]) }
+            end
+        end
+        list[#list + 1] = { sign = "=", text = tostring(info.skill), sum = true }
+    end
+    local x, down = 0, 0
+    for i = 1, math.max(#list, #parts.chips) do
+        local entry, chip = list[i], parts.chips[i] or Chip(i)
+        chip:SetShown(entry ~= nil)
+        if entry then
+            chip.text:SetText(entry.text)
+            chip.sign:SetText(entry.sign or "")
+            chip.icon:SetShown(entry.icon ~= nil)
+            if entry.icon then chip.icon:SetTexture(entry.icon) end
+            chip.edge:SetShown(not entry.sum)
+            chip.back:SetShown(not entry.sum)
+            local left = entry.sum and 0 or entry.icon and CHIP_H + 1 or 6
+            chip.text:ClearAllPoints()
+            chip.text:SetPoint("LEFT", left, 0)
+            local w = left + math.ceil(chip.text:GetStringWidth()) + (entry.sum and 0 or 6)
+            local at = x + (entry.sign and SIGN_W or 0)
+            if x > 0 and at + w > width then at, down = SIGN_W, down + CHIP_H + CHIP_GAP end
+            chip:SetWidth(w)
+            chip:ClearAllPoints()
+            chip:SetPoint("TOPLEFT", PAD + at, -(y + down))
+            x = at + w
+        end
+    end
+    return info and down + CHIP_H or 0
 end
 
 -- fills the page; the list takes the height the rest leaves
@@ -486,33 +554,23 @@ function check.Draw()
     local content = parts.content
     field:OverrideText(PlaceName())
     local info = check.Look(check.place)
-    local learned, known = info.now ~= nil, info.need ~= nil
-    parts.now:SetText(learned and GREY .. L("Now") .. "|r " .. info.now or "")
-    parts.all:SetText(learned and GREY .. L("With all your items") .. "|r " .. BLUE .. info.all .. "|r" or "")
-    parts.need:SetText(known and GREY .. L("Needed") .. "|r " .. info.need or "")
-    parts.bar:SetShown(known)
-    local y = PLACE_H + (learned and NUMBER_H or 0)
-    if known then
-        local width = content:GetWidth()
-        width = (type(width) == "number" and width > 0 and width or 300) - 2 * PAD
-        local function Part(value) return math.max(1, width * math.min(1, math.max(0, value) / info.need)) end
-        parts.bar.have:SetWidth(Part(info.now))
-        parts.bar.more:SetWidth(Part(info.all))
-        -- over the end: at the end; where both would lie on each other they stand side by side
-        local allAt = math.min(width - STROKE_W, math.max(0, Part(info.all) - STROKE_W / 2))
-        local nowAt = math.min(math.max(0, Part(info.now) - STROKE_W / 2), allAt - (info.all > info.now and STROKE_W + 1 or 0))
-        parts.bar.nowStroke:SetPoint("LEFT", math.max(0, nowAt), 0)
-        parts.bar.allStroke:SetPoint("LEFT", allAt, 0)
-        parts.bar.allStroke:SetShown(info.all > info.now)
-        local enough = info.now >= info.need
-        parts.bar.have:SetColorTexture(enough and 0.20 or 0.80, enough and 0.60 or 0.60, enough and 0.20 or 0.15, 1)
-        y = y + BAR_H + 7
-    end
+    local learned = info.state ~= "unlearned"
+    local width = content:GetWidth()
+    width = (type(width) == "number" and width > 0 and width or 300) - 2 * PAD
+    local percent, text, hint = check.Words(info)
+    parts.percent:SetText(percent)
     parts.text:ClearAllPoints()
-    parts.text:SetPoint("TOPLEFT", PAD, -y)
-    parts.text:SetPoint("TOPRIGHT", -PAD, -y)
-    parts.text:SetText(check.Words(info))
-    y = y + parts.text:GetStringHeight() + 6
+    parts.text:SetPoint("TOPLEFT", PAD + (learned and PERCENT_W or 0), -PLACE_H)
+    parts.text:SetPoint("TOPRIGHT", -PAD, -PLACE_H)
+    parts.text:SetText(text)
+    local y = PLACE_H + math.max(learned and parts.percent:GetStringHeight() or 0, parts.text:GetStringHeight()) + 8
+    local sum = DrawSum((info.state == "full" or info.state == "part") and info or nil, y, width)
+    if sum > 0 then y = y + sum + 8 end
+    parts.hint:SetText(hint or "")
+    parts.hint:ClearAllPoints()
+    parts.hint:SetPoint("TOPLEFT", PAD, -y)
+    parts.hint:SetPoint("TOPRIGHT", -PAD, -y)
+    if hint then y = y + parts.hint:GetStringHeight() + 8 end
     parts.lines = {}
     for _, group in ipairs(learned and check.Groups(check.place) or {}) do
         parts.lines[#parts.lines + 1] = group

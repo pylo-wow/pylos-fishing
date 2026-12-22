@@ -19,6 +19,7 @@ local function Frame(name)
         if k == "SetAlpha" then return function(self, a) self.alpha = a end end
         if k == "GetAlpha" then return function(self) return self.alpha end end
         if k == "GetStringHeight" then return function() return 12 end end
+        if k == "GetStringWidth" then return function() return 50 end end
         if k == "CreateFontString" or k == "CreateTexture" or k == "CreateMaskTexture" then return function() return Frame() end end
         return function() end
     end })
