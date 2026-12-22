@@ -117,7 +117,7 @@ end
 -- The map
 --------------------------------------------------------------------
 
-local SMALL, BIG = 8, 18 -- a dot: the more were caught there, the bigger, against the field with the most
+local DOT, NEAR = 10, 24 -- a dot; places closer than this to a bigger one count as one with it (all in pixels)
 local CLOSEST, MARGIN = 0.3, 0.04 -- the smallest part of the zone shown (closer, its art would blur); room around the outer dots
 local ROUND = "Interface/CharacterFrame/TempPortraitAlphaMask"
 
@@ -176,16 +176,17 @@ local function DrawArt(row, mapID, width)
 end
 
 local function DotTip(dot)
-    local field = dot.field
+    local group = dot.group
     local GameTooltip = fm.Tooltip()
     GameTooltip:SetOwner(dot, "ANCHOR_TOP")
-    GameTooltip:SetText(Place(field.sub), 1, 1, 1)
-    GameTooltip:AddLine(LF("%d caught", field.n), 0.8, 0.8, 0.8)
+    GameTooltip:SetText(LF("%d caught", group.n), 1, 1, 1)
+    for _, s in ipairs(group.subs) do GameTooltip:AddDoubleLine(Place(s.key), s.n, 0.8, 0.8, 0.8, 1, 1, 1) end
     GameTooltip:Show()
 end
 
 local function MakeDot(row, i)
     local dot = CreateFrame("Frame", nil, row.box)
+    dot:SetSize(DOT, DOT)
     dot:SetFrameLevel(row.box:GetFrameLevel() + 1 + i)
     local function Disc(layer, inset)
         local t, mask = dot:CreateTexture(nil, layer), dot:CreateMaskTexture()
@@ -199,6 +200,8 @@ local function MakeDot(row, i)
     end
     Disc("ARTWORK", 0):SetVertexColor(0, 0, 0)
     Disc("OVERLAY", 1):SetVertexColor(1, 0.42, 0.17)
+    dot.count = dot:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall") -- beside it: the dot is too small for a number
+    dot.count:SetPoint("LEFT", dot, "RIGHT", 1, 0)
     dot:EnableMouse(true)
     dot:SetScript("OnEnter", DotTip)
     dot:SetScript("OnLeave", function() fm.HideTooltip() end)
@@ -216,6 +219,31 @@ local function Part(fields)
     if size > 0.85 then return 0, 0, 1 end -- hardly closer than the whole zone
     local function Edge(from, to) return math.max(0, math.min(1 - size, (from + to - size) / 2)) end
     return Edge(left, right), Edge(top, bottom), size
+end
+
+-- The dots at this zoom: a place joins the nearest bigger one within reach. The dot stays on the bigger one, where you
+-- really stood (a middle could lie in the water). `fields`: the most first; mapW, mapH: the size of the whole map.
+function spots.Groups(fields, mapW, mapH)
+    local groups = {}
+    for _, field in ipairs(fields) do
+        local home, best = nil, NEAR * NEAR
+        for _, g in ipairs(groups) do
+            local dx, dy = (g.x - field.x) * mapW, (g.y - field.y) * mapH
+            local far = dx * dx + dy * dy
+            if far < best then home, best = g, far end
+        end
+        if not home then
+            home = { x = field.x, y = field.y, n = 0, subs = {} }
+            groups[#groups + 1] = home
+        end
+        home.n = home.n + field.n
+        local sub
+        for _, s in ipairs(home.subs) do if s.key == field.sub then sub = s end end
+        if not sub then sub = { key = field.sub, n = 0 }; home.subs[#home.subs + 1] = sub end
+        sub.n = sub.n + field.n
+    end
+    for _, g in ipairs(groups) do table.sort(g.subs, MostFirst) end
+    return groups
 end
 
 function spots.MakeMap(row)
@@ -252,14 +280,14 @@ function spots.DrawMap(row, map, width)
     row.canvas:ClearAllPoints()
     row.canvas:SetPoint("TOPLEFT", -left * mapW, top * mapH)
     DrawArt(row, map.id, mapW)
-    for i, field in ipairs(map.fields) do -- the big ones first, the small ones lie over them
+    local groups = spots.Groups(map.fields, mapW, mapH)
+    for i, group in ipairs(groups) do
         local dot = row.dots[i] or MakeDot(row, i)
-        row.dots[i], dot.field = dot, field
+        row.dots[i], dot.group = dot, group
         dot:ClearAllPoints()
-        dot:SetPoint("CENTER", row.box, "TOPLEFT", (field.x - left) * mapW, -(field.y - top) * mapH)
-        local d = SMALL + (BIG - SMALL) * math.sqrt(field.n / map.fields[1].n)
-        dot:SetSize(d, d)
+        dot:SetPoint("CENTER", row.box, "TOPLEFT", (group.x - left) * mapW, -(group.y - top) * mapH)
+        dot.count:SetText(group.n)
         dot:Show()
     end
-    for i = #map.fields + 1, #row.dots do row.dots[i]:Hide() end
+    for i = #groups + 1, #row.dots do row.dots[i]:Hide() end
 end
