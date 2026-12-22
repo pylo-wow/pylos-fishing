@@ -45,6 +45,7 @@ CatchList.lua
 BuffIcons.lua
 Panel.lua
 Flyout.lua
+News.lua
 Extras.lua
 ExtraWindow.lua
 Camping.lua

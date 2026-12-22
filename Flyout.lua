@@ -175,6 +175,11 @@ function flyout.Create(spec)
     return f
 end
 
+function flyout.AnyOpen()
+    for _, f in ipairs(all) do if f:IsShown() then return true end end
+    return false
+end
+
 -- docks every flyout again (the fish window moved or changed)
 function flyout.DockAll()
     for _, f in ipairs(all) do f.Dock() end

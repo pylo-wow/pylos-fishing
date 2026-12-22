@@ -142,6 +142,8 @@ local function display()
               tip = "Scales the fish window and the cast timer. Waits in a fight." },
             { kind = "check", field = "minimapButton", label = "Minimap button", changed = function() fm.mapButton.Refresh() end,
               tip = "Left: fish window. Middle: fishing mode. Right: settings." },
+            { kind = "buttons", label = "What is new", buttons = { { "What is new", 150, function() fm.news.Show() end } },
+              tip = "What the last update brought. Comes by itself once after an update." },
         } },
         { name = "Prices", options = {
             { kind = "choice", field = "tsmSource", label = "TSM price source", changed = reprice, options = fm.worth.SOURCES, visible = haveTSM,

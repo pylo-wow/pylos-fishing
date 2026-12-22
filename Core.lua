@@ -153,6 +153,7 @@ end
 
 fm.On("ADDON_LOADED", function(name)
     if name ~= ADDON then return end
+    fm.newPlayer = PylosFishingDB == nil
     PylosFishingDB = PylosFishingDB or {}
     PylosFishingCharDB = PylosFishingCharDB or {}
     local defaults = fm.DEFAULTS or {}
