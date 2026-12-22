@@ -87,8 +87,8 @@ function supply.Working()
 end
 
 -- The choices for one side: what is on (or nothing), then each usable item that gives more. `from`: see supply.Plan.
-local function choices(set, bonusOf, usable, on, may, from)
-    local list = { { id = on and on.id, bonus = on and on.bonus or 0, swap = 0 } }
+local function choices(set, bonusOf, usable, on, may, from, none)
+    local list = { { id = on and on.id, bonus = on and on.bonus or 0, swap = none or 0 } }
     if not may or on and not on.bonus then return list end
     for id in pairs(set) do
         local bonus = bonusOf(id)
@@ -117,7 +117,8 @@ end
 -- What is on counts. With Luremaster there is always a lure.
 -- how: place = { map, sub } of another zone (nothing is on there), extra = skill that comes on top, all = also what is switched
 -- off, noPole = there is none for a lure, fresh = as if nothing were on, from = function(id): items from elsewhere too, it
--- returns how much trouble one is to get (the least comes first), nil when it is not to be had.
+-- returns how much trouble one is to get (the least comes first), nil when it is not to be had; none = the same for
+-- no lure or no meal (0 when not given).
 -- Returns { lure, food = the ids that are to be on (nil: none, or not known), lureBonus, foodBonus, newLure, newFood = the
 -- ids the key has to use for that, noLure, noFood = why there is none, enough = no fish gets away }.
 function supply.Plan(how)
@@ -134,8 +135,8 @@ function supply.Plan(how)
         lureIn, foodIn = supply.Working()
     end
     local base = (total or 0) - lureIn - foodIn + (how.extra or 0)
-    local lures = choices(LURES, lureBonus, usableLure, lure, not how.noPole and (how.all or db.autoLure ~= false), how.from)
-    local foods = choices(FOODS, foodBonus, usableFood, food, how.all or db.autoFood ~= false, how.from)
+    local lures = choices(LURES, lureBonus, usableLure, lure, not how.noPole and (how.all or db.autoLure ~= false), how.from, how.none)
+    local foods = choices(FOODS, foodBonus, usableFood, food, how.all or db.autoFood ~= false, how.from, how.none)
     local master = supply.Luremaster()
     if master and not lure and #lures > 1 then table.remove(lures, 1) end
     local best

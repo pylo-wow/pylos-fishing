@@ -16,13 +16,14 @@ local GREEN, ORANGE, GREY, GOLD = "|cff40ff40", "|cffff9933", "|cff999999", "|cf
 local function FoodBonus(value) return value[1] end
 local function LureBonus(value) return value end
 
--- The plan there as if no lure and no meal were on, also while those options are off. from: see supply.Plan.
-local function PlanWith(place, gain, pole, from)
-    return fm.supply.Plan({ place = place, fresh = true, extra = gain, all = true, noPole = not pole, from = from })
+-- The plan there as if no lure and no meal were on, also while those options are off. from, none: see supply.Plan.
+local function PlanWith(place, gain, pole, from, none)
+    return fm.supply.Plan({ place = place, fresh = true, extra = gain, all = true, noPole = not pole, from = from, none = none })
 end
 
 local function InBank(id) return fm.ItemCount(id) > 0 and 0 or fm.BankCount(id) > 0 and 1 or nil end
-local function InShop(id) return InBank(id) or id ~= SECRET_BAIT and not fm.data.FREE[id] and 3 or nil end -- buying is more trouble than two things from the bank
+local BUY = 3 -- more trouble than two things from the bank; to go without weighs the same there, so the weakest pair wins over one strong item
+local function InShop(id) return InBank(id) or id ~= SECRET_BAIT and not fm.data.FREE[id] and BUY or nil end
 
 -- What it takes for 100 % when the bags are not enough: { bank = { ids to get there }, lure, food = bonus of the one to buy },
 -- or { gear = true } (only with better gear), or {} (not at all). `best`: the piece planned for each slot, `gain`: see rod.Plan.
@@ -61,10 +62,10 @@ local function Way(place, best, gain, rank)
         most[fm.MAIN_HAND] = math.max(most[fm.MAIN_HAND], line)
     end
     if piece then return Found(plan, piece) end
-    plan = PlanWith(place, gain, pole, InShop)
+    plan = PlanWith(place, gain, pole, InShop, BUY)
     if plan.enough then return Found(plan) end
     for _, more in pairs(most) do gain = gain + more end
-    return { gear = PlanWith(place, gain, pole, InShop).enough }
+    return { gear = PlanWith(place, gain, pole, InShop, BUY).enough }
 end
 
 -- Fishing there with the best gear, lure and food from the bags (check.Auto). What is on right now does not count: this is

@@ -50,24 +50,25 @@ skill = 350; Says(FULL .. "You need a lure (+75) here, no food.", "a lure"); ski
 skill = 332; Says(FULL .. "You need a lure (+75) and food (+18) here.", "both")
 -- what is on does not count, here or elsewhere
 lureOn, mealOn, skill = 265, 18, 332 + 93; Says(FULL .. "You need a lure (+75) and food (+18) here.", "both are on: still the plan")
-bags = {}; Says("7" .. PART .. "Buy a lure (+100) for 100%. See Lure below.", "both are on, none left: buy"); Says("7" .. PART .. "Buy a lure (+100) for 100%. See Lure below.", "the same for a chosen zone", { map = 2 })
+bags = {}; Says("7" .. PART .. "Buy a lure (+75) and food (+18) for 100%. See the lists below.", "both are on, none left: buy"); Says("7" .. PART .. "Buy a lure (+75) and food (+18) for 100%. See the lists below.", "the same for a chosen zone", { map = 2 })
 lureOn, mealOn, skill = 999, nil, 425 + 60; Says(FULL .. "Your skill is enough. Save your lures and food.", "an unknown lure is taken for +60")
-skill = 425; Says("40" .. PART .. "Buy a lure (+75) for 100%. See Lure below.", "and not for skill"); lureOn = nil
+skill = 425; Says("40" .. PART .. "Buy a lure (+50) and food (+12) for 100%. See the lists below.", "and not for skill"); lureOn = nil
 -- the bank
 skill = 332; bank = { [BRIGHT] = 1, [REDGILL] = 1, [6365] = 1 }; Says("7" .. PART .. "Get Bright + Redgill from the bank for 100%.", "two things")
 bags = { [BRIGHT] = 1 }; Says("82" .. PART .. "Get Redgill from the bank for 100%.", "only what is not in the bags")
 bank = { [6365] = 1, [19970] = 1 }; skill = 345; Says("95" .. PART .. "Get Strong from the bank for 100%.", "gear: the smallest that is enough")
 bank = { [LINE] = 1 }; Says("95" .. PART .. "Get Line from the bank for 100%.", "the line")
 rank = 149; Says("95" .. PART .. "Buy food (+5) for 100%. See Food below.", "no line below 150"); rank = 300
--- buying: as little as there is to get, then the weakest
-bank, bags, skill = {}, {}, 340; Says("15" .. PART .. "Buy a lure (+100) for 100%. See Lure below.", "85 short: one thing, not two")
+-- buying: the weakest pair, what is there comes first
+bank, bags, skill = {}, {}, 340; Says("15" .. PART .. "Buy a lure (+75) and food (+12) for 100%. See the lists below.", "85 short: the weakest pair, not +100")
+bags = { [REDGILL] = 1 }; Says("33" .. PART .. "Buy a lure (+75) for 100%. See Lure below.", "with the meal from the bags"); bags = {}
 skill = 412; Says("87" .. PART .. "Buy food (+18) for 100%. See Food below.", "13 short"); skill = 422; Says("97" .. PART .. "Buy food (+3) for 100%. See Food below.", "3 short")
 skill = 310; Says("0%/Every fish gets away here./Buy a lure (+100) and food (+18) for 100%. See the lists below.", "115 short: both, at 0 %")
 bags = { [BRIGHT] = 1 }; skill = 340; Says("90" .. PART .. "Buy food (+12) for 100%. See Food below.", "with the lure from the bags")
 bank, bags, skill = { [ATTRACTOR] = 1 }, {}, 310
 Says("0%/Every fish gets away here./Get Attractor from the bank and buy food (+18) for 100%. See Food below.", "lure in the bank, food to buy")
 bank = { [REDGILL] = 1 }; Says("0%/Every fish gets away here./Get Redgill from the bank and buy a lure (+100) for 100%. See Lure below.", "food in the bank, lure to buy")
-bank = {}; skill = 365; Says("40" .. PART .. "Buy a lure (+75) for 100%. See Lure below.", "60 short: Camper's Lure is not for sale")
+bank = {}; skill = 365; Says("40" .. PART .. "Buy a lure (+50) and food (+12) for 100%. See the lists below.", "60 short: Camper's Lure is not for sale")
 bags = { [CAMPER] = 1 }; Says(FULL .. "You need a lure (+60) here, no food.", "but good when it is there"); bags = {}
 -- more than lure and food
 skill = 300; Says("0%/Every fish gets away here./Lure and food are not enough. You need better gear, see below.", "125 short")
