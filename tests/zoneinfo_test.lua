@@ -32,18 +32,18 @@ end
 local function Says(want, what) local i = ns.ZoneInfo(); eq(Plain(ns.ZonePercent(i) .. "/" .. ns.ZoneAdvice(i)), want, what) end
 
 -- fish get away: the points and the one thing to do
-Look({ percent = 66, skill = 391, way = { bank = {}, lure = 75, food = 18 } }); Says("66%/34 points missing: buy a lure (+75) and food (+18)", "both")
-look.way = { bank = {}, lure = 75 }; Says("66%/34 points missing: buy a lure (+75)", "a lure")
-look.way = { bank = {}, food = 18 }; Says("66%/34 points missing: buy food (+18)", "food")
-look.way = { bank = { 6532 }, lure = 75 }; Says("66%/34 points missing: your bank has something", "the bank first")
-look.way = { line = true }; Says("66%/34 points missing: put the fishing line on your pole", "the line")
-look.way = { gear = true }; Says("66%/34 points missing: you need better gear", "gear")
-look.way = { gear = false }; Says("66%/34 points missing: raise your fishing skill first", "nothing helps yet")
+Look({ percent = 66, skill = 391, way = { bank = {}, lure = 75, food = 18 } }); Says("66%/34 skill points missing: buy a lure (+75) and food (+18)", "both")
+look.way = { bank = {}, lure = 75 }; Says("66%/34 skill points missing: buy a lure (+75)", "a lure")
+look.way = { bank = {}, food = 18 }; Says("66%/34 skill points missing: buy food (+18)", "food")
+look.way = { bank = { 6532 }, lure = 75 }; Says("66%/34 skill points missing: your bank has something", "the bank first")
+look.way = { line = true }; Says("66%/34 skill points missing: put the fishing line on your pole", "the line")
+look.way = { gear = true }; Says("66%/34 skill points missing: you need better gear", "gear")
+look.way = { gear = false }; Says("66%/34 skill points missing: raise your fishing skill first", "nothing helps yet")
 -- nothing gets away
 Look({ state = "plain", percent = 100 }); Says("100%/No lure needed", "enough")
-luremaster = true; Says("100%/Any lure, for Luremaster", "the talent, also without a lure in the bags"); luremaster = false
-Look({ state = "full", percent = 100, lure = 75 }); Says("100%/With a lure (+75)", "with a lure")
-look.food = 18; Says("100%/With a lure (+75) and food (+18)", "with both"); look.lure = 0; Says("100%/With food (+18)", "with food")
+luremaster = true; Says("100%/Use any lure for extra fish", "the talent, also without a lure in the bags"); luremaster = false
+Look({ state = "full", percent = 100, lure = 75 }); Says("100%/You need a lure (+75)", "with a lure")
+look.food = 18; Says("100%/You need a lure (+75) and food (+18)", "with both"); look.lure = 0; Says("100%/You need food (+18)", "with food")
 -- your own catches against the table
 Look({ state = "plain", percent = 77, measured = { away = 14, hooked = 61 } }); Says("~77%/14 of 61 fish got away at this skill", "measured")
 -- no number
@@ -64,8 +64,8 @@ local function Fill(animate) block.Fill(ns.ZoneInfo(), animate) end
 
 Look({ state = "plain", percent = 100 }); Fill()
 assert(not block.chance.shown and not block.skill.shown and not block.line.shown and not block.pace.shown, "nothing to do and 300: one line")
-eq(height, 14, "one line high"); eq(block.gold.text, "", "no gold until it is measured")
-rate = 3000; Fill(); eq(Plain(block.gold.text), "avg 3000c/h", "gold per hour")
+eq(height, 14, "one line high"); assert(not block.gold.shown and not block.goldLabel.shown, "no gold until it is measured")
+rate = 3000; Fill(); eq(block.gold.text, "3000c/h", "gold per hour"); assert(block.goldLabel.shown and height == 30, "in a row of its own")
 block.water.scripts.OnClick(); eq(opened, 1, "a click opens the skill check")
 Look({ percent = 80, lure = 25, food = 10, skill = 405, way = { bank = {}, food = 18 } }); Fill()
 assert(block.chance.shown and block.chance.more.shown, "fish get away: the bar")

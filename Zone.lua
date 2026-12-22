@@ -68,11 +68,11 @@ function fm.ZoneAdvice(info)
     if s == "unknown" then return GREY .. L("Zone not in the table") .. "|r" end
     local m = info.measured
     if m then return GOLD .. LF("%d of %d fish got away at this skill", m.away, m.hooked) .. "|r" end
-    if s == "part" then return GOLD .. LF("%d points missing: %s", info.need - info.skill, Missing(info)) .. "|r" end
-    if s == "plain" then return L(fm.supply.Luremaster() and "Any lure, for Luremaster" or "No lure needed") end
-    if food == 0 then return LF("With a lure (+%d)", lure) end
-    if lure == 0 then return LF("With food (+%d)", food) end
-    return LF("With a lure (+%d) and food (+%d)", lure, food)
+    if s == "part" then return GOLD .. LF("%d skill points missing: %s", info.need - info.skill, Missing(info)) .. "|r" end
+    if s == "plain" then return L(fm.supply.Luremaster() and "Use any lure for extra fish" or "No lure needed") end -- the talent: a chance of an extra fish while a lure is on
+    if food == 0 then return LF("You need a lure (+%d)", lure) end
+    if lure == 0 then return LF("You need food (+%d)", food) end
+    return LF("You need a lure (+%d) and food (+%d)", lure, food)
 end
 
 local function Tip(owner)
@@ -205,9 +205,16 @@ local function Fill(block, info, animate)
         Piece(block.chance, block.chance.more, own / 100, percent / 100)
         y = y + CHANCE_H + GAP
     end
-    block.advice:SetText(fm.ZoneAdvice(info) .. GREY .. "  >|r") -- it opens something
-    block.gold:SetText(info.goldPerHour and GREY .. LF("avg %s/h", "|r" .. fm.ShortMoney(info.goldPerHour, true) .. GREY) .. "|r" or "")
-    y = y + Row(block, block.advice, block.gold, y)
+    block.advice:SetText(fm.ZoneAdvice(info))
+    y = y + Row(block, block.advice, block.more, y)
+    local gold = info.goldPerHour
+    block.goldLabel:SetShown(gold ~= nil)
+    block.gold:SetShown(gold ~= nil)
+    if gold then
+        block.gold:SetText(fm.ShortMoney(gold, true) .. "/h")
+        y = y + 4
+        y = y + Row(block, block.goldLabel, block.gold, y)
+    end
     water:SetHeight(y)
 
     local cap = info.maxRank and not info.per and CapHint(info.maxRank)
@@ -250,7 +257,10 @@ function fm.CreateZoneBlock(parent, width)
     block.chance:SetPoint("TOPLEFT", 0, -2)
     block.chance.own = Colour(block.chance, "ARTWORK", 0, 0.72, 0.56, 0.17)
     block.chance.more = Colour(block.chance, "ARTWORK", 0, 0.31, 0.50, 0.72)
-    block.advice, block.gold = Text(block, "LEFT"), Text(block, "RIGHT")
+    block.advice, block.more = Text(block, "LEFT"), Text(block, "RIGHT")
+    block.more:SetText(GREY .. ">|r") -- a click opens something
+    block.goldLabel, block.gold = Text(block, "LEFT"), Text(block, "RIGHT")
+    block.goldLabel:SetText(GREY .. L("Your average here") .. "|r")
     block.line = Colour(block, "ARTWORK", 0, 0.30, 0.28, 0.24)
     block.line:SetHeight(1)
     local bar = Bar(block, width, SKILL_H)
