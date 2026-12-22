@@ -139,12 +139,6 @@ function keys.Macro()
         actions = name and { "/use" .. tag .. " " .. name, "/use" .. tag .. " 16" }
     elseif step == "food" or step == "walk" then
         actions = { "/use" .. tag .. " item:" .. item }
-    elseif step == "open" then
-        local c = fm.boxes.Next()
-        if c then
-            item = c.id
-            actions = { "/use" .. tag .. " " .. c.bag .. " " .. c.slot }
-        end
     end
     if not actions then
         step, item = nil, nil

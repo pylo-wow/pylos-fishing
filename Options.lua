@@ -7,7 +7,7 @@ fm.settings = settings
 
 local function redraw() if fm.Redraw then fm.Redraw() end end
 local function rebind() fm.keys.Bind() end
--- the key's steps changed: its macros, and the Open button (it hides while the key opens containers itself)
+-- the key's steps changed: its macros, and the Open button (it hides while containers open by themselves)
 local function remacro()
     fm.keys.Refresh()
     if fm.boxes then fm.boxes.Update() end
@@ -88,17 +88,17 @@ local function fishing()
         } },
         { name = "The key does the rest", options = {
             { kind = "check", field = "keyPrepares", label = "Prepare before casting", changed = remacro,
-              tip = "The key first does what is missing, one step per press: pole, lure, food, draught, containers. Switch single steps off below." },
+              tip = "The key first does what is missing, one step per press: pole, lure, food, draught. Switch single steps off below." },
             { kind = "check", field = "autoSupplies", label = "Use lure and food", dep = "keyPrepares", changed = remacro,
               tip = "Lure and food when they are needed: the weakest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure." },
             { kind = "check", field = "autoWalk", label = "Drink the water walking draught", dep = "keyPrepares", changed = remacro,
               tip = "Drinks it when under a minute is left. Costs a draught each time." },
-            { kind = "check", field = "autoOpen", label = "Open containers", dep = "keyPrepares", changed = remacro,
-              tip = "Opens chests, crates and clams from your bags, one per press." },
         } },
         { name = "Fishing mode", options = {
             { kind = "check", field = "equipMode", label = "Pole in hand starts it",
               tip = "Putting on a pole starts fishing mode. In a fight it waits." },
+            { kind = "check", field = "autoOpen", label = "Open containers", changed = remacro,
+              tip = "Chests, crates and clams in your bags open by themselves, between two casts and in the first seconds of one. Needs auto loot and 5 free bag slots." },
             { kind = "check", field = "autoGear", label = "Wear fishing gear",
               tip = "Puts on your best fishing gear and the pole with the most skill. Your usual pieces return at the end. Rings and trinkets stay." },
             { kind = "check", field = "fightSwap", label = "Weapon back in a fight", changed = remacro,

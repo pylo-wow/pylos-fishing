@@ -109,28 +109,6 @@ bag[6529], bag[6532] = 0, 1
 ns.skill.Rank = function() return 50 end
 modeOn(true)
 assert(#printed >= 1, "only a locked lure: message")
--- containers: opened after the other steps; one that stays (bags full) is not tried again at once
-ns.db.autoSupplies = false
-ns.boxes.Next = function() return { id = 5523, bag = 1, slot = 3 }, 1 end
-bag[5523] = 2
-assert(step() == "open:5523", "container -> open step")
-local function open() ns.steps.step, ns.steps.item = "open", 5523; ns.steps.Pressed() end
-open()
-assert(step() == "nil:nil", "still there after the press: cast")
-now = now + 13
-assert(step() == "open:5523", "retry after a while")
-open(); bag[5523] = 1
-assert(step() == "open:5523", "one less: the next one")
--- the last one opened (none left), then a new one is caught within the retry time: offered at once
-open(); bag[5523] = 0
-ns.boxes.Next = function() return nil, 0 end
-assert(step() == "nil:nil", "bags empty after opening")
-ns.boxes.Next = function() return { id = 5523, bag = 1, slot = 3 }, 1 end
-bag[5523] = 1
-assert(step() == "open:5523", "a new one is not held back by the one opened before")
-ns.line.cast = {}
-assert(ns.steps.Now() ~= "open", "not while the cast is not over")
-assert(select(2, ns.steps.After(nil)) == 5523, "but announced as the next step")
 ns.db.autoSupplies = nil
 ns.supply.lureSeconds = 45
 assert(ns.steps.After(nil) ~= "lure", "45 s left: not announced yet")
@@ -139,17 +117,6 @@ ns.skill.Rank = function() return 100 end
 assert(ns.steps.After(nil) == "lure", "under 30 s: next")
 assert(ns.steps.After("lure") ~= "lure", "not the current one again")
 ns.supply.lureSeconds = 600
-ns.db.autoSupplies = false
-bag[5523] = 2
-assert(ns.steps.After("open") == "open", "two in the bags: another one is next")
-bag[5523] = 1
-assert(ns.steps.After("open") == "cast", "the last one opens now: a cast is next")
-bag[5523] = 1
-ns.line.cast = nil
-ns.db.autoOpen = false
-assert(step() == "nil:nil", "option off")
-ns.db.autoOpen = nil; ns.boxes.Next = function() return nil, 0 end
-assert(step() == "nil:nil", "nothing to open")
 -- a lure apply that did not work frees the step at once; a press during the apply does not
 local casting
 UnitCastingInfo = function() return casting end
@@ -163,13 +130,4 @@ assert(step() ~= "lure:6529", "still applying: the step stays held")
 casting = nil
 handlers.UNIT_SPELLCAST_INTERRUPTED("player", "g", 8087)
 assert(step() == "lure:6529", "interrupted: the lure is next again")
--- a caught clam is announced before it reaches the bags
-ns.db.autoOpen, ns.db.autoSupplies = nil, false
-ns.boxes.Next = function() return nil, 0 end
-ns.boxes.Is = function(id) return id == 5523 end
-listens.CATCH({ { id = 5523, qty = 1 } })
-local s, i = ns.steps.After(nil)
-assert(s == "open" and i == 5523, "announced at the catch")
-now = now + 4
-assert(ns.steps.After(nil) == nil, "not forever")
 print("food tests ok")

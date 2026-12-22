@@ -161,6 +161,11 @@ fm.On("ADDON_LOADED", function(name)
         PylosFishingDB.cardReveal, PylosFishingDB.cardSound = false, false
     end
     dropDeadKeys(PylosFishingDB)
+    -- containers used to open by the key only: with its help switched off they stay closed
+    if not PylosFishingDB.openApart then
+        if PylosFishingDB.keyPrepares == false then PylosFishingDB.autoOpen = false end
+        PylosFishingDB.openApart = true
+    end
     fill(PylosFishingDB, defaults.account)
     fill(PylosFishingCharDB, defaults.character)
     fm.db, fm.char = PylosFishingDB, PylosFishingCharDB

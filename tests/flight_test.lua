@@ -49,7 +49,7 @@ function bar.mark:GetCenter() return 820, 600 end
 local refreshed = 0
 local held, released = {}, {}
 local ns = { boxes = { Is = function(id) return id == 3 or id == 21228 end },
-    castBar = { Frame = function() return meter end, Target = function() end, Demo = function() end }, mode = {},
+    castBar = { Frame = function() return meter end, Demo = function() end }, mode = {},
     worth = { Of = function(id) return id == 1 and 0 or 100 * id end },
     Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { catchEffects = true }, OnLogin = function(fn) login = fn end,
     Listen = function(ev, fn) listeners[ev] = fn end,
@@ -357,20 +357,9 @@ do
     assert(Card("icon600").y > five.y and five.y > four.y and four.y > Card("icon2").y and four.y > y4 + 20, "in the order of their value")
     Run(8); assert(not stage.shown)
 end
--- a caught container: a copy of its icon flies to the big icon of the cast bar, the line stays to be read
-do
-    local keep, target = ns.castBar.Target, nil
-    ns.castBar.Target = function() return target and 400, 90, 36 end
-    listeners.CATCH({ { id = 3, qty = 1 } }); Run(0.4)
-    local line = Card("icon3")
-    assert(ns.flying[3] and not line.copy.shown, "waits until opening is next")
-    target = true; Run(0.2); assert(line.copy.shown and line.copy.x < 500, "the copy flies")
-    Run(0.4); assert(not ns.flying[3] and not line.copy.shown and line.alpha == 1 and line.body.alpha == 1, "landed, the line stands")
-    Run(2.6); assert(not stage.shown or line.pic.x == nil or math.abs(line.pic.x - (500 - 112 + 9)) < 1, "and fades where it is")
-    Run(6); assert(not stage.shown)
-    target = nil; listeners.CATCH({ { id = 3, qty = 1 } }); Run(1.2); assert(not ns.flying[3], "not opened next: the cast bar does not wait for it")
-    Run(8); assert(not stage.shown); ns.castBar.Target = keep
-end
+-- a caught container says that it opens by itself, or that you have to
+ns.boxes.Auto = function() return true end
+listeners.CATCH({ { id = 3, qty = 1 } }); Run(0.4); assert(Card("icon3").worth.text == "opens"); Run(8); assert(not stage.shown); ns.boxes.Auto = nil
 ns.mode.on = nil
 
 -- no window to land in: the icon fades, no error

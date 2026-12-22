@@ -27,7 +27,7 @@ function boxes.Is(id)
     return fm.data.CONTAINERS[id] or fm.data.LOCKED_CHESTS[id] or false
 end
 
--- every box the button and the key may open, read from the bags now: only what the list says, nothing is guessed from
+-- every box the button and the addon itself may open, read from the bags now: only what the list says, nothing is guessed from
 -- the item data or the tooltip
 function boxes.Find()
     local found = {}
@@ -87,18 +87,113 @@ function boxes.CreateButton(parent, x, y, width)
     return button
 end
 
--- The key opens containers itself while fishing mode is on (Steps.lua): the button is only for the rest of the time.
-local function KeyOpens()
-    return fm.db.keyPrepares and fm.db.autoOpen ~= false and fm.mode and fm.mode.on and true or false
+---------------------------------------------------------------- they open by themselves
+
+-- In fishing mode the addon opens what is in the list, no key needed: in between two casts, and in the first seconds of a
+-- cast, before anything can bite (in the game on 2026-12-22: the line stays out and catches as ever; the contents are in
+-- the bags after about 0.65 s).
+local NEEDS = 0.8     -- seconds an opening takes at most before the first bite
+local MIN_FREE = 5    -- free bag slots: the most kinds seen in one trunk
+local ANSWER = 3      -- seconds in which an opened one must leave the bags
+local HOLD = 30       -- seconds of rest after one that did not
+local trying          -- { id, count, at } of the one being opened
+local heldUntil = 0
+local lootOpen = false
+local saidFull = false
+
+-- general bags only: a quiver or a herb bag takes no loot
+local function FreeSlots()
+    local get = C_Container and C_Container.GetContainerNumFreeSlots
+    if not get then return 0 end
+    local free = 0
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        local n, kind = get(bag)
+        if (kind or 0) == 0 then free = free + (n or 0) end
+    end
+    return free
 end
+
+-- Do they open by themselves now? Not without auto loot: every one would leave a window open.
+function boxes.Auto()
+    return fm.db.autoOpen ~= false and fm.mode and fm.mode.on and fm.GetCVar("autoLootDefault") == "1" and true or false
+end
+
+-- At a merchant, a bank, a letter or a trade the same call sells, stores, sends or trades the item.
+local PLACES = { "TradePartner", "Merchant", "Banker", "GuildBanker", "Vendor", "MailInfo", "Auctioneer", "VoidStorageBanker",
+    "BlackMarketAuctioneer", "ItemInteraction", "ScrappingMachine", "CharacterBanker", "AccountBanker" }
+local WINDOWS = { "MerchantFrame", "MailFrame", "TradeFrame", "BankFrame", "GuildBankFrame", "AuctionHouseFrame", "AuctionFrame" }
+local function Elsewhere()
+    for _, name in ipairs(WINDOWS) do
+        local f = _G[name]
+        if f and f.IsShown and f:IsShown() then return true end
+    end
+    local is, types = C_PlayerInteractionManager and C_PlayerInteractionManager.IsInteractingWithNpcOfType, Enum and Enum.PlayerInteractionType
+    if not (is and types) then return false end
+    for _, name in ipairs(PLACES) do
+        if types[name] and is(types[name]) then return true end
+    end
+    return false
+end
+
+local function Busy()
+    if lootOpen and GetNumLootItems and GetNumLootItems() == 0 then lootOpen = false end
+    if InCombatLockdown() or lootOpen or Elsewhere() then return true end
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") or UnitOnTaxi and UnitOnTaxi("player") then return true end
+    if GetCursorInfo and GetCursorInfo() or SpellIsTargeting and SpellIsTargeting() then return true end
+    if UnitCastingInfo("player") or fm.supply.Eating() then return true end
+    local line = fm.line
+    if line.IsOut() then return not line.outSince or GetTime() - line.outSince > line.FIRST - NEEDS end
+    return UnitChannelInfo("player") ~= nil -- something else is being channeled
+end
+
+local function OpenNext()
+    if not boxes.Auto() then trying = nil return end
+    local now = GetTime()
+    if trying then
+        if fm.ItemCount(trying.id) < trying.count then trying = nil
+        elseif now - trying.at < ANSWER then return
+        else trying, heldUntil = nil, now + HOLD end
+    end
+    if now < heldUntil or Busy() then return end
+    local box = boxes.Next()
+    if not box then return end
+    if FreeSlots() < MIN_FREE then
+        if not saidFull then
+            saidFull = true
+            fm.Print(LF("Containers stay closed until %d bag slots are free.", MIN_FREE))
+        end
+        return
+    end
+    saidFull = false
+    local id, _, locked = boxes.ReadSlot(box.bag, box.slot) -- the bags may have been sorted since: only what is there now counts
+    if id ~= box.id or locked then dirty = true return end
+    trying = { id = id, count = fm.ItemCount(id), at = now }
+    fm.RememberContainer(id)
+    fm.steps.WhenUsed(id, "Container") -- counted when it left the bags
+    pcall(C_Container.UseContainerItem, box.bag, box.slot)
+end
+
+-- a moment later, not in the event itself: everyone else has counted the last one by then
+local planned = false
+local function Plan(delay)
+    if planned or not boxes.Auto() then return end
+    planned = true
+    C_Timer.After(delay or 0.05, function() planned = false; OpenNext() end)
+end
+
+for _, event in ipairs({ "LOOT_READY", "LOOT_OPENED" }) do fm.On(event, function() lootOpen = true end) end
+fm.On("LOOT_CLOSED", function() lootOpen = false end)
+fm.Listen("LINE_OUT", function() Plan(0.3) end)
 
 function boxes.Update()
     dirty = true
+    Plan()
     if not button then return end
     if InCombatLockdown() then buttonDirty = true return end
     buttonDirty = false
     local entry, count = boxes.Next()
-    if entry and not fm.panelFolded and not KeyOpens() then
+    -- it is there when they do not open by themselves: fishing mode or the option off, bags too full, one that did not open
+    if entry and not fm.panelFolded and not (boxes.Auto() and GetTime() >= heldUntil and FreeSlots() >= MIN_FREE) then
         button.containerID = entry.id
         button:SetAttribute("macrotext", "/use " .. entry.bag .. " " .. entry.slot)
         button:SetText(LF("Open (%d)", count))
@@ -138,7 +233,6 @@ local function later()
     C_Timer.After(0.3, function()
         waiting = false
         boxes.Update()
-        if fm.keys and fm.keys.Refresh then fm.keys.Refresh() end
     end)
 end
 fm.On("LOOT_CLOSED", later)
@@ -159,11 +253,7 @@ end
 
 local function Watch(id, tries)
     boxes.Update()
-    if Listed(id) then
-        if fm.keys and fm.keys.Refresh then fm.keys.Refresh() end
-    elseif tries > 0 then
-        C_Timer.After(0.25, function() Watch(id, tries - 1) end)
-    end
+    if not Listed(id) and tries > 0 then C_Timer.After(0.25, function() Watch(id, tries - 1) end) end
 end
 
 fm.Listen("CATCH", function(items)

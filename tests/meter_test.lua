@@ -79,7 +79,7 @@ C_UnitAuras.GetAuraDataByIndex = function(_, i)
     return ({ { name = "Blessing of Kings", expirationTime = now + 7200.5, icon = 1 },
         { name = "Rare Fishing", expirationTime = now + 2900.5, icon = 2, spellId = 77 } })[i]
 end
-listens.CONTAINER_OPENED(1); tick()
+ns.castBar.Apply(); tick()
 assert(has("49 m") and not has("3 h"), "camping fishing buff on the bar, other buffs not")
 local short = ns.castBar.ShortTime
 assert(short(89.9) == "|cffffffff89 s|r" and short(90) == "2 m" and short(5400) == "2 h", "times rounded like the game's")
@@ -178,43 +178,16 @@ assert(not frames.PylosFishingCastBar.shown, "no meter for a meal outside fishin
 ns.mode.on = true; ns.ItemName = function() return "Big-mouth Clam" end
 local names = ns.ItemName; ns.ItemName = function(id) return "Item" .. id end
 ns.castBar.Apply(); Caught(); texts = {}; tick(); assert(has("Catch") and has("No cast key set") and not has("Item"), "a catch: no name here, it stands above the window (Flight.lua)"); ns.ItemName = names
-listens.CONTAINER_OPENED(5000, { { id = 4000, qty = 1 } }); tick()
-assert(frames.PylosFishingCastBar.shown and has("Big-mouth Clam") and has("No cast key set"), "container opened: and what the key does")
 now = now + 5; tick()
 assert(frames.PylosFishingCastBar.shown and has("double right-click: cast") == nil, "the bar stays")
 assert(has("No cast key set"), "idle: says so without a key")
 ns.db.rightClickCast, ns.keys.Names, ns.steps.step, ns.steps.item = true, function() return "F" end, "food", 1
 ns.ItemName = function() return "Rockscale Cod" end; tick()
 assert(has("Eat Rockscale Cod"), "idle: what the key does next")
--- a clam waits: during the cast the button shows it, and the bar counts as busy until the catch is gone
-local rebuilt = 0; ns.steps.step, ns.steps.item = nil, nil
-ns.keys.Refresh = function() rebuilt = rebuilt + 1 end
-ns.steps.After = function(current) if current == nil then return "open", 5523 end return "cast" end
+ns.steps.step, ns.steps.item = nil, nil
 ns.QuickFrame = function() end
-ns.ItemIcon = function(id) return id == 5523 and "clam" or nil end
-ns.ItemName = function() return "Small Barnacled Clam" end
-ns.line.IsOut = function() return true end
-UnitChannelInfo = function() return "Fishing", nil, nil, now * 1000, (now + 30) * 1000 end
-LineOut(); now = now + 4; tick()
-assert(has("Next: Small Barnacled Clam"), "hint during the cast")
-Caught(); tick()
-now = now + 5; tick()
-assert(rebuilt == 1, "idle again: the macro is rebuilt, the key opens it")
--- a clam that waited through the cast is next right after reeling in, not only once the bar is idle
-ns.boxes.Next = function() return { id = 5523 } end
-LineOut(); tick()
-Caught(); tick()
--- the small clam moves up to the big icon once it is what the key does
-drawn = {}
-ns.steps.step, ns.steps.item = "open", 5523
-local real = pcall; pcall = function(f, ...) return true, f(...) end -- an error in the animation fails the test
-for _ = 1, 8 do now = now + 0.1; updater._upd(nil, 0.1) end
-pcall = real
-assert(drawn.clam, "the clam is on the big icon")
 local bar = frames.PylosFishingCastBar
 rawset(bar, "GetLeft", function() return 100 end); rawset(bar, "GetTop", function() return 200 end); rawset(bar, "GetEffectiveScale", function() return 1 end); rawset(UIParent, "GetEffectiveScale", function() return 1 end)
-local x, y, size = ns.castBar.Target(5523); assert(x == 126 and y == 174 and size == 36, "its card flies there"); assert(ns.castBar.Target(1) == nil, "another one into the list")
-ns.flying = { [5523] = now }; drawn = {}; tick(); assert(not drawn.clam, "a card on its way: the icon waits"); ns.flying = nil; tick(); assert(drawn.clam, "arrived")
 -- a due lure flies from its icon under the window into the big one
 ns.supply.Plan = function() return { lure = 5, noFood = "none needed here" } end; now = now + 1; tick(); flights = 0
 ns.ItemIcon = function(id) return id == 5 and "lureicon" or nil end; drawn = {}; assert(has("Missing"), "a missing lure says so under its icon")

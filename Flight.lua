@@ -24,7 +24,6 @@ local BOX_SIZE = 40
 local COUNT = 0.3                -- the total counts up at once, then
 local PUNCH, PUNCH_SIZE = 0.16, 0.3 -- it jumps: seconds, how much bigger
 local FADE = 0.2                 -- the texts fade once the icon has left
-local TO_BAR = { from = 0.2, giveUp = 1, fly = 0.35 } -- a caught container that is opened next: a copy of its icon flies to the big icon of the cast bar
 local RAYS = "Interface/Cooldown/star4"
 -- What a line is worth (copper, the whole stack) decides how loud it is: `rays` = their size in icons (0 = none),
 -- `sparks` thrown at the start, `slam` = how much too big the icon comes in, `hold` = seconds longer on screen,
@@ -276,18 +275,11 @@ local function NewCard()
     f.name:SetPoint("LEFT", body, "LEFT", NAME_X, 0)
     f.name:SetPoint("RIGHT", f.worth, "LEFT", -8, 0) -- a long one ends in dots, the value is always whole
     f.name:SetJustifyH("LEFT")
-    f.copy = CreateFrame("Frame", nil, stage)
-    f.copy:SetFrameLevel(pic:GetFrameLevel() + 1)
-    f.copy.tex = f.copy:CreateTexture(nil, "ARTWORK")
-    f.copy.tex:SetAllPoints()
-    f.copy.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    f.copy:Hide()
     return f
 end
 
 -- The list row of a new catch is hidden until its icon is nearly there.
 local function Release(c)
-    if c.toBar then c.toBar = nil; fm.flying[c.id] = nil; c.f.copy:Hide() end
     if c.hold then c.hold = false; if fm.ReleaseCatchRow then fm.ReleaseCatchRow(c.id) end end
 end
 
@@ -299,7 +291,7 @@ local function Describe(c)
     f.name:SetText((c.qty > 1 and c.qty .. "x " or "") .. (name or ""))
     local value = c.price * c.qty
     if value >= 10000 then value = value - value % 100 end -- no copper from a gold on: room for the name; the total has it
-    f.worth:SetText(c.container and L("open it") or c.price > 0 and fm.Money(value) or L("no price"))
+    f.worth:SetText(c.container and L(fm.boxes.Auto and fm.boxes.Auto() and "opens" or "open it") or c.price > 0 and fm.Money(value) or L("no price"))
     if c.price > 0 then f.worth:SetTextColor(1, 1, 1) else f.worth:SetTextColor(0.6, 0.6, 0.6) end
 end
 
@@ -379,14 +371,8 @@ local function NewEntry(b, item, now, appear)
     local f = table.remove(pool) or NewCard()
     local container = fm.boxes and fm.boxes.Is(item.id) and true or false
     local c = { f = f, id = item.id, qty = item.qty, price = PriceOf(item), container = container,
-        batch = b, demo = item.demo, born = now + appear }
+        batch = b, born = now + appear }
     b.live = (b.live or 0) + 1
-    -- a caught container flies to the big icon of the cast bar when opening it is next, else into the list
-    if container and b.fx == CATCH_FX and fm.castBar then
-        c.toBar = true
-        fm.flying = fm.flying or {}
-        fm.flying[item.id] = now
-    end
     local quality = QualityOf(item.id)
     c.quality = quality
     local color = COLORS[quality] or COLORS[1]
@@ -397,7 +383,6 @@ local function NewEntry(b, item, now, appear)
     f:SetScale(f.k)
     f.name:SetTextColor(text[1], text[2], text[3])
     f.icon:SetTexture(IconOf(item.id))
-    f.copy.tex:SetTexture(IconOf(item.id))
     f.body:SetAlpha(1)
     f.pic:ClearAllPoints()
     f.pic:SetPoint("CENTER", f, "LEFT", ICON_SIZE / 2, 0)
@@ -482,32 +467,6 @@ local function StepSum(b, now)
     sum:Show()
 end
 
--- The copy of a container's icon on its way to the big icon of the cast bar; not opened next after all: none flies, and
--- the icon goes to the list with the others.
-local function StepCopy(c, now, y)
-    local copy = c.f.copy
-    if not c.copyAt then
-        if now < c.born + TO_BAR.from then return end
-        if not fm.castBar.Target(c.id, c.demo) then
-            if now > c.born + TO_BAR.giveUp then c.toBar = nil; fm.flying[c.id] = nil end
-            return
-        end
-        c.copyAt, c.copyX, c.copyY, c.copied = now, c.iconX, y, true
-    end
-    local e = (now - c.copyAt) / TO_BAR.fly
-    local tx, ty, size = fm.castBar.Target(c.id, c.demo)
-    if e >= 1 or not tx then
-        Release(c)
-        if fm.castBar.Soon then fm.castBar.Soon() end -- the big icon takes over with the next picture
-        return
-    end
-    local s = Smooth(e)
-    PlaceAt(copy, Lerp(c.copyX, tx, s), Lerp(c.copyY, ty, s) + math.sin(math.pi * e) * ARC / 2)
-    size = Lerp(ICON_SIZE * c.f.k, size, s)
-    copy:SetSize(size, size)
-    copy:Show()
-end
-
 -- Moves card `c` one frame on; false when it is done.
 local function StepCard(c, now)
     local f = c.f
@@ -550,7 +509,6 @@ local function StepCard(c, now)
             c.sparked = true
             for _ = 1, t.sparks do Emit(c.iconX, y, 0, 30, 60 + 30 * c.tier) end
         end
-        if c.toBar then StepCopy(c, now, y) end
         if now < c.leaveAt then return true end
         c.t0 = now
         c.fromX, c.fromY = c.iconX, y
@@ -562,11 +520,11 @@ local function StepCard(c, now)
     end
     f.body:SetAlpha(c.batch.dim * (1 - Clamp((now - c.t0) / FADE))) -- an older one does not light up first
     local e = (now - c.t0) / c.batch.fx.fly
-    if e >= 0.75 or c.copied then Release(c) end -- the row fades in as the icon arrives
+    if e >= 0.75 then Release(c) end -- the row fades in as the icon arrives
     if e >= 1 then return false end
     local tx, ty
-    if fm.CaughtTarget and not c.copied then tx, ty = fm.CaughtTarget(c.id) end
-    if not tx then -- no window to land in, or it flew to the cast bar already: the icon fades where it is
+    if fm.CaughtTarget then tx, ty = fm.CaughtTarget(c.id) end
+    if not tx then -- no window to land in: the icon fades where it is
         Release(c)
         PlaceAt(f.pic, c.fromX, c.fromY)
         f.pic:SetAlpha(1 - e)
@@ -602,7 +560,7 @@ local function Merge(items)
         if i then
             list[i].qty = list[i].qty + item.qty
         else
-            list[#list + 1] = { id = item.id, qty = item.qty, price = item.price, demo = item.demo } -- price and demo: of /pf fx
+            list[#list + 1] = { id = item.id, qty = item.qty, price = item.price } -- price: of /pf fx
             at[item.id] = #list
         end
     end
@@ -1275,7 +1233,7 @@ function fm.PlayAll()
         { 10, "Several kinds, every value", fm.PlayCatch },
         { 16.5, "More out of the same window, and one without a price", function() Catch({ { id = 6291, qty = 2, price = 20 }, { id = 6308, qty = 1, price = 0 } }) end },
         { 17.5, nil, function() Catch({ { id = 6291, qty = 1, price = 20 }, { id = 13422, qty = 1, price = 8000 } }, true) end },
-        { 22.5, "A caught container", function() Catch({ { id = 21228, qty = 1, demo = true } }) end },
+        { 22.5, "A caught container", function() Catch({ { id = 21228, qty = 1 } }) end },
         { 26.5, "A container is opened", fm.PlayOpen },
         { 31, "Catches and containers on top of each other", fm.PlayStack },
         { 39, "A skill-up", function() fm.PlayLight() end },
@@ -1309,7 +1267,6 @@ fm.Listen("CATCH", function(caught, _, session) ShowItems(caught, CATCH_FX, sess
 fm.Listen("CATCH_MORE", function(extra, _, session) ShowItems(extra, CATCH_FX, session, true) end) -- items that came with the same window later
 -- the opening animation only in fishing mode
 fm.Listen("CONTAINER_OPENED", function(cid, items)
-    if fm.flying then fm.flying[cid] = nil end
     if fm.mode.on and #items > 0 then ShowItems(items, OPENED_FX, nil, false, cid) end
 end)
 fm.Listen("SKILL_UP", StartLight)

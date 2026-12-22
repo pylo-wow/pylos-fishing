@@ -93,11 +93,4 @@ step, stepID = "choose", nil
 assert(not CastMacroText():find("/equip", 1, true) and not CastMacroText():find("/cast", 1, true), "choose: no action")
 
 
--- open step: uses the bag slot of the next container, only out of combat when a weapon swap is on
-ns.boxes.Next = function() return { id = 5523, bag = 2, slot = 7 }, 1 end
-step, stepID = "open", 5523
-assert(CastMacroText():find("/use 2 7", 1, true) and not CastMacroText():find("/cast", 1, true), "open step: bag slot, no cast")
-db.fightSwap = true
-assert(CastMacroText():find("/use [nocombat] 2 7", 1, true), "open step with combat swap")
-db.fightSwap = false
 print("macro and loot tests ok")

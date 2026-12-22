@@ -156,36 +156,11 @@ fm.supply.ateAt = 1988; expect(nil, nil, "meal exactly 12 s ago: wait")
 fm.supply.ateAt = 1987.9; expect("food", 4, "meal over 12 s ago")
 S.lure = 3; expect("lure", 3, "lure comes before food")
 
--- ---- open and its guard
+-- ---- containers are no step of the key, they open by themselves (Boxes.lua)
 reset()
 S.container, S.counts[5] = { id = 5, bag = 1, slot = 2 }, 3
-expect("open", 5, "container")
-fm.db.autoOpen = false; expect(nil, nil, "autoOpen false")
-fm.db.autoOpen = nil
-H.combat = true; expect(nil, nil, "no opening in combat"); H.combat = false
-fm.line.cast = {}; expect(nil, nil, "cast not over"); fm.line.cast.result = "catch"
-expect("open", 5, "cast over")
-S.food, S.foodOn = 4, false; expect("food", 4, "food before open"); S.food = nil
-H.now = 3000
-steps.step, steps.item = "open", 5
-steps.Pressed()
-eq(used[#used], "remember:5", "container remembered, not counted at the press")
-H.advance(11.9); expect(nil, nil, "same container 11.9 s after the press")
-H.emit(fm, "BAG_UPDATE_DELAYED"); eq(used[#used], "remember:5", "still in the bags (full bags): not counted")
-S.counts[5] = 2; expect("open", 5, "count went down: guard dropped")
-H.emit(fm, "BAG_UPDATE_DELAYED"); eq(used[#used], "Container:5", "counted once it left the bags")
-S.counts[5] = 3
-steps.Pressed()
-S.container = nil; S.counts[5] = 2
-expect(nil, nil, "no container: nothing, and the guard is checked anyway")
-S.container, S.counts[5] = { id = 5, bag = 1, slot = 2 }, 2
-expect("open", 5, "a new piece was caught soon after")
-S.counts[5] = 3; steps.Pressed()
-S.container = { id = 6, bag = 1, slot = 3 }
-expect("open", 6, "another container is not held back")
-S.container = { id = 5, bag = 1, slot = 2 }
-expect(nil, nil, "same one is held")
-H.advance(12); expect("open", 5, "12 s after the press: tried again")
+expect(nil, nil, "a container in the bags: the key casts")
+eq(steps.After(nil), nil, "and none is announced")
 
 -- ---- pole counts, food counts
 reset()
@@ -194,7 +169,7 @@ steps.step, steps.item = "pole", 9
 steps.Pressed()
 eq(used[#used], "Fishing pole:9", "pole use counted at once")
 used = {}
-H.combat = true; steps.step, steps.item = "open", 5; steps.Pressed(); H.combat = false
+H.combat = true; steps.step, steps.item = "food", 5; steps.Pressed(); H.combat = false
 eq(#used, 0, "nothing in combat")
 steps.step, steps.item = "choose", nil; steps.Pressed()
 steps.step, steps.item = nil, nil; steps.Pressed()
@@ -286,55 +261,5 @@ eq(steps.After("eating"), "cast", "After eating: food is no answer")
 S.eating = true
 eq(steps.After(nil), nil, "After: eating is no answer")
 S.eating = false
-S.container, S.counts[5] = { id = 5, bag = 1, slot = 2 }, 2
-eq(steps.After("food"), "open", "After food: container")
-fm.db.autoOpen = false
-eq(steps.After("food"), "cast", "After: autoOpen off")
-fm.db.autoOpen = nil
-fm.line.cast = {}
-eq(steps.After("food"), "open", "After: the cast-not-over rule does not apply")
-H.combat = true
-eq(steps.After("food"), "open", "After: combat does not matter")
-H.combat = false
--- current "open": the one being opened no longer counts
-S.food = nil
-steps.item = 5
-S.counts[5] = 1; S.containers = { { id = 5 } }
-eq(steps.After("open"), "cast", "After open: the last piece")
-S.counts[5] = 2
-eq(steps.After("open"), "open", "After open: another piece")
-S.counts[5] = 1; S.containers = { { id = 5 }, { id = 6 } }
-eq(steps.After("open"), "open", "After open: another container")
--- the guard applies to other currents
-steps.step, steps.item = "open", 5
-S.counts[5] = 2; steps.Pressed()
-eq(steps.After("food"), "cast", "After: guarded container")
-H.advance(12)
-eq(steps.After("food"), "open", "After: guard over")
--- a container that was just caught
-reset(); wire()
-S.caught[9] = true
-H.listen(fm, "CATCH", { { id = 8, qty = 1 } })
-eq(steps.After("pole"), "cast", "After: caught thing is no container")
-S.locked[7] = true
-H.listen(fm, "CATCH", { { id = 7, qty = 1 } })
-eq(steps.After("pole"), "cast", "After: a locked chest is never announced as the next thing to open")
-H.listen(fm, "CATCH", { { id = 8, qty = 1 }, { id = 9, qty = 1 } })
-eq(steps.After("pole"), "open", "After: container just caught")
-eq(steps.After("open"), "cast", "After open: caught does not count")
-H.advance(3)
-eq(steps.After("pole"), "open", "After: caught 3 s ago still counts")
-H.advance(0.1)
-eq(steps.After("pole"), "cast", "After: caught more than 3 s ago is forgotten")
-H.listen(fm, "CATCH", { { id = 9, qty = 1 } })
-H.listen(fm, "CONTAINER_OPENED")
-eq(steps.After("pole"), "cast", "After: forgotten on CONTAINER_OPENED")
-H.listen(fm, "CATCH", { { id = 9, qty = 1 } })
-S.container, S.counts[5] = { id = 5, bag = 1, slot = 1 }, 1
-eq(steps.After("pole"), "open", "After: found in the bags")
-S.container = nil
-eq(steps.After("pole"), "cast", "After: caught one forgotten once it was found in the bags")
-H.listen(fm, "CATCH", { { id = 9, qty = 1 } }); fm.db.autoOpen = false
-eq(steps.After("pole"), "cast", "After: autoOpen off ignores caught")
 
 print("steps tests ok")

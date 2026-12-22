@@ -12,7 +12,7 @@ local CLICK_MEMORY = 3     -- seconds a click on a container stays valid
 local AFTER_OPEN = 1.5     -- seconds after an open in which loot windows still count as container loot
 local CHAT_WAIT = 0.5      -- how long chat lines are collected after a click when no window came
 
--- clicks are a queue, not one value. Quick presses queue several (the cast key and the
+-- clicks are a queue, not one value. Quick openings queue several (the addon itself and the
 -- button both click), and each loot window answers the oldest one.
 local clicks = {}  -- { { id, t, n }, ... }: containers just clicked (oldest first) and how many we had
 
@@ -65,7 +65,7 @@ local function Remember(id)
     while #clicks > 10 do table.remove(clicks, 1) end
     Trace("click", id)
 end
-fm.RememberContainer = Remember -- the cast key opens containers too (Steps.lua)
+fm.RememberContainer = Remember -- those that open by themselves too (Boxes.lua)
 
 --------------------------------------------------------------------
 -- Recording what came out

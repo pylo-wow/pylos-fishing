@@ -8,7 +8,7 @@ local castBar = {}
 fm.castBar = castBar
 
 local USUAL_LENGTH = 22    -- seconds on the bar when the game does not tell how long the line stays out
-local KEEP = { cast = 4, lure = 2, food = 3, open = 4, mount = 2 } -- seconds an outcome stays before the bar is idle again
+local KEEP = { cast = 4, lure = 2, food = 3, mount = 2 } -- seconds an outcome stays before the bar is idle again
 local FISHING_ICON = "Interface/Icons/Trade_Fishing"
 local ICON_SIZE = 36
 local ICON_MID = 8 + ICON_SIZE / 2 -- the big icon's middle, from the window's left and top
@@ -32,7 +32,7 @@ local leaving, shade = nil, 1 -- a flight that was cut off fades where it is; ho
 local nextStep, nextID -- what the press after that does
 local burst, ring -- the light where the icon lands
 local want = {}  -- the bar as it should be now: about (cast or act), outcome, color, part or since and length, turn
-local seen = { w = 1, color = { 0.5, 0.5, 0.5 }, turn = 0, spark = 0, effect = 0, span = 0, edge = 0 } -- what is on the screen
+local seen = { w = 1, color = { 0.5, 0.5, 0.5 }, turn = 0, spark = 0, effect = 0, span = 0 } -- what is on the screen
 local blend      -- on the way from one to the other: { t0, w, color }
 local sheenAt, shakeAt, springAt, turnAt -- when they began
 local fresh      -- the window just opened: everything is in its place at once
@@ -137,6 +137,7 @@ local function BuildFrame()
     iconEdge = frame:CreateTexture(nil, "BACKGROUND")
     iconEdge:SetPoint("TOPLEFT", icon, -1, 1)
     iconEdge:SetPoint("BOTTOMRIGHT", icon, 1, -1)
+    iconEdge:SetColorTexture(0, 0, 0, 1)
     keyText = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     keyText:SetPoint("TOPRIGHT", icon, "TOPRIGHT", -1, -2)
     burst, ring = motion.NewLight(frame, icon)
@@ -252,8 +253,6 @@ function castBar.Build()
     return frame
 end
 
-castBar.Soon = Soon -- a container's icon landed in the big one (Flight.lua)
-
 -- The alpha of the window and of its row of buttons is set here alone.
 local function ShowAlpha()
     frame:SetAlpha(open * veil)
@@ -352,7 +351,7 @@ local function ItemIcon(id) return id and fm.ItemIcon(id) end
 local function ItemName(id) return id and fm.ItemName and fm.ItemName(id) end
 
 -- what the key does now, as the line under the bar (Steps.lua)
-local STEPS = { pole = "Equip %s", choose = "Choose a pole", lure = "Apply %s", food = "Eat %s", open = "Open %s",
+local STEPS = { pole = "Equip %s", choose = "Choose a pole", lure = "Apply %s", food = "Eat %s",
     walk = "Drink %s", eating = "Eating" }
 local function StepText()
     if not ((fm.keys and fm.keys.Names()) or fm.db.rightClickCast) then return "No cast key set" end
@@ -389,12 +388,6 @@ local function DrawFood(elapsed, buffAt)
     end
 end
 
--- A container was opened: the window says so for a moment.
-local function DrawOpened()
-    DrawSpan()
-    Draw(act.name or "Container", "", "green", 1, fm.steps.step == "open" and "One more to open" or StepText(), "done")
-end
-
 -- between casts the window stays
 local function DrawIdle()
     DrawSpan()
@@ -423,22 +416,6 @@ local function Current()
     return step, id
 end
 
--- a caught container's card (Flight.lua) flies to the big icon when opening it is next; the icon waits until it arrived
-local function Flying(key)
-    local id = key and tonumber(key:match("^open:(%d+)$"))
-    local since = id and fm.flying and fm.flying[id]
-    return since and GetTime() - since < 4 or false
-end
-
--- where that icon is, in UIParent coordinates, and how big; nil when something else comes first (`demo`: never)
-function castBar.Target(id, demo)
-    if not (frame and frame:IsShown()) or not demo and bigKey ~= "open:" .. id then return end
-    local left, top = frame:GetLeft(), frame:GetTop()
-    if not (left and top) then return end
-    local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-    return (left + ICON_MID) * k, (top - ICON_MID) * k, ICON_SIZE * k
-end
-
 -- where the icon of a due lure or meal (under the window) or the button of the draught is, from the window's top left
 local function Origin(step)
     local from
@@ -456,7 +433,6 @@ function castBar.Due(step)
     return nextStep == step or bigKey ~= nil and bigKey:sub(1, #step + 1) == step .. ":"
 end
 
-local waiting -- a card is on its way to the big icon
 local function DrawSteps()
     local step, id = Current()
     local key = (step or "cast") .. ":" .. (id or "")
@@ -464,8 +440,6 @@ local function DrawSteps()
     local oldNext = nextStep
     nextStep, nextID = fm.steps.After(step)
     local texture = StepIcon(step, id)
-    if Flying(key) then waiting, texture = true, FISHING_ICON
-    elseif waiting then waiting, landed = nil, GetTime() end
     local changed = key ~= bigKey
     if changed then
         local from = bigKey and Origin(step)
@@ -487,7 +461,6 @@ local function DrawSteps()
     end
     if not grow then icon:SetTexture(texture); iconTexture = texture end
     if (changed or nextStep ~= oldNext) and fm.UpdateQuickRims then fm.UpdateQuickRims() end
-    want.edge = step == "open" and 1 or 0
     local keys = fm.keys and fm.keys.Names()
     keyText:SetText(keys and ShortKey(keys:match("^(.-) / ") or keys) or "")
 end
@@ -526,8 +499,6 @@ local function StepIcons(now, dt)
     icon:SetSize(size, size)
     if not motion.StepLight(burst, ring, ICON_SIZE, landed) then landed = nil end
 
-    seen.edge = motion.Toward(seen.edge, want.edge or 0, dt, motion.MOVE)
-    iconEdge:SetColorTexture(seen.edge, 0.82 * seen.edge, 0, 1)
     if want.turn and seen.turn == 0 then turnAt = now end
     seen.turn = motion.Toward(seen.turn, want.turn and 1 or 0, dt, motion.MOVE)
     turnRing:SetAlpha(seen.turn * 0.45 * motion.Breath(now - (turnAt or now), 2.4))
@@ -618,7 +589,7 @@ local function Animate(dt)
     end
     if closing then return end -- it goes as it stands
     if fresh then -- opened just now: nothing slides to its place
-        seen.edge, seen.spark, seen.span, seen.turn = want.edge or 0, 0, spanWidth and 1 or 0, 0
+        seen.spark, seen.span, seen.turn = 0, spanWidth and 1 or 0, 0
         for t, line in pairs(lines) do line.at = nil; t:SetAlpha(1); line.old:SetText("") end
         fresh = nil
     end
@@ -770,12 +741,11 @@ local function Update()
     end
     if hideAt and now >= hideAt then
         Clear()
-        fm.keys.Refresh() -- the bar is idle: a waiting container is next
+        fm.keys.Refresh()
     end
     if fresh or not buffsAt or now - buffsAt >= 0.2 then buffsAt = now; DrawBuffs(); ReadOdds() end
     DrawSteps()
     if act then
-        if act.kind == "open" then DrawOpened() return end
         local duration = math.max(0.1, act.ends - act.start)
         if act.kind == "food" then duration = math.min(duration, fm.data.FOOD_BUFF_AFTER) end
         local elapsed = math.max(0, math.min((act.stopped or now) - act.start, duration))
@@ -894,14 +864,6 @@ fm.On("UNIT_AURA", function(unit)
         act.result, act.stopped, hideAt = "failed", GetTime(), GetTime() + KEEP.food
         Soon()
     end
-end)
-
--- A container came open (cast key, Open button or by hand): the bar tells you to cast again.
-fm.Listen("CONTAINER_OPENED", function(cid)
-    if cast and not cast.result then return end -- a fishing cast in progress owns the bar
-    act = { kind = "open", cid = cid, name = fm.ItemName and fm.ItemName(cid) or nil }
-    Open()
-    if frame and frame:IsShown() then hideAt = GetTime() + KEEP.open end
 end)
 
 -- The option, the mode or a fight changed whether the window may be seen.

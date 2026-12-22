@@ -39,6 +39,19 @@ function fm.Tooltip() return tip end
 function fm.HideTooltip() end
 
 fm.WhenMode = function() end
+-- what opens by themselves needs: auto loot, free slots, nothing else going on
+local cvar, free, out, eating, channel = "1", 10, nil, false, nil
+local uses, counted, said = {}, {}, {}
+fm.GetCVar = function() return cvar end
+fm.Print = function(text) said[#said + 1] = text end
+fm.ItemCount = function(id) local n = 0; for bag = 0, 1 do for slot = 1, 4 do local item = bags[bag][slot]; if item and item.itemID == id then n = n + (item.n or 1) end end end return n end
+fm.supply = { Eating = function() return eating end }
+fm.steps = { WhenUsed = function(id) counted[#counted + 1] = id end }
+fm.line = { FIRST = 3, IsOut = function() return out ~= nil end }
+C_Container.GetContainerNumFreeSlots = function(bag) return bag == 0 and free or bag == 1 and 50 or 0, bag == 1 and 32 or 0 end -- bag 1 is a herb bag here
+C_Container.UseContainerItem = function(bag, slot) uses[#uses + 1] = bag .. "/" .. slot end
+UnitCastingInfo = function() end
+UnitChannelInfo = function() return channel end
 local boxes = (function() loadfile(dir .. "/Boxes.lua")("PylosFishing", fm) return fm.boxes end)()
 
 bags[0][1] = { itemID = 100, hasLoot = true }
@@ -110,16 +123,16 @@ boxes.Update(); H.eq(b.shown, true, "shown again")
 fm.panelFolded = true
 boxes.Update(); H.eq(b.shown, false, "folded")
 fm.panelFolded = false
--- the key opens containers while fishing mode is on: no button then; mode off or the option off: the button is back
+-- they open by themselves while fishing mode is on: no button then; mode or option off, no auto loot, bags too full: the button is back
 fm.mode = { on = true }
-boxes.Update(); H.eq(b.shown, true, "key does not prepare: button stays")
-fm.db.keyPrepares = true
-boxes.Update(); H.eq(b.shown, false, "key opens in fishing mode: no button")
+boxes.Update(); H.eq(b.shown, false, "opens by itself in fishing mode: no button")
+cvar = "0"; boxes.Update(); H.eq(b.shown, true, "no auto loot: button"); cvar = "1"
+free = 4; boxes.Update(); H.eq(b.shown, true, "bags too full: button"); free = 10
 fm.db.autoOpen = false
 boxes.Update(); H.eq(b.shown, true, "auto open off: button")
 fm.db.autoOpen = nil; fm.mode.on = false
 boxes.Update(); H.eq(b.shown, true, "fishing mode off: button back")
-fm.db.keyPrepares, fm.mode = nil, nil
+fm.mode = nil; H.advance(1); uses, counted, remembered = {}, {}, { 100 }
 
 -- a box used by hand
 hooks.UseContainerItem(0, 1)
@@ -129,11 +142,9 @@ H.eq(#remembered, 2, "no loot, nothing remembered")
 
 -- LOOT_CLOSED / ITEM_LOCK_CHANGED: one update 0.3 s later
 H.emit(fm, "LOOT_CLOSED"); H.emit(fm, "ITEM_LOCK_CHANGED"); H.emit(fm, "LOOT_CLOSED")
-H.eq(refreshed, 0, "not yet")
-H.advance(0.31)
-H.eq(refreshed, 1, "once")
-H.emit(fm, "ITEM_LOCK_CHANGED"); H.advance(0.31)
-H.eq(refreshed, 2, "again later")
+H.eq(#H.timers, 1, "one reading for all of them")
+H.advance(0.31); H.eq(#H.timers, 0, "done")
+H.emit(fm, "ITEM_LOCK_CHANGED"); H.eq(#H.timers, 1, "again later"); H.advance(0.31)
 
 -- a box caught but missed by every bag event: its slot is locked for a while, no event says when it is free
 H.timers = {}
@@ -149,10 +160,9 @@ H.advance(1)
 H.eq(b.shown, false, "still locked after 1 s")
 bags[0][1].isLocked = false -- unlocked without an event
 H.advance(0.3)
-H.eq(b.shown and b.containerID, 900, "found by the retries within 0.25 s")
-H.eq(refreshed, 1, "the cast key is refreshed")
-H.advance(5)
-H.eq(refreshed, 1, "and the retries stop")
+H.advance(0.05); H.eq(table.concat(uses, " "), "0/1", "found by the retries within 0.25 s and opened")
+bags[0][1] = nil; H.advance(5); H.eq(#uses, 1, "once")
+cvar = "0" -- from here the button shows what is found
 -- not a known box: no retries
 H.listen(fm, "CATCH", { { id = 12345, qty = 1 } })
 H.eq(#H.timers, 0, "other items: no timers")
@@ -168,6 +178,42 @@ H.eq(b.shown and b.containerID, 902, "tick read")
 fm.mode.on = false
 bags[0][3] = nil
 H.runAll(fm.ticks); H.eq(b.shown, true, "mode off: no tick read")
+
+-- opening by themselves, one after the other, and everything that must hold it back
+do
+    cvar, fm.mode.on = "1", true
+    for bag = 0, 1 do for slot = 1, 4 do bags[bag][slot] = nil end end
+    boxes.Update(); H.advance(40); uses, counted, said = {}, {}, {}
+    local function Fill() bags[0][1], bags[0][2] = { itemID = 100, n = 2, hasLoot = true }, { itemID = 900, hasLoot = true } end
+    local function Tick(what, want) uses = {}; boxes.Update(); H.advance(0.1); H.eq(table.concat(uses, " "), want, what) end
+    Fill()
+    Tick("the first one", "0/1"); H.eq(counted[#counted] .. "/" .. remembered[#remembered], "100/100", "counted and remembered")
+    Tick("not again while it opens", "")
+    H.emit(fm, "LOOT_READY"); H.emit(fm, "LOOT_OPENED"); bags[0][1].n = 1; Tick("its loot window is open", "")
+    H.emit(fm, "LOOT_CLOSED"); Tick("the next of the pile", "0/1")
+    bags[0][1] = nil; Tick("the next kind", "0/2"); bags[0][2] = nil; Tick("all open", "")
+    local function Held(what, on, off) Fill(); on(); Tick(what, ""); off(); Tick(what .. ": over", "0/1"); bags[0][1], bags[0][2] = nil, nil; Tick("", "") end
+    Held("a fight", function() H.combat = true end, function() H.combat = false end)
+    Held("eating", function() eating = true end, function() eating = false end)
+    Held("a lure being applied", function() UnitCastingInfo = function() return "Lure" end end, function() UnitCastingInfo = function() end end)
+    Held("another channel", function() channel = "First Aid" end, function() channel = nil end)
+    MerchantFrame = { IsShown = function() return true end }
+    Held("a merchant: it would be sold", function() end, function() MerchantFrame = nil end)
+    Enum = { PlayerInteractionType = { Banker = 8 } }
+    C_PlayerInteractionManager = { IsInteractingWithNpcOfType = function(kind) return kind == 8 end }
+    Held("a bank under another addon's window: it would be stored", function() end, function() C_PlayerInteractionManager = nil end)
+    Held("the option", function() fm.db.autoOpen = false end, function() fm.db.autoOpen = nil end)
+    Held("no auto loot", function() cvar = "0" end, function() cvar = "1" end)
+    Held("line out, a bite can come before it is done", function() out = true; channel = "Fishing"; fm.line.outSince = GetTime() - 2.3 end, function() fm.line.outSince = GetTime() - 0.5 end)
+    out, channel, fm.line.outSince = nil, nil, nil
+    Held("bags too full", function() free = 4 end, function() free = 5 end); H.eq(#said, 1, "said once")
+    -- one that stays in the bags rests, and the button is there for it
+    Fill(); Tick("tried", "0/1"); H.advance(3); Tick("it stayed", ""); boxes.Update(); H.eq(b.shown, true, "button"); H.advance(30); Tick("30 s later", "0/1")
+    -- sorted meanwhile: never use what is in its place now
+    bags[0][1], bags[0][2] = nil, nil; Tick("", ""); H.advance(1); Fill(); boxes.Update(); bags[0][1] = { itemID = 555 }; uses = {}; H.advance(0.04)
+    H.advance(0.02); assert(uses[1] ~= "0/1", "another item in the slot is left alone")
+    fm.mode.on = false
+end
 
 -- the real lists: 26 to open, 4 locked chests, no id in both, the locked ones are never offered
 local real = { OnLogin = function() end }
