@@ -41,7 +41,7 @@ function fm.ZoneInfo()
     local skill, rank, maxRank, mod = fm.skill.Total()
     if rank then
         info.skill, info.rank, info.maxRank = skill, rank, maxRank
-        info.bonus = (mod or 0) + (fm.rod.bonus or 0)
+        info.bonus = mod or 0
         info.per, info.own = fm.skill.CatchesFor(rank)
         info.target, info.catches, info.sec = fm.skill.Forecast()
     end

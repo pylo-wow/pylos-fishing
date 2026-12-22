@@ -413,6 +413,32 @@ local function Outcome(ctx)
     at[slot] = at[slot] + 1
 end
 
+-- Up to 1.1.0 the skill of worn gear counted twice (the game's bonus has it already). Puts the casts right that the log
+-- still has, in the log and in db.outcomes; without this a zone showed getaways above its safe skill. Once.
+function fm.FixGearSkill()
+    local db = fm.db
+    if db.gearSkillFixed or not (db.castLog and db.outcomes) then return end
+    db.gearSkillFixed = true
+    for i, line in ipairs(db.castLog) do
+        local f = {}
+        for field in (line .. "|"):gmatch("(.-)|") do f[#f + 1] = field end
+        local map, skill, rank, gear = tonumber(f[4]), tonumber(f[8]), tonumber(f[9]), tonumber(f[16])
+        if map and skill and rank and gear and gear > 0 and skill >= rank + 2 * gear then
+            f[8] = tostring(skill - gear)
+            db.castLog[i] = table.concat(f, "|")
+            local sub, slot = db.outcomes[map] and db.outcomes[map][f[5]], RESULT_SLOT[f[12]]
+            local from = sub and sub[skill]
+            if slot and from and (from[slot] or 0) > 0 then
+                local to = sub[skill - gear] or { 0, 0, 0, 0 }
+                sub[skill - gear] = to
+                from[slot], to[slot] = from[slot] - 1, to[slot] + 1
+                if from[1] + from[2] + from[3] + from[4] == 0 then sub[skill] = nil end
+            end
+        end
+    end
+end
+fm.OnLogin(fm.FixGearSkill)
+
 fm.Listen("CAST_RESULT", function(result, seconds, ctx)
     if not ctx or result == "recast" or not (fm.db.castLog and fm.db.outcomes) then return end
     ctx.result, ctx.seconds, ctx.endedAt = result, Number(seconds), GetTime()

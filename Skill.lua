@@ -13,7 +13,7 @@ local function plain(v)
     return not fm.IsHidden(v) and type(v) == "number"
 end
 
--- rank, maximum, points on top from lure, food and enchants; nil without the profession
+-- rank, maximum, points on top from everything the game counts (worn gear and pole, lure, food, enchants); nil without the profession
 function skill.Rank()
     local fishing = select(4, GetProfessions())
     if not fishing then return end
@@ -25,7 +25,7 @@ end
 function skill.Total()
     local rank, max, bonus = skill.Rank()
     if not rank then return end
-    return rank + bonus + (fm.rod.bonus or 0), rank, max, bonus
+    return rank + bonus, rank, max, bonus
 end
 
 -- Skill of a zone (and a sub-zone of it by its English name): base, and the skill from which no hooked fish gets away.

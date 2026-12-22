@@ -38,8 +38,8 @@ prof.index = nil; is(skill.Rank(), nil, "profession not learned")
 GetProfessions = function() return 1, 2, nil, prof.index end; prof.index = 3
 
 -- Total
-is(skill.Total(), 110, "rank + bonus, no gear"); fm.rod.bonus = 5
-local t, tr, tm, tb = skill.Total(); is(t, 115, "total"); is(tr, 100, "rank"); is(tm, 150, "max"); is(tb, 10, "bonus alone")
+is(skill.Total(), 110, "rank + bonus"); fm.rod.bonus = 5
+local t, tr, tm, tb = skill.Total(); is(t, 110, "worn gear is in the bonus of the game, not added again"); is(tr, 100, "rank"); is(tm, 150, "max"); is(tb, 10, "bonus alone")
 prof.rank = SECRET; is(skill.Total(), nil, "hidden: nil, no arithmetic"); prof.rank = 100
 
 -- ZoneNeeds

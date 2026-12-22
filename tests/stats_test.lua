@@ -241,4 +241,16 @@ assert(ns.skill.ZoneNeeds(1434) == 205, "sub-zone base")
 GetSubZoneText = function() return "Booty Bay" end
 assert(ns.skill.ZoneNeeds(1434) == 130, "zone base outside the sub-zone")
 assert(ns.skill.ZoneNeeds(9999) == nil, "unknown zone")
+
+-- worn gear counted twice up to 1.1.0: the kept casts and their counts are put right, once, the rest stays
+local keepDb = ns.db
+local function Cast(skill, rank, gear, result) return "1|2|3|1430|Pond|0|0|" .. skill .. "|" .. rank .. "|||" .. result .. "|9|5:1||" .. gear .. "|9|19970" end
+ns.db = { castLog = { Cast(443, 300, 35, "escape"), Cast(443, 300, 35, "catch"), Cast(300, 300, 0, "catch"), "old line" },
+    outcomes = { [1430] = { Pond = { [443] = { 1, 1, 0, 0 }, [300] = { 1, 0, 0, 0 }, [450] = { 3, 0, 0, 0 } } } } }
+ns.FixGearSkill(); ns.FixGearSkill()
+local pond = ns.db.outcomes[1430].Pond
+assert(pond[443] == nil and pond[408][1] == 1 and pond[408][2] == 1, "moved to the real skill, once")
+assert(pond[300][1] == 1 and pond[450][1] == 3, "no gear, or not in the log: untouched")
+assert(ns.db.castLog[1] == Cast(408, 300, 35, "escape") and ns.db.castLog[4] == "old line", "the log line too")
+ns.db = keepDb
 print("stats tests ok")
