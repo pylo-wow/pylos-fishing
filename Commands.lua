@@ -95,7 +95,7 @@ local function Wipe(rest)
     fm.db.itemInfo, fm.db.priceLog, fm.db.poolSpots, fm.db.poolAnswers = {}, {}, {}, {}
     fm.db.poolLoot, fm.db.poolQty, fm.db.poolStats, fm.db.openFish = nil, nil, nil, {}
     fm.db.openTrace = {}
-    fm.db.extravaganza, fm.db.extraDone = {}, {}
+    fm.db.extravaganza, fm.db.extraDone, fm.db.biteTimes = {}, {}, {}
     fm.session = nil -- not into the journal: it was just emptied
     fm.NewSession()
     fm.Print("Everything erased, you start from zero.")

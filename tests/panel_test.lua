@@ -154,12 +154,12 @@ cmd("key shift-g"); assert(ns.db.castKey == "SHIFT-G" and calls.bind, "key set")
 cmd("key bad key!"); assert(ns.db.castKey == "SHIFT-G", "invalid key refused")
 cmd("key off"); assert(ns.db.castKey == nil)
 combat = true; ns.db.castKey = "F"; cmd("key off"); assert(ns.db.castKey == "F", "key unchanged in combat"); combat = false
-ns.db.extravaganza, ns.db.extraDone = { [1] = {} }, { [2] = true }
+ns.db.extravaganza, ns.db.extraDone, ns.db.biteTimes = { [1] = {} }, { [2] = true }, { 5 }
 ns.db.boxContents, ns.db.containerHits, ns.db.catchHours = { [1] = { opened = 2 } }, { [1] = { opens = 2 } }, { [0] = {} }
 cmd("wipe"); assert(next(ns.db.zoneStats), "wipe needs yes")
 cmd("wipe yes"); assert(not next(ns.db.zoneStats) and not next(ns.db.pace), "wiped")
 assert(not next(ns.db.boxContents) and not next(ns.db.containerHits) and not next(ns.db.catchHours), "container statistics and catch hours wiped too")
-assert(not next(ns.db.extravaganza) and not next(ns.db.extraDone), "the Extravaganza too")
+assert(not next(ns.db.extravaganza) and not next(ns.db.extraDone) and not next(ns.db.biteTimes), "the Extravaganza and the bite times too")
 -- /pf pad: a name the game does not know is refused, a valid one is assigned
 local assigned
 ns.pad = ns.pad or {}
