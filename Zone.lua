@@ -124,7 +124,7 @@ end
 --------------------------------------------------------------------
 
 local GLOSS = "Interface/TargetingFrame/UI-StatusBar"
-local GAUGE_H, BAR_Y, BAR_H, SLOT, SLOT_GAP, EDGE = 111, 80, 16, 28, 8, 2 -- EDGE: room for the frames of icons and bar
+local GAUGE_H, BAR_Y, BAR_H, SLOT, SLOT_GAP, EDGE = 102, 71, 16, 28, 8, 2 -- EDGE: room for the frames of icons and bar
 local LURE_ICON, FOOD_ICON = 6532, 13930 -- shown grey while there is none: Bright Baubles, Filet of Redgill
 
 -- The parts of the bar: the chance to land a fish, and the colour. A third of the bar each; where nothing gets away the first
@@ -283,8 +283,8 @@ local function Gauge(parent, width)
     end
     gauge.now, gauge.bag = Arrow(bar, 1, 1, 1), Arrow(bar, 1, 0.82, 0)
     gauge.value, gauge.plan, gauge.need = Text(bar, "CENTER"), Text(bar, "CENTER"), Text(bar, "CENTER")
-    gauge.value:SetFontObject("GameFontHighlightMedium") -- to be read at a glance
-    gauge.plan:SetFontObject("GameFontHighlightMedium")
+    gauge.value:SetFontObject("GameFontHighlight")
+    gauge.plan:SetFontObject("GameFontHighlight")
     gauge.plan:SetTextColor(1, 0.82, 0)
     gauge.half = Text(bar, "CENTER")
     gauge.half:SetFontObject("GameFontHighlight")
