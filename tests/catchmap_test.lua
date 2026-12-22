@@ -91,6 +91,22 @@ spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.6, 0.5), At(0.7, 0.4) } }
 assert(row.zoom.text == "Whole zone" and math.abs(at.w - 1000) < 1e-6 and math.abs(at.x + 500) < 1e-6 and math.abs(at.y - 200) < 1e-6, "another fish: close again, its places in the middle")
 spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.1, 0.5), At(0.95, 0.4) } }, 300)
 assert(not row.zoom.shown and at.w == 300, "places all over the zone: no button")
+-- + and -: the middle stays; dragging moves the part shown, not over the edge
+local wide = { id = 1, item = 9, fields = { At(0.1, 0.5), At(0.95, 0.4) } }
+row.closer.scripts.OnClick()
+assert(math.abs(row.size - 1 / 1.5) < 1e-9 and math.abs(row.left - 1 / 6) < 1e-9 and math.abs(row.top - 1 / 6) < 1e-9, "closer, around the middle")
+assert(not row.dots[1].shown and not row.dots[2].shown and row.zoom.shown and row.zoom.text == "Whole zone", "dots outside are gone, the button leads back")
+local cx, cy = 100, 100
+GetCursorPosition = function() return cx, cy end
+row.box.GetEffectiveScale = function() return 1 end
+row.box.scripts.OnMouseDown(row.box, "LeftButton")
+cx, cy = 130, 80; row.box.scripts.OnUpdate()
+assert(math.abs(row.left - (1 / 6 - 0.1 / 1.5)) < 1e-9 and math.abs(row.top - (1 / 6 - 0.1 / 1.5)) < 1e-9, "the map follows the mouse")
+cx = 1000; row.box.scripts.OnUpdate(); assert(row.left == 0 and row.dots[1].shown, "up to the edge")
+row.box.scripts.OnMouseUp(row.box); assert(row.box.scripts.OnUpdate == nil, "let go")
+spots.DrawMap(row, wide, 300); assert(row.left == 0 and row.size < 1, "stays while the list is drawn again")
+for _ = 1, 20 do row.closer.scripts.OnClick() end; assert(row.size == 0.12, "no closer than that")
+for _ = 1, 20 do row.wider.scripts.OnClick() end; assert(row.size == 1 and row.left == 0 and not row.zoom.shown, "back to the whole zone")
 spots.DrawMap(row, { id = 1, item = 9, fields = {} }, 500)
 assert(not row.dots[1].shown, "no dots left")
 C_Map.GetMapArtLayers = function() end

@@ -119,6 +119,7 @@ end
 
 local DOT = 6 -- pixels
 local CLOSEST, MARGIN = 0.3, 0.04 -- the smallest part of the zone shown (closer, its art would blur); room around the outer dots
+local STEP, NEAREST = 1.5, 0.12 -- one click on + or -; the smallest part the buttons reach
 local ROUND = "Interface/CharacterFrame/TempPortraitAlphaMask"
 
 function spots.Height(width) return math.floor(width * 2 / 3) end -- the zone maps are 3 to 2
@@ -196,6 +197,7 @@ local function MakeDot(row, i)
     mask:SetAllPoints(disc)
     disc:AddMaskTexture(mask)
     dot:EnableMouse(true)
+    dot:SetMouseClickEnabled(false) -- a click goes to the map under it, to drag it
     dot:SetScript("OnEnter", DotTip)
     dot:SetScript("OnLeave", function() fm.HideTooltip() end)
     return dot
@@ -214,6 +216,25 @@ local function Part(fields)
     return Edge(left, right), Edge(top, bottom), size
 end
 
+-- Shows this part of the map until another one is wanted (row.view; without it the part with the dots).
+local function Look(row, left, top, size)
+    local function Edge(v) return math.max(0, math.min(1 - size, v)) end
+    row.view = { Edge(left), Edge(top), size }
+    spots.DrawMap(row, row.map, row.width)
+end
+
+local function Zoom(row, by) -- the middle stays
+    local size = math.max(NEAREST, math.min(1, row.size * by))
+    local move = (row.size - size) / 2
+    Look(row, row.left + move, row.top + move, size)
+end
+
+local function Cursor(row)
+    local x, y = GetCursorPosition()
+    local scale = row.box:GetEffectiveScale()
+    return x / scale, y / scale
+end
+
 function spots.MakeMap(row)
     row.pieces, row.dots = {}, {}
     row.box = CreateFrame("Frame", nil, row) -- the window on the map
@@ -223,25 +244,53 @@ function spots.MakeMap(row)
     local shade = row.canvas:CreateTexture(nil, "BORDER") -- the dots stand out better
     shade:SetAllPoints()
     shade:SetColorTexture(0, 0, 0, 0.25)
-    row.zoom = CreateFrame("Button", nil, row.box, "UIPanelButtonTemplate")
-    row.zoom:SetSize(110, 20)
-    row.zoom:SetPoint("TOPRIGHT", -4, -4)
-    row.zoom:SetScript("OnClick", function()
-        row.whole = row.whole ~= row.shows and row.shows or nil
-        spots.DrawMap(row, row.map, row.width)
+    local function Button(width, point, x, y, text, click)
+        local b = CreateFrame("Button", nil, row.box, "UIPanelButtonTemplate")
+        b:SetSize(width, 20)
+        b:SetPoint(point, x, y)
+        b:SetText(text)
+        b:SetScript("OnClick", click)
+        return b
+    end
+    row.zoom = Button(110, "TOPRIGHT", -4, -4, "", function()
+        if row.size < 1 then Look(row, 0, 0, 1) else row.view = nil; spots.DrawMap(row, row.map, row.width) end
     end)
-    row:SetScript("OnHide", function() row.art, row.whole = nil, nil end) -- what was explored meanwhile is there the next time
+    row.closer = Button(24, "BOTTOMRIGHT", -4, 26, "+", function() Zoom(row, 1 / STEP) end)
+    row.wider = Button(24, "BOTTOMRIGHT", -4, 4, "-", function() Zoom(row, STEP) end)
+    -- dragging moves the part shown
+    row.box:EnableMouse(true)
+    row.box:SetScript("OnMouseDown", function(box, button)
+        if button ~= "LeftButton" or row.size == 1 then return end
+        local x, y = Cursor(row)
+        local left, top = row.left, row.top
+        box:SetScript("OnUpdate", function()
+            local nowX, nowY = Cursor(row)
+            if nowX == x and nowY == y and not row.view then return end -- a click only
+            Look(row, left - (nowX - x) / row.width * row.size, top + (nowY - y) / spots.Height(row.width) * row.size, row.size)
+        end)
+    end)
+    local function Drop() row.box:SetScript("OnUpdate", nil) end
+    row.box:SetScript("OnMouseUp", Drop)
+    row:SetScript("OnHide", function() -- what was explored meanwhile is there the next time
+        Drop()
+        row.art, row.view = nil, nil
+    end)
 end
 
 function spots.DrawMap(row, map, width)
     local height = spots.Height(width)
-    row.map, row.width, row.shows = map, width, map.item .. ":" .. map.id
-    if row.whole ~= row.shows then row.whole = nil end -- another fish or zone begins with its places again
+    local shows = map.item .. ":" .. map.id
+    if row.shows ~= shows then row.view = nil end -- another fish or zone begins with its places
+    row.map, row.width, row.shows = map, width, shows
     local left, top, size = Part(map.fields)
-    row.zoom:SetShown(size < 1)
-    row.zoom:SetText(row.whole and L("Only the places") or L("Whole zone"))
-    row.zoom:SetFrameLevel(row.box:GetFrameLevel() + #map.fields + 2)
-    if row.whole then left, top, size = 0, 0, 1 end
+    local close = size < 1
+    if row.view then left, top, size = unpack(row.view) end
+    row.left, row.top, row.size = left, top, size
+    row.zoom:SetShown(size < 1 or close)
+    row.zoom:SetText(size < 1 and L("Whole zone") or L("Only the places"))
+    row.closer:SetEnabled(size > NEAREST)
+    row.wider:SetEnabled(size < 1)
+    for _, b in ipairs({ row.zoom, row.closer, row.wider }) do b:SetFrameLevel(row.box:GetFrameLevel() + #map.fields + 2) end
     local mapW, mapH = width / size, height / size
     row.box:SetSize(width, height)
     row.canvas:SetSize(mapW, mapH)
@@ -253,7 +302,7 @@ function spots.DrawMap(row, map, width)
         row.dots[i], dot.field = dot, field
         dot:ClearAllPoints()
         dot:SetPoint("CENTER", row.box, "TOPLEFT", (field.x - left) * mapW, -(field.y - top) * mapH)
-        dot:Show()
+        dot:SetShown(field.x >= left and field.x <= left + size and field.y >= top and field.y <= top + size)
     end
     for i = #map.fields + 1, #row.dots do row.dots[i]:Hide() end
 end
