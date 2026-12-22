@@ -337,7 +337,7 @@ end
 
 -- What the big icon stands for: a lure, meal or cast keeps it until it is over, else it is what the key does now.
 local function Current()
-    if act and not act.result and act.kind == "lure" then return "lure", fm.supply.triedLure end
+    if act and not act.result and act.kind == "lure" then return "lure", fm.supply.triedLure or fm.supply.lureID end
     if act and not act.result and act.kind == "food" then return "food", fm.supply.foodID end
     if act and not act.result and act.kind == "mount" then return "mount" end
     if cast and not cast.result then return nil end

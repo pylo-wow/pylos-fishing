@@ -179,8 +179,8 @@ function supply.EatingNow()
     local meal = FOODS[supply.foodID]
     if not meal or GetTime() - supply.ateAt > MEAL_SECONDS or not supply.Eating() then return false end
     if not supply.FoodOn() then return true end
-    local _, points = supply.FoodTimer()
-    return points ~= nil and points < meal[1] -- a stronger one over the old one
+    local left, points = supply.FoodTimer()
+    return left ~= nil and left < supply.FOOD_LOW or points ~= nil and points < meal[1] -- over one that runs out, or a weaker one
 end
 
 function supply.WaterWalk()

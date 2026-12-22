@@ -60,7 +60,7 @@ eq(Hint(), "With Item8957 (+18, bag): 100%", "the meal is not in the choice, but
 fm.db.autoLure, fm.db.autoGear, fm.db.keyPrepares = false, false, false; info = check.Look(); eq(info.gear .. " " .. info.lure, "35 75", "switched off: counted all the same")
 fm.db.autoLure, fm.db.autoGear, fm.db.keyPrepares = nil, nil, nil
 fm.supply.lureID, fm.supply.lureSeconds, total = 6529, 500, 325; 
-eq(check.Look().lure, 25, "here the key does not replace it"); eq(check.Look({ map = 2 }).lure, 75, "elsewhere it is over by then")
+eq(check.Look().lure, 25, "here what is on counts"); eq(check.Look({ map = 2 }).lure, 75, "elsewhere it is over by then")
 fm.supply.lureID, fm.supply.lureSeconds, total = nil, nil, 300
 -- the bank, and which thing it names
 counts[8957] = nil; bank = { [8957] = 2 }; eq(Hint(), "With Item8957 (+18, bank): 100%", "from the bank")

@@ -90,6 +90,10 @@ skill = 407; bags = all(); bags[REDGILL] = nil; supply.foodID, supply.ateAt, eat
 eq(New(), Pair(), "eating: nothing more"); eating = false; now = now + 1; eq(New(), Pair(BAUBLE), "broken off: something else"); eating = true; now = now + 20
 eq(New(), Pair(BAUBLE), "long after the key: another meal, it gives nothing"); eating = false; bags = all(); supply.foodID = nil
 
+enchant, meal, skill, bags, supply.foodID, supply.ateAt, eating = { 500, 265 }, { 20, 18 }, 425, { [ATTRACTOR] = 1 }, REDGILL, now - 5, true
+eq(New(), Pair(), "the last meal over one that runs out: the lure stays")
+enchant, meal, eating, bags, supply.foodID = nil, nil, false, all(), nil
+
 -- one side switched off: the other does not count on it
 skill = 340; fm.db.autoLure = false; eq(New(), Pair(nil, REDGILL), "no lure: the strongest meal"); skill = 407; eq(New(), Pair(nil, REDGILL), "enough with it")
 skill = 340; fm.db.autoLure, fm.db.autoFood = nil, false; eq(New(), Pair(ATTRACTOR), "no food: +100"); eq(New({ all = true }), Pair(BRIGHT, COD), "what both would take")
