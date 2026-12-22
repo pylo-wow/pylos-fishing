@@ -114,7 +114,6 @@ spots.DrawMap(row, rows[3].map, 500); assert(reads == 2, "the art is set once pe
 assert(#row.dots == 3, "a dot per place, however close")
 row.dots[2].scripts.OnEnter(row.dots[2])
 assert(shown.title == "B" and shown[1] == "4 caught" and shown[2] == "1 from a pool" and shown[3] == "2 from open water" and #shown == 3, "tooltip")
-assert(row.legend.text:find("Open water") and not row.legend.text:find("|r   .*Pool") and row.legend.text:find("Not known"), "only the colours on the map: " .. row.legend.text)
 local function At(x, y) return { key = 1, x = x, y = y, n = 1, sub = "", pool = 0, open = 0 } end
 spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.6, 0.5), At(0.7, 0.4) } }, 300)
 assert(row.zoom.text == "Whole zone" and math.abs(at.w - 1000) < 1e-6 and math.abs(at.x + 500) < 1e-6 and math.abs(at.y - 200) < 1e-6, "another fish: close again, its places in the middle")

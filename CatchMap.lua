@@ -299,8 +299,6 @@ function spots.MakeMap(row)
     end)
     row.closer = Button(24, "BOTTOMRIGHT", -4, 26, "+", function() Zoom(row, 1 / STEP) end)
     row.wider = Button(24, "BOTTOMRIGHT", -4, 4, "-", function() Zoom(row, STEP) end)
-    row.legend = row.wider:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall") -- on the button: over the dots like it
-    row.legend:SetPoint("BOTTOMLEFT", row.box, "BOTTOMLEFT", 5, 5)
     -- dragging moves the part shown
     row.box:EnableMouse(true)
     row.box:SetScript("OnMouseDown", function(box, button)
@@ -341,11 +339,9 @@ function spots.DrawMap(row, map, width)
     row.canvas:ClearAllPoints()
     row.canvas:SetPoint("TOPLEFT", -left * mapW, top * mapH)
     DrawArt(row, map.id, mapW)
-    local used = {}
     for i, field in ipairs(map.fields) do
         local dot = row.dots[i] or MakeDot(row, i)
         local color = field.pool > field.open and POOL or field.open > 0 and OPEN or UNKNOWN -- where most of them came from
-        used[color] = true
         dot.disc:SetVertexColor(unpack(color))
         row.dots[i], dot.field = dot, field
         dot:ClearAllPoints()
@@ -353,10 +349,4 @@ function spots.DrawMap(row, map, width)
         dot:SetShown(field.x >= left and field.x <= left + size and field.y >= top and field.y <= top + size)
     end
     for i = #map.fields + 1, #row.dots do row.dots[i]:Hide() end
-    local legend = {}
-    for _, part in ipairs({ { POOL, "Pool" }, { OPEN, "Open water" }, { UNKNOWN, "Not known" } }) do
-        local r, g, b = unpack(part[1])
-        if used[part[1]] then legend[#legend + 1] = ("|cff%02x%02x%02x%s|r"):format(r * 255, g * 255, b * 255, L(part[2])) end
-    end
-    row.legend:SetText(table.concat(legend, "   "))
 end
