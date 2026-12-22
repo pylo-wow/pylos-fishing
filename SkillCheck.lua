@@ -477,9 +477,8 @@ end
 local function Row(i)
     local row = CreateFrame("Frame", nil, parts.list)
     row:SetHeight(ITEM_H)
-    row.mark = Atlas(row, "Options_List_Active", "BACKGROUND", 0) -- what the cast key would take
-    row.mark:SetPoint("TOPLEFT", 0, -1)
-    row.mark:SetPoint("BOTTOMRIGHT", 0, 1)
+    row.mark = Atlas(parts.list, "Options_List_Active", "BACKGROUND", 0) -- what the cast key would take; of the list, so it lies under all rows it spans
+    row.mark:SetPoint("TOPLEFT", row, 0, -1)
     row.head = Atlas(row, "common-button-list-collapseExpand", "BACKGROUND", 0) -- the bar of the journal's heads
     row.head:SetPoint("TOPLEFT", 0, -2)
     row.head:SetPoint("BOTTOMRIGHT", 0, 2)
@@ -497,7 +496,6 @@ local function Row(i)
     row.ring:SetPoint("CENTER", row.icon)
     for _, key in ipairs(COLUMNS) do row[key] = RowText(row) end
     row.bonus = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    row.bonus:SetPoint("RIGHT", row, "LEFT", BONUS_W, 0)
     row.name = RowText(row)
     row.name:SetJustifyH("LEFT")
     parts.rows[i] = row
@@ -551,9 +549,12 @@ local function Measure(lines)
 end
 
 -- `first`: the first row in sight, which shows its bonus also in the middle of a group
-local function DrawRow(row, line, first)
-    local item = line.item
-    row.mark:SetShown(item ~= nil and item.auto == true)
+-- `span`: how many rows from this one on share its bonus and mark, 0 for a row that an earlier one covers
+local function DrawRow(row, line, span)
+    local item, more = line.item, math.max(span - 1, 0) * ITEM_H
+    row.mark:SetShown(span > 0 and item.auto == true)
+    row.mark:SetPoint("BOTTOMRIGHT", row, 0, 1 - more)
+    row.bonus:SetPoint("RIGHT", row, "LEFT", BONUS_W, -more / 2)
     row.head:SetShown(line.head == true)
     row.line:SetShown(line.last == true and not item.auto)
     row.icon:SetShown(item ~= nil)
@@ -567,7 +568,7 @@ local function DrawRow(row, line, first)
         row[key]:SetPoint("RIGHT", parts.ends[key], 0)
         row[key]:SetText(line.cells[key] or "")
     end
-    row.bonus:SetText(item and (first or line.first) and "+" .. item.bonus or "")
+    row.bonus:SetText(span > 0 and "+" .. item.bonus or "")
     if not item then
         row.name:SetText(line.note or "")
         return
@@ -602,14 +603,16 @@ local function Lines(groups)
     return lines
 end
 
--- Items with the same bonus below each other are a group: `first` and `last` of it, `owned` when one of them is there.
+-- Lures or food with the same bonus below each other are a group: `first` and `last` of it, `owned` when one of them is there.
+-- Gear is worn together, so each piece stands for itself.
 local function Group(lines)
+    local function Same(a, b) return a ~= nil and a.item ~= nil and a.price and a.item.bonus == b.item.bonus end
     local from = 1
     for i, line in ipairs(lines) do
         local before, after = lines[i - 1], lines[i + 1]
         if line.item then
-            line.first = not (before and before.item and before.item.bonus == line.item.bonus)
-            line.last = not (after and after.item and after.item.bonus == line.item.bonus)
+            line.first = not Same(before, line)
+            line.last = not Same(after, line)
             if line.first then from = i end
             if line.last then
                 local owned = false
@@ -626,7 +629,12 @@ local function DrawRows()
     for i = 1, math.max(parts.fit, #parts.rows) do
         local line = i <= parts.fit and lines[i + parts.scroll.offset] or nil
         local row = parts.rows[i] or Row(i)
-        if line then DrawRow(row, line, i == 1) end
+        local span = line and line.item and (i == 1 or line.first) and 1 or 0
+        if span > 0 then
+            local at = i + parts.scroll.offset
+            while i + span <= parts.fit and lines[at + span] and lines[at + span].item and not lines[at + span].first do span = span + 1 end
+        end
+        if line then DrawRow(row, line, span) else row.mark:Hide() end
         row:SetPoint("TOPLEFT", 0, -(i - 1) * ITEM_H)
         row:SetPoint("TOPRIGHT", parts.scroll.last > 0 and -SCROLL_W or 0, -(i - 1) * ITEM_H) -- room for the scroll bar only while there is one
         row:SetShown(line ~= nil)

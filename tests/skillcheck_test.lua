@@ -135,12 +135,16 @@ do
     counts, bank, skip, autoLure = { [6532] = 3, [6530] = 20, [19970] = 1, [19972] = 1 }, { [6533] = 7, [6530] = 8, [19969] = 1 }, false, 6532
     check.Draw()
     eq(Tabs(), "Gear +48|<Lure +75>|Food +18", "the lure open")
-    eq(Rows(), "(Item) 6533//7 6532/3/* 7307//* 291005// 6530/20/8 6811// 6529//", "all by their bonus; as strong as the choice: marked")
+    eq(Rows(), "(Item) 6533//7 6532/3/* 7307// 291005// 6530/20/8 6811// 6529//", "all by their bonus; one mark over the choice and what is as strong")
     local function Prices() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.price.text end return table.concat(s, " ") end
     local function Bonuses() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.bonus.text .. (f.line.shown and "_" or "") end return table.concat(s, " ") end
     eq(Bonuses(), " +100_ +75  +60_ +50 _ +25_", "each bonus once, a line under its last item unless it is marked")
+    local marked; for _, f in ipairs(With("bags")) do if f.mark.shown then marked = f end end
+    local depth, middle; marked.mark.SetPoint = function(_, p, _, _, y) if p == "BOTTOMRIGHT" then depth = y end end; marked.bonus.SetPoint = function(_, _, _, _, _, y) middle = y end
+    check.Draw(); eq(depth, -29, "the mark covers both rows"); eq(middle, -15, "the bonus in their middle")
     eq(Prices(), "price  250c     ", "what one costs")
     Click("Gear"); assert(not Prices():find("%S"), "no price for gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "(Owned) 19970/bags/ 6256 (in use)// 19971/bags/ 19969/bank/ 19972/bags/ 1 (in use)// (Not owned) 273495//", "pole, line, gear; no marks: the best is always worn")
+    eq(table.concat({ Bonuses():match((("(+%d+)[ _]+"):rep(6))) }, " "), "+35 +0 +5 +5 +5 +3", "gear: each its own bonus")
     fm.db.checkSlot = "Pole and line"; check.Draw(); eq(Tabs():match("<(%a+)"), "Lure", "a tab that is no more: the lure")
     -- a low page scrolls
     local all = Rows(); tall = 230; check.Draw(); local first = Rows(); assert(#first < #all and all:sub(1, #first) == first, "not all fit")
