@@ -14,21 +14,31 @@ local SIDE = 50 -- fields per side of a map: one is 2 % of it, so a zone holds s
 --------------------------------------------------------------------
 
 -- db.catchSpots[mapID][field] = { sub = sub-zone, items = { [id] = how many were caught }, pool = { [id] = of these from
--- a pool }, open = { [id] = from open water } }; what is in neither is not known. x, y: 0 to 1, where you stood;
--- items: { { id, qty } }; into: the list they count in. Only what has a card in the collection is counted.
+-- a pool }, open = { [id] = from open water }, at = { casts, x, y } }; what is in neither pool nor open is not known.
+-- at: the sums of where you stood (in 1/10000 of the map), their average is the place of the dot. x, y: 0 to 1; items:
+-- { { id, qty } }; into: the list they count in, "items" with the place, "at" only the place. Only what has a card in the
+-- collection is counted.
 local function Count(mapID, sub, x, y, items, into)
     local all = fm.db.catchSpots
     if not (all and mapID and x and y) or (x == 0 and y == 0) then return end
     local function Field(v) return math.max(0, math.min(SIDE - 1, math.floor(v * SIDE))) end
     local key = Field(y) * SIDE + Field(x)
+    local field
     for _, item in ipairs(items) do
         if fm.data.IS_FISH[item.id] or fm.boxes.Is(item.id) then
             all[mapID] = all[mapID] or {}
-            local field = all[mapID][key] or { items = {} }
+            field = all[mapID][key] or { items = {} }
             all[mapID][key], field.sub = field, sub or ""
-            field[into] = field[into] or {}
-            field[into][item.id] = (field[into][item.id] or 0) + item.qty
+            if into ~= "at" then
+                field[into] = field[into] or {}
+                field[into][item.id] = (field[into][item.id] or 0) + item.qty
+            end
         end
+    end
+    if field and (into == "items" or into == "at") then
+        local at = field.at or { 0, 0, 0 }
+        field.at = at
+        at[1], at[2], at[3] = at[1] + 1, at[2] + math.floor(x * 10000 + 0.5), at[3] + math.floor(y * 10000 + 0.5)
     end
 end
 
@@ -39,16 +49,18 @@ function spots.Count(ctx) Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items, "item
 function spots.Water(ctx, pool) Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items or {}, pool and "pool" or "open") end
 
 -- Once: the catches of the cast log, so the map has something from the start (fields of a line: Stats.lua FillFromLog).
+-- The places came later: a save that has the catches already gets only those.
 function spots.FillFromLog()
     local db = fm.db
-    if db.catchSpotsFromLog then return end
-    db.catchSpotsFromLog = true
+    local into = not db.catchSpotsFromLog and "items" or not db.catchSpotsPlaced and "at"
+    if not into then return end
+    db.catchSpotsFromLog, db.catchSpotsPlaced = true, true
     for _, line in ipairs(db.castLog or {}) do
         local f, items = {}, {}
         for piece in (line .. "|"):gmatch("([^|]*)|") do f[#f + 1] = piece end
         for id, qty in (f[14] or ""):gmatch("(%d+):(%d+)") do items[#items + 1] = { id = tonumber(id), qty = tonumber(qty) } end
         local x, y = tonumber(f[6]), tonumber(f[7])
-        Count(tonumber(f[4]), f[5], x and x / 1000, y and y / 1000, items, "items")
+        Count(tonumber(f[4]), f[5], x and x / 1000, y and y / 1000, items, into)
     end
 end
 fm.OnLogin(spots.FillFromLog)
@@ -102,7 +114,9 @@ function spots.Fields(id, mapID)
     for key, field in pairs(fm.db.catchSpots[mapID] or {}) do
         local n = field.items[id]
         if n then
-            fields[#fields + 1] = { key = key, x = (key % SIDE + 0.5) / SIDE, y = (math.floor(key / SIDE) + 0.5) / SIDE, n = n, sub = field.sub,
+            local x, y = (key % SIDE + 0.5) / SIDE, (math.floor(key / SIDE) + 0.5) / SIDE -- the middle, without a place
+            if field.at then x, y = field.at[2] / field.at[1] / 10000, field.at[3] / field.at[1] / 10000 end
+            fields[#fields + 1] = { key = key, x = x, y = y, n = n, sub = field.sub,
                 pool = field.pool and field.pool[id] or 0, open = field.open and field.open[id] or 0 }
             local s = byName[field.sub]
             if not s then s = { key = field.sub, n = 0 }; byName[field.sub] = s; subs[#subs + 1] = s end

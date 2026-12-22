@@ -84,8 +84,9 @@ fm.DEFAULTS.account = {
     zoneBitesFromLog = false,  -- the cast log was counted into zoneBites once (Stats.lua)
     zoneBitesClams = false,
     chartData = true,          -- journal charts: a grey column behind each says how much was measured (/pf chart)    -- the clams of the cast log were counted into zoneBites once (Stats.lua)
-    catchSpots = {},           -- [mapID][field] = { sub = sub-zone, items = { [id] = caught }, pool = { [id] = of these from a pool }, open = { ... } }: the map in the collection (CatchMap.lua)
+    catchSpots = {},           -- [mapID][field] = { sub = sub-zone, items = { [id] = caught }, pool = { [id] = of these from a pool }, open = { ... }, at = { casts, x, y } }: the map in the collection (CatchMap.lua)
     catchSpotsFromLog = false, -- the cast log was counted into catchSpots once
+    catchSpotsPlaced = false,  -- ... and where in the field they were
     catchSpotsWater = false,   -- ... and pool or open water from the catch log
     zoneStats = {},              -- [zone] = statistics
     journal = {},              -- finished sessions, oldest first (Journal.lua)

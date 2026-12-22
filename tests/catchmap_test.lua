@@ -23,6 +23,10 @@ Cast(1, 1, 1, "Edge", 5); assert(db.catchSpots[1][2499].items[5] == 3, "the edge
 Cast(2, nil, nil, "Cave", 5); Cast(2, 0, 0, "Cave", 5); Cast(nil, 0.5, 0.5, "", 5); Cast(2, 0.5, 0.5, "Lake"); Cast(2, 0.5, 0.5, "Lake", 6)
 assert(db.catchSpots[2] == nil, "nothing to mark")
 
+Cast(1, 0.501, 0.111, "Bay", 6)
+local dots = spots.Fields(5, 1)
+assert(field.at[1] == 2 and math.abs(dots[1].x - 0.512) < 1e-9 and math.abs(dots[1].y - 0.11) < 1e-9, "the dot is where the fish were caught on average, junk does not move it")
+
 -- pool or open water: told a moment later, or before the cast itself is counted
 spots.Water({ map = 1, x = 0.505, y = 0.101, sub = "Bay", items = { { id = 5, qty = 2 }, { id = 6, qty = 1 } } }, true)
 spots.Water({ map = 1, x = 0.505, y = 0.101, sub = "Bay", items = { { id = 5, qty = 1 } } }, false)
@@ -35,6 +39,12 @@ db.catchSpots = {}
 db.castLog = { "1|3|10|9|Pond|505|101|1|2||0|catch|5.0|5:2,6:1|1", "1|3|10|9|Pond|505|101|1|2||0|missed|5.0||1", "1|3|10|9|Pond|||1|2||0|catch|5.0|5:1|1" }
 logins[1](); logins[1]()
 assert(db.catchSpots[9][275].items[5] == 2, "what was caught at a known position, once")
+local placed = db.catchSpots[9][275].at
+assert(placed[1] == 1 and placed[2] == 5050 and placed[3] == 1010, "with its place")
+db.catchSpots[9][275].at, db.catchSpotsPlaced = nil, nil -- a save from before the places
+logins[1](); logins[1]()
+placed = db.catchSpots[9][275]
+assert(placed.at[1] == 1 and placed.at[2] == 5050 and placed.items[5] == 2, "gets them once, the catches not again")
 local function CatchLine(n, pool)
     local f = {}
     for i = 1, n do f[i] = "" end
