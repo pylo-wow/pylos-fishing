@@ -15,6 +15,7 @@ local GAP = 12                       -- the two frames side by side
 local TAB_W, TAB_H, TAB_TOP = 56, 50, 32 -- width and height for the docking room and where the tab has no size yet
 local SIDE_H = 500
 local all = {}
+flyout.GAP = GAP
 
 -- always 1.5 times as wide as the fish window (room for session and item names)
 function fm.SideWidth(panel)
@@ -28,27 +29,23 @@ function fm.SideHeight(panel)
     return math.floor(math.min(SIDE_H, screen / k * 0.9))
 end
 
--- "left" of the fish window, "right" when the screen has no room there; outer: room the tabs need on the outer edge.
-local function PickSide(panel, width, outer)
-    local k = panel:GetEffectiveScale() / UIParent:GetEffectiveScale()
-    local right, left = panel:GetRight(), panel:GetLeft()
-    local fitsRight = right and (right + GAP + width + outer) * k <= UIParent:GetWidth()
-    if type(left) ~= "number" then return (fitsRight or not right) and "right" or "left" end
-    local fitsLeft = (left - GAP - width - outer) * k >= 0
-    return not fitsLeft and fitsRight and "right" or "left"
-end
-
--- the side the journal and the settings window take beside the fish window, open or not (Extras.lua: its tabs go opposite)
-function flyout.Side(panel, tabWidth) return PickSide(panel, fm.SideWidth(panel), tabWidth or TAB_W) end
-
--- Docks the flyout there. Returns the side it took.
+-- On the left of the fish window, on the right when the screen has no room there; outer: room the tabs need on the
+-- outer edge. Returns the side it took.
 local function DockBeside(f, panel, width, outer)
     if InCombatLockdown() then return end
     if f.free then f:SetWidth(width) return end -- pinned off: stays where the player put it
-    local useRight = PickSide(panel, width, outer) == "right"
+    local k = panel:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local right, left = panel:GetRight(), panel:GetLeft()
+    local tabs = fm.extras and fm.extras.room or 0 -- the tabs of the extra window stand at the right of the fish window
+    if right then right = right + tabs end
+    local fitsRight = right and (right + GAP + width + outer) * k <= UIParent:GetWidth()
+    local fitsLeft = type(left) == "number" and (left - GAP - width - outer) * k >= 0
+    local useRight
+    if type(left) == "number" then useRight = not fitsLeft and fitsRight
+    else useRight = fitsRight or not right end
     f:ClearAllPoints()
     if useRight then
-        f:SetPoint("TOPLEFT", panel, "TOPRIGHT", GAP, 0)
+        f:SetPoint("TOPLEFT", panel, "TOPRIGHT", GAP + tabs, 0)
     else
         f:SetPoint("TOPRIGHT", panel, "TOPLEFT", -GAP, 0)
     end
@@ -124,7 +121,7 @@ local function MakeTab(f, def, onTab)
     return tab
 end
 
-flyout.MakeTab = MakeTab -- for the page of the extra window (Extras.lua)
+flyout.MakeTab = MakeTab -- for the extra window (Extras.lua)
 
 function flyout.Create(spec)
     local panel = spec.panel
