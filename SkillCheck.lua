@@ -142,37 +142,16 @@ function check.Auto(place)
     return lure, food
 end
 
--- The skill the best pole (with the line, when there is one to put on) and the best gear would give, of all that is worn, in
--- the bags and in the bank
-local function Reach()
-    local data = fm.data
-    local function Have(id) return fm.ItemCount(id) > 0 or fm.BankCount(id) > 0 end
-    local _, rank = fm.skill.Total()
-    local line = rank and rank >= data.LINE.skill and Have(data.LINE.id) and data.LINE.bonus or 0
-    local best, gear = {}, 0
-    local function Add(slot, total) best[slot] = math.max(best[slot] or 0, total) end
-    for _, item in ipairs(fm.rod.FishingItems()) do
-        if item.slot then Add(item.slot, item.total + (item.kind == "pole" and not item.line and line or 0))
-        elseif item.worn then gear = gear + item.total end -- a ring or trinket
-    end
-    for _, entry in ipairs(data.FISHING_GEAR) do
-        if Have(entry[1]) then Add(entry[3], entry[2] + (entry[3] == fm.MAIN_HAND and line or 0)) end
-    end
-    for slot, total in pairs(best) do
-        if slot ~= fm.MAIN_HAND then gear = gear + total end
-    end
-    return best[fm.MAIN_HAND] or 0, gear
-end
-
--- The list: { { name, reach = see Reach (pole and gear only), active = skill it gives now (nil: not known), items = { { id, bonus, state = "on" | "bag" | "bank" |
--- "missing", count = in the bags, bank = in the bank, auto = true for the one the cast key would take and those with the same bonus }, ... }, auto = the answer of check.Auto }, ... }, in a
--- group the strongest first. Missing gear only when it beats what is there; lures and food all
--- but the "Secret" Bait.
+-- The list: { { name, active = skill it gives now (nil: not known), reach = what the sum at the top counts of it, best = ids of
+-- the items that stand for it, items = { { id, bonus, state = "on" | "bag" | "bank" | "missing", count = in the bags, bank = in
+-- the bank, auto = true for the one the cast key would take and those with the same bonus }, ... }, auto = the answer of
+-- check.Auto (lure and food only) }, ... }, in a group the strongest first. Missing gear only when it beats what is there;
+-- lures and food all but the "Secret" Bait.
 function check.Groups(place)
     local data, supply = fm.data, fm.supply
     local lureOn, foodOn = Active()
     local groups = {}
-    local function Group(name, active, items, reach)
+    local function Group(name, active, items, reach, top)
         for _, item in ipairs(items) do
             item.bank = fm.BankCount(item.id)
             if item.state == "missing" and item.bank > 0 then item.state = "bank" end
@@ -182,20 +161,22 @@ function check.Groups(place)
             if a.bonus ~= b.bonus then return a.bonus > b.bonus end
             return a.id < b.id
         end)
-        groups[#groups + 1] = { name = name, active = active, items = items, reach = reach }
+        groups[#groups + 1] = { name = name, active = active, items = items, reach = reach, best = top }
     end
-    local poleReach, gearReach = Reach()
 
     local poles, gear, best, poleOn, gearOn = {}, {}, {}, 0, 0
     local held, anyLine
-    local listed = {}
+    local listed, tops, loose = {}, {}, 0 -- tops: the best piece for each slot, as rod.Plan takes them
     for _, item in ipairs(fm.rod.FishingItems()) do
         if item.kind == "pole" or item.bonus > 0 then
             local into = item.kind == "pole" and poles or gear
             into[#into + 1] = { id = item.id, bonus = item.bonus, state = item.worn and "on" or "bag", count = item.worn and 0 or 1 }
             listed[item.id] = true
         end
-        if item.slot then best[item.slot] = math.max(best[item.slot] or -1, item.bonus) end
+        if item.slot then
+            best[item.slot] = math.max(best[item.slot] or -1, item.bonus)
+            if not tops[item.slot] or item.total > tops[item.slot].total then tops[item.slot] = item end
+        elseif item.worn then loose = loose + item.bonus end -- a ring or trinket
         if item.worn then
             if item.kind == "pole" then poleOn, held = item.bonus, item else gearOn = gearOn + item.bonus end
         end
@@ -220,11 +201,16 @@ function check.Groups(place)
     local lines = fm.ItemCount(line.id)
     poles[#poles + 1] = { id = line.id, bonus = line.bonus, count = lines, last = true, -- it stays on the pole once it is put on
         state = lineOn and "on" or (anyLine or lines > 0) and "bag" or "missing" }
-    Group("Pole and line", poleOn + (lineOn and line.bonus or 0), poles, poleReach)
-    Group("Gear", gearOn, gear, gearReach)
+    local top, worth, gearIDs = tops[fm.MAIN_HAND], loose, {}
+    for slot = 1, 18 do
+        local item = slot ~= fm.MAIN_HAND and tops[slot]
+        if item and item.total > 0 then worth, gearIDs[#gearIDs + 1] = worth + item.total, item.id end
+    end
+    Group("Pole and line", poleOn + (lineOn and line.bonus or 0), poles, top and top.total or 0, top and { top.id } or {})
+    Group("Gear", gearOn, gear, worth, gearIDs)
 
     -- lures and food: all there are. `auto`: what the cast key would take (check.Auto)
-    local function Used(name, set, bonusOf, active, activeID, auto)
+    local function Used(name, set, bonusOf, active, activeID, auto, reach, id)
         local items = {}
         for id, value in pairs(set) do
             local bonus, count = bonusOf(value), fm.ItemCount(id)
@@ -234,12 +220,13 @@ function check.Groups(place)
                     auto = auto.id ~= nil and bonus == bonusOf(set[auto.id]) }
             end
         end
-        Group(name, active, items)
+        Group(name, active, items, reach or 0, { id })
         groups[#groups].auto = auto
     end
     local lure, food = check.Auto(place)
-    Used("Lure", data.LURES, LureBonus, lureOn, supply.lureID, lure)
-    Used("Food", data.FOODS, FoodBonus, foodOn, supply.foodID, food)
+    local info = check.Look(place)
+    Used("Lure", data.LURES, LureBonus, lureOn, supply.lureID, lure, info.lure, info.lureID)
+    Used("Food", data.FOODS, FoodBonus, foodOn, supply.foodID, food, info.food, info.foodID)
     return groups
 end
 
@@ -402,7 +389,7 @@ local function ToggleList()
     list.search:SetFocus()
 end
 
-local parts = { rows = {}, fit = 0 } -- fit: the rows there is room for
+local parts = { rows = {}, height = 0, width = 0 } -- height, width: of the list
 
 -- the game's font a point bigger
 local function Bigger(fs)
@@ -410,101 +397,214 @@ local function Bigger(fs)
     if file then fs:SetFont(file, size + 1, flags) end
 end
 
+local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, missing = { 0.55, 0.55, 0.55 } }
+-- The lines of the list, each group a box: its head, the titles of the columns, the items there are, one line with those
+-- that are missing (a click lists them too), a gap.
+local HEIGHTS = { head = 22, cols = 15, item = ROW_H, miss = 23, gap = 6 }
+local CELL_W, CELLS_X = 50, 78 -- one missing item: icon and bonus; where they start
+
+local function Solid(row, layer, sub, r, g, b, a)
+    local t = row:CreateTexture(nil, layer, nil, sub)
+    t:SetColorTexture(r, g, b, a or 1)
+    return t
+end
+
 local function Row(i)
     local row = CreateFrame("Button", nil, parts.list)
-    row:SetHeight(ROW_H)
     row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
-    row:SetScript("OnClick", function() -- only the heads take the mouse
-        local folded = fm.db.checkFolded
-        folded[row.group] = not folded[row.group] or nil
+    row:SetScript("OnClick", function() -- only the heads and the lines of the missing take the mouse
+        local set = row.kind == "miss" and fm.db.checkMissing or fm.db.checkFolded
+        set[row.group] = not set[row.group] or nil
         check.Draw()
     end)
+    row.back = Solid(row, "BACKGROUND", -3, 0.08, 0.08, 0.08)
+    row.back:SetAllPoints()
+    row.title = Solid(row, "BACKGROUND", -2, 1, 0.82, 0, 0.10)
+    row.title:SetAllPoints()
+    row.mark = Solid(row, "BACKGROUND", -1, 1, 0.82, 0, 0.14) -- the one the cast key would take
+    row.mark:SetAllPoints()
+    row.bar = Solid(row, "ARTWORK", 0, 1, 0.82, 0)
+    row.bar:SetPoint("TOPLEFT", 1, 0)
+    row.bar:SetPoint("BOTTOMLEFT", 1, 0)
+    row.bar:SetWidth(3)
+    row.left, row.right = Solid(row, "BORDER", 0, 0.40, 0.38, 0.34), Solid(row, "BORDER", 0, 0.40, 0.38, 0.34)
+    row.top, row.bottom = Solid(row, "BORDER", 0, 0.40, 0.38, 0.34), Solid(row, "BORDER", 0, 0.40, 0.38, 0.34)
+    for edge, at in pairs({ left = { "TOPLEFT", "BOTTOMLEFT" }, right = { "TOPRIGHT", "BOTTOMRIGHT" }, top = { "TOPLEFT", "TOPRIGHT" }, bottom = { "BOTTOMLEFT", "BOTTOMRIGHT" } }) do
+        row[edge]:SetPoint(at[1])
+        row[edge]:SetPoint(at[2])
+        row[edge]:SetSize(1, 1)
+    end
     row.fold = row:CreateTexture(nil, "ARTWORK")
     row.fold:SetSize(12, 12)
-    row.fold:SetPoint("LEFT")
-    row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
-    row.head = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    row.head:SetPoint("LEFT", 16, 0)
-    row.rule = row:CreateTexture(nil, "BACKGROUND")
-    row.rule:SetColorTexture(1, 0.82, 0, 0.25)
-    row.rule:SetHeight(1)
-    row.rule:SetPoint("BOTTOMLEFT", 0, 1)
-    row.rule:SetPoint("BOTTOMRIGHT", 0, 1)
-    row.mark = row:CreateTexture(nil, "BACKGROUND") -- the one the cast key would take
-    row.mark:SetAllPoints()
-    row.mark:SetColorTexture(1, 0.82, 0, 0.12)
+    row.fold:SetPoint("LEFT", 7, 0)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(ROW_H - 3, ROW_H - 3)
-    row.icon:SetPoint("LEFT", 4, 0)
+    row.icon:SetPoint("LEFT", 7, 0)
     row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    row.bonus = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.bonus:SetPoint("RIGHT")
-    row.bonus:SetWidth(34)
-    row.bonus:SetJustifyH("RIGHT")
-    row.state = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.state:SetPoint("RIGHT", -36, 0)
-    row.state:SetJustifyH("RIGHT")
-    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.name:SetPoint("LEFT", ROW_H + 6, 0)
-    row.name:SetPoint("RIGHT", row.state, "LEFT", -6, 0)
-    row.name:SetJustifyH("LEFT")
-    row.name:SetWordWrap(false)
-    for _, fs in ipairs({ row.head, row.bonus, row.state, row.name }) do Bigger(fs) end
+    local function Text(font, justify, right, width)
+        local fs = row:CreateFontString(nil, "OVERLAY", font)
+        fs:SetJustifyH(justify)
+        fs:SetWordWrap(false)
+        Bigger(fs)
+        if right then fs:SetPoint("RIGHT", right, 0) end
+        if width then fs:SetWidth(width) end
+        return fs
+    end
+    row.bonus = Text("GameFontHighlightSmall", "RIGHT", -7, 36)
+    row.bank = Text("GameFontHighlightSmall", "RIGHT", -47, 44)
+    row.bags = Text("GameFontHighlightSmall", "RIGHT", -95, 52)
+    row.name = Text("GameFontHighlightSmall", "LEFT", -150)
+    row.name:SetPoint("LEFT", ROW_H + 9, 0)
+    row.value = Text("GameFontHighlightSmall", "RIGHT", -7)
+    row.head = Text("GameFontNormalSmall", "LEFT")
+    row.head:SetPoint("LEFT", 24, 0)
+    row.head:SetPoint("RIGHT", row.value, "LEFT", -8, 0)
+    row.cells = {}
     parts.rows[i] = row
     return row
 end
 
-local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, missing = { 0.55, 0.55, 0.55 } }
+-- the missing items of a group: icon and bonus each, in gold what is as strong as the choice of the cast key
+local function DrawCells(row, items, width)
+    local room = math.max(1, math.floor((width - CELLS_X - 14) / CELL_W)) -- the last 14: "..." when there are more
+    for i = 1, math.max(math.min(#items, room), #row.cells) do
+        local item, cell = i <= room and items[i] or nil, row.cells[i]
+        if not cell then
+            cell = CreateFrame("Frame", nil, row)
+            cell:SetSize(CELL_W - 4, 18)
+            cell:SetPoint("LEFT", CELLS_X + (i - 1) * CELL_W, 0)
+            cell.gold = Solid(cell, "BACKGROUND", 0, 1, 0.82, 0)
+            cell.gold:SetAllPoints()
+            cell.back = Solid(cell, "BACKGROUND", 1, 0.08, 0.08, 0.08)
+            cell.back:SetPoint("TOPLEFT", 1, -1)
+            cell.back:SetPoint("BOTTOMRIGHT", -1, 1)
+            cell.icon = cell:CreateTexture(nil, "ARTWORK")
+            cell.icon:SetSize(14, 14)
+            cell.icon:SetPoint("LEFT", 2, 0)
+            cell.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            cell.icon:SetDesaturated(true)
+            cell.icon:SetAlpha(0.7)
+            cell.text = cell:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            cell.text:SetPoint("LEFT", 18, 0)
+            row.cells[i] = cell
+        end
+        cell:SetShown(item ~= nil)
+        if item then
+            cell.icon:SetTexture(fm.ItemIcon(item.id) or "Interface/Icons/INV_Misc_QuestionMark")
+            cell.text:SetText("+" .. item.bonus)
+            cell.gold:SetShown(item.auto == true)
+        end
+    end
+    row.value:SetText(#items > room and "..." or "")
+end
 
-local function DrawRow(row, line)
-    local item = line.id and line or nil
-    row:EnableMouse(not item)
-    row.fold:SetShown(not item)
-    row.head:SetShown(not item)
-    row.rule:SetShown(not item)
+-- what stands beside the name of a group: folded, the best that is there; then why the cast key takes none
+local function HeadNotes(group, folded)
+    local notes, auto = {}, group.auto or {}
+    if folded then
+        for _, id in ipairs(group.best) do notes[#notes + 1] = fm.ItemName(id) end
+        if #notes == 0 and not group.auto then notes[1] = L("none in the bags") end
+    end
+    local why = {}
+    if auto.off then why[1] = L("off") end
+    if auto.none then why[#why + 1] = L(auto.none) end
+    if #why > 0 then notes[#notes + 1] = L("Auto") .. ": " .. table.concat(why, ", ") end
+    return #notes > 0 and "  " .. GREY .. table.concat(notes, ", ") .. "|r" or ""
+end
+
+local function DrawRow(row, line, width)
+    local kind, group, item = line.kind, line.group, line.item
+    local head, miss = kind == "head", kind == "miss"
+    row.kind, row.group = kind, group and group.name
+    row:EnableMouse(head or miss)
+    for _, part in ipairs({ row.back, row.left, row.right }) do part:SetShown(kind ~= "gap") end
+    row.top:SetShown(head or miss)
+    row.bottom:SetShown(line.last == true)
+    row.title:SetShown(head)
+    row.fold:SetShown(head or miss)
+    row.head:SetShown(head or miss)
+    row.value:SetShown(head or miss)
     row.mark:SetShown(item ~= nil and item.auto == true)
+    row.bar:SetShown(item ~= nil and item.auto == true)
     row.icon:SetShown(item ~= nil)
     row.name:SetShown(item ~= nil)
-    row.state:SetShown(item ~= nil)
-    if not item then
-        row.group = line.name
-        row.fold:SetTexture(fm.db.checkFolded[line.name] and "Interface/Buttons/UI-PlusButton-Up" or "Interface/Buttons/UI-MinusButton-Up")
-        local notes, auto = {}, line.auto or {}
-        if auto.off then notes[1] = L("off") end
-        if auto.none then notes[#notes + 1] = L(auto.none) end
-        row.head:SetText(L(line.name) .. (#notes > 0 and "  " .. GREY .. L("Auto") .. ": " .. table.concat(notes, ", ") .. "|r" or ""))
-        row.bonus:SetWidth(90)
-        row.bonus:SetText((line.active and "+" .. line.active or "?") .. (line.reach and " (" .. line.reach .. ")" or ""))
-        row.bonus:SetTextColor(1, 0.82, 0)
-        return
+    row.bonus:SetShown(item ~= nil)
+    row.bags:SetShown(item ~= nil or kind == "cols")
+    row.bank:SetShown(item ~= nil or kind == "cols")
+    local open = miss and fm.db.checkMissing[row.group] or head and not fm.db.checkFolded[row.group]
+    row.fold:SetTexture(open and "Interface/Buttons/UI-MinusButton-Up" or "Interface/Buttons/UI-PlusButton-Up")
+    DrawCells(row, miss and not open and line.items or {}, width)
+    if miss then
+        row.head:SetText(GREY .. L("Missing") .. "|r")
+    elseif head then
+        local active, reach = group.active, group.reach
+        row.head:SetText(L(group.name) .. HeadNotes(group, not open))
+        row.value:SetText(not active and "?" or reach > active and LF("%d of %d", active, reach) or tostring(active))
+    elseif kind == "cols" then
+        row.bags:SetText(L("bags"))
+        row.bank:SetText(L("bank"))
+        for _, part in ipairs({ row.bags, row.bank }) do part:SetTextColor(0.6, 0.6, 0.6) end
+    elseif item then
+        local c, missing = COLORS[item.state], item.state == "missing"
+        row.icon:SetTexture(fm.ItemIcon(item.id) or "Interface/Icons/INV_Misc_QuestionMark")
+        row.icon:SetDesaturated(missing)
+        row.icon:SetAlpha(missing and 0.6 or 1)
+        row.name:SetText((fm.ItemName(item.id) or "...") .. (item.state == "on" and " (" .. L("in use") .. ")" or ""))
+        local bags = item.state == "bag" and math.max(1, item.count) or item.count -- a line on a pole in the bags
+        row.bags:SetText(missing and "" or bags > 0 and tostring(bags) or "-")
+        row.bank:SetText(missing and "" or item.bank > 0 and tostring(item.bank) or "-")
+        row.bonus:SetText("+" .. item.bonus)
+        for _, part in ipairs({ row.name, row.bonus, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
     end
-    local c = COLORS[item.state]
-    row.icon:SetTexture(fm.ItemIcon(item.id) or "Interface/Icons/INV_Misc_QuestionMark")
-    row.icon:SetDesaturated(item.state == "missing")
-    row.icon:SetAlpha(item.state == "missing" and 0.6 or 1)
-    row.name:SetText(fm.ItemName(item.id) or "...")
-    local where = {} -- none of it: empty, the grey says it
-    local function Add(what, count) where[#where + 1] = L(what) .. (count > 1 and " x" .. count or "") end
-    if item.state == "on" then Add("in use", 1) end
-    if item.count > 0 or item.state == "bag" then Add("bags", item.count) end
-    if item.bank > 0 then Add("bank", item.bank) end
-    local text = table.concat(where, ", ")
-    row.state:SetText(text)
-    row.bonus:SetWidth(34)
-    row.bonus:SetText("+" .. item.bonus)
-    for _, part in ipairs({ row.name, row.state, row.bonus }) do part:SetTextColor(c[1], c[2], c[3]) end
+end
+
+-- the lines of all groups, see HEIGHTS
+local function Lines(groups)
+    local lines = {}
+    local function Add(kind, group, item, items)
+        lines[#lines + 1] = { kind = kind, group = group, item = item, items = items }
+    end
+    for _, group in ipairs(groups) do
+        if #lines > 0 then Add("gap") end
+        Add("head", group)
+        if not fm.db.checkFolded[group.name] then
+            local there, missing = {}, {}
+            for _, item in ipairs(group.items) do
+                local into = item.state == "missing" and missing or there
+                into[#into + 1] = item
+            end
+            if #there > 0 then Add("cols", group) end
+            for _, item in ipairs(there) do Add("item", group, item) end
+            if #missing > 0 then Add("miss", group, nil, missing) end
+            for _, item in ipairs(fm.db.checkMissing[group.name] and missing or {}) do Add("item", group, item) end
+        end
+        lines[#lines].last = true
+    end
+    return lines
 end
 
 local function DrawRows()
-    local lines = parts.lines
-    parts.scroll.Fit(#lines, parts.fit)
-    for i = 1, math.max(parts.fit, #parts.rows) do
-        local line = i <= parts.fit and lines[i + parts.scroll.offset] or nil
-        local row = parts.rows[i] or Row(i)
-        if line then DrawRow(row, line) end
-        row:SetPoint("TOPRIGHT", parts.scroll.last > 0 and -SCROLL_W or 0, -(i - 1) * ROW_H) -- room for the scroll bar only while there is one
-        row:SetShown(line ~= nil)
+    local lines, tail, sum = parts.lines, 0, 0
+    while tail < #lines and sum + HEIGHTS[lines[#lines - tail].kind] <= parts.height do -- so many fit at the end
+        sum = sum + HEIGHTS[lines[#lines - tail].kind]
+        tail = tail + 1
     end
+    parts.scroll.Fit(#lines, math.max(1, tail))
+    local right = parts.scroll.last > 0 and SCROLL_W or 0 -- room for the scroll bar only while there is one
+    local y, used = 0, 0
+    for i = parts.scroll.offset + 1, #lines do
+        local h = HEIGHTS[lines[i].kind]
+        if y + h > parts.height then break end
+        used = used + 1
+        local row = parts.rows[used] or Row(used)
+        row:SetHeight(h)
+        row:SetPoint("TOPLEFT", 0, -y)
+        row:SetPoint("TOPRIGHT", -right, -y)
+        DrawRow(row, lines[i], parts.width - right)
+        row:Show()
+        y = y + h
+    end
+    for i = used + 1, #parts.rows do parts.rows[i]:Hide() end
 end
 
 -- builds the page into `content`, a frame of the journal
@@ -614,15 +714,11 @@ function check.Draw()
     parts.hint:SetPoint("TOPLEFT", PAD, -y)
     parts.hint:SetPoint("TOPRIGHT", -PAD, -y)
     if hint then y = y + parts.hint:GetStringHeight() + 8 end
-    parts.lines = {}
-    for _, group in ipairs(learned and check.Groups(check.place) or {}) do
-        parts.lines[#parts.lines + 1] = group
-        for _, item in ipairs(fm.db.checkFolded[group.name] and {} or group.items) do parts.lines[#parts.lines + 1] = item end
-    end
-    parts.fit = math.max(1, math.floor((content:GetHeight() - y) / ROW_H))
+    parts.lines = Lines(learned and check.Groups(check.place) or {})
+    parts.height, parts.width = math.max(ROW_H, content:GetHeight() - y), width
     parts.list:ClearAllPoints()
     parts.list:SetPoint("TOPLEFT", PAD, -y)
     parts.list:SetPoint("TOPRIGHT", -PAD, -y)
-    parts.list:SetHeight(parts.fit * ROW_H)
+    parts.list:SetHeight(parts.height)
     DrawRows()
 end

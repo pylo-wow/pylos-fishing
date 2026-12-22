@@ -48,6 +48,7 @@ fm.DEFAULTS.account = {
     tsmSource = "chain",      -- TSM price source for the value of catches ("chain" = sale avg, else market, else min buyout)
     windowFolded = false,      -- the fish window shows only the mode and immersion buttons
     useBaganator = true,       -- what is in the bank comes from Baganator when it is there (Bank.lua)
+    checkMissing = {},         -- [name of a group of the skill check] = true: what is missing is listed with names
     checkFolded = {},          -- [name of a group of the skill check] = true: folded
     journalView = nil,         -- the page of the journal
     lureChoice = nil,          -- lure and food picked in the fish window (nil = auto)

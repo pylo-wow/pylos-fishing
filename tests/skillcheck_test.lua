@@ -85,11 +85,9 @@ counts = { [6532] = 3, [6529] = 9, [8957] = 2, [13930] = 5 }
 fm.supply.lureID, fm.supply.lureSeconds = 6532, 500
 eq(Show(), "Pole and line+25: 19970? 6367! 6256x1 19971!|Gear+5: 7996! 19969? 273495?|Lure+75: 6533? 6532! 7307? 291005? 6530? 6811? 6529x9"
     .. "|Food+0: 8957x2 13930x5 4594? 4593? 5476? 6316?", "gear: what is there and what beats it; lures and food: all")
-local without = check.Look().bags
 bank = { [6365] = 1, [19969] = 1, [19971] = 2, [6532] = 20, [6530] = 4, [4594] = 6 }
 eq(Show(), "Pole and line+25: 19970? 6367! 6365b1 6256x1 19971!b2|Gear+5: 7996! 19969b1 273495?|Lure+75: 6533? 6532!b20 7307? 291005? 6530b4 6811? 6529x9"
     .. "|Food+0: 8957x2 13930x5 4594b6 4593? 5476? 6316?", "the bank: in the same line, also the weaker ones, and not missing")
-eq(check.Look().bags, without, "the number with the bags leaves the bank out")
 bank = {}
 fm.supply.lureID = nil; assert(Show():find("Lure+nil: 6533? 6532x3", 1, true), "an unknown lure is on: " .. Show()); fm.supply.lureSeconds = nil
 UnitFactionGroup = function() return "Horde" end; assert(Show():find("19970? 19022? 6367!", 1, true), "the pole of the Horde")
@@ -117,55 +115,64 @@ fm.db.keyPrepares = nil
 gain = 0
 
 -- the page: rows, more than fit scroll
-fm.db.checkFolded = {}
+fm.db.checkFolded, fm.db.checkMissing = {}, {}
 local content = Frame(); content.GetWidth = function() return 300 end
 local tall = 340; content.GetHeight = function() return tall end
 check.Build(content); check.Draw()
 local rows = {}
-for _, f in ipairs(ALL_FRAMES) do if rawget(f, "bonus") and rawget(f, "head") then rows[#rows + 1] = f end end
-assert(#rows > 5 and #rows <= 16, "as many rows as fit: " .. #rows); eq(rows[1].head.text, "Pole and line", "a group first"); eq(rows[2].name.text, "Item19970", "its strongest"); eq(rows[2].state.text, "", "missing: no text")
-eq(rows[4].state.text, "in use", "worn");
-do -- the texts: bags and bank in one line
-    local texts = {}
-    counts[6532] = 3; bank = { [6532] = 20, [6530] = 7, [6365] = 1 }; tall = 900; check.Draw()
-    for _, f in ipairs(ALL_FRAMES) do if rawget(f, "bonus") and rawget(f, "head") and f.shown and f.name.text then texts[f.name.text] = f.state.text end end
-    eq(texts.Item6532, "bags x3, bank x20", "both"); eq(texts.Item6530, "bank x7", "bank only"); eq(texts.Item6365, "bank", "one: no number"); eq(texts.Item6533, "", "none: empty")
-    bank = {}; tall = 340; check.Draw()
+-- what is on the page: a head "[name: value]", "cols", an item "id/bags/bank" with ! in use, * marked, the missing "{+75* +60}"
+local function Page()
+    rows = {}
+    local s = {}
+    for _, f in ipairs(ALL_FRAMES) do if rawget(f, "cells") then rows[#rows + 1] = f end end
+    for _, row in ipairs(rows) do
+        if row.shown then
+            local t
+            if row.kind == "head" then t = "[" .. row.head.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. ": " .. row.value.text .. "]"
+            elseif row.kind == "miss" then
+                t = {}
+                for _, cell in ipairs(row.cells) do if cell.shown then t[#t + 1] = cell.text.text .. (cell.gold.shown and "*" or "") end end
+                t = "{" .. table.concat(t, " ") .. row.value.text .. "}"
+            elseif row.kind == "item" then t = row.name.text:gsub("Item", "") .. "/" .. row.bags.text .. "/" .. row.bank.text .. (row.mark.shown and "*" or "")
+            elseif row.kind == "cols" then t = "cols" end
+            s[#s + 1] = t
+        end
+    end
+    return table.concat(s, " ")
 end
- eq(rows[4].bonus.text, "+20", "its skill")
+local function Only(name) fm.db.checkFolded = {}; for _, k in ipairs({ "Pole and line", "Gear", "Lure", "Food" }) do if k ~= name then fm.db.checkFolded[k] = true end end; check.Draw() end
+local function Group(name) Only(name); local p = Page(); local i = p:find("[" .. name, 1, true); local j = p:find(" [", i, true); return p:sub(i, j and j - 1) end
+do
+    local keep = { items, counts, skip, autoLure, content.GetWidth }
+    content.GetWidth = function() return 420 end; tall = 900
+    items = { { id = 6256, slot = 16, bonus = 0, total = 0, worn = true, kind = "pole" }, { id = 19970, slot = 16, bonus = 35, total = 40, line = true, kind = "pole" },
+        { id = 19972, slot = 1, bonus = 5, total = 5, kind = "gear" }, { id = 1, bonus = 3, total = 3, worn = true, kind = "gear" } }
+    counts, bank, skip, autoLure = { [6532] = 3, [6530] = 20, [19970] = 1, [19972] = 1 }, { [6533] = 7, [6530] = 8, [19969] = 1 }, false, 6532
+    eq(Group("Pole and line"), "[Pole and line: 0 of 40] cols 19970/1/- 6256 (in use)/-/- 19971/1/-", "the best pole with its line, as in the sum")
+    eq(Group("Gear"), "[Gear: 3 of 8] cols 19969/-/1 19972/1/- 1 (in use)/-/- {+2}", "the bank is listed, but not counted")
+    eq(Group("Lure"), "[Lure: 0 of 75] cols 6533/-/7 6532/3/-* 6530/20/8 {+75* +60 +50 +25}", "those there are in rows, the missing in one line, as strong as the choice: gold")
+    eq(Page():match("^%[(.-)%]"), "Pole and line  Item19970: 0 of 40", "folded: the best by name"); eq(Page():match("%[(Gear.-)%]"), "Gear  Item19972: 3 of 8", "the gear too")
+    Only("Pole and line"); eq(Page():match("%[(Lure.-)%]"), "Lure  Item6532: 0 of 75", "the lure it takes")
+    -- a click on the line of the missing lists them, another one closes it
+    Only("Lure"); Page(); local miss; for _, row in ipairs(rows) do if row.shown and row.kind == "miss" then miss = row end end
+    miss.scripts.OnClick(); eq(Group("Lure"), "[Lure: 0 of 75] cols 6533/-/7 6532/3/-* 6530/20/8 {} 7307//* 291005// 6811// 6529//", "with names"); eq(fm.db.checkMissing.Lure, true, "kept")
+    miss.scripts.OnClick(); eq(fm.db.checkMissing.Lure, nil, "closed")
+    counts = {}; bank = {}; autoLure = nil; eq(Group("Lure"), "[Lure  Auto: nothing usable in the bags: 0] {+100 +75 +75 +60 +50 +50...}", "more than fit")
+    items = {}; Only("Food"); eq(Page():match("^%[(.-)%]"), "Pole and line  none in the bags: 0", "nothing there")
+    fm.supply.lureID, fm.supply.lureSeconds = nil, 500; eq(Group("Lure"):match(": (%?)%]"), "?", "an unknown lure is on"); fm.supply.lureSeconds = nil
+    items, counts, skip, autoLure, content.GetWidth = unpack(keep, 1, 5)
+end
+
+-- a click on a head folds its group; what does not fit scrolls
+fm.db.checkFolded, tall = {}, 900; check.Draw(); Page(); local all = Page()
+rows[1].scripts.OnClick(); eq(fm.db.checkFolded["Pole and line"], true, "kept"); eq(rows[1].kind .. rows[2].kind .. rows[3].kind, "headgaphead", "the next group follows")
+rows[1].scripts.OnClick(); eq(fm.db.checkFolded["Pole and line"], nil, "open again"); eq(Page(), all, "its items are back")
+tall = 200; check.Draw(); local first = Page(); assert(#first < #all and all:sub(1, #first) == first, "a lower page: fewer lines, the first stay")
 local wheel; for _, f in ipairs(ALL_FRAMES) do wheel = f.scripts.OnMouseWheel and f or wheel end
-wheel.scripts.OnMouseWheel(wheel, -1); eq(rows[1].state.text, "in use", "scrolled by three")
-wheel.scripts.OnMouseWheel(wheel, 9); eq(rows[1].head.text, "Pole and line", "back to the top, not over it")
-tall = 200; check.Draw(); eq(rows[#rows].shown, false, "a lower page: fewer rows"); eq(rows[1].shown, true, "the first stay"); tall = 340
-total = nil; check.Draw(); eq(rows[1].shown, false, "no rows"); total = 300
-
--- pole and gear: what is worn, and in brackets the best of bags and bank
-do
-    local keep, keepCounts = items, counts
-    items = { { id = 6256, slot = 16, bonus = 0, total = 0, worn = true, kind = "pole" }, { id = 19972, slot = 1, bonus = 5, total = 5, kind = "gear" }, { id = 1, bonus = 3, total = 3, worn = true, kind = "gear" } }
-    counts, bank = { [19972] = 1 }, { [6367] = 1, [19969] = 1 }
-    fm.db.checkFolded = { ["Pole and line"] = true }; check.Draw()
-    eq(rows[1].bonus.text, "+0 (20)", "the pole in the bank"); eq(rows[2].bonus.text, "+3 (13)", "hat of the bags, boots of the bank, the ring that is worn")
-    bank[19971] = 1; check.Draw(); eq(rows[1].bonus.text, "+0 (25)", "with the line")
-    items, counts, bank, fm.db.checkFolded = {}, {}, {}, { ["Pole and line"] = true }; check.Draw(); eq(rows[1].bonus.text, "+0 (0)", "nothing there")
-    items, counts, fm.db.checkFolded = keep, keepCounts, {}; check.Draw()
-end
-
--- two of the same bonus: both rows marked, without a text
-do
-    local keep = { counts, skip, autoLure }
-    counts, skip, autoLure = { [6532] = 3 }, false, 6532; fm.db.checkFolded = { ["Pole and line"] = true, Gear = true, Food = true }; tall = 900; check.Draw()
-    local at = {}
-    for i, row in ipairs(rows) do if row.shown and row.mark.shown then at[#at + 1] = i .. row.name.text end end
-    eq(table.concat(at, "|"), "5Item6532|6Item7307", "both rows")
-    for _, f in ipairs(ALL_FRAMES) do assert(rawget(f, "text") ~= "Auto", "the colour says it") end
-    counts, skip, autoLure = keep[1], keep[2], keep[3]; fm.db.checkFolded, tall = {}, 340; check.Draw()
-end
-
--- a click on a head folds its group
-rows[1].scripts.OnClick(); eq(fm.db.checkFolded["Pole and line"], true, "kept"); eq(rows[1].head.text, "Pole and line", "the head stays"); eq(rows[2].head.text, "Gear", "the next group follows")
-rows[2].scripts.OnClick(); eq(rows[3].head.text:find("^Lure") ~= nil, true, "each by itself")
-rows[1].scripts.OnClick(); eq(fm.db.checkFolded["Pole and line"], nil, "open again"); eq(rows[2].name.text, "Item19970", "its items are back"); fm.db.checkFolded = {}; check.Draw()
+wheel.scripts.OnMouseWheel(wheel, -1); assert(Page() ~= first, "scrolled")
+for _ = 1, 20 do wheel.scripts.OnMouseWheel(wheel, -1) end; eq(all:sub(-#Page()), Page(), "to the end, not over it")
+for _ = 1, 20 do wheel.scripts.OnMouseWheel(wheel, 1) end; eq(Page(), first, "back to the top")
+total = nil; check.Draw(); eq(Page(), "", "not learned: no lines"); total, tall = 300, 340
 
 -- the sum: boxes in lines (50 px a text, 280 px wide), gone when nothing is needed
 local chips = {}
@@ -183,8 +190,8 @@ base = 205; check.Draw(); eq(Chips(), "", "enough without: no sum")
 base, total, skip, autoLure, autoFood = 330, 300, false, nil, nil; items = keepItems
 
 -- the heading: switched off, and why it takes none
-skip = true; fm.db.autoLure = false; tall = 900; check.Draw(); local head; for _, f in ipairs(ALL_FRAMES) do local t = rawget(f, "head") and rawget(f, "bonus") and f.shown and f.head.shown and f.head.text; if t and t:find("^Lure") then head = t end end
-eq(head, "Lure  |cff999999Auto: off, none needed here|r", "both in the heading"); skip, tall, fm.db.autoLure = false, 340, nil; check.Draw()
+skip = true; fm.db.autoLure = false; tall = 900
+eq(Group("Lure"):match("%[Lure.-%]"), "[Lure  Auto: off, none needed here: 0]", "both in the heading"); skip, tall, fm.db.autoLure, fm.db.checkFolded = false, 340, nil, {}; check.Draw()
 
 -- another zone: the list with its search, a pick, back to where you stand
 fm.supply.lureSeconds = nil
