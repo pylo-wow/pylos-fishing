@@ -2,7 +2,7 @@
 -- One icon (a fishing pool) per place with known pool spots on the shown map, own frames on the map canvas (no map
 -- data provider: Blizzard's pin classes taint in Forever). Schools share their places, so the tooltip lists every pool
 -- seen there with its catches and visits. A round button in the map's top left column opens a small panel with
--- sliders for the icon size and opacity. The minimap shows the places of the zone you are in that lie inside its circle.
+-- sliders for the icon size and opacity on both maps. The minimap shows the places of the zone you are in that lie inside its circle.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -108,7 +108,7 @@ end
 -- The minimap
 --------------------------------------------------------------------
 
-local MINI_SIZE = 16
+local MINI_SIZE, MINI_MIN, MINI_MAX = 16, 8, 32
 local MINI_STEP = 0.05  -- seconds between two placings
 local MINI_READ = 10    -- seconds between two readings of the spots, for new numbers in the tooltip
 local MINI_EDGE = 0.9   -- of the radius: further out an icon would lie on the frame
@@ -139,6 +139,7 @@ local function UpdateMini()
     local square = GetMinimapShape and GetMinimapShape() == "SQUARE" -- set by addons that change the minimap
     local sin, cos = math.sin(facing or 0), math.cos(facing or 0)
     local halfW, halfH = Minimap:GetWidth() / 2, Minimap:GetHeight() / 2
+    local size, alpha = fm.db.poolMiniSize or MINI_SIZE, (fm.db.poolMiniOpacity or DEFAULT_OPACITY) / 100
     for i = 1, math.max(#list, #near) do -- an icon keeps its place while it is in sight, so its tooltip stays
         local c, pin = list[i], near[i]
         local right, up, inside = 0, 0, false
@@ -150,10 +151,11 @@ local function UpdateMini()
         if inside then
             if not pin then
                 pin = Pin(mini)
-                pin:SetSize(MINI_SIZE, MINI_SIZE)
                 if pin.SetMouseClickEnabled then pin:SetMouseClickEnabled(false) end -- a click still pings the minimap
             end
             pin.cluster = c
+            pin:SetSize(size, size)
+            pin:SetAlpha(alpha)
             pin:ClearAllPoints()
             pin:SetPoint("CENTER", Minimap, "CENTER", right * halfW, up * halfH)
         end
@@ -220,14 +222,21 @@ end
 
 local function BuildPanel()
     panel = CreateFrame("Frame", nil, WorldMapFrame, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    panel:SetSize(200, 96)
+    panel:SetSize(200, 220)
     panel:SetFrameStrata("FULLSCREEN_DIALOG")
     panel:EnableMouse(true)
     panel:SetPoint("TOPLEFT", button, "TOPRIGHT", 10, 0)
     if fm.ApplyWindowStyle then fm.ApplyWindowStyle(panel) end
-    panel.sliders = {
-        Slider(panel, -12, "Icon size", "poolMapSize", MIN_SIZE, MAX_SIZE, DEFAULT_SIZE, " px"),
-        Slider(panel, -52, "Opacity", "poolMapOpacity", MIN_OPACITY, 100, DEFAULT_OPACITY, "%"),
+    for y, title in pairs({ [-12] = "World map", [-114] = "Minimap" }) do
+        local head = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        head:SetPoint("TOPLEFT", 12, y)
+        head:SetText(L(title))
+    end
+    panel.sliders = { -- the minimap follows by itself, it is placed all the time
+        Slider(panel, -32, "Icon size", "poolMapSize", MIN_SIZE, MAX_SIZE, DEFAULT_SIZE, " px"),
+        Slider(panel, -70, "Opacity", "poolMapOpacity", MIN_OPACITY, 100, DEFAULT_OPACITY, "%"),
+        Slider(panel, -134, "Icon size", "poolMiniSize", MINI_MIN, MINI_MAX, MINI_SIZE, " px"),
+        Slider(panel, -172, "Opacity", "poolMiniOpacity", MIN_OPACITY, 100, DEFAULT_OPACITY, "%"),
     }
     panel:SetScript("OnShow", function() for _, s in ipairs(panel.sliders) do s.refresh() end end)
     panel:Hide()

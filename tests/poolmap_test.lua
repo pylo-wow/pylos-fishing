@@ -37,9 +37,11 @@ assert(button, "map button")
 button.scripts.OnClick()
 local sliders = 0
 for _, fr in ipairs(ALL_FRAMES) do if fr.scripts.OnValueChanged then sliders = sliders + 1 end end
-assert(sliders == 2, "two sliders")
+assert(sliders == 4, "two sliders for each map")
 for _, fr in ipairs(ALL_FRAMES) do if fr.scripts.OnValueChanged then fr.scripts.OnValueChanged(fr, 40, true) end end
 assert(ns.db.poolMapSize == 40 and ns.db.poolMapOpacity == 40, "sliders store size and opacity")
+assert(ns.db.poolMiniSize == 40 and ns.db.poolMiniOpacity == 40, "of the minimap too")
+ns.db.poolMiniSize, ns.db.poolMiniOpacity = nil, nil
 
 -- the minimap: the places inside its circle, north up or turned with the player
 local now, cvar, facing, radius, px, py = 100, "0", 0, 100, 0.5, 0.25
@@ -68,6 +70,10 @@ local function Near(pin, a, b, what) assert(math.abs(at[pin][1] - a) < 0.01 and 
 local seen = Draw()
 assert(#seen == 1 and #seen[1].cluster.names == 2, "only the place in range, 50 yards north; the other one is 206 yards away")
 Near(seen[1], 0, 50, "north is up, half way to the edge")
+local size, alpha
+seen[1].SetSize = function(_, w) size = w end; seen[1].SetAlpha = function(_, a) alpha = a end
+Draw(); assert(size == 16 and alpha == 1, "the standard size")
+ns.db.poolMiniSize, ns.db.poolMiniOpacity = 24, 50; Draw(); assert(size == 24 and alpha == 0.5, "size and opacity of its own")
 cvar, facing = "1", math.pi / 2; Near(Draw()[1], 50, 0, "turned: looking west, north is right")
 facing = math.pi; Near(Draw()[1], 0, -50, "looking south, north is down")
 facing = nil; assert(#Draw() == 0, "turned without a facing: nothing in a wrong place")

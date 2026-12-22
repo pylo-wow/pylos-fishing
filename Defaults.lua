@@ -51,6 +51,8 @@ fm.DEFAULTS.account = {
     journalView = nil,         -- the page of the journal
     poolMapSize = nil,         -- pool pins on the world map (nil = the standard of PoolMap.lua)
     poolMapOpacity = nil,
+    poolMiniSize = nil,        -- the same on the minimap
+    poolMiniOpacity = nil,
     poolMinimap = true,        -- the pool pins are on the minimap too
     mapButtonAngle = nil,      -- where the minimap button was dragged to
     theme = "glass",           -- background of the windows (Look.lua): "blizzard" or "glass"
