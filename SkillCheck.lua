@@ -77,10 +77,26 @@ function check.Words(info)
     return ORANGE .. LF("Even with the best from your bags %d are missing: about %d%% of the fish get away.", info.need - info.bags, info.loss) .. "|r"
 end
 
+-- What the cast key would take there, lure and food: an item id, or a text why it takes none. The lure is chosen with the
+-- gear from the bags on, as the key puts that on first.
+function check.Auto(place)
+    local db, supply = fm.db, fm.supply
+    if db.keyPrepares == false then return "Auto: off", "Auto: off" end
+    local gain, pole = fm.rod.Plan()
+    if db.autoGear == false then gain = 0 end
+    local lure, food
+    if db.autoLure == false then lure = "Auto: off"
+    elseif supply.SkipLure(place, gain) then lure = "Auto: none needed here"
+    else lure = pole and supply.Lure(false, place, gain) or "Auto: nothing usable in the bags" end
+    if db.autoFood == false then food = "Auto: off" else food = supply.Food() or "Auto: nothing usable in the bags" end
+    return lure, food
+end
+
 -- The list: { { name, active = skill it gives now (nil: not known), items = { { id, bonus, state = "on" | "bag" | "bank" |
--- "missing", count }, ... } }, ... }, in a group the strongest first. Missing things only when they beat what is there.
+-- "missing", count, auto = true for the one the cast key would take }, ... }, note = why it would take none }, ... }, in a
+-- group the strongest first. Missing gear only when it beats what is there; lures and food all.
 -- What is in the bags and the bank has a line for each.
-function check.Groups()
+function check.Groups(place)
     local data, supply = fm.data, fm.supply
     local lureOn, foodOn = Active()
     local groups = {}
@@ -139,30 +155,24 @@ function check.Groups()
     end
     Group("Line", lineOn and line.bonus or 0, lineItems)
 
-    -- lures and food: all that is carried, in the bank or works; of the missing ones one for each strength, a sold one if there is one
-    local function Used(name, set, bonusOf, active, activeID)
-        local items, top, missing = {}, 0, {}
+    -- lures and food: all there are. `auto`: the one the cast key would take, else a text why none
+    local function Used(name, set, bonusOf, active, activeID, auto)
+        local items = {}
         for id, value in pairs(set) do
             local bonus, count = bonusOf(value), fm.ItemCount(id)
             local on = active ~= nil and active > 0 and id == activeID
             local banked = Bank(items, id, bonus)
-            if banked then top = math.max(top, bonus) end
-            if on or count > 0 then
-                items[#items + 1] = { id = id, bonus = bonus, count = count, state = on and "on" or "bag" }
-                if count > 0 then top = math.max(top, bonus) end
-            elseif not banked then
-                local other = missing[bonus]
-                local sold, otherSold = data.ITEM_SOURCE[id] ~= nil, other and data.ITEM_SOURCE[other] ~= nil
-                if not other or (sold and not otherSold) or (sold == otherSold and id < other) then missing[bonus] = id end
+            if on or count > 0 or not banked then
+                items[#items + 1] = { id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
+                    auto = id == auto }
             end
         end
-        for bonus, id in pairs(missing) do
-            if bonus > top then items[#items + 1] = { id = id, bonus = bonus, count = 0, state = "missing" } end
-        end
         Group(name, active, items)
+        groups[#groups].note = type(auto) == "string" and auto or nil
     end
-    Used("Lure", data.LURES, LureBonus, lureOn, supply.lureID)
-    Used("Food", data.FOODS, FoodBonus, foodOn, supply.foodID)
+    local lure, food = check.Auto(place)
+    Used("Lure", data.LURES, LureBonus, lureOn, supply.lureID, lure)
+    Used("Food", data.FOODS, FoodBonus, foodOn, supply.foodID, food)
     return groups
 end
 
@@ -339,6 +349,9 @@ local function Row(i)
     row.rule:SetHeight(1)
     row.rule:SetPoint("BOTTOMLEFT", 0, 1)
     row.rule:SetPoint("BOTTOMRIGHT", 0, 1)
+    row.mark = row:CreateTexture(nil, "BACKGROUND") -- the one the cast key would take
+    row.mark:SetAllPoints()
+    row.mark:SetColorTexture(1, 0.82, 0, 0.12)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(ROW_H - 3, ROW_H - 3)
     row.icon:SetPoint("LEFT", 4, 0)
@@ -365,11 +378,12 @@ local function DrawRow(row, line)
     local item = line.id and line or nil
     row.head:SetShown(not item)
     row.rule:SetShown(not item)
+    row.mark:SetShown(item ~= nil and item.auto == true)
     row.icon:SetShown(item ~= nil)
     row.name:SetShown(item ~= nil)
     row.state:SetShown(item ~= nil)
     if not item then
-        row.head:SetText(L(line.name))
+        row.head:SetText(L(line.name) .. (line.note and "  " .. GREY .. L(line.note) .. "|r" or ""))
         row.bonus:SetText(line.active and "+" .. line.active or "?")
         row.bonus:SetTextColor(1, 0.82, 0)
         return
@@ -382,6 +396,7 @@ local function DrawRow(row, line)
     local text = item.state == "on" and L("in use") or item.state == "missing" and L("missing")
         or item.state == "bank" and L("in the bank") or L("in bags")
     if item.count > 1 then text = text .. " x" .. item.count end
+    if item.auto then text = "|cffffd100" .. L("Auto") .. "|r  " .. text end
     row.state:SetText(text)
     row.bonus:SetText("+" .. item.bonus)
     for _, part in ipairs({ row.name, row.state, row.bonus }) do part:SetTextColor(c[1], c[2], c[3]) end
@@ -467,7 +482,7 @@ function check.Draw()
     parts.text:SetText(check.Words(info))
     y = y + parts.text:GetStringHeight() + 6
     parts.lines = {}
-    for _, group in ipairs(learned and check.Groups() or {}) do
+    for _, group in ipairs(learned and check.Groups(check.place) or {}) do
         parts.lines[#parts.lines + 1] = group
         for _, item in ipairs(group.items) do parts.lines[#parts.lines + 1] = item end
     end

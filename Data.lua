@@ -104,16 +104,6 @@ data.FISHING_GEAR = {
 }
 data.LINE = { id = 19971, bonus = 5, skill = 150, enchant = 2603 } -- High Test Eternium Fishing Line, stays on the pole
 data.GLOVE_ENCHANT = { bonus = 2, enchant = 846 }
--- Where they come from (vmangos 1.12 server data, Forever not checked); no entry: not known.
-do
-    local supplier, contest = "fishing suppliers", "Stranglethorn Fishing Extravaganza"
-    data.ITEM_SOURCE = {
-        [19970] = contest, [19972] = contest, [19969] = contest, [19971] = contest,
-        [19022] = "a quest in The Hinterlands", [12225] = "a quest in Darkshore", [6367] = "Shellfish Traps in Desolace (rare)",
-        [273495] = "Enchanting", [6365] = supplier, [6256] = supplier, [6529] = supplier, [6530] = supplier, [6532] = supplier, [6533] = supplier,
-        [4594] = supplier, [8957] = supplier, [6316] = "Cooking", [5476] = "Cooking", [4593] = "Cooking", [13930] = "Cooking",
-    }
-end
 
 -- the fish of the collector cards (Cards.lua), in the order they are shown: the common
 -- fish by fishing skill, the special ones, the trophy fish by weight, the Stranglethorn tournament fish and

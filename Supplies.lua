@@ -67,9 +67,12 @@ local function picked(key, set, usable, strongest)
     end
 end
 
--- skill still missing for a certain catch here, nil when it cannot be told
-local function lureGap()
-    local _, certain = fm.skill.ZoneNeeds((fm.Whereabouts()))
+-- skill still missing for a certain catch, nil when it cannot be told. `place`: { map, sub } of a zone, nil = here;
+-- `extra`: skill that would come on top of the present one
+local function lureGap(place, extra)
+    local _, certain
+    if place then _, certain = fm.skill.NeedsOf(place.map, place.sub)
+    else _, certain = fm.skill.ZoneNeeds((fm.Whereabouts())) end
     local total = fm.skill.Total()
     if not (certain and total) then return end
     local active = 0
@@ -77,14 +80,14 @@ local function lureGap()
         active = LURES[fm.supply.lureID]
         if not active then return end
     end
-    return certain - (total - active)
+    return certain - (total - active) - (extra or 0)
 end
 
 -- The skill is enough here without a lure, and without Luremaster a lure does nothing else: the cast key leaves it out.
 -- Not with a pick of the player, and not when the need is unknown.
-function supply.SkipLure()
+function supply.SkipLure(place, extra)
     if picked("lureChoice", LURES, usableLure) or fm.LegacyRank(LUREMASTER) > 0 then return false end
-    local gap = lureGap()
+    local gap = lureGap(place, extra)
     return gap ~= nil and gap <= 0
 end
 
@@ -98,12 +101,12 @@ local function cheapest(list)
     return best
 end
 
-function supply.Lure(strongest)
+function supply.Lure(strongest, place, extra)
     local id = picked("lureChoice", LURES, usableLure, strongest)
     if id then return id, LURES[id] end
     local list = ranked(LURES, lureBonus, usableLure)
     if #list == 0 then return end
-    local gap = not strongest and lureGap()
+    local gap = not strongest and lureGap(place, extra)
     -- the Camper's Lure costs nothing: when it is enough, it comes before the cheapest of the paid ones
     if gap and LURES[CAMPER] and usableLure(CAMPER) and LURES[CAMPER] >= gap then return CAMPER, LURES[CAMPER] end
     if gap and gap <= 0 then -- any will do

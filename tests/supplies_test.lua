@@ -107,6 +107,11 @@ prices = { [BAUBLE] = 50, [WORM] = 40 }; total = 174; is(supply.Lure(), BAUBLE, 
 talent = 0; total = 200; supply.lureSeconds = 10; fm.supply.lureID = BAUBLE; is(supply.SkipLure(), true, "175 without the lure on the pole")
 total = 199; is(supply.SkipLure(), false, "enough only because of the lure on the pole"); supply.lureSeconds = nil
 total = 200; fm.db.lureChoice = WORM; is(supply.SkipLure(), false, "a pick is always used"); fm.db.lureChoice = nil
+-- another zone, and skill that would come on top
+fm.skill.NeedsOf = function(map, sub) if map == 5 then return sub and 180 or 105, sub and 275 or 200 end end
+total = 150; is(supply.Lure(false, { map = 5 }), WORM, "zone 5 needs 200: gap 50"); is(supply.Lure(false, { map = 5, sub = "x" }), BRIGHT, "its sub-zone more")
+is(supply.Lure(false, { map = 5 }, 25), BAUBLE, "25 more from the gear: gap 25"); is(supply.SkipLure({ map = 5 }, 50), true, "50 more: none"); is(supply.SkipLure({ map = 5 }, 49), false, "49: one")
+is(supply.SkipLure({ map = 6 }), false, "a zone that is not known")
 zone = { nil }; is(supply.SkipLure(), false, "no zone data: not skipped"); zone = { 80, 175 }; total = 150
 -- the player's pick
 fm.db.lureChoice = WORM; is(supply.Lure(), WORM, "pick wins"); is(supply.Lure(true), BRIGHT, "strongest ignores the pick")
