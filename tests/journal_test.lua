@@ -509,6 +509,23 @@ do -- the chart of item10 (the first one): a grey column behind says how much wa
     GameTooltip.AddLine = function(_, text) said[#said + 1] = text end
     h14.hit.scripts.OnEnter(h14.hit)
     assert(said[1] == "0 in 40 casts: under 8% per cast", "no catch: the most the chance can be: " .. tostring(said[1]))
+    -- under 10 casts no bar (one of one is no 100 %), up to 29 a pale one, from 30 the full blue
+    local casts, blue = db.zoneBites[4].casts, nil
+    local was = casts[2]
+    rawset(h2.bar, "SetColorTexture", function(_, _, _, _, alpha) blue = alpha end)
+    for _, case in ipairs({ { 9, false }, { 10, true, 0.45 }, { 29, true, 0.45 }, { 30, true, 1 } }) do
+        casts[2] = case[1]
+        for _, mode in ipairs({ true, false }) do
+            db.chartData = mode
+            Tab("zones").scripts.OnClick()
+            if mode or case[2] then assert(h2.bar.shown == case[2], case[1] .. " casts: the bar") end
+            assert(blue == (case[3] or 0.15), case[1] .. " casts: how clear it is: " .. tostring(blue))
+        end
+    end
+    casts[2], said = 9, {}
+    db.chartData = nil; Tab("zones").scripts.OnClick(); h2.hit.scripts.OnEnter(h2.hit)
+    assert(said[1] == "Catches: 8, casts: 9. Too few for a rate.", tostring(said[1]))
+    casts[2] = was
     GameTooltip.AddLine, ns.Tooltip, ns.HideTooltip = nil, nil, nil
     db.chartData = false -- /pf chart: as before
     Tab("zones").scripts.OnClick()

@@ -1106,12 +1106,11 @@ local function Click(row)
 end
 
 -- a column chart: the share of a fish among all catches per hour or month (a card), or the catches per cast in each
--- hour (a zone, unit "casts"). Columns with a small total are pale and do not set the scale (one of one would be 100%).
+-- hour (a zone, unit "casts"). A column under MIN_SAMPLE has no bar (one of one would be 100%), one under SURE_SAMPLE a pale one.
 local CHART_H, CHART_LEFT, MIN_SAMPLE = 64, 34, 10
 -- /pf chart switches how a column shows its data (fm.db.chartData, default on): on, a grey column behind it says how
--- much was measured (pale under MIN_SAMPLE, clear from SURE_SAMPLE; without data only a thin line on the ground, so
--- the day stays whole) and the bar is always full blue, against 100 % (the column behind); off, as before: no column
--- behind, a bar pale under MIN_SAMPLE, the scale the highest share of a column of MIN_SAMPLE or more.
+-- much was measured (the more, the clearer; without data only a thin line on the ground, so the day stays whole) and
+-- the bar goes against 100 % (the column behind); off: no column behind, the scale is the highest bar.
 local SURE_SAMPLE = 30
 local function BackAlpha(total) return total >= SURE_SAMPLE and 0.25 or total >= MIN_SAMPLE and 0.15 or 0.07 end
 
@@ -1123,7 +1122,9 @@ local function ColumnTip(hit)
     local text = L("Nothing caught then")
     if c.unit == "casts" and c.total == 0 then
         text = L("No casts then")
-    elseif c.unit == "casts" and c.n == 0 and c.total >= MIN_SAMPLE then -- rare, not never: the rule of three (95 %)
+    elseif c.total > 0 and c.total < MIN_SAMPLE then -- no bar, and no rate to read
+        text = LF(c.unit == "casts" and "Catches: %d, casts: %d. Too few for a rate." or "%d of %d catches. Too few for a rate.", c.n, c.total)
+    elseif c.unit == "casts" and c.n == 0 then -- rare, not never: the rule of three (95 %)
         text = LF("0 in %d casts: under %s per cast", c.total, ("%.0f%%"):format(300 / c.total))
     elseif c.unit == "casts" then -- a column of a zone: catches of all casts then
         text = LF("%d catches in %d casts (%.0f%%)", c.n, c.total, c.n / c.total * 100)
@@ -1134,16 +1135,13 @@ local function ColumnTip(hit)
     GameTooltip:Show()
 end
 
+local function Share(c) return c.total >= MIN_SAMPLE and c.n / c.total or 0 end
+
 local function DrawChart(row, cols, w)
-    local most, any = 0, 0
-    for _, c in ipairs(cols) do
-        local share = c.total > 0 and c.n / c.total or 0
-        any = math.max(any, share)
-        if c.total >= MIN_SAMPLE then most = math.max(most, share) end
-    end
-    if most == 0 then most = any end
+    local most = 0
+    for _, c in ipairs(cols) do most = math.max(most, Share(c)) end
     local data = fm.db.chartData ~= false
-    if data then most = 1 end -- the grey column is all casts: the blue part of it is the share, 100 % at the top
+    if data or most == 0 then most = 1 end -- the grey column is all casts: the blue part of it is the share, 100 % at the top
     row.top:SetText(("%.0f%%"):format(most * 100)) -- white (the font's own): the full height, to compare charts by
     local step = (w - CHART_LEFT) / #cols
     for i = 1, math.max(#cols, #row.columns) do
@@ -1159,7 +1157,7 @@ local function DrawChart(row, cols, w)
         end
         if c then
             local x = CHART_LEFT + (i - 1) * step
-            local share = c.total > 0 and c.n / c.total or 0
+            local share = Share(c)
             col.hit.col = c
             col.hit:ClearAllPoints()
             col.hit:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x, 16)
@@ -1168,8 +1166,8 @@ local function DrawChart(row, cols, w)
             col.bar:ClearAllPoints()
             col.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x + 1, 16)
             col.bar:SetSize(math.max(1, step - 2), share > 0 and math.max(2, math.min(1, share / most) * CHART_H) or 1)
+            col.bar:SetColorTexture(0.15, 0.45, 0.85, share == 0 and 0.15 or c.total < SURE_SAMPLE and 0.45 or 1)
             if data then
-                col.bar:SetColorTexture(0.15, 0.45, 0.85, 1)
                 col.bar:SetShown(share > 0)
                 col.back:ClearAllPoints()
                 col.back:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x + 1, 16)
@@ -1177,7 +1175,6 @@ local function DrawChart(row, cols, w)
                 col.back:SetColorTexture(0.6, 0.6, 0.6, c.total > 0 and BackAlpha(c.total) or 0.4)
                 col.back:Show()
             else
-                col.bar:SetColorTexture(0.15, 0.45, 0.85, share == 0 and 0.15 or c.total < MIN_SAMPLE and 0.4 or 1)
                 col.bar:Show()
                 col.back:Hide()
             end
