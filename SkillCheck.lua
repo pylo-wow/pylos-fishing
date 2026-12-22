@@ -366,7 +366,7 @@ local function Row(i)
     return row
 end
 
-local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 0.65, 0.82, 1 }, missing = { 0.55, 0.55, 0.55 } }
+local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, missing = { 0.55, 0.55, 0.55 } }
 
 local function DrawRow(row, line)
     local item = line.id and line or nil
