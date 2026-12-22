@@ -295,9 +295,9 @@ local function BuildWindow()
     parts.sessionTime = Text(178, "LEFT", nil, parts.sessionHead)
     parts.sessionTime:SetPoint("LEFT", parts.sessionHead.Name, "RIGHT", 8, 0)
     parts.sessionTime:SetWordWrap(false) -- one line, the bar is not higher
-    -- the figures of the session: caught, casts, what the supplies cost, and under them gold per hour, total time and
-    -- the time really spent fishing
-    for i, label in ipairs({ "Caught", "Casts", "Used up", "Gold per hour", "Total time", "Effective time" }) do
+    -- the figures of the session: caught, casts, what the supplies cost, and under them the total time, the time really
+    -- spent fishing and its share of the total
+    for i, label in ipairs({ "Caught", "Casts", "Used up", "Total time", "Effective time", "Fishing share" }) do
         parts["statLabel" .. i] = Text(STAT_W, "CENTER")
         parts["statLabel" .. i]:SetText(GREY .. L(label) .. "|r")
         parts["statLabel" .. i]:SetWordWrap(false)
@@ -617,6 +617,7 @@ function fm.SessionTip(s)
     lines[#lines + 1] = LF("Line in the water: %s of %s", fm.Duration(cast), fm.Duration(fishing))
     if fishing >= 60 then lines[#lines + 1] = LF("Utilization: %d%%", math.floor(cast / fishing * 100 + 0.5)) end
     lines[#lines + 1] = { "Total: the whole time fishing mode was on.", 0.7, 0.7, 0.7, true }
+    lines[#lines + 1] = { "Fishing share: effective time of the total time.", 0.7, 0.7, 0.7, true }
     return lines
 end
 
@@ -630,16 +631,17 @@ local function UpdateSession(s)
         if parts.perHourFor ~= s or not parts.perHourAt or now - parts.perHourAt >= PER_HOUR_SECONDS then
             parts.perHourFor, parts.perHourAt, parts.perHour, parts.fishHour = s, now, perHour, fishHour
         end
-        -- the bar: the gold caught in the session (containers by what was inside) and whether it is paused; its time
-        -- and gold per hour are in the numbers below
-        parts.sessionTime:SetText(fm.ShortMoney(value, true) .. (s.realSince and "" or ("  |cffff9933" .. L("paused") .. "|r")))
+        -- the bar: the gold caught in the session (containers by what was inside), in brackets per hour, and whether it
+        -- is paused; its time is in the numbers below
+        parts.sessionTime:SetText(("%s (%s/h)"):format(fm.ShortMoney(value, true), fm.ShortMoney(parts.perHour, true)) .. (s.realSince and "" or ("  |cffff9933" .. L("paused") .. "|r")))
         local cost = fm.worth and fm.worth.Spent(s) or 0
         parts.statValue1:SetText(s.catches)
         parts.statValue2:SetText(s.casts)
         parts.statValue3:SetText(cost > 0 and fm.ShortMoney(cost, true) or "-") -- costs of lures, food, potions
-        parts.statValue4:SetText(fm.ShortMoney(parts.perHour, true))
-        parts.statValue5:SetText(Clock(fm.RealSeconds(s)))
-        parts.statValue6:SetText(Clock(fm.FishingTime(s))) -- casts and the gaps between them (Session.lua)
+        local total, fishing = fm.RealSeconds(s), fm.FishingTime(s) -- fishing: casts and the gaps between them (Session.lua)
+        parts.statValue4:SetText(Clock(total))
+        parts.statValue5:SetText(Clock(fishing))
+        parts.statValue6:SetText(total > 0 and math.min(100, math.floor(fishing / total * 100 + 0.5)) .. "%" or "-")
     end
     GreyOut(parts.reset, s and true or false)
 end

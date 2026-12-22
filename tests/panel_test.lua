@@ -265,6 +265,16 @@ do -- the grouped list: heads, chips under the Open button, a click on a head fo
     ns.session = { catches = 3, casts = 9, items = { [6291] = 2 }, segSince = 90 }
     ns.Redraw()
 end
+do -- the session: gold per hour in the bar, the share of the time spent fishing (75 of 90 s) in the last figure
+    local bar, share
+    for _, f in ipairs(ALL_FRAMES) do
+        if type(f.text) == "string" then
+            bar = bar or f.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%d.* %(%d.*/h%)")
+            share = share or f.text == "83%"
+        end
+    end
+    assert(bar and share, "gold per hour and fishing share: " .. tostring(bar) .. " " .. tostring(share))
+end
 do -- the tooltip of the session bar: utilization = line in the water / fishing time
     local lines = ns.SessionTip({})
     local joined = {}
