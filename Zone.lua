@@ -57,7 +57,7 @@ local function Tip(owner)
     if info.live then
         lines[2] = { LF("Fishing %d, gear +%d, lure +%d, food +%d", info.rank, info.gear, info.lureOn, info.foodOn), 0.8, 0.8, 0.8 }
         lines[3] = { LF("Together %d, needed %d", info.live, info.need), 0.8, 0.8, 0.8 }
-        if info.skill > info.live and info.live < info.need then lines[4] = { "Gold: with lure and food from your bags.", 0.8, 0.8, 0.8, true } end
+        if info.live < info.need and (info.lure > info.lureOn or info.food > info.foodOn) then lines[4] = { "Gold: with lure and food from your bags.", 0.8, 0.8, 0.8, true } end
     end
     if info.own or info.measured then lines[#lines + 1] = { "By the table nothing gets away here. What you caught at about this skill says otherwise.", 0.8, 0.8, 0.8, true } end
     lines[#lines + 1] = { "Click: skill check", 0.25, 1, 0.25 }
@@ -190,7 +190,8 @@ end
 local function FillGauge(gauge, info)
     local need, live = info.need, info.live
     local short = live < need
-    local plan = short and math.max(live, info.skill) or live -- with what lies in the bags, where it helps
+    -- with what lies in the bags, where it helps; what is on already stays on
+    local plan = short and live + math.max(0, info.lure - info.lureOn) + math.max(0, info.food - info.foodOn) or live
     local now, reach = X(gauge, need, live), X(gauge, need, plan)
     local third = gauge.bar.width / 3
     for i, band in ipairs(gauge.bands) do

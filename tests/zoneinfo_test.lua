@@ -83,6 +83,8 @@ block.click.scripts.OnEnter(block.click); eq(tip[2][1], "Fishing 300, gear +35, 
 -- they go on
 lureOn, foodOn = 75, 18; Fill(true); eq(gauge.value.text, 428, "with both"); eq(Plain(gauge.percent.text), "100%", "all of them"); eq(Parts(), "65.3 - 65.3 - 2.0 -", "filled"); assert(not gauge.bag.shown and not gauge.plan.shown, "nothing in gold")
 eq(Slots(), "300 +35 +75 +18", "nothing missing"); lureOn, foodOn = 0, 0
+-- the last lure is on, food still in the bags
+Look({ state = "part", food = 18, skill = 353 }); lureOn = 75; Fill(); eq(gauge.value.text .. " " .. gauge.plan.text, "410 428", "the food on top"); assert(gauge.plan.shown, "in gold"); lureOn = 0
 -- two numbers close together move apart
 Look({ state = "part", food = 10, skill = 385, gear = 75 }); Fill(); near(gauge.bag.x - gauge.now.x, T / 5, "13 px"); near(gauge.plan.x - gauge.value.x, 28, "their numbers 28"); near(gauge.plan.x + gauge.value.x, gauge.bag.x + gauge.now.x, "to both sides")
 -- far above it the arrow stands at the end of the bar
