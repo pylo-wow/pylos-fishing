@@ -1,7 +1,7 @@
 -- Offline check of Cooking.lua: cheapest buy price, recipe sum, missing price, enchants, the window hook.
 local repo = arg[1]
-local clock = 0 -- Master Chef is read again after 30 s
-GetTime = function() return clock end
+local chef = 0 -- the rank of Master Chef
+GetTime = function() return 0 end
 
 local prices = { -- [source][item id]
     VendorBuy = { [1] = 400, [2] = 50 },
@@ -29,7 +29,7 @@ local fm = {
     OnLogin = function(fn) fm_login = fn end,
     Money = function(c) return tostring(math.floor(c + 0.5)) end,
     worth = { Auctionator = function() return false end, Of = function(id) if id == 9 then return 1000, "AH" elseif id == 8 then return 500, "vendor" end return 0 end },
-    
+    LegacyRank = function(id) return id == 1225457 and chef or 0 end,
 }
 assert(loadfile(repo .. "/Locale.lua"))("PylosFishing", fm)
 assert(loadfile(repo .. "/Cooking.lua"))("PylosFishing", fm)
@@ -54,24 +54,10 @@ b = fm.CraftCost({ reagentSlotSchematics = { Slot(1, 2) } })
 assert(b.cost == 800 and b.perPiece == nil and b.sale == nil, "enchant: sum only")
 assert(fm.CraftCost({ outputItemID = 9 }) == nil, "no reagents")
 
-C_Traits = {
-    GetConfigIDByTreeID = function() return 1 end,
-    GetTreeNodes = function() return { 10, 20 } end,
-    GetNodeInfo = function(_, id) return { entryIDs = { id + 1 }, activeRank = id == 20 and 2 or 5, maxRanks = 5 } end,
-    GetEntryInfo = function(_, id) return { definitionID = id } end,
-    GetDefinitionInfo = function(id) return { spellID = id == 21 and 1225457 or 1 } end,
-}
-clock = clock + 30
-assert(fm.MasterChef() == 2, "rank of the Master Chef node only")
-local nodes = C_Traits.GetNodeInfo
-C_Traits.GetNodeInfo = function() error("trait tree not ready") end
-assert(fm.MasterChef() == 2, "kept for 30 s")
-clock = clock + 30
-assert(fm.MasterChef() == nil, "a throwing trait call gives no rank, no error")
-C_Traits.GetNodeInfo = nodes
-clock = clock + 30
+chef = 2
 b = fm.CraftCost({ outputItemID = 9, reagentSlotSchematics = { Slot(1, 3) } })
 assert(math.abs(b.perPiece - 1000) < 0.001 and b.output == 1.2 and math.abs(b.sale - 1140) < 0.001, "20 % more output")
+
 local slot = Widget()
 slot.Name = Widget()
 slot.GetReagentSlotSchematic = function() return recipe.reagentSlotSchematics[2] end

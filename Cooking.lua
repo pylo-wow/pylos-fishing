@@ -41,39 +41,8 @@ function fm.MatPrice(id)
     return nil
 end
 
--- The Legacy talent Master Chef: each rank is a 10 % chance of an extra result. Found by its spell, the node IDs
--- are not known. Returns rank and max rank; nil when the tree cannot be read.
+-- The Legacy talent Master Chef: each rank is a 10 % chance of an extra result.
 local MASTER_CHEF, CHANCE_PER_RANK = 1225457, 0.1
-local function ReadMasterChef()
-    if not (C_Traits and C_Traits.GetConfigIDByTreeID) then return nil end
-    local tree = Constants and Constants.LegacyConsts and Constants.LegacyConsts.LEGACY_TREE_PROFESSIONS_ID or 1187
-    local config = C_Traits.GetConfigIDByTreeID(tree)
-    if not config then return nil end
-    local rank, max
-    for _, nodeID in ipairs(C_Traits.GetTreeNodes(tree) or {}) do
-        local node = C_Traits.GetNodeInfo(config, nodeID)
-        for _, entryID in ipairs(node and node.entryIDs or {}) do
-            local entry = C_Traits.GetEntryInfo(config, entryID)
-            local definition = entry and entry.definitionID and C_Traits.GetDefinitionInfo(entry.definitionID)
-            if definition and definition.spellID == MASTER_CHEF then
-                local points = node.activeRank or node.currentRank or 0
-                if not rank or points > rank then rank, max = points, node.maxRanks end
-            end
-        end
-    end
-    return rank, max
-end
--- the C_Traits calls can throw (as in Session.lua): a tooltip must not break over it. Kept for 30 s: every recipe of
--- every tooltip asks, and the walk reads the whole talent tree.
-local chef, chefAt
-function fm.MasterChef()
-    local now = GetTime()
-    if not chefAt or now - chefAt >= 30 then
-        local ok, rank, max = pcall(ReadMasterChef)
-        chef, chefAt = ok and { rank, max } or {}, now
-    end
-    return chef[1], chef[2]
-end
 
 -- The costs of a recipe schematic; nil without required reagents. A missing price leaves cost, perPiece and profit
 -- nil. Sale and profit are for one craft, perPiece is the cost of one item. Recipes without an item (enchants) have
@@ -94,7 +63,7 @@ function fm.CraftCost(schematic, noBonus) -- noBonus: Master Chef is for cooking
     if #b.lines == 0 then return nil end
     if schematic.outputItemID then
         b.made = math.max(1, ((schematic.quantityMin or 1) + (schematic.quantityMax or 1)) / 2)
-        b.chance = noBonus and 0 or (fm.MasterChef() or 0) * CHANCE_PER_RANK
+        b.chance = noBonus and 0 or fm.LegacyRank(MASTER_CHEF) * CHANCE_PER_RANK
         -- shortcut: an extra result is taken as a second copy of what was made; if the game test shows +1 item,
         -- the output is made + chance (the same for recipes that make one)
         b.output = b.made * (1 + b.chance)
