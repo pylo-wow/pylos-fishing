@@ -17,12 +17,14 @@ fm.skill = { Total = function() if total then return total, rank end end,
     ZoneNeeds = function() if base then return base, base + 95 end end }
 local function has(id) return (counts[id] or 0) > 0 end
 local foodOn, foodPoints = false, nil
-fm.supply = { UsableLure = has, UsableFood = has, FoodOn = function() return foodOn end, FoodTimer = function() return 900, foodPoints end }
+local function usable(id, anywhere) return anywhere or has(id) end
+local more
+fm.supply = { UsableLure = usable, UsableFood = usable, FoodOn = function() return foodOn end, FoodTimer = function() return 900, foodPoints end }
 local skip, autoLure, autoFood, askedPlace, askedExtra = true, nil, nil, nil, nil
 fm.supply.SkipLure = function(place, extra) askedPlace, askedExtra = place, extra; return skip end
 fm.supply.Lure = function() return autoLure end; fm.supply.Food = function() return autoFood end
 local gain, pole, items = 0, { id = 6256 }, {}
-fm.rod = { Plan = function() return gain, pole end, FishingItems = function() return items end }
+fm.rod = { Plan = function(m) more = m; return gain, pole end, FishingItems = function() return items end }
 UnitFactionGroup = function() return "Alliance" end
 assert(loadfile(dir .. "/SkillCheck.lua"))("PylosFishing", fm)
 local check = fm.check
@@ -51,6 +53,14 @@ pole = nil; eq(check.Look().bags, 335, "no pole: no lure, no line"); pole = { id
 fm.supply.lureID, fm.supply.lureSeconds, total = 6529, 500, 325
 eq(check.Look().bags, 415, "the lure that is on counts once"); fm.supply.lureID = nil; eq(check.Look().bags, 365, "an unknown one: nothing added")
 fm.supply.lureSeconds, total, gain = nil, 300, 0
+-- with the bank
+counts, bank = { [6532] = 3, [273495] = 1 }, { [6533] = 7, [8957] = 2, [19971] = 1, [6365] = 1 }
+info = check.Look(); eq(info.bags, 375, "lure 75 from the bags"); eq(info.all, 423, "bank: lure 100, food 18, line 5")
+eq(info.state, "short", "2 missing"); eq(info.loss, 2, "2 % get away"); eq(#more, 2, "the pole of the bank and the enchant of the bags may be worn"); eq(more[1].slot .. "+" .. more[1].total, "16+5", "the pole")
+base = 320; info = check.Look(); eq(info.state, "bank", "enough only with the bank"); eq(check.Words(info):find("bank") ~= nil, true, "said so"); eq(info.need, 415, "of 415")
+base = 280; eq(check.Look().state, "bags", "the bags are enough"); base = 330
+rank = 100; eq(check.Look().all, 418, "line not below 150"); rank = 300
+counts, bank = {}, {}
 
 -- the list: worn or working, in the bags, missing only when better
 local function Show()
@@ -121,6 +131,18 @@ wheel.scripts.OnMouseWheel(wheel, -1); eq(rows[1].state.text, "in use", "scrolle
 wheel.scripts.OnMouseWheel(wheel, 9); eq(rows[1].head.text, "Pole and line", "back to the top, not over it")
 tall = 200; check.Draw(); eq(rows[#rows].shown, false, "a lower page: fewer rows"); eq(rows[1].shown, true, "the first stay"); tall = 340
 total = nil; check.Draw(); eq(rows[1].shown, false, "no rows"); total = 300
+
+-- the bar: from 0 to what the zone asks for (272 px wide here), a stroke at both numbers
+local bar; for _, f in ipairs(ALL_FRAMES) do if rawget(f, "nowStroke") then bar = f end end
+local at = {}
+for _, k in ipairs({ "nowStroke", "allStroke" }) do bar[k].SetPoint = function(_, _, x) at[k] = x end end
+local function near(a, b, m) assert(math.abs(a - b) < 0.1, m .. ": got " .. a) end
+local keepGain, keepCounts, keepLure = gain, counts, fm.supply.lureSeconds
+base, total, gain, counts, fm.supply.lureSeconds = 305, 200, 100, {}, nil; check.Draw() -- 400 needed
+near(at.nowStroke, 272 * 0.5 - 1.5, "now 200 of 400"); near(at.allStroke, 272 * 0.75 - 1.5, "300 of 400"); eq(bar.allStroke.shown, true, "two strokes")
+total = 500; check.Draw(); near(at.allStroke, 269, "over the end: at the end"); near(at.nowStroke, 265, "side by side")
+gain = 0; check.Draw(); eq(bar.allStroke.shown, false, "nothing to add: one stroke"); near(at.nowStroke, 269, "at the end")
+total, gain, counts, fm.supply.lureSeconds = 300, keepGain, keepCounts, keepLure
 
 -- another zone: the list with its search, a pick, back to where you stand
 fm.supply.lureSeconds = nil

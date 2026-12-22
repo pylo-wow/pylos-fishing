@@ -9,7 +9,8 @@ fm.check = check
 local SECRET_BAIT = 268880 -- "Secret" Bait: only listed when it is there
 local PAD = 14
 local PLACE_H = 34 -- the dropdown with the zone; under it the three numbers, the bar, the verdict, the list
-local NUMBER_H, BAR_H = 16, 10
+local NUMBER_H, BAR_H = 18, 10
+local STROKE_W = 3
 local ROW_H, SCROLL_W = 18, 14
 local GREEN, ORANGE, GREY, BLUE = "|cff40ff40", "|cffff9933", "|cff999999", "|cffa6d1ff"
 
@@ -39,31 +40,44 @@ local function Best(set, bonusOf, usable)
     return best
 end
 
--- The numbers: { state, now, bags = with the best of everything carried, base, need, loss = percent of the fish that get away
+-- the skill with the best of everything carried, `bank`: and of what is in the bank
+local function Reach(now, rank, bank)
+    local data, supply = fm.data, fm.supply
+    local lureOn, foodOn = Active()
+    local function Has(id) return fm.ItemCount(id) > 0 or bank and fm.BankCount(id) > 0 end
+    local more = {}
+    for _, entry in ipairs(data.FISHING_GEAR) do
+        if Has(entry[1]) then more[#more + 1] = { slot = entry[3], total = entry[2] } end
+    end
+    local gain, pole = fm.rod.Plan(more)
+    local value = now + gain + math.max(0, Best(data.FOODS, FoodBonus, function(id) return Has(id) and supply.UsableFood(id, bank) end) - foodOn)
+    if pole then -- line and lure go on a pole
+        if not pole.line and rank >= data.LINE.skill and Has(data.LINE.id) then value = value + data.LINE.bonus end
+        if lureOn then value = value + math.max(0, Best(data.LURES, LureBonus, function(id) return Has(id) and supply.UsableLure(id, bank) end) - lureOn) end
+    end
+    return value
+end
+
+-- The numbers: { state, now, bags = with the best of everything carried, all = with that of the bank too, base, need, loss = percent of the fish that get away
 -- even then }. `place`: { map, sub } of a chosen zone, nil = where you stand.
 --   "unlearned", "unknown" (no numbers for this water), "free" (enough without lure and food), "held" (enough while they
---   last), "bags" (enough with what is carried), "short"
+--   last), "bags" (enough with what is carried), "bank" (only with the bank), "short"
 function check.Look(place)
     local now, rank = fm.skill.Total()
     if not now then return { state = "unlearned" } end
-    local data, supply = fm.data, fm.supply
     local lureOn, foodOn = Active()
-    local gain, pole = fm.rod.Plan()
-    local bags = now + gain + math.max(0, Best(data.FOODS, FoodBonus, supply.UsableFood) - foodOn)
-    if pole then -- line and lure go on a pole
-        if not pole.line and rank >= data.LINE.skill and fm.ItemCount(data.LINE.id) > 0 then bags = bags + data.LINE.bonus end
-        if lureOn then bags = bags + math.max(0, Best(data.LURES, LureBonus, supply.UsableLure) - lureOn) end
-    end
+    local bags, all = Reach(now, rank, false), Reach(now, rank, true)
     local base, need
     if place then base, need = fm.skill.NeedsOf(place.map, place.sub)
     else base, need = fm.skill.ZoneNeeds((fm.Whereabouts())) end
-    local info = { now = now, bags = bags, base = base, need = need }
+    local info = { now = now, bags = bags, all = all, base = base, need = need }
     if not base then info.state = "unknown"
     elseif now >= need then info.state = lureOn and now - lureOn - foodOn >= need and "free" or "held"
     elseif bags >= need then info.state = "bags"
+    elseif all >= need then info.state = "bank"
     else
         info.state = "short"
-        info.loss = math.min(100, 95 - (bags - base)) -- 5 % are caught at the base, 1 % more per point
+        info.loss = math.min(100, 95 - (all - base)) -- 5 % are caught at the base, 1 % more per point
     end
     return info
 end
@@ -75,7 +89,8 @@ function check.Words(info)
     if s == "free" then return GREEN .. L("Nothing gets away, even without lure and food.") .. "|r" end
     if s == "held" then return GREEN .. L("Nothing gets away as long as lure and food last.") .. "|r" end
     if s == "bags" then return BLUE .. L("Enough with the best from your bags.") .. "|r" end
-    return ORANGE .. LF("Even with the best from your bags %d are missing: about %d%% of the fish get away.", info.need - info.bags, info.loss) .. "|r"
+    if s == "bank" then return BLUE .. L("Enough with the best of your items, but part of it is in the bank.") .. "|r" end
+    return ORANGE .. LF("Even with the best of your items %d are missing: about %d%% of the fish get away.", info.need - info.all, info.loss) .. "|r"
 end
 
 -- What the cast key would take there, lure and food: an item id, or a text why it takes none. The lure is chosen with the
@@ -423,8 +438,9 @@ function check.Build(content)
         fs:SetPoint(point, x, -PLACE_H)
         return fs
     end
-    parts.now, parts.bags, parts.need = Number("TOPLEFT", PAD), Number("TOP", 0), Number("TOPRIGHT", -PAD)
-    -- the bar: up to what the water asks for; the skill now, and in blue what the bags add
+    parts.now, parts.all, parts.need = Number("TOPLEFT", PAD), Number("TOP", 0), Number("TOPRIGHT", -PAD)
+    -- the bar: from 0 to what the water asks for; filled up to the skill now, in blue what the items would add, a stroke at the
+    -- end of both (white and blue, as the numbers)
     local bar = CreateFrame("Frame", nil, content)
     bar:SetHeight(BAR_H)
     bar:SetPoint("TOPLEFT", PAD, -(PLACE_H + NUMBER_H))
@@ -443,6 +459,13 @@ function check.Build(content)
         part:SetPoint("TOPLEFT")
         part:SetPoint("BOTTOMLEFT")
     end
+    local function Stroke(sub, r, g, b)
+        local t = bar:CreateTexture(nil, "OVERLAY", nil, sub)
+        t:SetColorTexture(r, g, b, 1)
+        t:SetSize(STROKE_W, BAR_H + 6)
+        return t
+    end
+    bar.nowStroke, bar.allStroke = Stroke(2, 1, 1, 1), Stroke(1, 0.65, 0.82, 1)
     parts.bar = bar
     parts.text = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     parts.text:SetJustifyH("LEFT")
@@ -460,7 +483,7 @@ function check.Draw()
     local info = check.Look(check.place)
     local learned, known = info.now ~= nil, info.need ~= nil
     parts.now:SetText(learned and GREY .. L("Now") .. "|r " .. info.now or "")
-    parts.bags:SetText(learned and GREY .. L("With bags") .. "|r " .. BLUE .. info.bags .. "|r" or "")
+    parts.all:SetText(learned and GREY .. L("With all your items") .. "|r " .. BLUE .. info.all .. "|r" or "")
     parts.need:SetText(known and GREY .. L("Needed") .. "|r " .. info.need or "")
     parts.bar:SetShown(known)
     local y = PLACE_H + (learned and NUMBER_H or 0)
@@ -469,7 +492,13 @@ function check.Draw()
         width = (type(width) == "number" and width > 0 and width or 300) - 2 * PAD
         local function Part(value) return math.max(1, width * math.min(1, math.max(0, value) / info.need)) end
         parts.bar.have:SetWidth(Part(info.now))
-        parts.bar.more:SetWidth(Part(info.bags))
+        parts.bar.more:SetWidth(Part(info.all))
+        -- over the end: at the end; where both would lie on each other they stand side by side
+        local allAt = math.min(width - STROKE_W, math.max(0, Part(info.all) - STROKE_W / 2))
+        local nowAt = math.min(math.max(0, Part(info.now) - STROKE_W / 2), allAt - (info.all > info.now and STROKE_W + 1 or 0))
+        parts.bar.nowStroke:SetPoint("LEFT", math.max(0, nowAt), 0)
+        parts.bar.allStroke:SetPoint("LEFT", allAt, 0)
+        parts.bar.allStroke:SetShown(info.all > info.now)
         local enough = info.now >= info.need
         parts.bar.have:SetColorTexture(enough and 0.20 or 0.80, enough and 0.60 or 0.60, enough and 0.20 or 0.15, 1)
         y = y + BAR_H + 7

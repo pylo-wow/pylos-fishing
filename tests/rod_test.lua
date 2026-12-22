@@ -254,4 +254,5 @@ sum, pole = rod.Plan()
 is(pole.id, POLE_A, "5 with the line beats 9 without"); is(pole.line, true, "the line is on it"); is(sum, 7, "hat 5, gloves 2")
 GetInventoryItemLink = slotLink
 reset(); bags = {}; handlers.BAG_UPDATE_DELAYED(); sum, pole = rod.Plan(); is(sum, 0, "nothing carried"); is(pole, nil, "no pole")
+local stored = { slot = 16, total = 20 }; sum, pole = rod.Plan({ stored, { slot = 16, total = 5 } }); is(sum, 20, "further pieces: the best counts"); is(pole, stored, "and is the pole")
 print("rod gear 2 ok")

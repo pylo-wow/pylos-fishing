@@ -29,13 +29,14 @@ end
 local CAMPER = 291005 -- Camper's Lure (free from camping)
 local LUREMASTER = 1225455 -- legacy talent: a chance of an extra fish while a lure is active
 
-local function usableLure(id)
+-- anywhere: it need not be in the bags
+local function usableLure(id, anywhere)
     local rank = fm.skill.Rank()
-    return fm.ItemCount(id) > 0 and (not rank or rank >= (LURE_MIN[id] or 1))
+    return (anywhere or fm.ItemCount(id) > 0) and (not rank or rank >= (LURE_MIN[id] or 1))
 end
 
-local function usableFood(id)
-    if fm.ItemCount(id) == 0 then return false end
+local function usableFood(id, anywhere)
+    if not anywhere and fm.ItemCount(id) == 0 then return false end
     local info = C_Item and C_Item.GetItemInfo or GetItemInfo
     local level = select(5, info(id))
     return not level or UnitLevel("player") >= level
