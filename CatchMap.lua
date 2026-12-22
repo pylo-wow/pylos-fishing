@@ -117,7 +117,7 @@ end
 -- The map
 --------------------------------------------------------------------
 
-local DOT = 10 -- pixels
+local DOT = 6 -- pixels
 local CLOSEST, MARGIN = 0.3, 0.04 -- the smallest part of the zone shown (closer, its art would blur); room around the outer dots
 local ROUND = "Interface/CharacterFrame/TempPortraitAlphaMask"
 
@@ -186,6 +186,7 @@ end
 local function MakeDot(row, i)
     local dot = CreateFrame("Frame", nil, row.box)
     dot:SetSize(DOT, DOT)
+    dot:SetHitRectInsets(-2, -2, -2, -2) -- easier to point at than it is big
     dot:SetFrameLevel(row.box:GetFrameLevel() + 1 + i)
     local disc, mask = dot:CreateTexture(nil, "ARTWORK"), dot:CreateMaskTexture()
     disc:SetAllPoints()
