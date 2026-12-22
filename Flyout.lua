@@ -28,18 +28,24 @@ function fm.SideHeight(panel)
     return math.floor(math.min(SIDE_H, screen / k * 0.9))
 end
 
--- On the left of the fish window, on the right when the screen has no room there; outer: room the tabs need on the
--- outer edge. Returns the side it took.
-local function DockBeside(f, panel, width, outer)
-    if InCombatLockdown() then return end
-    if f.free then f:SetWidth(width) return end -- pinned off: stays where the player put it
+-- "left" of the fish window, "right" when the screen has no room there; outer: room the tabs need on the outer edge.
+local function PickSide(panel, width, outer)
     local k = panel:GetEffectiveScale() / UIParent:GetEffectiveScale()
     local right, left = panel:GetRight(), panel:GetLeft()
     local fitsRight = right and (right + GAP + width + outer) * k <= UIParent:GetWidth()
-    local fitsLeft = type(left) == "number" and (left - GAP - width - outer) * k >= 0
-    local useRight
-    if type(left) == "number" then useRight = not fitsLeft and fitsRight
-    else useRight = fitsRight or not right end
+    if type(left) ~= "number" then return (fitsRight or not right) and "right" or "left" end
+    local fitsLeft = (left - GAP - width - outer) * k >= 0
+    return not fitsLeft and fitsRight and "right" or "left"
+end
+
+-- the side the journal and the settings window take beside the fish window, open or not (Extras.lua: its tabs go opposite)
+function flyout.Side(panel, tabWidth) return PickSide(panel, fm.SideWidth(panel), tabWidth or TAB_W) end
+
+-- Docks the flyout there. Returns the side it took.
+local function DockBeside(f, panel, width, outer)
+    if InCombatLockdown() then return end
+    if f.free then f:SetWidth(width) return end -- pinned off: stays where the player put it
+    local useRight = PickSide(panel, width, outer) == "right"
     f:ClearAllPoints()
     if useRight then
         f:SetPoint("TOPLEFT", panel, "TOPRIGHT", GAP, 0)
@@ -117,6 +123,8 @@ local function MakeTab(f, def, onTab)
     tab:SetScript("OnLeave", function() fm.HideTooltip() end)
     return tab
 end
+
+flyout.MakeTab = MakeTab -- for the page of the extra window (Extras.lua)
 
 function flyout.Create(spec)
     local panel = spec.panel

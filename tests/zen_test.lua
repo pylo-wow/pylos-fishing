@@ -75,7 +75,7 @@ ns.QuickFrame = nil
 local extraWin = CreateFrame("Frame", "x"); extraWin.shown = true
 local extraOver = false
 extraWin.IsMouseOver = function() return extraOver end
-ns.extras = { Frame = function() return extraWin end }
+ns.extras = { Frame = function() return extraWin end, MouseOver = function() return extraWin:IsShown() and extraWin:IsMouseOver() end }
 fader.scripts.OnUpdate(nil, 1); assert(extraWin.alpha == 0.35, "the Extravaganza window fades with the fish window")
 extraOver = true; fader.scripts.OnUpdate(nil, 1); assert(extraWin.alpha == 1 and panel.alpha == 1, "the mouse on it clears both")
 extraOver = false; fader.scripts.OnUpdate(nil, 1); ns.extras = nil

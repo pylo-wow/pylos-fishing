@@ -116,7 +116,7 @@ local function Aim()
     local panel = fm.PanelFrame and fm.PanelFrame()
     -- the Extravaganza window under it fades with it: the mouse over either keeps both clear
     local extra = fm.extras and fm.extras.Frame()
-    local onExtra = extra and extra:IsShown() and extra:IsMouseOver()
+    local onExtra = extra and fm.extras.MouseOver()
     if panel then
         local journal = fm.JournalFrame and fm.JournalFrame()
         local over = panel:IsMouseOver() or onExtra or (journal and journal:IsShown() and journal:IsMouseOver())
