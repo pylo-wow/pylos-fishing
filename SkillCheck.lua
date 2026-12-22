@@ -500,7 +500,7 @@ local function Row(i)
     return row
 end
 
--- a line is { item }, { note = text, head = true for the title of a part } or { cols = true }, the titles of the columns
+-- a line is { item } or { note = text, head = true: the bar over a part, cols = true: with the titles of the columns }
 local function DrawRow(row, line)
     local item = line.item
     row.mark:SetShown(item ~= nil and item.auto == true)
@@ -509,9 +509,9 @@ local function DrawRow(row, line)
     row.icon:SetShown(item ~= nil)
     row.ring:SetShown(item ~= nil)
     row.name:SetPoint("LEFT", item and 8 + ICON + 12 or 10, 0)
-    row.name:SetPoint("RIGHT", line.note and -8 or NAME, 0) -- a note takes the whole line
+    row.name:SetPoint("RIGHT", not item and not line.cols and -8 or NAME, 0) -- a note takes the whole line
     local c, missing = COLORS[item and item.state or "missing"], item ~= nil and item.state == "missing"
-    if line.head or line.cols then c = { 1, 0.82, 0 } end
+    if line.head then c = { 1, 0.82, 0 } end
     for _, part in ipairs({ row.name, row.bonus, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
     if not item then
         row.name:SetText(line.note or "")
@@ -544,9 +544,9 @@ local function Lines(groups)
                 local into = not group.auto and item.state == "missing" and missing or there
                 into[#into + 1] = { item = item }
             end
-            if #there > 0 then lines[#lines + 1] = { cols = true } end
+            if #there > 0 then lines[#lines + 1] = { note = L(group.auto and "Item" or "Owned"), head = true, cols = true } end
             for _, line in ipairs(there) do lines[#lines + 1] = line end
-            if #missing > 0 then lines[#lines + 1] = { note = L("You do not have"), head = true } end
+            if #missing > 0 then lines[#lines + 1] = { note = L("Not owned"), head = true } end
             for _, line in ipairs(missing) do lines[#lines + 1] = line end
         end
     end

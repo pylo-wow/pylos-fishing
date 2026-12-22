@@ -124,7 +124,7 @@ local function Plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 local function With(key) local s = {} for _, f in ipairs(ALL_FRAMES) do if rawget(f, key) and (f.shown or key == "group") then s[#s + 1] = f end end return s end
 -- the tabs "name +worth" (the open one in < >), the lines "id/bags/bank" (* = taken), notes in brackets
 local function Tabs() local s = {} for i, f in ipairs(With("group")) do s[i] = Plain(f.text.text); if f.open then s[i] = "<" .. s[i] .. ">" end end return table.concat(s, "|") end
-local function Rows() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.icon.shown and f.name.text:gsub("Item", "") .. "/" .. f.bags.text .. "/" .. f.bank.text .. (f.mark.shown and "*" or "") or "(" .. f.name.text .. ")" end return table.concat(s, " ") end
+local function Rows() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.icon.shown and f.name.text:gsub("Item(%d)", "%1") .. "/" .. f.bags.text .. "/" .. f.bank.text .. (f.mark.shown and "*" or "") or "(" .. f.name.text .. ")" end return table.concat(s, " ") end
 local function Click(name) for _, f in ipairs(ALL_FRAMES) do if rawget(f, "group") == name then f.scripts.OnClick() end end end
 do
     local keep = { items, counts, skip, autoLure, content.GetWidth }
@@ -134,8 +134,8 @@ do
     counts, bank, skip, autoLure = { [6532] = 3, [6530] = 20, [19970] = 1, [19972] = 1 }, { [6533] = 7, [6530] = 8, [19969] = 1 }, false, 6532
     check.Draw()
     eq(Tabs(), "Gear +48|<Lure +75>|Food +18", "the lure open")
-    eq(Rows(), "() 6533/-/7 6532/3/-* 7307//* 291005// 6530/20/8 6811// 6529//", "all by their bonus; as strong as the choice: marked")
-    Click("Gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "() 19970/1/- 6256 (in use)/-/- 19971/1/- 19969/-/1 19972/1/- 1 (in use)/-/- (You do not have) 273495//", "pole, line, gear; no marks: the best is always worn")
+    eq(Rows(), "(Item) 6533/-/7 6532/3/-* 7307//* 291005// 6530/20/8 6811// 6529//", "all by their bonus; as strong as the choice: marked")
+    Click("Gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "(Owned) 19970/1/- 6256 (in use)/-/- 19971/1/- 19969/-/1 19972/1/- 1 (in use)/-/- (Not owned) 273495//", "pole, line, gear; no marks: the best is always worn")
     fm.db.checkSlot = "Pole and line"; check.Draw(); eq(Tabs():match("<(%a+)"), "Lure", "a tab that is no more: the lure")
     -- a low page scrolls
     local all = Rows(); tall = 230; check.Draw(); local first = Rows(); assert(#first < #all and all:sub(1, #first) == first, "not all fit")
@@ -143,7 +143,7 @@ do
     for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, -1) end; eq(all:sub(-#Rows()), Rows(), "to the end")
     for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, 1) end; eq(Rows(), first, "and back"); tall = 900
     counts, bank, items, autoLure = {}, {}, {}, nil; check.Draw()
-    eq(Rows():sub(1, 44), "(Auto: nothing usable in the bags) () 6533//", "nothing there, and why the key takes none")
+    eq(Rows():sub(1, 48), "(Auto: nothing usable in the bags) (Item) 6533//", "nothing there, and why the key takes none")
     fm.supply.lureID, fm.supply.lureSeconds = nil, 500; check.Draw(); eq(Tabs(), "Gear +0|<Lure ?>|Food +18", "an unknown lure is on"); fm.supply.lureSeconds = nil
     base = 205; eq(Hint(), "No lure and no food needed.", "enough without them"); luremaster = true; eq(Hint(), "No lure and no food needed. Use the cheapest lure anyway for Luremaster.", "with the talent a lure is still worth it")
     base = 330; assert(not (Hint() or ""):find("Luremaster", 1, true), "only where none is needed"); luremaster = false
