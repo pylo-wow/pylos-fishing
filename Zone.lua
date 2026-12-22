@@ -45,7 +45,7 @@ end
 
 -- the advice of the skill check, gold when there is something to do
 function fm.ZoneAdvice(info)
-    if info.percent == 100 and (info.state == "full" or info.lureOn > 0) then return L("No fish gets away.") end -- it is on
+    if info.percent == 100 and (info.state ~= "plain" or info.lureOn > 0) then return L("No fish gets away.") end -- it is on
     local text = fm.check.Hint(info)
     if info.poleID and not info.measured and (info.state == "plain" or info.state == "full") then return text end
     return GOLD .. text .. "|r"

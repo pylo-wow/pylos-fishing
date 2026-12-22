@@ -109,13 +109,13 @@ end
 function check.Hint(info)
     local s, lure, food, way = info.state, info.lure, info.food, info.way
     if s == "unlearned" then return L("A fishing trainer teaches you.") end
-    if info.measured then return LF("%d of %d fish got away at this skill.", info.measured.away, info.measured.hooked) end
     if not info.poleID then
         for _, entry in ipairs(fm.data.FISHING_GEAR) do
             if entry[3] == fm.MAIN_HAND and fm.BankCount(entry[1]) > 0 and fm.rod.Usable(entry[1]) then return L("Get your fishing pole from the bank.") end
         end
     end
     if not info.poleID then return L("You need a fishing pole first."), L("See Gear below.") end
+    if info.measured then return LF("%d of %d fish got away at this skill.", info.measured.away, info.measured.hooked) end
     if s == "unknown" then return L("Use the strongest lure and food you have.") end
     if s == "plain" then
         return L(fm.supply.Luremaster() and "No lure and no food needed. Use the weakest lure anyway for Luremaster."
@@ -156,7 +156,10 @@ end
 -- the texts: the big number, what it means, and the hint under it
 function check.Words(info)
     local s, hint, see = info.state, check.Hint(info)
-    hint = GOLD .. hint .. (see and " " .. see or "") .. "|r"
+    hint = hint .. (see and " " .. see or "")
+    local next = info.maxRank and fm.skill.NextRank(info.rank, info.maxRank) -- the zone block has a row for it
+    if next and not hint:find(next, 1, true) then hint = hint .. " " .. next end
+    hint = GOLD .. hint .. "|r"
     if s == "unlearned" then return "", GREY .. L("You have not learned Fishing") .. ".|r", hint end
     if s == "unknown" then
         return GREY .. "?|r", L("Nobody has measured yet what this water asks for.") .. "\n" .. GREY .. LF("Skill %d", info.skill) .. "|r", hint

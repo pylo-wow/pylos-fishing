@@ -43,6 +43,7 @@ Look(); Says("10%/Hint part", "fish get away"); assert(Gold(), "something to do"
 Look({ state = "plain", need = 150 }); Says("100%/Hint plain", "enough"); assert(not Gold(), "nothing to do")
 Look({ state = "full", lure = 75, food = 18, skill = 428 }); Says("10%/Hint full", "lure and food are still in the bags"); assert(not Gold(), "the key does it")
 lureOn = 75; Says("85%/Hint full", "the lure is on"); foodOn = 18; Says("100%/No fish gets away.", "both are on"); lureOn, foodOn = 0, 0
+Look({ state = "part", need = 353 }); foodOn = 18; Says("100%/No fish gets away.", "the last meal is on, none left in the bags"); foodOn = 0
 measuredFrom = 330; Look({ state = "plain", need = 150, measured = { away = 14, hooked = 61 } }); Says("~77%/Hint plain", "measured"); assert(Gold(), "worth a look"); measuredFrom = nil
 Look({ poleID = false }); Says("/Hint part", "no pole: no number")
 look = { state = "unknown", rank = 300, gear = 35, lure = 0, food = 0, skill = 335, poleID = 6256 }; Says("/Hint unknown", "unknown water")

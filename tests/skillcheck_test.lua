@@ -13,7 +13,7 @@ fm.ItemName = function(id) return "Item" .. id end
 fm.ItemIcon = function(id) return "icon" .. id end
 fm.Whereabouts = function() return 1430, "Deadwind Pass" end
 local measured = nil
-fm.skill = { Reach = function() return 300 end, Percent = function(map, need, total)
+fm.skill = { Reach = function() return 300 end, NextRank = function() end, Percent = function(map, need, total)
         if measured then assert(map == 1430 and need and total >= need, "asked for this water"); return unpack(measured) end
         return math.max(0, math.min(100, 5 + total - need + 95))
     end, Total = function() if total then return total, rank end end,

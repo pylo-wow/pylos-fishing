@@ -90,9 +90,11 @@ bags = { [BAUBLE] = 1 }; Says("66" .. PART .. "Just keep fishing. With 34 more p
 rank, cap, skill = 225, 225, 270; Says("70" .. PART .. "Nat Pagle in Dustwallow Marsh teaches you the next rank, you have 0 of his 4 fish. With 30 more points nothing gets away. Or buy a lure (+25) and food (+5). See the lists below.", "the rank is full")
 rank, cap, need, skill = 200, 225, 425, 200; Says("0%/Every fish gets away here./Too hard for now. Raise your fishing skill first.", "300 would not be enough")
 rank = 225; Says("0%/Every fish gets away here./Nat Pagle in Dustwallow Marsh teaches you the next rank, you have 0 of his 4 fish.", "the rank is full, 300 would not be enough")
-level, need, skill = 34, 300, 225; Says("25" .. PART .. "Buy a lure (+75) for 100%. See Lure below.", "full, and too low a level for the next one: no more skill for now"); level = 60
+level, need, skill = 34, 300, 225; Says("25" .. PART .. "Buy a lure (+75) for 100%. See Lure below. The next rank of Fishing needs character level 35.", "full, and too low a level for the next one: no more skill for now"); level = 60
 rank, cap, need, skill = 140, 150, 225, 140; level = 19; Says("15" .. PART .. "Buy a lure (+75) and food (+12) for 100%. See the lists below.", "85 short, but 150 is the end below level 20"); level = 60
-Says("15" .. PART .. "Level in an easier zone first. With 85 more points nothing gets away. Or buy a lure (+75) and food (+12). See the lists below.", "level 20 may go on with the book")
+Says("15" .. PART .. "Level in an easier zone first. With 85 more points nothing gets away. Or buy a lure (+75) and food (+12). See the lists below. Buy Item16083 in Booty Bay for the next rank.", "level 20 may go on with the book")
+rank, need, skill = 150, 25, 150; Says(FULL .. "Your skill is enough. Save your lures and food. Buy Item16083 in Booty Bay for the next rank.", "enough here, but the rank is full")
+bags = { [16083] = 1 }; Says(FULL .. "Your skill is enough. Save your lures and food. Read Item16083 for the next rank.", "the book is there"); bags = {}
 cap = 300; bank = { [19970] = 1 }; rank, skill, need = 290, 390, 425; Says("65" .. PART .. "Buy a lure (+25) and food (+12) for 100%. See the lists below.", "a pole that asks for 300 does not help yet")
 bank, cap, rank, need, skill = {}, 300, 300, 425, 200
 bank = { [19970] = 1 }; rank = 200; items = {}; Says("0%/Every fish gets away here./You need a fishing pole first. See Gear below.", "the pole in the bank asks for more skill")
