@@ -202,11 +202,12 @@ function check.Groups(place)
     poles[#poles + 1] = { id = line.id, bonus = line.bonus, count = lines, last = true, -- it stays on the pole once it is put on
         state = lineOn and "on" or (anyLine or lines > 0) and "bag" or "missing" }
     local top, worth, gearIDs = tops[fm.MAIN_HAND], loose, {}
+    local topIDs = top and { top.id, top.line and line.id or nil } or {}
     for slot = 1, 18 do
         local item = slot ~= fm.MAIN_HAND and tops[slot]
         if item and item.total > 0 then worth, gearIDs[#gearIDs + 1] = worth + item.total, item.id end
     end
-    Group("Pole and line", poleOn + (lineOn and line.bonus or 0), poles, top and top.total or 0, top and { top.id } or {})
+    Group("Pole and line", poleOn + (lineOn and line.bonus or 0), poles, top and top.total or 0, topIDs)
     Group("Gear", gearOn, gear, worth, gearIDs)
 
     -- lures and food: all there are. `auto`: what the cast key would take (check.Auto)
@@ -389,7 +390,7 @@ local function ToggleList()
     list.search:SetFocus()
 end
 
-local parts = { rows = {}, height = 0, width = 0 } -- height, width: of the list
+local parts = { rows = {}, bands = {}, slots = {}, height = 0, width = 0 } -- height, width: of the list
 
 -- the game's font a point bigger
 local function Bigger(fs)
@@ -398,213 +399,317 @@ local function Bigger(fs)
 end
 
 local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, missing = { 0.55, 0.55, 0.55 } }
--- The lines of the list, each group a box: its head, the titles of the columns, the items there are, one line with those
--- that are missing (a click lists them too), a gap.
-local HEIGHTS = { head = 22, cols = 15, item = ROW_H, miss = 23, gap = 6 }
-local CELL_W, CELLS_X = 50, 78 -- one missing item: icon and bonus; where they start
+local UNKNOWN = "Interface/Icons/INV_Misc_QuestionMark"
+-- Two views of the same groups, switched above them (db.checkView): "icons", a band for each group with a tile for every
+-- item, and "slots", four slots with what is taken and the list of the chosen one (db.checkSlot) under them.
+local SWITCH_H, SLOT_H, SLOT_GAP = 20, 66, 6
+local TILE_W, TILE_H, TILE_GAP, TILES_X = 40, 52, 4, 114 -- TILES_X: left of it the name of the group
+local SLOTS = { ["Pole and line"] = 6256, Gear = 7996, Lure = 6529, Food = 4593 } -- the icon of an empty slot
 
-local function Solid(row, layer, sub, r, g, b, a)
-    local t = row:CreateTexture(nil, layer, nil, sub)
+local function Solid(frame, layer, sub, r, g, b, a)
+    local t = frame:CreateTexture(nil, layer, nil, sub)
     t:SetColorTexture(r, g, b, a or 1)
     return t
 end
 
-local function Row(i)
-    local row = CreateFrame("Button", nil, parts.list)
-    row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
-    row:SetScript("OnClick", function() -- only the heads and the lines of the missing take the mouse
-        local set = row.kind == "miss" and fm.db.checkMissing or fm.db.checkFolded
-        set[row.group] = not set[row.group] or nil
-        check.Draw()
-    end)
-    row.back = Solid(row, "BACKGROUND", -3, 0.08, 0.08, 0.08)
-    row.back:SetAllPoints()
-    row.title = Solid(row, "BACKGROUND", -2, 1, 0.82, 0, 0.10)
-    row.title:SetAllPoints()
-    row.mark = Solid(row, "BACKGROUND", -1, 1, 0.82, 0, 0.14) -- the one the cast key would take
-    row.mark:SetAllPoints()
-    row.bar = Solid(row, "ARTWORK", 0, 1, 0.82, 0)
-    row.bar:SetPoint("TOPLEFT", 1, 0)
-    row.bar:SetPoint("BOTTOMLEFT", 1, 0)
-    row.bar:SetWidth(3)
-    row.left, row.right = Solid(row, "BORDER", 0, 0.40, 0.38, 0.34), Solid(row, "BORDER", 0, 0.40, 0.38, 0.34)
-    row.top, row.bottom = Solid(row, "BORDER", 0, 0.40, 0.38, 0.34), Solid(row, "BORDER", 0, 0.40, 0.38, 0.34)
-    for edge, at in pairs({ left = { "TOPLEFT", "BOTTOMLEFT" }, right = { "TOPRIGHT", "BOTTOMRIGHT" }, top = { "TOPLEFT", "TOPRIGHT" }, bottom = { "BOTTOMLEFT", "BOTTOMRIGHT" } }) do
-        row[edge]:SetPoint(at[1])
-        row[edge]:SetPoint(at[2])
-        row[edge]:SetSize(1, 1)
-    end
-    row.fold = row:CreateTexture(nil, "ARTWORK")
-    row.fold:SetSize(12, 12)
-    row.fold:SetPoint("LEFT", 7, 0)
-    row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(ROW_H - 3, ROW_H - 3)
-    row.icon:SetPoint("LEFT", 7, 0)
-    row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    local function Text(font, justify, right, width)
-        local fs = row:CreateFontString(nil, "OVERLAY", font)
-        fs:SetJustifyH(justify)
-        fs:SetWordWrap(false)
-        Bigger(fs)
-        if right then fs:SetPoint("RIGHT", right, 0) end
-        if width then fs:SetWidth(width) end
-        return fs
-    end
-    row.bonus = Text("GameFontHighlightSmall", "RIGHT", -7, 36)
-    row.bank = Text("GameFontHighlightSmall", "RIGHT", -47, 44)
-    row.bags = Text("GameFontHighlightSmall", "RIGHT", -95, 52)
-    row.name = Text("GameFontHighlightSmall", "LEFT", -150)
-    row.name:SetPoint("LEFT", ROW_H + 9, 0)
-    row.value = Text("GameFontHighlightSmall", "RIGHT", -7)
-    row.head = Text("GameFontNormalSmall", "LEFT")
-    row.head:SetPoint("LEFT", 24, 0)
-    row.head:SetPoint("RIGHT", row.value, "LEFT", -8, 0)
-    row.cells = {}
-    parts.rows[i] = row
-    return row
-end
-
--- the missing items of a group: icon and bonus each, in gold what is as strong as the choice of the cast key
-local function DrawCells(row, items, width)
-    local room = math.max(1, math.floor((width - CELLS_X - 14) / CELL_W)) -- the last 14: "..." when there are more
-    for i = 1, math.max(math.min(#items, room), #row.cells) do
-        local item, cell = i <= room and items[i] or nil, row.cells[i]
-        if not cell then
-            cell = CreateFrame("Frame", nil, row)
-            cell:SetSize(CELL_W - 4, 18)
-            cell:SetPoint("LEFT", CELLS_X + (i - 1) * CELL_W, 0)
-            cell.gold = Solid(cell, "BACKGROUND", 0, 1, 0.82, 0)
-            cell.gold:SetAllPoints()
-            cell.back = Solid(cell, "BACKGROUND", 1, 0.08, 0.08, 0.08)
-            cell.back:SetPoint("TOPLEFT", 1, -1)
-            cell.back:SetPoint("BOTTOMRIGHT", -1, 1)
-            cell.icon = cell:CreateTexture(nil, "ARTWORK")
-            cell.icon:SetSize(14, 14)
-            cell.icon:SetPoint("LEFT", 2, 0)
-            cell.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            cell.icon:SetDesaturated(true)
-            cell.icon:SetAlpha(0.7)
-            cell.text = cell:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-            cell.text:SetPoint("LEFT", 18, 0)
-            row.cells[i] = cell
-        end
-        cell:SetShown(item ~= nil)
-        if item then
-            cell.icon:SetTexture(fm.ItemIcon(item.id) or "Interface/Icons/INV_Misc_QuestionMark")
-            cell.text:SetText("+" .. item.bonus)
-            cell.gold:SetShown(item.auto == true)
+-- a box with an icon: `gold` marks what is taken
+local function Box(kind, parent, iconSize)
+    local box = CreateFrame(kind, nil, parent)
+    box.edge = Solid(box, "BACKGROUND", -2, 0.40, 0.38, 0.34)
+    box.edge:SetAllPoints()
+    box.back = Solid(box, "BACKGROUND", -1, 0.08, 0.08, 0.08)
+    box.back:SetPoint("TOPLEFT", 1, -1)
+    box.back:SetPoint("BOTTOMRIGHT", -1, 1)
+    box.icon = box:CreateTexture(nil, "ARTWORK")
+    box.icon:SetSize(iconSize, iconSize)
+    box.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    function box.Gold(gold)
+        box.gold = gold
+        if gold then
+            box.edge:SetColorTexture(1, 0.82, 0, 1)
+            box.back:SetColorTexture(0.23, 0.18, 0.05, 1)
+        else
+            box.edge:SetColorTexture(0.40, 0.38, 0.34, 1)
+            box.back:SetColorTexture(0.08, 0.08, 0.08, 1)
         end
     end
-    row.value:SetText(#items > room and "..." or "")
+    return box
 end
 
--- what stands beside the name of a group: folded, the best that is there; then why the cast key takes none
-local function HeadNotes(group, folded)
+local function SetIcon(icon, id, grey)
+    icon:SetTexture(fm.ItemIcon(id) or UNKNOWN)
+    icon:SetDesaturated(grey)
+    icon:SetAlpha(grey and 0.6 or 1)
+end
+
+-- lure and food: what the cast key would take and what is as strong; pole and gear: the best pieces
+local function Taken(group, item)
+    if group.auto then return item.auto == true end
+    for _, id in ipairs(group.best) do
+        if id == item.id then return true end
+    end
+    return false
+end
+
+-- those there are, then the missing
+local function Ordered(group)
+    local list = {}
+    for pass = 1, 2 do
+        for _, item in ipairs(group.items) do
+            if (item.state == "missing") == (pass == 2) then list[#list + 1] = item end
+        end
+    end
+    return list
+end
+
+-- what a group gives, green when all of it works now
+local function Worth(group)
+    if not group.active then return "?" end -- a lure this addon does not know
+    local works = group.active > 0 and group.active >= group.reach
+    return (works and GREEN or "|cffffffff") .. "+" .. math.max(group.reach, works and group.active or 0) .. "|r"
+end
+
+-- what is taken by name, and why the cast key takes none
+local function Notes(group)
     local notes, auto = {}, group.auto or {}
-    if folded then
-        for _, id in ipairs(group.best) do notes[#notes + 1] = fm.ItemName(id) end
-        if #notes == 0 and not group.auto then notes[1] = L("none in the bags") end
-    end
+    if group.best[1] then notes[1] = (fm.ItemName(group.best[1]) or "?") .. (not group.auto and group.best[2] and group.best[2] ~= fm.data.LINE.id and ", ..." or "")
+    elseif not group.auto then notes[1] = L("none in the bags") end
     local why = {}
     if auto.off then why[1] = L("off") end
     if auto.none then why[#why + 1] = L(auto.none) end
     if #why > 0 then notes[#notes + 1] = L("Auto") .. ": " .. table.concat(why, ", ") end
-    return #notes > 0 and "  " .. GREY .. table.concat(notes, ", ") .. "|r" or ""
+    return notes
 end
 
-local function DrawRow(row, line, width)
-    local kind, group, item = line.kind, line.group, line.item
-    local head, miss = kind == "head", kind == "miss"
-    row.kind, row.group = kind, group and group.name
-    row:EnableMouse(head or miss)
-    for _, part in ipairs({ row.back, row.left, row.right }) do part:SetShown(kind ~= "gap") end
-    row.top:SetShown(head or miss)
-    row.bottom:SetShown(line.last == true)
-    row.title:SetShown(head)
-    row.fold:SetShown(head or miss)
-    row.head:SetShown(head or miss)
-    row.value:SetShown(head or miss)
-    row.mark:SetShown(item ~= nil and item.auto == true)
-    row.bar:SetShown(item ~= nil and item.auto == true)
+-- the bands of the view "icons" -----------------------------------------------------------------------------------------
+local function PerLine(width) return math.max(1, math.floor((width - TILES_X + TILE_GAP) / (TILE_W + TILE_GAP))) end
+
+local function Band(i)
+    local band = CreateFrame("Frame", nil, parts.list)
+    band.rule = Solid(band, "BACKGROUND", 0, 0.40, 0.38, 0.34, 0.6)
+    band.rule:SetHeight(1)
+    band.rule:SetPoint("TOPLEFT")
+    band.rule:SetPoint("TOPRIGHT")
+    band.text = band:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    band.text:SetPoint("TOPLEFT", 0, -7)
+    band.text:SetWidth(TILES_X - 8)
+    band.text:SetJustifyH("LEFT")
+    band.text:SetWordWrap(true)
+    band.text:SetMaxLines(4)
+    Bigger(band.text)
+    band.tiles = {}
+    parts.bands[i] = band
+    return band
+end
+
+local function Tile(band, i)
+    local tile = Box("Frame", band, 22)
+    tile:SetSize(TILE_W, TILE_H)
+    tile.icon:SetPoint("TOP", 0, -4)
+    tile.bonus = tile:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    tile.bonus:SetPoint("TOP", 0, -27)
+    tile.count = tile:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    tile.count:SetPoint("TOP", 0, -38)
+    band.tiles[i] = tile
+    return tile
+end
+
+local function DrawBand(band, line, width)
+    local group, items, per = line.group, line.items, PerLine(width)
+    band.rule:SetShown(not line.first)
+    band.text:SetText(L(group.name) .. " " .. Worth(group) .. "\n" .. GREY .. table.concat(Notes(group), "\n") .. "|r")
+    for i = 1, math.max(#items, #band.tiles) do
+        local item, tile = items[i], band.tiles[i] or Tile(band, i)
+        tile:SetShown(item ~= nil)
+        if item then
+            local c = COLORS[item.state]
+            tile:SetPoint("TOPLEFT", TILES_X + (i - 1) % per * (TILE_W + TILE_GAP), -6 - math.floor((i - 1) / per) * (TILE_H + TILE_GAP))
+            tile.Gold(Taken(group, item))
+            SetIcon(tile.icon, item.id, item.state == "missing")
+            tile.bonus:SetText("+" .. item.bonus)
+            tile.bonus:SetTextColor(c[1], c[2], c[3])
+            tile.count:SetText(item.count > 0 and "x" .. item.count or item.state == "bank" and L("bank") or "")
+        end
+    end
+end
+
+-- the slots and the rows of the view "slots" ----------------------------------------------------------------------------
+local function Slot(i)
+    local slot = Box("Button", parts.slotRow, 28)
+    slot:SetHeight(SLOT_H)
+    slot.name = slot:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    slot.name:SetPoint("TOPLEFT", 3, -5)
+    slot.name:SetPoint("TOPRIGHT", -3, -5)
+    slot.name:SetWordWrap(false)
+    slot.icon:SetPoint("TOP", 0, -19)
+    slot.worth = slot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    slot.worth:SetPoint("BOTTOM", 0, 5)
+    Bigger(slot.worth)
+    slot:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
+    slot:SetScript("OnClick", function()
+        fm.db.checkSlot, parts.scroll.offset = slot.group, 0
+        check.Draw()
+    end)
+    parts.slots[i] = slot
+    return slot
+end
+
+local function DrawSlots(groups, width)
+    local w = (width - (#groups - 1) * SLOT_GAP) / math.max(1, #groups)
+    for i, group in ipairs(groups) do
+        local slot = parts.slots[i] or Slot(i)
+        slot.group = group.name
+        slot:SetWidth(w)
+        slot:SetPoint("TOPLEFT", (i - 1) * (w + SLOT_GAP), 0)
+        slot.Gold(group.name == fm.db.checkSlot)
+        slot.name:SetText(L(group.name))
+        SetIcon(slot.icon, group.best[1] or SLOTS[group.name], group.best[1] == nil)
+        slot.worth:SetText(Worth(group))
+    end
+end
+
+local function Row(i)
+    local row = CreateFrame("Frame", nil, parts.list)
+    row.mark = Solid(row, "BACKGROUND", 0, 1, 0.82, 0, 0.14)
+    row.mark:SetAllPoints()
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(ROW_H - 3, ROW_H - 3)
+    row.icon:SetPoint("LEFT", 4, 0)
+    row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local function Text(justify, right, width)
+        local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        fs:SetJustifyH(justify)
+        fs:SetWordWrap(false)
+        Bigger(fs)
+        fs:SetPoint("RIGHT", right, 0)
+        if width then fs:SetWidth(width) end
+        return fs
+    end
+    row.bonus, row.bank, row.bags = Text("RIGHT", -5, 36), Text("RIGHT", -45, 44), Text("RIGHT", -93, 52)
+    row.name = Text("LEFT", -148)
+    parts.rows[i] = row
+    return row
+end
+
+local function DrawRow(row, line)
+    local item = line.item
+    row.mark:SetShown(item ~= nil and Taken(line.group, item))
     row.icon:SetShown(item ~= nil)
-    row.name:SetShown(item ~= nil)
-    row.bonus:SetShown(item ~= nil)
-    row.bags:SetShown(item ~= nil or kind == "cols")
-    row.bank:SetShown(item ~= nil or kind == "cols")
-    local open = miss and fm.db.checkMissing[row.group] or head and not fm.db.checkFolded[row.group]
-    row.fold:SetTexture(open and "Interface/Buttons/UI-MinusButton-Up" or "Interface/Buttons/UI-PlusButton-Up")
-    DrawCells(row, miss and not open and line.items or {}, width)
-    if miss then
-        row.head:SetText(GREY .. L("Missing") .. "|r")
-    elseif head then
-        local active, reach = group.active, group.reach
-        row.head:SetText(L(group.name) .. HeadNotes(group, not open))
-        row.value:SetText(not active and "?" or reach > active and LF("%d of %d", active, reach) or tostring(active))
-    elseif kind == "cols" then
+    row.name:SetPoint("LEFT", item and ROW_H + 6 or 4, 0)
+    if not item then -- the titles of the columns; in front what is taken
+        local c = COLORS.missing
+        row.name:SetText(table.concat(Notes(line.group), ", "))
         row.bags:SetText(L("bags"))
         row.bank:SetText(L("bank"))
-        for _, part in ipairs({ row.bags, row.bank }) do part:SetTextColor(0.6, 0.6, 0.6) end
-    elseif item then
-        local c, missing = COLORS[item.state], item.state == "missing"
-        row.icon:SetTexture(fm.ItemIcon(item.id) or "Interface/Icons/INV_Misc_QuestionMark")
-        row.icon:SetDesaturated(missing)
-        row.icon:SetAlpha(missing and 0.6 or 1)
-        row.name:SetText((fm.ItemName(item.id) or "...") .. (item.state == "on" and " (" .. L("in use") .. ")" or ""))
-        local bags = item.state == "bag" and math.max(1, item.count) or item.count -- a line on a pole in the bags
-        row.bags:SetText(missing and "" or bags > 0 and tostring(bags) or "-")
-        row.bank:SetText(missing and "" or item.bank > 0 and tostring(item.bank) or "-")
-        row.bonus:SetText("+" .. item.bonus)
-        for _, part in ipairs({ row.name, row.bonus, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
+        row.bonus:SetText("")
+        for _, part in ipairs({ row.name, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
+        return
     end
+    local c, missing = COLORS[item.state], item.state == "missing"
+    SetIcon(row.icon, item.id, missing)
+    row.name:SetText((fm.ItemName(item.id) or "...") .. (item.state == "on" and " (" .. L("in use") .. ")" or ""))
+    local bags = item.state == "bag" and math.max(1, item.count) or item.count -- a line on a pole in the bags
+    row.bags:SetText(missing and "" or bags > 0 and tostring(bags) or "-")
+    row.bank:SetText(missing and "" or item.bank > 0 and tostring(item.bank) or "-")
+    row.bonus:SetText("+" .. item.bonus)
+    for _, part in ipairs({ row.name, row.bonus, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
 end
 
--- the lines of all groups, see HEIGHTS
+-- both ------------------------------------------------------------------------------------------------------------------
+local function IconView() return fm.db.checkView == "icons" end
+
 local function Lines(groups)
     local lines = {}
-    local function Add(kind, group, item, items)
-        lines[#lines + 1] = { kind = kind, group = group, item = item, items = items }
-    end
-    for _, group in ipairs(groups) do
-        if #lines > 0 then Add("gap") end
-        Add("head", group)
-        if not fm.db.checkFolded[group.name] then
-            local there, missing = {}, {}
-            for _, item in ipairs(group.items) do
-                local into = item.state == "missing" and missing or there
-                into[#into + 1] = item
-            end
-            if #there > 0 then Add("cols", group) end
-            for _, item in ipairs(there) do Add("item", group, item) end
-            if #missing > 0 then Add("miss", group, nil, missing) end
-            for _, item in ipairs(fm.db.checkMissing[group.name] and missing or {}) do Add("item", group, item) end
+    for i, group in ipairs(groups) do
+        if IconView() then
+            lines[#lines + 1] = { group = group, items = Ordered(group), first = i == 1 }
+        elseif group.name == fm.db.checkSlot then
+            lines[1] = { group = group }
+            for _, item in ipairs(Ordered(group)) do lines[#lines + 1] = { group = group, item = item } end
         end
-        lines[#lines].last = true
     end
     return lines
 end
 
+local function Height(line, width)
+    if not line.items then return ROW_H end
+    return 8 + math.max(1, math.ceil(#line.items / PerLine(width))) * (TILE_H + TILE_GAP)
+end
+
 local function DrawRows()
-    local lines, tail, sum = parts.lines, 0, 0
-    while tail < #lines and sum + HEIGHTS[lines[#lines - tail].kind] <= parts.height do -- so many fit at the end
-        sum = sum + HEIGHTS[lines[#lines - tail].kind]
-        tail = tail + 1
+    local lines, width = parts.lines, parts.width
+    local function Tail() -- so many lines fit at the end
+        local n, sum = 0, 0
+        while n < #lines do
+            sum = sum + Height(lines[#lines - n], width)
+            if sum > parts.height then break end
+            n = n + 1
+        end
+        return n
+    end
+    local tail = Tail()
+    if tail < #lines then -- room for the scroll bar only when there is one
+        width = width - SCROLL_W
+        tail = Tail()
     end
     parts.scroll.Fit(#lines, math.max(1, tail))
-    local right = parts.scroll.last > 0 and SCROLL_W or 0 -- room for the scroll bar only while there is one
+    local pool, other, New, Fill = parts.rows, parts.bands, Row, DrawRow
+    if IconView() then pool, other, New, Fill = parts.bands, parts.rows, Band, DrawBand end
     local y, used = 0, 0
     for i = parts.scroll.offset + 1, #lines do
-        local h = HEIGHTS[lines[i].kind]
-        if y + h > parts.height then break end
+        local h = Height(lines[i], width)
+        if y + h > parts.height and used > 0 then break end
         used = used + 1
-        local row = parts.rows[used] or Row(used)
-        row:SetHeight(h)
-        row:SetPoint("TOPLEFT", 0, -y)
-        row:SetPoint("TOPRIGHT", -right, -y)
-        DrawRow(row, lines[i], parts.width - right)
-        row:Show()
+        local frame = pool[used] or New(used)
+        frame:SetHeight(h)
+        frame:SetWidth(width)
+        frame:SetPoint("TOPLEFT", 0, -y)
+        Fill(frame, lines[i], width)
+        frame:Show()
         y = y + h
     end
-    for i = used + 1, #parts.rows do parts.rows[i]:Hide() end
+    for i = used + 1, #pool do pool[i]:Hide() end
+    for _, frame in ipairs(other) do frame:Hide() end
+end
+
+-- the switch between the views, at the right above the list
+local function CreateSwitch(content)
+    local switch = CreateFrame("Frame", nil, content)
+    switch:SetHeight(SWITCH_H)
+    local right = 0
+    switch.buttons = {}
+    for _, view in ipairs({ { "icons", "Icons" }, { "slots", "Slots" } }) do
+        local b = CreateFrame("Button", nil, switch)
+        b.view = view[1]
+        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        b.text:SetPoint("CENTER")
+        b.text:SetText(L(view[2]))
+        Bigger(b.text)
+        b.edge = Solid(b, "BACKGROUND", 0, 1, 0.82, 0)
+        b.edge:SetHeight(1)
+        b.edge:SetPoint("BOTTOMLEFT", 4, 1)
+        b.edge:SetPoint("BOTTOMRIGHT", -4, 1)
+        b.width = math.ceil(b.text:GetStringWidth()) + 14
+        b:SetSize(b.width, SWITCH_H - 2)
+        b:SetScript("OnClick", function()
+            fm.db.checkView, parts.scroll.offset = b.view, 0
+            check.Draw()
+        end)
+        switch.buttons[#switch.buttons + 1] = b
+    end
+    for i = #switch.buttons, 1, -1 do
+        switch.buttons[i]:SetPoint("TOPRIGHT", -right, 0)
+        right = right + switch.buttons[i].width
+    end
+    return switch
+end
+
+local function DrawSwitch()
+    for _, b in ipairs(parts.switch.buttons) do
+        local on = (b.view == "icons") == IconView()
+        b.edge:SetShown(on)
+        if on then b.text:SetTextColor(1, 0.82, 0) else b.text:SetTextColor(0.6, 0.6, 0.6) end
+    end
 end
 
 -- builds the page into `content`, a frame of the journal
@@ -625,6 +730,9 @@ function check.Build(content)
     parts.percent:SetPoint("TOPLEFT", PAD, -PLACE_H)
     parts.text, parts.hint = Text("GameFontHighlight"), Text("GameFontHighlight")
     parts.chips = {}
+    parts.switch = CreateSwitch(content)
+    parts.slotRow = CreateFrame("Frame", nil, content)
+    parts.slotRow:SetHeight(SLOT_H)
     parts.list = CreateFrame("Frame", nil, content)
     parts.scroll = Scroller(parts.list, DrawRows)
     parts.scroll.bar:SetPoint("TOPRIGHT")
@@ -714,7 +822,21 @@ function check.Draw()
     parts.hint:SetPoint("TOPLEFT", PAD, -y)
     parts.hint:SetPoint("TOPRIGHT", -PAD, -y)
     if hint then y = y + parts.hint:GetStringHeight() + 8 end
-    parts.lines = Lines(learned and check.Groups(check.place) or {})
+    local groups = learned and check.Groups(check.place) or {}
+    parts.switch:SetShown(learned)
+    parts.switch:SetPoint("TOPLEFT", PAD, -y)
+    parts.switch:SetPoint("TOPRIGHT", -PAD, -y)
+    DrawSwitch()
+    y = y + SWITCH_H
+    local slots = learned and not IconView()
+    parts.slotRow:SetShown(slots)
+    if slots then
+        parts.slotRow:SetPoint("TOPLEFT", PAD, -y)
+        parts.slotRow:SetPoint("TOPRIGHT", -PAD, -y)
+        DrawSlots(groups, width)
+        y = y + SLOT_H + 8
+    end
+    parts.lines = Lines(groups)
     parts.height, parts.width = math.max(ROW_H, content:GetHeight() - y), width
     parts.list:ClearAllPoints()
     parts.list:SetPoint("TOPLEFT", PAD, -y)
