@@ -133,7 +133,7 @@ end
 
 -- The list: { { name, active = skill it gives now (nil: not known), reach = what the sum at the top counts of it,
 -- items = { { id, bonus, state = "on" | "bag" | "bank" | "missing", count = in the bags, bank = in
--- the bank, cost = of a minute, unknown = 1 without a price, auto = true for the one of the plan }, ... }, auto = the answer of
+-- the bank, cost = of a minute, unknown = 1 without a price, auto = true for the one of the plan and those with the same bonus }, ... }, auto = the answer of
 -- check.Auto (lure and food only) }, ... }, in a group the strongest first. Missing gear only when it beats what is there;
 -- lures and food all but the "Secret" Bait.
 function check.Groups(place)
@@ -207,7 +207,7 @@ function check.Groups(place)
             if id ~= SECRET_BAIT or on or count > 0 or fm.BankCount(id) > 0 then
                 local cost, unknown = supply.PerMinute(id)
                 items[#items + 1] = { order = 1, cost = cost, unknown = unknown, id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
-                    auto = id == auto.id }
+                    auto = bonus == auto.bonus }
             end
         end
         Group(name, active, items, reach or 0)
@@ -466,9 +466,8 @@ end
 local function Row(i)
     local row = CreateFrame("Frame", nil, parts.list)
     row:SetHeight(ITEM_H)
-    row.mark = Atlas(row, "Options_List_Active", "BACKGROUND", 0) -- what the cast key would take
-    row.mark:SetPoint("TOPLEFT", 0, -1)
-    row.mark:SetPoint("BOTTOMRIGHT", 0, 1)
+    row.mark = Atlas(parts.list, "Options_List_Active", "BACKGROUND", 0) -- the strength the plan asks for; of the list, so it lies under all rows it spans
+    row.mark:SetPoint("TOPLEFT", row, 0, -1)
     row.head = Atlas(row, "common-button-list-collapseExpand", "BACKGROUND", 0) -- the bar of the journal's heads
     row.head:SetPoint("TOPLEFT", 0, -2)
     row.head:SetPoint("BOTTOMRIGHT", 0, 2)
@@ -487,7 +486,6 @@ local function Row(i)
     for _, key in ipairs(COLUMNS) do row[key] = RowText(row) end
     row.bonus = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     Bigger(row.bonus) -- as big as the names
-    row.bonus:SetPoint("RIGHT", row, "LEFT", BONUS_W, 0)
     row.name = RowText(row)
     row.name:SetJustifyH("LEFT")
     parts.rows[i] = row
@@ -544,9 +542,12 @@ local function Measure(lines)
 end
 
 -- `first`: the first row in sight, which shows its bonus also in the middle of a group
-local function DrawRow(row, line, first)
-    local item = line.item
-    row.mark:SetShown(item ~= nil and item.auto == true)
+-- `span`: how many rows from this one on share its bonus and mark, 0 for a row that an earlier one covers
+local function DrawRow(row, line, span)
+    local item, more = line.item, math.max(span - 1, 0) * ITEM_H
+    row.mark:SetShown(span > 0 and item.auto == true)
+    row.mark:SetPoint("BOTTOMRIGHT", row, 0, 1 - more)
+    row.bonus:SetPoint("RIGHT", row, "LEFT", BONUS_W, -more / 2)
     row.head:SetShown(line.head == true)
     row.line:SetShown(line.last == true and not item.auto)
     row.icon:SetShown(item ~= nil)
@@ -566,7 +567,7 @@ local function DrawRow(row, line, first)
         end
         row[key]:SetText(line.cells[key] or "")
     end
-    row.bonus:SetText(item and (first or line.first) and "+" .. item.bonus or "")
+    row.bonus:SetText(span > 0 and "+" .. item.bonus or "")
     if not item then
         row.name:SetText(line.note or "")
         return
@@ -627,7 +628,12 @@ local function DrawRows()
     for i = 1, math.max(parts.fit, #parts.rows) do
         local line = i <= parts.fit and lines[i + parts.scroll.offset] or nil
         local row = parts.rows[i] or Row(i)
-        if line then DrawRow(row, line, i == 1) end
+        local span = line and line.item and (i == 1 or line.first) and 1 or 0
+        if span > 0 then
+            local at = i + parts.scroll.offset
+            while i + span <= parts.fit and lines[at + span] and lines[at + span].item and not lines[at + span].first do span = span + 1 end
+        end
+        if line then DrawRow(row, line, span) else row.mark:Hide() end
         row:SetPoint("TOPLEFT", 0, -(i - 1) * ITEM_H)
         row:SetPoint("TOPRIGHT", parts.scroll.last > 0 and -SCROLL_W or 0, -(i - 1) * ITEM_H) -- room for the scroll bar only while there is one
         row:SetShown(line ~= nil)

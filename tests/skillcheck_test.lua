@@ -115,11 +115,11 @@ local function Marked(place)
 end
 local there = { map = 2 }; gain = 12
 eq(Marked(there), "none needed here|nothing usable in the bag", "no lure needed, no food"); eq(askedPlace, there, "asked for the chosen zone"); eq(askedExtra, 12, "with the gear from the bags on")
-skip, autoLure, autoFood = false, 6529, 8957; bank = { [6529] = 3 }; eq(Marked(there), "6529bag|8957bag", "the ones it takes, not what is as strong"); bank = {}
+skip, autoLure, autoFood = false, 6529, 8957; bank = { [6529] = 3 }; eq(Marked(there), "6529bag|13930bag|8957bag", "the ones it takes, and what is as strong"); bank = {}
 fm.db.autoGear = false; Marked(there); eq(askedExtra, 12, "also while the automatic gear is off"); fm.db.autoGear = nil
-fm.db.autoLure = false; eq(Marked(), "off|6529bag|8957bag", "lures off: still what it would take"); fm.db.autoLure = nil
-fm.db.autoFood = false; eq(Marked(), "6529bag|off|8957bag", "food off"); fm.db.autoFood = nil
-fm.db.keyPrepares = false; eq(Marked(), "off|6529bag|off|8957bag", "all off")
+fm.db.autoLure = false; eq(Marked(), "off|6529bag|13930bag|8957bag", "lures off: still what it would take"); fm.db.autoLure = nil
+fm.db.autoFood = false; eq(Marked(), "6529bag|off|13930bag|8957bag", "food off"); fm.db.autoFood = nil
+fm.db.keyPrepares = false; eq(Marked(), "off|6529bag|off|13930bag|8957bag", "all off")
 fm.db.keyPrepares = nil
 gain = 0
 
@@ -144,15 +144,16 @@ do
     counts, bank, skip, autoLure = { [6532] = 3, [6530] = 20, [19970] = 1, [19972] = 1 }, { [6533] = 7, [6530] = 8, [19969] = 1 }, false, 6532
     check.Draw()
     eq(Tabs(), "Gear +48|<Lure +75>|Food +18", "the lure open")
-    eq(Rows(), "(Item) 6533/-/7 6532/3/-* 7307// 291005// 6530/20/8 6811// 6529//", "all by their bonus; the choice is marked")
+    eq(Rows(), "(Item) 6533/-/7 6532/3/-* 7307// 291005// 6530/20/8 6811// 6529//", "all by their bonus; one mark over the choice and what is as strong")
     local function Prices() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.price.text end return table.concat(s, " ") end
     local function Bonuses() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.bonus.text .. (f.line.shown and "_" or "") end return table.concat(s, " ") end
-    eq(Bonuses(), " +100_ +75 _ +60_ +50 _ +25_", "each bonus once, a line under its last item unless it is marked")
+    eq(Bonuses(), " +100_ +75  +60_ +50 _ +25_", "each bonus once, a line under its last item unless it is marked")
     local marked; for _, f in ipairs(With("bags")) do if f.mark.shown then marked = f end end
+    local depth, middle; marked.mark.SetPoint = function(_, p, _, _, y) if p == "BOTTOMRIGHT" then depth = y end end; marked.bonus.SetPoint = function(_, _, _, _, _, y) middle = y end
     local at = {}; for _, key in ipairs({ "bags", "price" }) do marked[key].SetPoint = function(_, p, a, _, x) at[key] = p .. (x or a) end end
     local head = With("bags")[1]; head.price.SetPoint = function(_, p, a, _, x) at.title = p .. (x or a) end
     check.Draw(); eq(at.bags, "CENTER-163", "how many: in the middle of its column"); eq(at.price, "RIGHT-8", "prices at the right"); eq(at.title, "CENTER-33", "their title over the middle of them")
-    
+    eq(depth, -29, "the mark covers both rows"); eq(middle, -15, "the bonus in their middle")
     eq(Prices(), "price/min  2s 05c  0c 2.5c  ", "what a minute costs: two digits after the first coin, 0c for the free one, a tenth of a copper")
     Click("Gear"); assert(not Prices():find("%S"), "no price for gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "(Owned) 19970/bag/ 6256 (in use)// 19971/bag/ 19969/bank/ 19972/bag/ 1 (in use)// (Not owned) 273495//", "pole, line, gear; no marks: the best is always worn")
     eq(table.concat({ Bonuses():match((("(+%d+)[ _]+"):rep(6))) }, " "), "+35 +0 +5 +5 +5 +3", "gear: each its own bonus")
