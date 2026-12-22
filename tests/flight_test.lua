@@ -295,6 +295,10 @@ do
         Run(6); assert(not stage.shown and not Total(), "gone with the last line")
     end
 end
+listeners.CATCH({ { id = 123, qty = 1 } }); Run(0.5); assert(Card("icon123").worth.text == "12300c")
+listeners.CATCH_MORE({ { id = 4, qty = 1 } }); ns.worth.Of, KEEP = function() return 12345 end, ns.worth.Of
+Run(8); listeners.CATCH({ { id = 9, qty = 1 } }); Run(0.5); assert(Card("icon9").worth.text == "12300c" and Total() == "12345c", "from a gold on: no copper in the line, all of it in the total")
+ns.worth.Of = KEEP; Run(8)
 -- the display has the scale of the cast bar: smaller offsets, the same middle
 do
     local keep = ns.WindowScale

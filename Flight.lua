@@ -298,7 +298,9 @@ local function Describe(c)
     local name = fm.ItemName(c.id)
     c.named = name ~= nil
     f.name:SetText((c.qty > 1 and c.qty .. "x " or "") .. (name or ""))
-    f.worth:SetText(c.container and L("open it") or c.price > 0 and fm.Money(c.price * c.qty) or L("no price"))
+    local value = c.price * c.qty
+    if value >= 10000 then value = value - value % 100 end -- no copper from a gold on: room for the name; the total has it
+    f.worth:SetText(c.container and L("open it") or c.price > 0 and fm.Money(value) or L("no price"))
     if c.price > 0 then f.worth:SetTextColor(1, 1, 1) else f.worth:SetTextColor(0.6, 0.6, 0.6) end
 end
 
