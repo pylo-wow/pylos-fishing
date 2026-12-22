@@ -3,7 +3,7 @@ local now, vendor, sales = 100, {}, { Auctionator = {}, TSM = {} }
 local calls = { auctionator = 0, tsm = 0 }
 local active, session = nil, nil
 local fm = {
-    db = {},
+    db = {}, data = { FREE = { [77] = true } },
     VendorPrice = function(id) return vendor[id] end,
     RunningSession = function() return active end,
     RealSeconds = function(s) return s.real end, FishingTime = function(s) return s.fish end,
@@ -111,7 +111,7 @@ local after = {}; worth.Claim(after); is(after.costs and after.costs[1] and afte
 fm.MatPrice = function(id) if id == 1 then return 25, "vendor" end end
 active = {}; worth.Spend(1); worth.Spend(2)
 is(active.costs[1].spent, 25, "the cheapest buy price"); is(active.costs[2].spent, 400, "no buy price: as before")
-fm.MatPrice, active = nil, nil
+is(worth.Cost(77), 0, "a free one costs nothing"); fm.MatPrice, active = nil, nil
 -- PerHour
 local a, b, c = worth.PerHour(); is(a + b + c, 0, "no session")
 vendor = { [1] = 100 }; worth.Reset()

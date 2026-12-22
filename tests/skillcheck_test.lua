@@ -21,8 +21,14 @@ local function usable(id, anywhere) return anywhere or has(id) end
 local luremaster = false
 fm.supply = { Luremaster = function() return luremaster end, UsableLure = usable, UsableFood = usable, FoodOn = function() return foodOn end, FoodTimer = function() return 900, foodPoints end }
 local skip, autoLure, autoFood, askedPlace, askedExtra = true, nil, nil, nil, nil
-fm.supply.SkipLure = function(place, extra) askedPlace, askedExtra = place, extra; return skip end
-fm.supply.Lure = function() return autoLure end; fm.supply.Food = function() return autoFood end
+fm.supply.Plan = function(how) -- what is on, else what the test wants; the real one: tests/plan_test.lua
+    askedPlace, askedExtra = how.place, how.extra; assert(how.all, "also what is switched off")
+    local lure, food = not skip and not how.noPole and autoLure or nil, autoFood
+    if not how.place and fm.supply.lureSeconds then lure = fm.supply.lureID or false end
+    if not how.place and foodOn then food = fm.supply.foodID end
+    return { lure = lure or nil, lureBonus = fm.data.LURES[lure] or 0, food = food, foodBonus = foodOn and not how.place and foodPoints or food and fm.data.FOODS[food][1] or 0,
+        noLure = lure == nil and (skip and "none needed here" or "nothing usable in the bag") or nil, noFood = not food and "nothing usable in the bag" or nil }
+end
 local gain, pole, items = 0, { id = 6256 }, {}
 fm.rod = { Plan = function() return gain, pole end, FishingItems = function() return items end }
 UnitFactionGroup = function() return "Alliance" end

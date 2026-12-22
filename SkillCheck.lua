@@ -64,9 +64,9 @@ local function Tip(best, lure, food, missing, rank)
     return tip
 end
 
--- Fishing there with the best gear and what the cast key would take, also while those options are off: { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that
+-- Fishing there with the best gear and the lure and food of the plan (supply.Plan), also while those options are off: { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that
 -- are caught, poleID, lureID, foodID, missing, tip = see Tip }. `place`: { map, sub } of a chosen zone, nil = where you stand:
--- there a lure or meal that is on counts as it is, the cast key does not replace it.
+-- there a lure or meal that is on counts.
 --   "unlearned", "unknown" (no numbers for this water), "plain" (enough without lure and food), "full" (enough with them),
 --   "part" (some get away)
 function check.Look(place)
@@ -80,19 +80,13 @@ function check.Look(place)
     end
     gear = gear + fm.rod.Plan()
     local autoLure, autoFood = check.Auto(place)
-    local function Taken(auto, on, onID, bonusOf, set)
-        if not on or on > 0 and not place then return on or 0, onID end
-        if not auto.id then return 0 end
-        return bonusOf(set[auto.id]), auto.id
-    end
-    local lure, lureID = Taken(autoLure, lureOn, fm.supply.lureID, LureBonus, fm.data.LURES)
-    local food, foodID = Taken(autoFood, foodOn, fm.supply.foodID, FoodBonus, fm.data.FOODS)
+    local lure, food = autoLure.bonus, autoFood.bonus
     local base, need
     if place then base, need = fm.skill.NeedsOf(place.map, place.sub)
     else base, need = fm.skill.ZoneNeeds((fm.Whereabouts())) end
     local pole = best[fm.MAIN_HAND]
     local info = { rank = rank, gear = gear, lure = lure, food = food, skill = rank + gear + lure + food, need = need,
-        poleID = pole and pole.id, lureID = lureID, foodID = foodID }
+        poleID = pole and pole.id, lureID = autoLure.id, foodID = autoFood.id }
     if not base then info.state = "unknown" return info end
     info.percent = math.max(0, math.min(100, 5 + info.skill - base)) -- 5 % are caught at the base, 1 % more per point
     if lureOn and rank + gear >= need then info.state = "plain"
@@ -128,20 +122,14 @@ function check.Words(info)
         and LF("Skill %d + %d = %d, needed %d", info.rank, skill - info.rank, skill, info.need) or LF("Skill %d, needed %d", skill, info.need)) .. "|r", hint
 end
 
--- What the cast key would take there, for lure and food { id = item id, off = true when the option is off (it says what the
--- key would take if it were on), none = why it takes none }. The lure is chosen with the gear from the bags on, as the key
--- puts that on first.
+-- The plan there (supply.Plan), for lure and food { id = item id, bonus, off = true when the option is off (it says what the
+-- key would take if it were on), none = why it takes none }, with the gear from the bags on, as the key puts that on first.
 function check.Auto(place)
-    local db, supply = fm.db, fm.supply
+    local db = fm.db
     local gain, pole = fm.rod.Plan()
-    local lure = { off = db.keyPrepares == false or db.autoLure == false }
-    if supply.SkipLure(place, gain) then lure.none = "none needed here"
-    else lure.id = pole and supply.Lure(false, place, gain) or nil end
-    local food = { off = db.keyPrepares == false or db.autoFood == false, id = supply.Food() }
-    for _, auto in ipairs({ lure, food }) do
-        if not auto.id then auto.none = auto.none or "nothing usable in the bag" end
-    end
-    return lure, food
+    local plan = fm.supply.Plan({ place = place, extra = gain, all = true, noPole = not pole })
+    return { id = plan.lure, bonus = plan.lureBonus, none = plan.noLure, off = db.keyPrepares == false or db.autoLure == false },
+        { id = plan.food, bonus = plan.foodBonus, none = plan.noFood, off = db.keyPrepares == false or db.autoFood == false }
 end
 
 -- The list: { { name, active = skill it gives now (nil: not known), reach = what the sum at the top counts of it,
@@ -220,7 +208,7 @@ function check.Groups(place)
             local on = active ~= nil and active > 0 and id == activeID
             if id ~= SECRET_BAIT or on or count > 0 or fm.BankCount(id) > 0 then
                 items[#items + 1] = { order = 1, id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
-                    auto = auto.id ~= nil and bonus == bonusOf(set[auto.id]) }
+                    auto = bonus == auto.bonus }
             end
         end
         Group(name, active, items, reach or 0)
@@ -521,7 +509,7 @@ local function Cells(line)
         if item.bank > 0 then where[#where + 1] = L("bank") end
         return { bags = missing and "" or table.concat(where, ", ") }
     end
-    local price = fm.ShortMoney(fm.worth.Cost(item.id)):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") -- without the colors of the coins
+    local price = fm.ShortMoney(fm.worth.Cost(item.id), fm.data.FREE[item.id]):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") -- without the colors of the coins
     local none = not missing and (bags > 0 or item.bank > 0) and "-" or "" -- only next to a number
     return {
         bags = not missing and bags > 0 and tostring(bags) or none,

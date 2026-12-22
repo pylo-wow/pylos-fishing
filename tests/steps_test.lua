@@ -13,7 +13,7 @@ local function reset()
     fm.char = {}
     fm.mode = { on = true }
     fm.line = {}
-    fm.supply = { SkipLure = function() return false end, ateAt = nil, lureID = nil, foodID = nil }
+    fm.supply = { ateAt = nil, lureID = nil, foodID = nil }
     used, refreshes, casting, enchant = {}, 0, nil, { false, 0 }
     H.combat = false
 end
@@ -21,9 +21,13 @@ fm.rod = { Held = function() return S.held end, Favourite = function() return S.
 fm.supply = {}
 local function wire()
     local s = fm.supply
-    s.Lure = function() return S.lure end
+    s.LURE_LOW, s.FOOD_LOW = 25, 30
+    s.Plan = function()
+        return { newLure = fm.db.autoLure ~= false and (S.swap or not (S.lureSecs and S.lureSecs >= 25)) and S.lure or nil,
+            newFood = (S.swap or not (S.foodOn and not (type(S.foodTimer) == "number" and S.foodTimer < 30))) and S.food or nil }
+    end
+    s.EatingNow = function() return S.eating and not S.foodOn end
     s.RefreshLure = function() end
-    s.Food = function() return S.food end
     s.FoodOn = function() return S.foodOn end
     s.FoodTimer = function() return S.foodTimer end
     s.Eating = function() return S.eating end

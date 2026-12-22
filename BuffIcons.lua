@@ -1,5 +1,4 @@
--- The icon row of the fish window: lure, food and water walking (click switches auto-apply, right click opens a pick
--- menu), and the quick buttons on the cast bar: a draught use-icon and a mount button (left click mounts, right
+-- The icon row of the fish window: lure, food and water walking (click switches auto-apply), and the quick buttons on the cast bar: a draught use-icon and a mount button (left click mounts, right
 -- click picks from the mount collection).
 
 local _, fm = ...
@@ -13,8 +12,8 @@ local MOUNT_FALLBACK = "Interface/Icons/Ability_Mount_RidingHorse"
 local MOUNT_MENU_MAX, MOUNT_MENU_COLUMN = 40, 10 -- entries in the mount menu, entries per column
 
 --------------------------------------------------------------------
--- Pick menu: a column of item icons above or below the clicked icon (above when it sits in the lower half of
--- the screen). The first entry is "Auto" (the best one), then the items in the bags; the picked one glows.
+-- Pick menu of the mounts: columns of icons above or below the clicked icon (above when it sits in the lower half of
+-- the screen). The first entry is a random favorite; the picked one glows.
 -- A click anywhere else closes it.
 --------------------------------------------------------------------
 
@@ -37,10 +36,8 @@ local function MenuButton(i)
     b.glow:SetVertexColor(1, 0.82, 0.2)
     b.label = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     b.label:SetPoint("BOTTOM", 0, 2)
-    b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    b.count:SetPoint("TOPRIGHT", -2, -2)
     b:SetScript("OnClick", function(self)
-        fm.db[menu.choiceKey] = self.pick -- nil = Auto
+        fm.db.mountChoice = self.pick -- nil = a random favorite
         menu:Hide()
         fm.keys.Refresh()
         fm.Redraw()
@@ -49,18 +46,9 @@ local function MenuButton(i)
     b:SetScript("OnEnter", function(self)
         local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if menu.mounts then
-            local name = self.pick and fm.MountInfo(self.pick)
-            GameTooltip:SetText(name or L("Random favorite"), 1, 1, 1)
-            if not self.pick then GameTooltip:AddLine(L("Calls one of the mounts you marked as favorite in the collection."), 1, 0.82, 0, true) end
-        elseif self.pick then
-            GameTooltip:SetItemByID(self.pick)
-            GameTooltip:AddLine(LF("Bonus +%s", menu.bonus(self.pick)), 0.6, 1, 0.6)
-        else
-            GameTooltip:SetText(L("Auto"), 1, 1, 1)
-            GameTooltip:AddLine(L(menu.choiceKey == "lureChoice" and "Uses the weakest one that reaches 100% catch chance here, else the strongest. None when your skill is enough without one, unless you have the talent Luremaster: then the cheapest."
-                or "Uses the best one from your bags."), 1, 0.82, 0, true)
-        end
+        local name = self.pick and fm.MountInfo(self.pick)
+        GameTooltip:SetText(name or L("Random favorite"), 1, 1, 1)
+        if not self.pick then GameTooltip:AddLine(L("Calls one of the mounts you marked as favorite in the collection."), 1, 0.82, 0, true) end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
@@ -85,40 +73,31 @@ local function CreateMenu()
     menu:Hide()
 end
 
--- ids() lists the item IDs to offer, bonus(id) their bonus; the choice is saved in db[choiceKey].
-local function ToggleMenu(owner, choiceKey, ids, bonus, mounts)
+-- ids() lists the mounts to offer; the choice is saved in db.mountChoice.
+local function ToggleMenu(owner, ids)
     if not menu then CreateMenu() end
     if menu:IsShown() and menu.owner == owner then menu:Hide() return end
-    menu.owner, menu.choiceKey, menu.bonus, menu.mounts = owner, choiceKey, bonus, mounts
+    menu.owner = owner
     local list = ids()
     local n = #list + 1
     local up = owner:GetBottom() and
         owner:GetBottom() * owner:GetEffectiveScale() < UIParent:GetHeight() * UIParent:GetEffectiveScale() / 2
     for i = 1, n do
-        local b, id = MenuButton(i), list[i - 1] -- entry 1 has no item: Auto
+        local b, id = MenuButton(i), list[i - 1] -- entry 1 is the random one
         b.pick = id
-        if mounts then
-            b.icon:SetTexture(id and select(3, fm.MountInfo(id)) or MOUNT_FALLBACK)
-            b.label:SetText(id and "" or L("Random"))
-            b.count:SetText("")
-        else
-            b.icon:SetTexture(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_Gear_01")
-            b.label:SetText(id and "" or L("Auto"))
-            b.count:SetText(id and fm.ItemCount(id) or "")
-        end
-        b.glow:SetShown(fm.db[choiceKey] == id)
+        b.icon:SetTexture(id and select(3, fm.MountInfo(id)) or MOUNT_FALLBACK)
+        b.label:SetText(id and "" or L("Random"))
+        b.glow:SetShown(fm.db.mountChoice == id)
         b:ClearAllPoints()
-        -- a long list (the mounts) wraps into columns of MOUNT_MENU_COLUMN
-        local column, row = 0, i - 1
-        if mounts then column, row = math.floor((i - 1) / MOUNT_MENU_COLUMN), (i - 1) % MOUNT_MENU_COLUMN end
+        -- a long list wraps into columns of MOUNT_MENU_COLUMN
+        local column, row = math.floor((i - 1) / MOUNT_MENU_COLUMN), (i - 1) % MOUNT_MENU_COLUMN
         local step, across = row * (MENU_SIZE + MENU_GAP), MENU_PAD + column * (MENU_SIZE + MENU_GAP)
         if up then b:SetPoint("BOTTOMLEFT", menu, "BOTTOMLEFT", across, MENU_PAD + step)
         else b:SetPoint("TOPLEFT", menu, "TOPLEFT", across, -MENU_PAD - step) end
         b:Show()
     end
     for i = n + 1, #menu.buttons do menu.buttons[i]:Hide() end
-    local columns, rows = 1, n
-    if mounts then columns, rows = math.ceil(n / MOUNT_MENU_COLUMN), math.min(n, MOUNT_MENU_COLUMN) end
+    local columns, rows = math.ceil(n / MOUNT_MENU_COLUMN), math.min(n, MOUNT_MENU_COLUMN)
     menu:SetSize(columns * MENU_SIZE + (columns - 1) * MENU_GAP + 2 * MENU_PAD, rows * MENU_SIZE + (rows - 1) * MENU_GAP + 2 * MENU_PAD)
     menu:ClearAllPoints()
     if up then menu:SetPoint("BOTTOM", owner, "TOP", 0, 4) else menu:SetPoint("TOP", owner, "BOTTOM", 0, -4) end
@@ -293,7 +272,7 @@ local function MountButton(parent, x, size)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
     b:HookScript("PostClick", function(self, button)
-        if button == "RightButton" then ToggleMenu(self, "mountChoice", MountList, nil, true) else fm.ToggleMount() end
+        if button == "RightButton" then ToggleMenu(self, MountList) else fm.ToggleMount() end
     end)
     b:SetScript("OnEnter", function(self)
         local name = fm.db.mountChoice and fm.MountInfo(fm.db.mountChoice)
@@ -309,12 +288,12 @@ local function MountButton(parent, x, size)
 end
 
 -- A buff icon: item picture, count in the corner, time left at the bottom. Left click switches the auto flag
--- db[flag] (grey icon), right click opens the pick menu. `info` is a line the tooltip shows, set by UpdateBuffs.
-local function BuffIcon(parent, x, flag, choiceKey, ids, bonus, title, tip)
+-- db[flag] (grey icon). `info` is a line the tooltip shows, set by UpdateBuffs.
+local function BuffIcon(parent, x, flag, title, tip)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(SIZE, SIZE)
     b:SetPoint("LEFT", x, 0)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:RegisterForClicks("LeftButtonUp")
     b:SetHighlightTexture("Interface/Buttons/ButtonHilight-Square", "ADD")
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
@@ -322,14 +301,10 @@ local function BuffIcon(parent, x, flag, choiceKey, ids, bonus, title, tip)
     b.count = CountText(b)
     b.time = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     b.time:SetPoint("BOTTOM", 0, 2)
-    b:SetScript("OnClick", function(self, button)
-        if button == "RightButton" then
-            if ids then ToggleMenu(self, choiceKey, ids, bonus) end
-        else
-            fm.db[flag] = (fm.db[flag] == false)
-            fm.keys.Refresh() -- the cast key's macro is cached
-            fm.Redraw()
-        end
+    b:SetScript("OnClick", function()
+        fm.db[flag] = (fm.db[flag] == false)
+        fm.keys.Refresh() -- the cast key's macro is cached
+        fm.Redraw()
     end)
     b:SetScript("OnEnter", function(self)
         local GameTooltip = fm.Tooltip()
@@ -339,41 +314,21 @@ local function BuffIcon(parent, x, flag, choiceKey, ids, bonus, title, tip)
         GameTooltip:AddLine(L(fm.db[flag] == false and "Auto-apply off" or "Auto-apply on"), 1, 0.82, 0)
         GameTooltip:AddLine(L(tip), 0.8, 0.8, 0.8, true)
         GameTooltip:AddLine(L("Left click: switch on / off"), 0.6, 0.6, 0.6)
-        if ids then GameTooltip:AddLine(L("Right click: choose which one"), 0.6, 0.6, 0.6) end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
     return b
 end
 
--- A function listing the items of `items` (a table keyed by item ID) that the bags hold, best bonus first.
-local function OwnedIDs(items, bonusOf)
-    return function()
-        local list = {}
-        for id in pairs(items) do
-            if fm.ItemCount(id) > 0 then list[#list + 1] = id end
-        end
-        table.sort(list, function(a, b)
-            local x, y = bonusOf(a), bonusOf(b)
-            if x ~= y then return x > y end
-            return a < b
-        end)
-        return list
-    end
-end
-
-local function LureBonus(id) return fm.data.LURES[id] end
-local function FoodBonus(id) return fm.data.FOODS[id][1] end
-
 -- The four icons in a frame `width` wide and as high as an icon: lure and food at the left, the draught and the
 -- mount button at the right. Fields: lure, food, walk, mount.
 function fm.CreateBuffRow(parent, width)
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(width, SIZE)
-    row.lure = BuffIcon(row, 0, "autoLure", "lureChoice", OwnedIDs(fm.data.LURES, LureBonus), LureBonus, "Lure", "The cast key applies the chosen lure when none is on the pole. Auto: the weakest one in your bags that reaches 100% catch chance, else the strongest. None when your skill is enough without one, unless you have the talent Luremaster: then the cheapest.")
-    row.food = BuffIcon(row, SIZE + 8, "autoFood", "foodChoice", OwnedIDs(fm.data.FOODS, FoodBonus), FoodBonus, "Fishing food", "The cast key eats the chosen or the best fishing food from your bags when the buff is missing.")
+    row.lure = BuffIcon(row, 0, "autoLure", "Lure", "The cast key puts on a lure when one is needed: with the food the cheapest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure.")
+    row.food = BuffIcon(row, SIZE + 8, "autoFood", "Fishing food", "The cast key eats when it is needed: with the lure the cheapest pair from your bags with which no fish gets away, else the strongest.")
     -- the draught is an auto-use like lure and food; it is off until switched on
-    row.walk = BuffIcon(row, 2 * (SIZE + 8), "autoWalk", nil, nil, nil, "Water walking", "The cast key drinks the draught when the effect has less than a minute left or is missing. Off by default: it costs a draught each time.")
+    row.walk = BuffIcon(row, 2 * (SIZE + 8), "autoWalk", "Water walking", "The cast key drinks the draught when the effect has less than a minute left or is missing. Off by default: it costs a draught each time.")
     row.walk.itemID = fm.steps.WALK_POTION
     return row
 end
@@ -632,38 +587,46 @@ end
 fm.On("UNIT_AURA", function(unit) if unit == "player" then fm.UpdateQuickRims(); fm.UpdateQuickBar() end end) -- mounted, water walking on or off
 if fm.WhenMode then fm.WhenMode(function() fm.UpdateQuickBar() end) end -- only in fishing mode
 
--- icon: item shown; left: seconds left of the buff (nil = none); count: in the bags; info: tooltip line
-local function SetBuff(b, id, fallback, left, count, info, enabled)
+-- icon: item shown; left: seconds left of the buff (nil = none); count: in the bags; info: tooltip line; needless: none is asked for
+local function SetBuff(b, id, fallback, left, count, info, enabled, needless)
     b.icon:SetTexture(fm.ItemIcon(id) or fallback)
     b.icon:SetDesaturated(not enabled)
     b.icon:SetAlpha(enabled and 1 or 0.6)
     b.time:SetText(left and fm.Duration(left) or "")
     b.count:SetText(count > 0 and count or "")
-    b.none:SetShown(count == 0 and not left) -- nothing in the bags and nothing active: crossed out
+    b.none:SetShown(count == 0 and not left and not needless) -- nothing in the bags and nothing active: crossed out
     b.info = info
 end
 
 function fm.UpdateBuffRow(row)
     local db = fm.db
     fm.supply.RefreshLure()
-    local lureID = fm.supply.Lure() or fm.supply.lureID -- honours the choice from the menu
+    local autoLure, autoFood = db.autoLure ~= false, db.autoFood ~= false
+    local plan = fm.supply.Plan()
+    local whole = autoLure and autoFood and plan or fm.supply.Plan({ all = true }) -- for what is switched off: what it would be
+    local mine = autoLure and plan or whole
+    local needless = mine.noLure == "none needed here"
+    local lureID = fm.supply.lureSeconds and fm.supply.lureID or mine.lure or fm.supply.lureID
     local count = lureID and fm.ItemCount(lureID) or 0
     local info
     if not fm.rod.Held() and not fm.supply.lureSeconds then info = GREY .. L("Pole not equipped") .. "|r"
     elseif fm.supply.lureSeconds then info = "|cff33ff33" .. LF("Still works for %s", fm.Duration(fm.supply.lureSeconds)) .. "|r"
-    elseif fm.supply.SkipLure() then info = GREY .. L("No lure needed here") .. "|r"
+    elseif needless then info = GREY .. L("No lure needed here") .. "|r"
     elseif count > 0 then info = "|cffffcc00" .. L("No lure on the pole") .. "|r"
     else info = GREY .. L("No lure in the bags") .. "|r" end
-    SetBuff(row.lure, lureID, "Interface/Icons/INV_Misc_Orb_03", fm.supply.lureSeconds, count, info, db.keyPrepares ~= false and db.autoLure ~= false)
+    SetBuff(row.lure, lureID, "Interface/Icons/INV_Misc_Orb_03", fm.supply.lureSeconds, count, info, db.keyPrepares ~= false and autoLure, needless)
 
     local left, bonus = fm.supply.FoodTimer()
-    local foodID = fm.supply.Food() or fm.supply.foodID
+    mine = autoFood and plan or whole
+    needless = mine.noFood == "none needed here"
+    local foodID = mine.food or fm.supply.foodID
     count = foodID and fm.ItemCount(foodID) or 0
     if left then info = "|cff33ff33" .. L("Buff") .. ": " .. (bonus and ("+" .. bonus .. ", ") or "") .. fm.Duration(left) .. "|r"
     elseif fm.supply.Eating() then info = "|cffcccccc" .. L("Eating...") .. "|r"
+    elseif needless then info = GREY .. L("No food needed here") .. "|r"
     elseif count > 0 then info = "|cffffcc00" .. L("No food buff") .. "|r"
     else info = GREY .. L("No food in the bags") .. "|r" end
-    SetBuff(row.food, foodID, "Interface/Icons/INV_Misc_Food_14", left, count, info, db.keyPrepares ~= false and db.autoFood ~= false)
+    SetBuff(row.food, foodID, "Interface/Icons/INV_Misc_Food_14", left, count, info, db.keyPrepares ~= false and autoFood, needless)
 
     local drink = fm.supply.WaterWalk()
     if fm.IsHidden(drink) or drink == 0 then drink = nil end

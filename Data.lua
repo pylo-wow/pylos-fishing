@@ -43,6 +43,11 @@ for _, lure in ipairs(LURE_LIST) do
     data.LURE_MIN_SKILL[lure[1]] = lure[3]
 end
 
+data.LURE_MINUTES = { [291005] = 5, [6533] = 5, other = 10 }
+-- The enchant on the pole (4th value of GetWeaponEnchantInfo) -> an item that puts it on. The one of the Camper's Lure is not known.
+data.LURE_ENCHANTS = { [263] = 6529, [264] = 6530, [265] = 6532, [266] = 6533 }
+data.FREE = { [291005] = true } -- costs nothing: not to be taken for "price not known"
+
 -- Item spells shown on the cast bar while a lure is applied (used by the cast meter).
 -- 1331725 Camper's Lure and 1265220 Fishing Hat Lure (the hat 259846 puts +25 on the pole itself) are from the Forever client data.
 data.LURE_SPELLS = Set({ 8087, 8088, 8089, 8090, 8532, 9092, 1331725, 1265220 })
@@ -58,6 +63,7 @@ data.FOODS = {
     [13930] = { 18, 1249514, 1129 },    -- Filet of Redgill
 }
 data.FOOD_BUFF = 1249521      -- the "Well Fed" buff that carries the bonus
+data.FOOD_MINUTES = { other = 15 }
 data.FOOD_BUFF_AFTER = 10     -- seconds of eating before that buff appears
 
 -- Base fishing skill per zone (uiMapID, same as Classic), listed by base value. Catch chance is

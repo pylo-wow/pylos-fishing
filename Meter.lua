@@ -337,7 +337,7 @@ end
 
 -- What the big icon stands for: a lure, meal or cast keeps it until it is over, else it is what the key does now.
 local function Current()
-    if act and not act.result and act.kind == "lure" then return "lure", fm.supply.lureID end
+    if act and not act.result and act.kind == "lure" then return "lure", fm.supply.triedLure end
     if act and not act.result and act.kind == "food" then return "food", fm.supply.foodID end
     if act and not act.result and act.kind == "mount" then return "mount" end
     if cast and not cast.result then return nil end
@@ -575,20 +575,21 @@ local function DrawBuffs()
     end
     buffAt = {}
     local places = {}
+    local plan = fm.supply.Plan()
     if fm.supply.lureSeconds then
         places.lure = n + 1
-        Add(fm.ItemIcon(fm.supply.lureID or fm.supply.Lure()) or "Interface/Icons/INV_Misc_Orb_03", fm.supply.lureSeconds, "pole")
-    elseif fm.db.keyPrepares ~= false and fm.db.autoLure ~= false and not fm.supply.SkipLure() then -- the key would apply one: show that it is not there
-        local id = fm.supply.Lure() or fm.supply.lureID
+        Add(fm.ItemIcon(fm.supply.lureID) or "Interface/Icons/INV_Misc_Orb_03", fm.supply.lureSeconds, "pole")
+    elseif fm.db.keyPrepares ~= false and fm.db.autoLure ~= false and plan.noLure ~= "none needed here" then -- one is needed: show that it is not there
+        local id = plan.newLure or fm.supply.lureID
         places.lure = n + 1
         Add(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_Orb_03", nil, { item = id, name = "No lure" }, true)
     end
     local food = fm.supply.FoodTimer()
     if food then
         places.food = n + 1
-        Add(fm.ItemIcon(fm.supply.foodID or fm.supply.Food()) or "Interface/Icons/INV_Misc_Food_14", food, fm.data.FOOD_BUFF)
-    elseif fm.db.keyPrepares ~= false and fm.db.autoFood ~= false and fm.supply and fm.supply.FoodOn() == false then
-        local id = fm.supply.Food() or fm.supply.foodID
+        Add(fm.ItemIcon(fm.supply.foodID) or "Interface/Icons/INV_Misc_Food_14", food, fm.data.FOOD_BUFF)
+    elseif fm.db.keyPrepares ~= false and fm.db.autoFood ~= false and fm.supply.FoodOn() == false and plan.noFood ~= "none needed here" then
+        local id = plan.newFood or fm.supply.foodID
         places.food = n + 1
         Add(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_Food_14", nil, { item = id, name = "No food buff" }, true)
     end

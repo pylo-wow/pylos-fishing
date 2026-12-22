@@ -4,9 +4,12 @@ local L, LF = fm.L, fm.LF
 local supply = {}
 fm.supply = supply
 supply.ateAt = -100
-supply.lureID = nil -- last lure and meal used, set by Steps; the lure is still on the pole after a /reload
+supply.lureID = nil -- lure on the pole and last meal used, set by Steps; the lure is still on the pole after a /reload
+supply.triedLure = nil -- the lure the key was pressed for last: while another one is on it may not have stuck
 supply.foodID = nil
 supply.lureSeconds = nil
+supply.LURE_LOW = 25 -- with fewer seconds left it is renewed
+supply.FOOD_LOW = 30
 
 local LURES, LURE_MIN, FOODS = fm.data.LURES, fm.data.LURE_MIN_SKILL, fm.data.FOODS
 local WATER_WALKING = 11319
@@ -26,7 +29,6 @@ local function lookup(name, ...)
     return data, true
 end
 
-local CAMPER = 291005 -- Camper's Lure (free from camping)
 local LUREMASTER = 1225455 -- legacy talent: a chance of an extra fish while a lure is active
 
 -- anywhere: it need not be in the bags
@@ -44,91 +46,108 @@ end
 
 supply.UsableLure, supply.UsableFood = usableLure, usableFood -- in the bags and allowed at this skill and level
 
--- usable ids of set, weakest first
-local function ranked(set, bonus, usable)
-    local list = {}
-    for id in pairs(set) do
-        if usable(id) then list[#list + 1] = id end
+function supply.Luremaster() return fm.LegacyRank(LUREMASTER) > 0 end
+
+-- what a minute of it costs, and 1 when its price is not known
+local PRICE_SECONDS = 60
+local prices = {} -- id -> { value, at }: asking for a price is slow, the plan is made several times a second
+local function costOf(id, minutes)
+    local kept = prices[id]
+    if not kept or GetTime() - kept.at > PRICE_SECONDS then
+        kept = { value = fm.worth.Cost(id), at = GetTime() }
+        if kept.value > 0 then prices[id] = kept end
     end
-    table.sort(list, function(a, b)
-        if bonus(a) ~= bonus(b) then return bonus(a) < bonus(b) end
-        return a < b
-    end)
+    return kept.value / minutes, kept.value == 0 and not fm.data.FREE[id] and 1 or 0
+end
+
+-- What is on, for the plan: { id, bonus } (bonus nil: not known, it stays in the skill and is never replaced), nil when
+-- nothing is or it runs out; then the bonus of it that is part of the skill now.
+local function lureOn()
+    if not supply.lureSeconds then return nil, 0 end
+    local bonus = LURES[supply.lureID]
+    return supply.lureSeconds >= supply.LURE_LOW and { id = supply.lureID, bonus = bonus } or nil, bonus or 0
+end
+
+local function foodOn()
+    local on = supply.FoodOn()
+    if on == nil then return {}, 0 end -- hidden: no meal is planned
+    local left, points
+    if on then left, points = supply.FoodTimer() end
+    local meal = FOODS[supply.foodID]
+    if on and not points and meal then points = meal[1] end
+    if supply.EatingNow() then return { id = supply.foodID, bonus = meal[1] }, points or 0 end -- it may have been the last one in the bags
+    if not on or left and left < supply.FOOD_LOW then return nil, points or 0 end
+    return { id = meal and meal[1] == points and supply.foodID or nil, bonus = points }, points or 0
+end
+
+-- The choices for one side: what is on (or nothing), then each usable item that gives more.
+local function choices(set, bonusOf, usable, minutes, on, may)
+    local list = { { id = on and on.id, bonus = on and on.bonus or 0, cost = 0, unknown = 0, swap = 0 } }
+    if not may or on and not on.bonus then return list end
+    for id in pairs(set) do
+        local bonus = bonusOf(id)
+        if bonus > list[1].bonus and usable(id) then
+            local cost, unknown = costOf(id, minutes[id] or minutes.other)
+            list[#list + 1] = { id = id, new = id, bonus = bonus, cost = cost, unknown = unknown, swap = on and 1 or 0 }
+        end
+    end
     return list
 end
 
--- the player's pick, if it still counts; a pick with nothing left in the bags is forgotten
-local function picked(key, set, usable, strongest)
-    local id = fm.db[key]
-    if not id or strongest then return end
-    if fm.ItemCount(id) == 0 then
-        fm.db[key] = nil
-    elseif set[id] and usable(id) then
-        return id
+-- Is pair a the better one? Enough skill first; when it is not to be had, the most. Then the one that replaces less of what
+-- is on, the cheaper one (unknown prices last), the weaker one.
+local ORDER = { "swap", "unknown", "cost", "bonus", "lureID", "foodID" }
+local function better(a, b)
+    if a.enough ~= b.enough then return a.enough end
+    if not a.enough and a.bonus ~= b.bonus then return a.bonus > b.bonus end
+    for _, key in ipairs(ORDER) do
+        if a[key] ~= b[key] then return a[key] < b[key] end
     end
+    return false
 end
 
--- skill still missing for a certain catch, nil when it cannot be told. `place`: { map, sub } of a zone, nil = here;
--- `extra`: skill that would come on top of the present one
-local function lureGap(place, extra)
-    local _, certain
-    if place then _, certain = fm.skill.NeedsOf(place.map, place.sub)
-    else _, certain = fm.skill.ZoneNeeds((fm.Whereabouts())) end
+-- The one rule for lure and food: the cheapest pair from the bags with which no fish gets away, else the strongest.
+-- What is on counts and costs nothing. With Luremaster there is always a lure.
+-- how: place = { map, sub } of another zone (nothing is on there), extra = skill that comes on top, all = also what is switched
+-- off, noPole = there is none for a lure.
+-- Returns { lure, food = the ids that are to be on (nil: none, or not known), lureBonus, foodBonus, newLure, newFood = the
+-- ids the key has to use for that, noLure, noFood = why there is none, enough = no fish gets away }.
+function supply.Plan(how)
+    how = how or {}
+    local db, place = fm.db, how.place
+    local need, _
+    if place then _, need = fm.skill.NeedsOf(place.map, place.sub)
+    else _, need = fm.skill.ZoneNeeds((fm.Whereabouts())) end
     local total = fm.skill.Total()
-    if not (certain and total) then return end
-    local active = 0
-    if supply.lureSeconds then
-        active = LURES[fm.supply.lureID]
-        if not active then return end
+    local lure, lureIn = lureOn()
+    local food, foodIn = foodOn()
+    if place then lure, food = nil, nil end
+    local base = (total or 0) - lureIn - foodIn + (how.extra or 0)
+    local lures = choices(LURES, lureBonus, usableLure, fm.data.LURE_MINUTES, lure, not how.noPole and (how.all or db.autoLure ~= false))
+    local foods = choices(FOODS, foodBonus, usableFood, fm.data.FOOD_MINUTES, food, how.all or db.autoFood ~= false)
+    local master = supply.Luremaster()
+    if master and not lure and #lures > 1 then table.remove(lures, 1) end
+    local best
+    for _, l in ipairs(lures) do
+        for _, f in ipairs(foods) do
+            local bonus = l.bonus + f.bonus
+            local pair = { l = l, f = f, bonus = bonus, enough = need ~= nil and total ~= nil and base + bonus >= need, swap = l.swap + f.swap,
+                unknown = l.unknown + f.unknown, cost = l.cost + f.cost, lureID = l.id or 0, foodID = f.id or 0 }
+            if not best or better(pair, best) then best = pair end
+        end
     end
-    return certain - (total - active) - (extra or 0)
+    local l, f, needless, empty = best.l, best.f, "none needed here", "nothing usable in the bag"
+    return { lure = l.id, lureBonus = l.bonus, newLure = l.new, food = f.id, foodBonus = f.bonus, newFood = f.new, enough = best.enough,
+        noLure = not lure and not l.new and (best.enough and not master and needless or empty) or nil,
+        noFood = not food and not f.new and (best.enough and needless or empty) or nil }
 end
 
--- The skill is enough here without a lure, and without Luremaster a lure does nothing else: the cast key leaves it out.
--- Not with a pick of the player, and not when the need is unknown.
-function supply.Luremaster() return fm.LegacyRank(LUREMASTER) > 0 end
-function supply.SkipLure(place, extra)
-    if picked("lureChoice", LURES, usableLure) or supply.Luremaster() then return false end
-    local gap = lureGap(place, extra)
-    return gap ~= nil and gap <= 0
-end
-
--- the cheapest to buy of list (weakest first); the weakest when its price is not known
-local function cheapest(list)
-    local best, price = list[1], fm.MatPrice(list[1])
-    for i = 2, price and #list or 1 do
-        local other = fm.MatPrice(list[i])
-        if other and other < price then best, price = list[i], other end
-    end
-    return best
-end
-
-function supply.Lure(strongest, place, extra)
-    local id = picked("lureChoice", LURES, usableLure, strongest)
-    if id then return id, LURES[id] end
-    local list = ranked(LURES, lureBonus, usableLure)
-    if #list == 0 then return end
-    local gap = not strongest and lureGap(place, extra)
-    -- the Camper's Lure costs nothing: when it is enough, it comes before the cheapest of the paid ones
-    if gap and LURES[CAMPER] and usableLure(CAMPER) and LURES[CAMPER] >= gap then return CAMPER, LURES[CAMPER] end
-    if gap and gap <= 0 then -- any will do
-        id = cheapest(list)
-        return id, LURES[id]
-    end
-    for _, candidate in ipairs(list) do
-        if gap and LURES[candidate] >= gap then return candidate, LURES[candidate] end
-    end
-    local best = list[#list]
-    return best, LURES[best]
-end
-
-function supply.Food(strongest)
-    local id = picked("foodChoice", FOODS, usableFood, strongest)
-    if not id then
-        local list = ranked(FOODS, foodBonus, usableFood)
-        id = list[#list]
-    end
-    if id then return id, FOODS[id][1] end
+-- the bonuses of the strongest usable lure and meal in the bags
+function supply.Strongest()
+    local lure, food = 0, 0
+    for id in pairs(LURES) do if usableLure(id) then lure = math.max(lure, lureBonus(id)) end end
+    for id in pairs(FOODS) do if usableFood(id) then food = math.max(food, foodBonus(id)) end end
+    return lure, food
 end
 
 function supply.FoodOn()
@@ -154,6 +173,16 @@ function supply.Eating()
     return false
 end
 
+-- a fishing meal the key began: its bonus is not there yet
+local MEAL_SECONDS = 15
+function supply.EatingNow()
+    local meal = FOODS[supply.foodID]
+    if not meal or GetTime() - supply.ateAt > MEAL_SECONDS or not supply.Eating() then return false end
+    if not supply.FoodOn() then return true end
+    local _, points = supply.FoodTimer()
+    return points ~= nil and points < meal[1] -- a stronger one over the old one
+end
+
 function supply.WaterWalk()
     local data, known = lookup("GetPlayerAuraBySpellID", WATER_WALKING)
     if known and not data and C_UnitAuras.GetAuraDataBySpellName then
@@ -167,6 +196,14 @@ function supply.WaterWalk()
     return math.max(0, ends - GetTime())
 end
 
+local ENCHANTS = fm.data.LURE_ENCHANTS
+-- does this lure put on one of the enchants we know? nil without a lure
+local function listed(id)
+    if not id then return nil end
+    for _, item in pairs(ENCHANTS) do if LURES[item] == LURES[id] then return true end end
+    return false
+end
+
 -- Read from the game each tick, and on the spot where a step asks: a pole put on a moment ago would show no lure until
 -- the next tick, and "apply a lure" flashed up for a pole that has one.
 function supply.RefreshLure()
@@ -174,9 +211,17 @@ function supply.RefreshLure()
         supply.lureSeconds = nil
         return
     end
-    local ok, has, ms = pcall(GetWeaponEnchantInfo)
+    local ok, has, ms, _, enchant = pcall(GetWeaponEnchantInfo)
     if not ok or fm.IsHidden(has) or fm.IsHidden(ms) then return end
     supply.lureSeconds = has and ms and ms / 1000 or nil
+    if not supply.lureSeconds or not enchant or fm.IsHidden(enchant) then return end
+    -- the game tells which one it is: the one the key was pressed for may not have stuck, or it was put on by hand
+    local item = ENCHANTS[enchant]
+    if not item then
+        if listed(supply.lureID) ~= false then supply.lureID = listed(supply.triedLure) == false and supply.triedLure or nil end
+    elseif LURES[supply.lureID] ~= LURES[item] then
+        supply.lureID = LURES[supply.triedLure] == LURES[item] and supply.triedLure or item
+    end
 end
 fm.OnTick(supply.RefreshLure)
 

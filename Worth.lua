@@ -97,6 +97,7 @@ end
 -- What buying one costs: the cheaper of vendor and auction house (fm.MatPrice, Cooking.lua); without either price
 -- the auction value, else the vendor's sell price times four (a quarter of what the lure or the meal cost). 0: not known.
 function worth.Cost(id)
+    if fm.data.FREE[id] then return 0 end
     local value = fm.MatPrice and fm.MatPrice(id)
     if value then return value end
     local of, source = worth.Of(id)

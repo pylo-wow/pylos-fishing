@@ -7,7 +7,7 @@ local fm = {
     data = { LURES = { [6529] = 25, [6530] = 50 }, ZONE_BASE = { [10] = 100 }, SUBZONE_BASE = { [10] = { Pond = 150 } } },
     db = {}, rod = { bonus = nil }, skillName = "Fishing", lastLureID = nil,
     supply = {
-        Lure = function() return lure[1], lure[2] end, Food = function() return food[1], food[2] end,
+        Strongest = function() return lure[2] or 0, food[2] or 0 end,
         FoodTimer = function() return activeFood[1], activeFood[2] end,
     },
     IsHidden = function(v) return v == SECRET end,

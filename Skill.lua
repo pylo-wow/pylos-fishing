@@ -46,12 +46,11 @@ function skill.Odds(mapID, extra)
 end
 
 function skill.OddsPrepared(mapID)
-    local _, lure = fm.supply.Lure(true)
-    local _, food = fm.supply.Food(true)
+    local lure, food = fm.supply.Strongest()
     -- a lure of unknown strength on the pole adds nothing: better too low than counted twice
     local activeLure = fm.supply.lureSeconds and (fm.data.LURES[fm.supply.lureID] or lure) or 0
     local _, activeFood = fm.supply.FoodTimer()
-    local added = math.max(0, (lure or 0) - activeLure) + math.max(0, (food or 0) - (activeFood or 0))
+    local added = math.max(0, lure - activeLure) + math.max(0, food - (activeFood or 0))
     local odds = skill.Odds(mapID, added)
     if odds then return odds, added end
 end

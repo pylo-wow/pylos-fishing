@@ -7,8 +7,8 @@ steps.step = nil -- the step the buttons are loaded with and its item, set by Ke
 steps.item = nil
 
 local RETRY = 12     -- seconds before the same lure, meal or container is tried again
-local LOW = 30       -- a buff with less time left than this is renewed
-local LURE_LOW = 25  -- a lure is renewed later: with less than this left
+local SWAP_RETRY = 120 -- the same for a stronger lure over one that still works: the game may ask, and the player say no
+local LOW = 30       -- the draught with less time left than this is renewed
 local USE_WINDOW = 15 -- seconds in which the bag count must drop for a use to count
 local CAUGHT_FOR = 3 -- seconds a just caught container is announced before it shows up in the bags
 
@@ -21,12 +21,13 @@ local waiting = {}   -- item id -> { kind, count, at }: uses that wait for the b
 -- id of the lure to apply, or nil
 local function lureStep()
     if fm.db.autoLure == false then return nil end
-    fm.supply.RefreshLure()
-    local left = fm.supply.lureSeconds
-    if fm.IsHidden(left) or (left and left >= LURE_LOW) then return nil end
-    if lureAt and GetTime() - lureAt <= RETRY then return nil end
-    if fm.supply.SkipLure() then return nil end
-    return fm.supply.Lure()
+    local supply = fm.supply
+    supply.RefreshLure()
+    local left = supply.lureSeconds
+    if fm.IsHidden(left) then return nil end
+    local works = left and left >= supply.LURE_LOW
+    if lureAt and GetTime() - lureAt <= (works and SWAP_RETRY or RETRY) then return nil end
+    return supply.Plan().newLure
 end
 
 -- "eating", or "food" and its id, or nil
@@ -35,13 +36,11 @@ local function foodStep()
     local supply = fm.supply
     local on = supply.FoodOn()
     if on == nil then return nil end
-    if on then
-        local left = supply.FoodTimer()
-        if not left or fm.IsHidden(left) or left >= LOW then return nil end
-    end
-    if supply.Eating() then return "eating" end
+    local left = on and supply.FoodTimer()
+    if fm.IsHidden(left) then return nil end
+    if supply.EatingNow() or (not on or left and left < supply.FOOD_LOW) and supply.Eating() then return "eating" end
     if supply.ateAt and GetTime() - supply.ateAt <= RETRY then return nil end
-    local id = supply.Food()
+    local id = supply.Plan().newFood
     if id then return "food", id end
     return nil
 end
@@ -132,7 +131,7 @@ end
 local function checkEnchant()
     local has, expires = GetWeaponEnchantInfo()
     if fm.IsHidden(has) or fm.IsHidden(expires) then return end
-    if not has or (expires and expires / 1000 < LURE_LOW) then forgetLure() end
+    if not has or (expires and expires / 1000 < fm.supply.LURE_LOW) then forgetLure() end
 end
 
 function steps.Pressed()
@@ -146,7 +145,7 @@ function steps.Pressed()
         steps.WhenUsed(item, "Container") -- counted when it left the bags: full bags keep it, every retry would count
     elseif step == "lure" then
         lureAt = now
-        fm.supply.lureID, fm.char.lureID = item, item
+        fm.supply.lureID, fm.supply.triedLure, fm.char.lureID = item, item, item
         steps.WhenUsed(item, "Lure")
         C_Timer.After(1, checkEnchant)
     elseif step == "walk" then

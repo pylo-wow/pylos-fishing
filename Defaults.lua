@@ -51,8 +51,6 @@ fm.DEFAULTS.account = {
     useBaganator = true,       -- what is in the bank comes from Baganator when it is there (Bank.lua)
     checkSlot = "Lure",        -- the open tab of the skill check
     journalView = nil,         -- the page of the journal
-    lureChoice = nil,          -- lure and food picked in the fish window (nil = auto)
-    foodChoice = nil,
     poolMapSize = nil,         -- pool pins on the world map (nil = the standard of PoolMap.lua)
     poolMapOpacity = nil,
     mapButtonAngle = nil,      -- where the minimap button was dragged to

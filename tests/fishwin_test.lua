@@ -26,7 +26,7 @@ local foodLeft, foodBonus, eating, pole = nil, nil, false, true
 local walkLeft
 local info = { [13758] = { "Raw Redgill", nil, 1, nil, nil, nil, nil, nil, nil, "rg" }, [6291] = { "Raw Brilliant Smallfish", nil, 1, nil, nil, nil, nil, nil, nil, "bs" } }
 local ns = { boxes = { Is = function(id) return id == 5000 end },
-    rod = { Held = function() return pole end }, supply = { SkipLure = function() return false end, RefreshLure = function() end, Eating = function() return eating end, Food = function() return bag[4594] > 0 and 4594 or nil end, FoodTimer = function() return foodLeft, foodBonus end, Lure = function() return 6529 end }, worth = { Of = function(id) return ({ [13758] = 12345, [6291] = 250, [4000] = 5 })[id] or 0 end },
+    rod = { Held = function() return pole end }, supply = { Plan = function() return { lure = 6529, newLure = 6529, food = bag[4594] > 0 and 4594 or nil } end, RefreshLure = function() end, Eating = function() return eating end, FoodTimer = function() return foodLeft, foodBonus end}, worth = { Of = function(id) return ({ [13758] = 12345, [6291] = 250, [4000] = 5 })[id] or 0 end },
     ItemCount = function(id) return bag[id] or 0 end,
     Duration = function(s) return math.floor(s) .. "s" end,
     GetItemInfo = function(id) local i = info[id]; if i then return unpack(i, 1, 10) end end,
@@ -117,6 +117,9 @@ assert(mini.food.info:find("No food in the bags") and mini.food.count.vals.text 
 pole, ns.supply.lureSeconds = false, nil
 update()
 assert(mini.lure.info:find("Pole not equipped"), "no pole")
+pole = true; ns.supply.Plan = function() return { noLure = "none needed here", noFood = "none needed here" } end; update()
+assert(mini.lure.info:find("No lure needed here") and mini.food.info:find("No food needed here"), "none needed: says so")
+assert(not mini.lure.none.shown and not mini.food.none.shown, "and is not crossed out"); pole = false
 
 -- the rows: sorted by the pile's value (price times amount) by default, "count" and "name" on demand
 local function ids(rows) local out = {} for _, r in ipairs(rows) do out[#out + 1] = r.id or r.kind end return out end

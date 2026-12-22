@@ -27,13 +27,12 @@ local listens = {}
 local modeOn
 ns.WhenMode = function(fn) modeOn = modeOn or fn end; ns.Listen = function(event, fn) listens[event] = fn end
 run("Supplies.lua")
-local RealBestLure = ns.supply.Lure
 dofile(dir .. "/tests/frame_stub.lua")()
 run("Steps.lua")
 ns.mode.on = true
-ns.supply.Lure = function() return nil end
-ns.supply.SkipLure = function() return false end
-ns.MatPrice = function() end
+ns.worth = { Cost = function() return 0 end }
+ns.LegacyRank = function() return 0 end
+ns.Whereabouts, ns.skill.ZoneNeeds, ns.skill.Total = function() end, function() end, function() end -- need not known: the strongest
 
 local function step() local s, id = ns.steps.Now(); return tostring(s) .. ":" .. tostring(id) end
 assert(step() == "nil:nil", "no food in bags -> cast")
@@ -73,7 +72,7 @@ ns.mode.on = false; now = now + 20
 assert(step() == "nil:nil", "mode off -> no food")
 -- fish window toggles: autoLure / autoFood = false skip those steps
 ns.mode.on = true; auras = {}; now = now + 20; ns.supply.ateAt = -100
-ns.supply.Lure = function() return 6529 end
+bag[6529] = 3
 ns.supply.lureSeconds = nil
 assert(step() == "lure:6529", "lure step")
 ns.db.autoLure = false
@@ -87,49 +86,19 @@ assert(step() == "food:13930", "25 s left: the lure still holds")
 ns.supply.lureSeconds = 24
 assert(step() == "lure:6529", "under 25 s: renewed before the next cast")
 ns.supply.lureSeconds = nil
-ns.supply.SkipLure = function() return true end
+local total = 282
+ns.skill.ZoneNeeds, ns.skill.Total = function() return 205, 300 end, function() return total end
 assert(step() == "food:13930", "no lure needed: food next")
-ns.supply.SkipLure = function() return false end
--- picks from the fish window menu: the choice wins while the bags hold it, an empty choice falls back to auto
-level = 40
-bag[4594], bag[13930], bag[6316] = 2, 1, 5
-ns.db.foodChoice = 6316
-local id = ns.supply.Food()
-assert(id == 6316, "food choice wins over the best one")
-bag[6316] = 0
-id = ns.supply.Food()
-assert(id == 13930 and ns.db.foodChoice == nil, "used-up food choice -> auto")
-ns.db.lureChoice = 6529
-bag[6529], bag[6532] = 3, 3
-local best = RealBestLure()
-assert(best == 6529, "lure choice wins over Bright Baubles")
-ns.Whereabouts, ns.skill.ZoneNeeds, ns.skill.Total = function() end, function() end, function() end
-bag[6529] = 0
-best = RealBestLure()
-assert(best == 6532 and ns.db.lureChoice == nil, "used-up lure choice -> auto")
--- auto takes the weakest lure that reaches 100% (base + 95), else the strongest
-local base, skill, map = 205, 225, 1
-ns.Whereabouts = function() return map end
-ns.skill.ZoneNeeds = function(m) if m == 1 then return base, base + 95 end end
-ns.skill.Total = function() return skill end
-ns.skill.Rank = function() return 225 end
-bag[6529], bag[6530], bag[6532], bag[6533] = 1, 1, 1, 1 -- +25, +50, +75, +100
-local function Auto(s) skill = s return (RealBestLure()) end
-assert(Auto(225) == 6532, "75 missing: +75 is enough")
-assert(Auto(224) == 6533, "76 missing: +100")
-assert(Auto(250) == 6530 and Auto(251) == 6530 and Auto(275) == 6529, "50, 49 and 25 missing")
-assert(Auto(400) == 6529, "100% already: the weakest")
-assert(Auto(100) == 6533, "none is enough: the strongest")
-skill = 275; assert(RealBestLure(true) == 6533, "the strongest for the chance with buffs")
-ns.db.lureChoice = 6532; assert(RealBestLure() == 6532, "a pick stays"); ns.db.lureChoice = nil
-ns.supply.lureSeconds, ns.supply.lureID = 20, 6532
-assert(Auto(300) == 6532, "renewing: the lure on the pole does not count as skill")
-ns.supply.lureID = nil; assert(Auto(300) == 6533, "unknown lure on the pole: the strongest")
-ns.supply.lureSeconds = nil
-map = 2; assert(Auto(300) == 6533, "zone without data: the strongest")
-map = 1; ns.skill.Rank = function() return 60 end
-assert(Auto(225) == 6530, "only lures the skill allows")
-bag[6530], bag[6533] = 0, 0
+total = 300; assert(step() == "nil:nil", "neither is needed: cast")
+total = 282; ns.supply.foodID, ns.supply.ateAt, bag[13930] = 13930, now, 0
+assert(step() == "eating:nil", "the last meal: no lure while it is eaten"); bag[13930], ns.supply.ateAt = 1, -100
+-- a lure that works is only replaced by a stronger one, and not again and again when the player says no
+total, ns.supply.lureSeconds, ns.supply.lureID, bag[13930], bag[4594] = 260, 300, 6529, 0, 0; bag[6532] = 1
+assert(step() == "lure:6532", "a stronger one is needed: " .. step())
+ns.steps.step, ns.steps.item = "lure", 6532; ns.steps.Pressed(); ns.supply.lureID = 6529; now = now + 60
+assert(step() == "nil:nil", "not again after a minute"); now = now + 61; assert(step() == "lure:6532", "after two minutes")
+ns.supply.lureSeconds, ns.supply.lureID, bag[6532] = nil, nil, 0; now = now + 20
+ns.skill.ZoneNeeds, ns.skill.Total = function() end, function() end
 local printed = {}
 ns.Print = function(m) printed[#printed + 1] = m end
 ns.ItemName = function(id) return "item" .. id end
@@ -167,7 +136,8 @@ assert(select(2, ns.steps.After(nil)) == 5523, "but announced as the next step")
 ns.db.autoLure, ns.db.autoFood = nil, nil
 ns.supply.lureSeconds = 45
 assert(ns.steps.After(nil) ~= "lure", "45 s left: not announced yet")
-ns.supply.lureSeconds = 24
+ns.supply.lureSeconds, bag[6529] = 24, 1
+ns.skill.Rank = function() return 100 end
 assert(ns.steps.After(nil) == "lure", "under 30 s: next")
 assert(ns.steps.After("lure") ~= "lure", "not the current one again")
 ns.supply.lureSeconds = 600
@@ -186,7 +156,7 @@ assert(step() == "nil:nil", "nothing to open")
 local casting
 UnitCastingInfo = function() return casting end
 ns.db.autoLure, ns.supply.lureSeconds = nil, nil
-ns.supply.Lure = function() return 6529 end
+ns.skill.Rank = function() return 100 end; bag[6529], bag[6532] = 1, 0
 assert(step() == "lure:6529", "a lure is due")
 ns.steps.step, ns.steps.item = "lure", 6529; ns.steps.Pressed()
 casting = "Shiny Bauble"

@@ -6,7 +6,7 @@ local lureLeft, foodBonus = nil, nil
 local bestLure, bestFood = nil, nil -- bonuses of the best ones in the bags
 local rate, rateSeconds -- gold per hour of the zone from the journal
 local ns = { tally = { Zone = function() return nil, 1, "Tanaris" end },
-    rod = { bonus = 0 }, skill = { CatchesFor = function() return 6.4, true end, Forecast = function() return 300, 288, 5160 end, Total = function() return skill + mod, skill, maxRank, mod end, ZoneNeeds = function(m) if m == 1 then return 205, 300 end end }, supply = { lureID = 1, Food = function() return bestFood and 2, bestFood end, FoodTimer = function() return foodBonus and 100, foodBonus end, Lure = function() return bestLure and 1, bestLure end, lureSeconds = nil },
+    rod = { bonus = 0 }, skill = { CatchesFor = function() return 6.4, true end, Forecast = function() return 300, 288, 5160 end, Total = function() return skill + mod, skill, maxRank, mod end, ZoneNeeds = function(m) if m == 1 then return 205, 300 end end }, supply = { lureID = 1, FoodTimer = function() return foodBonus and 100, foodBonus end, Strongest = function() return bestLure or 0, bestFood or 0 end, lureSeconds = nil },
 
     ShortMoney = function(c) return c .. "c" end,
     JournalRate = function() return rate, rateSeconds end,

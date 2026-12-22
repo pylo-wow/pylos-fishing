@@ -8,12 +8,11 @@ local auras, auraThrows = {}, false
 local minLevel = { [FOOD_HI] = 45, [FOOD_LO] = 5 }
 local zone, total = { 80, 175 }, 150
 local macro, init = 0, nil
-local talent, prices = 0, {}
 
 local fm = { mode = {},
     data = {
         LURES = { [BAUBLE] = 25, [WORM] = 50, [BRIGHT] = 75, [291005] = 60 }, LURE_MIN_SKILL = { [WORM] = 50, [BRIGHT] = 100, [291005] = 50 },
-        FOODS = { [FOOD_HI] = { 10, 18233 }, [FOOD_LO] = { 5, 18234 } }, FOOD_BUFF = BUFF,
+        LURE_ENCHANTS = {}, FREE = {}, FOODS = { [FOOD_HI] = { 10, 18233 }, [FOOD_LO] = { 5, 18234 } }, FOOD_BUFF = BUFF,
     },
     db = { keyPrepares = true }, modeOn = false,
     rod = { Held = function() return held end },
@@ -21,7 +20,7 @@ local fm = { mode = {},
         Rank = function() return combatRank end,
         ZoneNeeds = function() return zone[1], zone[2] end, Total = function() return total end,
     },
-    LegacyRank = function(id) assert(id == 1225455, "Luremaster"); return talent end, MatPrice = function(id) return prices[id] end,
+    LegacyRank = function(id) assert(id == 1225455, "Luremaster"); return 0 end,
     IsHidden = function(v) return v == SECRET end,
     ItemCount = function(id) return bags[id] or 0 end,
     ItemName = function() return nil end, ItemLink = function(id) return "[" .. id .. "]" end,
@@ -65,70 +64,7 @@ held = true; tick(); is(supply.lureSeconds, nil, "no enchant: none")
 enchant = { true, 1500 }; tick(); is(supply.lureSeconds, 1.5, "milliseconds converted")
 supply.lureSeconds = nil; enchant = { true, 40000 }; supply.RefreshLure(); is(supply.lureSeconds, 40, "read on the spot, without waiting for the tick (a pole just put on)")
 
--- Lure: usable means in bags and rank high enough
-bags = { [BAUBLE] = 1, [WORM] = 2, [BRIGHT] = 1 }
-supply.lureSeconds = nil; total = 150; combatRank = 60 -- bright needs 100: not usable
-local id, bonus = supply.Lure(true); is(id, WORM, "strongest usable"); is(bonus, 50, "its bonus")
-combatRank = 100; is(supply.Lure(true), BRIGHT, "rank reached the requirement")
-combatRank = nil; is(supply.Lure(true), BRIGHT, "unknown rank: all usable")
-combatRank = 60; bags = {}; is(supply.Lure(true), nil, "none in bags")
-bags = { [BRIGHT] = 1 }; is(supply.Lure(), nil, "only an unusable one")
-
--- the gap rule: weakest lure that makes a catch certain (certain at 175, 25 short at total 150)
-bags = { [BAUBLE] = 1, [WORM] = 1, [BRIGHT] = 1 }; combatRank = 100
-is(supply.Lure(), BAUBLE, "gap 25: weakest that reaches it")
-total = 149; is(supply.Lure(), WORM, "gap 26: next one"); total = 151; is(supply.Lure(), BAUBLE, "gap 24: weakest")
-total = 125; is(supply.Lure(), WORM, "gap 50 is closed by exactly 50"); total = 124; is(supply.Lure(), BRIGHT, "gap 51")
-total = 100; is(supply.Lure(), BRIGHT, "gap 75"); total = 99; is(supply.Lure(), BRIGHT, "nothing closes it: strongest")
-total = 200; is(supply.Lure(), BAUBLE, "no gap at all: weakest")
-total = 149; is(supply.Lure(true), BRIGHT, "strongest flag skips the gap")
--- the free Camper's Lure (+60) comes before a cheaper paid one when it is enough
-local CAMPER = 291005
-bags = { [BAUBLE] = 1, [WORM] = 1, [BRIGHT] = 1, [CAMPER] = 1 }
-total = 150; is(supply.Lure(), CAMPER, "gap 25: the free one is enough")
-total = 125; is(supply.Lure(), CAMPER, "gap 50: still enough (60)")
-total = 100; is(supply.Lure(), BRIGHT, "gap 75: the free one is too weak, the paid one that closes it")
-total = 200; is(supply.Lure(), CAMPER, "no gap: the free one")
-total = 150; is(supply.Lure(true), BRIGHT, "strongest flag: no preference")
-combatRank = 40; is(supply.Lure(), BAUBLE, "rank 40: the free one is not usable yet (needs 50)")
-combatRank = 100; bags = { [BAUBLE] = 1, [WORM] = 1, [BRIGHT] = 1 }
--- a lure on the pole is part of the total
-supply.lureSeconds = 10; fm.supply.lureID = BAUBLE; total = 150; is(supply.Lure(), WORM, "total 150 holds a 25 lure: gap 50")
-fm.supply.lureID = WORM; is(supply.Lure(), BRIGHT, "total without a 50 lure is 100: gap 75 needs bright")
-supply.lureSeconds = 10; fm.supply.lureID = nil; is(supply.Lure(), BRIGHT, "lure on pole unknown: strongest")
-supply.lureSeconds = nil; total = nil; is(supply.Lure(), BRIGHT, "no skill: strongest")
-total = 150; zone = { nil }; is(supply.Lure(), BRIGHT, "no zone data: strongest"); zone = { 80, 175 }
--- skill is enough without a lure: none, with Luremaster the cheapest
-total = 175; is(supply.SkipLure(), true, "exactly enough: no lure"); total = 174; is(supply.SkipLure(), false, "one short: a lure")
-total = 175; talent = 1; is(supply.SkipLure(), false, "Luremaster: always a lure"); is(supply.Lure(), BAUBLE, "no prices: the weakest")
-prices = { [BAUBLE] = 50, [WORM] = 40, [BRIGHT] = 45 }; is(supply.Lure(), WORM, "the cheapest")
-prices[BAUBLE] = nil; is(supply.Lure(), BAUBLE, "price of the weakest unknown: the weakest")
-prices = { [BAUBLE] = 50, [WORM] = 40 }; total = 174; is(supply.Lure(), BAUBLE, "short: the weakest that is enough, not the price"); prices = {}
-talent = 0; total = 200; supply.lureSeconds = 10; fm.supply.lureID = BAUBLE; is(supply.SkipLure(), true, "175 without the lure on the pole")
-total = 199; is(supply.SkipLure(), false, "enough only because of the lure on the pole"); supply.lureSeconds = nil
-total = 200; fm.db.lureChoice = WORM; is(supply.SkipLure(), false, "a pick is always used"); fm.db.lureChoice = nil
--- another zone, and skill that would come on top
-fm.skill.NeedsOf = function(map, sub) if map == 5 then return sub and 180 or 105, sub and 275 or 200 end end
-total = 150; is(supply.Lure(false, { map = 5 }), WORM, "zone 5 needs 200: gap 50"); is(supply.Lure(false, { map = 5, sub = "x" }), BRIGHT, "its sub-zone more")
-is(supply.Lure(false, { map = 5 }, 25), BAUBLE, "25 more from the gear: gap 25"); is(supply.SkipLure({ map = 5 }, 50), true, "50 more: none"); is(supply.SkipLure({ map = 5 }, 49), false, "49: one")
-is(supply.SkipLure({ map = 6 }), false, "a zone that is not known")
-zone = { nil }; is(supply.SkipLure(), false, "no zone data: not skipped"); zone = { 80, 175 }; total = 150
--- the player's pick
-fm.db.lureChoice = WORM; is(supply.Lure(), WORM, "pick wins"); is(supply.Lure(true), BRIGHT, "strongest ignores the pick")
-combatRank = 40; is(supply.Lure(), BAUBLE, "pick too demanding: falls back"); is(fm.db.lureChoice, WORM, "and is kept")
-combatRank = 100; bags[WORM] = nil; is(supply.Lure(), BAUBLE, "pick used up"); is(fm.db.lureChoice, nil, "pick cleared")
-fm.db.lureChoice = WORM; supply.Lure(true); is(fm.db.lureChoice, WORM, "strongest does not touch the pick")
-
--- Food
-bags = { [FOOD_HI] = 1, [FOOD_LO] = 1 }; level = 60
-id, bonus = supply.Food(); is(id, FOOD_HI, "highest bonus"); is(bonus, 10, "its bonus")
-level = 45; is(supply.Food(), FOOD_HI, "level equal"); level = 44; id, bonus = supply.Food(); is(id, FOOD_LO, "level just too low"); is(bonus, 5, "lower bonus")
-minLevel[FOOD_HI] = nil; is(supply.Food(), FOOD_HI, "unknown level is fine"); minLevel[FOOD_HI] = 45
-level = 4; is(supply.Food(), nil, "nothing usable")
-level = 60; fm.db.foodChoice = FOOD_LO; is(supply.Food(), FOOD_LO, "pick wins"); is(supply.Food(true), FOOD_HI, "strongest skips pick")
-level = 1; is(supply.Food(), nil, "pick too high-level and nothing else usable: none"); is(fm.db.foodChoice, FOOD_LO, "pick kept")
-level = 60; bags[FOOD_LO] = nil; is(supply.Food(), FOOD_HI, "pick gone: best"); is(fm.db.foodChoice, nil, "pick cleared")
-bags = {}; is(supply.Food(), nil, "no food")
+supply.lureSeconds = nil; combatRank = 100 -- which lure and meal: tests/plan_test.lua
 
 -- aura based answers
 auras = {}; is(supply.FoodOn(), false, "no buff")

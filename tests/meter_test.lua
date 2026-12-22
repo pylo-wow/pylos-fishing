@@ -34,7 +34,7 @@ UnitChannelInfo = function() end
 C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return auras[id] end }
 local handlers = {}
 local ns = { boxes = {},
-    supply = { SkipLure = function() return false end, FoodOn = function() end },
+    supply = { Plan = function() return {} end, FoodOn = function() end },
     Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end }
 ns.On = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end
 local listens = {}
@@ -49,7 +49,7 @@ ns.steps = { After = function() end }
 local function fire(ev, ...) for _, fn in ipairs(handlers[ev] or {}) do fn(...) end end
 assert(loadfile(dir .. "/Data.lua"))("PylosFishing", ns)
 ns.supply.FoodTimer = function() local a = auras[1249521]; if a then return a.expirationTime - now, 12 end end
-ns.supply.WaterWalk, ns.supply.Lure, ns.supply.Food, ns.ItemIcon = function() end, function() end, function() end, function() end
+ns.supply.WaterWalk, ns.ItemIcon = function() end, function() end
 ns.Duration = function(s) return math.floor(s) .. "s" end
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Meter.lua"))("PylosFishing", ns)
@@ -83,6 +83,8 @@ C_UnitAuras.GetAuraDataByIndex = nil; now = now + 1
 ns.supply.FoodOn = function() return false end
 tick(); tick() -- the buff row is drawn five times a second
 assert(has("|cffff4040!|r") and type(hovers[1].tip) == "table", "missing lure and food are shown")
+ns.supply.Plan = function() return { noLure = "none needed here", noFood = "none needed here" } end; tick(); tick()
+assert(not hovers[1].shown and not hovers[2].shown, "none needed: nothing to miss"); ns.supply.Plan = function() return {} end
 ns.db.autoLure, ns.db.autoFood = false, false
 tick(); tick()
 assert(not hovers[1].shown and not hovers[2].shown, "auto off: nothing to miss")
