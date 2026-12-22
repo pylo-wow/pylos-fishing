@@ -126,7 +126,7 @@ function spots.Rows(id)
     end
     local fields, subs = spots.Fields(id, zone.map)
     local rows = { { head = { "Where caught", zones[2] and "" or zone.name } } }
-    if zones[2] then rows[2] = { zones = zones, zone = zone } end
+    if zones[2] then rows[2] = { zones = zones, zone = zone, item = id } end
     rows[#rows + 1] = { map = { id = zone.map, fields = fields, rate = zone.rate } }
     for _, s in ipairs(subs) do
         rows[#rows + 1] = { name = Place(s.name), text = Percent(s.rate), fill = s.rate / subs[1].rate,
@@ -218,12 +218,13 @@ local function MakeDot(row, i)
         local t, mask = dot:CreateTexture(nil, layer), dot:CreateMaskTexture()
         t:SetPoint("TOPLEFT", inset, -inset)
         t:SetPoint("BOTTOMRIGHT", -inset, inset)
+        t:SetTexture("Interface/Buttons/WHITE8x8")
         mask:SetTexture(ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         mask:SetAllPoints(t)
         t:AddMaskTexture(mask)
         return t
     end
-    Disc("ARTWORK", 0):SetColorTexture(0, 0, 0, 1)
+    Disc("ARTWORK", 0):SetVertexColor(0, 0, 0)
     dot.color = Disc("OVERLAY", 1)
     dot:EnableMouse(true)
     dot:SetScript("OnEnter", DotTip)
@@ -253,7 +254,7 @@ function spots.DrawMap(row, map, width)
         dot:ClearAllPoints()
         dot:SetPoint("CENTER", row.box, "TOPLEFT", field.x * width, -field.y * height)
         local c = Color(field, map.rate)
-        dot.color:SetColorTexture(c[1], c[2], c[3], 1)
+        dot.color:SetVertexColor(c[1], c[2], c[3])
         dot:SetAlpha(field.n >= SURE_SAMPLE and 1 or 0.55)
         dot:Show()
     end

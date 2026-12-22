@@ -52,7 +52,7 @@ local TEMPLATES = {
         f.GenerateMenu = function(self)
             self.radios = {}
             self.menuFn(self, { CreateRadio = function(_, text, isSelected, setSelected, data)
-                self.radios[#self.radios + 1] = { text = text, selected = isSelected(data), pick = function() setSelected(data) end }
+                self.radios[#self.radios + 1] = { text = text, selected = isSelected(data), isSelected = isSelected, pick = function() setSelected(data) end }
             end })
         end
     end,

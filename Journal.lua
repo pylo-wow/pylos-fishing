@@ -982,7 +982,7 @@ local function Add(lines, row, indent)
     elseif row.map then
         lines[#lines + 1] = { kind = "map", map = row.map, indent = indent }
     elseif row.zones then
-        lines[#lines + 1] = { kind = "zones", zones = row.zones, zone = row.zone, indent = indent }
+        lines[#lines + 1] = { kind = "zones", zones = row.zones, zone = row.zone, item = row.item, indent = indent }
     elseif row.tiles then
         local tiles = {}
         for i, tile in ipairs(row.tiles) do tiles[i] = { tile[1], L(tile[2]), tile[3] } end -- [3]: colour of the value
@@ -1339,7 +1339,8 @@ local function MakeLine(pane, class)
         row.drop:SetPoint("LEFT")
         row.drop:SetupMenu(function(_, root)
             for _, z in ipairs(row.zones) do
-                root:CreateRadio(z.text, function() return z == row.zone end, function() z.pick(); Refresh() end, z.map)
+                root:CreateRadio(z.text, function() return z.map == row.zone.map end, -- by the id: the tables are new with every draw
+                    function() z.pick(); Refresh() end, z.map)
             end
         end)
         return row
@@ -1438,8 +1439,8 @@ end
 local function DrawZones(row, line, w)
     row.zones, row.zone = line.zones, line.zone
     row.drop:SetWidth(w)
-    local shown = { tostring(line.zone.map) }
-    for i, z in ipairs(line.zones) do shown[i + 1] = z.text end
+    local shown = { line.item, line.zone.map } -- the item too: a pick is kept for the one the menu was made for
+    for _, z in ipairs(line.zones) do shown[#shown + 1] = z.text end
     shown = table.concat(shown, "|")
     if shown ~= row.menu then row.menu = shown; row.drop:GenerateMenu() end -- not every second: it may be open
 end

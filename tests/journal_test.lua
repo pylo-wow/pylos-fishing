@@ -664,6 +664,11 @@ do
     list.scripts.OnMouseWheel(list, -1)
     assert(Shown("^Coast$") and not Shown("^Bay$"), "with its own sub-zones")
     list.scripts.OnMouseWheel(list, 1)
+    local menu = RowOf("zones").drop.radios
+    Tab("collection").scripts.OnClick()
+    assert(RowOf("zones").drop.radios == menu and menu[2].isSelected() and not menu[1].isSelected(), "drawn again: the open menu stays and is still right")
+    local item = RowOf("zones").menu:match("^%d+")
+    assert(item == "10", "a menu belongs to one fish")
     card.scripts.OnClick(card)
     db.catchSpots, C_Map = nil, keep
 end
