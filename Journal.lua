@@ -143,13 +143,6 @@ function fm.JournalTotals(mapID)
     return t
 end
 
--- Gold per hour of a zone and the session time behind it; nil rate while there is too little time.
-function fm.JournalRate(mapID)
-    local t = fm.JournalTotals(mapID)
-    if t.seconds < MIN_RATE_SECONDS then return nil, t.seconds end
-    return math.floor(t.goldPerHour), t.seconds
-end
-
 --------------------------------------------------------------------
 -- Zones: one entry for each zone there is data from
 --------------------------------------------------------------------

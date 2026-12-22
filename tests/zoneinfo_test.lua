@@ -4,7 +4,7 @@ local Frame = dofile(dir .. "/tests/frame_stub.lua")()
 
 local lureOn, foodOn, luremaster, measuredFrom = 0, 0, false, nil
 local nextRank = nil
-local look, rank, maxRank, sub, rate = nil, 300, 300, "", nil
+local look, rank, maxRank, sub = nil, 300, 300, ""
 GetSubZoneText = function() return sub end
 local opened, tip, inBags = 0, nil, {}
 local ns = {
@@ -17,7 +17,6 @@ local ns = {
             if map and measuredFrom and total >= measuredFrom then return 77, 14, 61 end
             return math.max(0, math.min(100, 5 + total - need + 95))
         end, Rank = function() if rank then return rank, maxRank, 0 end end, CatchesFor = function() return 6.7, true end },
-    JournalRate = function() return rate end,
     ShortMoney = function(c) return c .. "c" end,
     ItemLink = function() return "[Book]" end, ItemCount = function(id) return inBags[id] or 0 end,
     OpenSkillCheck = function() opened = opened + 1 end,
@@ -58,39 +57,37 @@ local height
 block.SetHeight = function(_, h) height = h end
 local function Width(tex) tex.SetWidth = function(self, w) self.w = w end end
 Width(block.skill.fill)
-local pond = block.pond
-for i = 1, 3 do Width(pond.bands[i]) end
+local gauge = block.gauge
+for i = 1, 3 do Width(gauge.bands[i]) end
 local function At(f) f.SetPoint = function(self, _, _, _, x) self.x = x end end
-At(pond.float); At(pond.ghost)
+At(gauge.float); At(gauge.ghost)
 local function Fill(animate) block.Fill(ns.ZoneInfo(), animate) end
-local function Live(dt) pond.scripts.OnUpdate(pond, dt) end
+local function Live(dt) gauge.scripts.OnUpdate(gauge, dt) end
 
 look = { state = "unlearned" }; rank = nil; Fill()
-assert(not pond.shown and not block.skill.shown and not block.line.shown and not block.pace.shown, "not learned: one line"); eq(height, 14, "one line high")
+assert(not gauge.shown and not block.skill.shown and not block.line.shown and not block.pace.shown, "not learned: one line"); eq(height, 14, "one line high")
 block.click.scripts.OnEnter(block.click); assert(tip == nil, "no tooltip"); rank = 300
-assert(not block.gold.shown and not block.goldLabel.shown, "no gold until it is measured")
-rate = 3000; Fill(); eq(block.gold.text, "3000c/h", "gold per hour"); assert(block.goldLabel.shown and height == 30, "in a row of its own")
 block.click.scripts.OnClick(); eq(opened, 1, "a click opens the skill check")
 
--- the water of 425: the bar runs from 315 to 443 (3 over the 428 of the plan, 15 more), 180 px wide
+-- a water of 425: the bar runs from 315 to 443 (3 over the 428 of the plan, 15 more), 196 px wide
 Look({ state = "full", lure = 75, food = 18, skill = 428, lureID = 6532, foodID = 13930 }); Fill(true); Live(0)
-local function px(v) return (v - 315) / 128 * 180 end
-assert(pond.shown and height > 100, "the water"); eq(Plain(pond.percent.text), "10%", "the chance"); eq(pond.value.text, 335, "the number at the float"); eq(pond.need.text, "425 safe", "where nothing gets away")
-near(pond.bands[1].w, px(375), "red up to 50 %"); near(pond.bands[2].w, px(425) - px(375), "yellow"); near(pond.bands[3].w, 180 - px(425), "green")
-near(pond.float.x, px(335), "the float at your skill"); assert(pond.ghost.shown, "the pale one"); near(pond.ghost.x, px(428), "with lure and food")
-local function Slots() local s = {}; for i, slot in ipairs(pond.slots) do s[i] = Plain(tostring(slot.text.text)) .. (slot.want and "!" or "") end; return table.concat(s, " ") end
+local function px(v) return (v - 315) / 128 * 196 end
+assert(gauge.shown and height > 90, "the gauge"); eq(Plain(gauge.percent.text), "10%", "the chance"); eq(gauge.value.text, 335, "the number at the float"); eq(gauge.need.text, "425 safe", "where nothing gets away")
+near(gauge.bands[1].w, px(375), "red up to 50 %"); near(gauge.bands[2].w, px(425) - px(375), "yellow"); near(gauge.bands[3].w, 196 - px(425), "green")
+near(gauge.float.x, px(335), "the float at your skill"); assert(gauge.ghost.shown, "the pale one"); near(gauge.ghost.x, px(428), "with lure and food")
+local function Slots() local s = {}; for i, slot in ipairs(gauge.slots) do s[i] = Plain(tostring(slot.text.text)) .. (slot.want and "!" or "") end; return table.concat(s, " ") end
 eq(Slots(), "300 +35 +75! +18!", "what makes up the skill, what is missing in gold")
 block.click.scripts.OnEnter(block.click); eq(tip[2][1], "Fishing 300, gear +35, lure +0, food +0", "tooltip: what is on"); eq(tip[4][1], "Pale float: with lure and food from your bags.", "and the pale float")
 -- they go on: the float drifts there, the green part lights up
 lureOn, foodOn = 75, 18; Fill(true); Live(0.3)
-assert(pond.value.text > 335 and pond.value.text < 428, "on its way: " .. pond.value.text); Fill(true); assert(pond.from, "a redraw does not stop it")
-Live(0.61); eq(pond.value.text, 428, "arrived"); eq(Plain(pond.percent.text), "100%", "all of them"); near(pond.float.x, px(428), "float"); assert(pond.flash and not pond.ghost.shown, "green reached, no pale float")
-Live(1); assert(not pond.flash, "the light is gone"); eq(Slots(), "300 +35 +75 +18", "nothing missing")
-lureOn = 0; Fill(false); eq(pond.value.text, 353, "not seen: snaps"); foodOn = 0
+assert(gauge.value.text > 335 and gauge.value.text < 428, "on its way: " .. gauge.value.text); Fill(true); assert(gauge.from, "a redraw does not stop it")
+Live(0.61); eq(gauge.value.text, 428, "arrived"); eq(Plain(gauge.percent.text), "100%", "all of them"); near(gauge.float.x, px(428), "float"); assert(gauge.flash and not gauge.ghost.shown, "green reached, no pale float")
+Live(1); assert(not gauge.flash, "the light is gone"); eq(Slots(), "300 +35 +75 +18", "nothing missing")
+lureOn = 0; Fill(false); eq(gauge.value.text, 353, "not seen: snaps"); foodOn = 0
 -- another water: no drifting; far above it the bar reaches up to you
-Look({ state = "plain", need = 150 }); Fill(true); Live(0); assert(not pond.from, "another water: snaps"); near(pond.float.x, (335 - 40) / 310 * 180, "far in the green"); eq(Slots(), "300 +35 - -", "nothing needed")
-luremaster, look.lure, look.skill = true, 25, 360; Fill(true); eq(Slots(), "300 +35 +25! -", "Luremaster: a lure is worth it"); assert(not pond.ghost.shown, "but no pale float"); luremaster = false
-Look({ state = "plain", need = 25 }); Fill(); eq(pond.low, 0, "a starter zone begins at 0")
+Look({ state = "plain", need = 150 }); Fill(true); Live(0); assert(not gauge.from, "another water: snaps"); near(gauge.float.x, (335 - 40) / 310 * 196, "far in the green"); eq(Slots(), "300 +35 - -", "nothing needed")
+luremaster, look.lure, look.skill = true, 25, 360; Fill(true); eq(Slots(), "300 +35 +25! -", "Luremaster: a lure is worth it"); assert(not gauge.ghost.shown, "but no pale float"); luremaster = false
+Look({ state = "plain", need = 25 }); Fill(); eq(gauge.low, 0, "a starter zone begins at 0")
 
 -- the skill bar: 225 to 300 is its whole width; a rise slides, everything else snaps
 rank, maxRank = 240, 300; Look({ state = "plain", need = 150, rank = 240, skill = 275 }); Fill(true)

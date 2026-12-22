@@ -266,7 +266,6 @@ de["%d safe"] = "ab %d sicher"
 de["By the table nothing gets away here. What you caught at about this skill says otherwise."] = "Laut Tabelle entkommt hier nichts. Deine Fänge bei etwa diesem Skill sagen etwas anderes."
 de["Click: skill check"] = "Klick: Skill-Check"
 de["Fishing %d of %d"] = "Angeln %d von %d"
-de["Your average here"] = "Dein Schnitt hier"
 de["a point every ~%d catches"] = "Punkt alle ~%d Fänge"
 de["You have not learned Fishing"] = "Du hast Angeln nicht gelernt"
 

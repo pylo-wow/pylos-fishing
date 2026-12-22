@@ -12,8 +12,8 @@ local GAP, AIR = 6, 8 -- under a bar; around the line between the two parts
 -- Numbers and texts
 --------------------------------------------------------------------
 
--- check.Look for where you stand, and: title, maxRank, next = what the next rank takes (skill.NextRank), per = catches for a skill point (nil at the cap), goldPerHour (nil
--- until enough is measured); live = your skill with the best gear and the lure and food that are on now (lureOn, foodOn),
+-- check.Look for where you stand, and: title, maxRank, next = what the next rank takes (skill.NextRank), per = catches for a skill point (nil at
+-- the cap); live = your skill with the best gear and the lure and food that are on now (lureOn, foodOn),
 -- percent = the chance with that, own = it comes from your own catches. No percent without a pole or numbers for the water.
 function fm.ZoneInfo()
     local _, mapID, zoneName = fm.tally.Zone(true)
@@ -32,7 +32,6 @@ function fm.ZoneInfo()
         info.maxRank, info.next = maxRank, fm.skill.NextRank(rank, maxRank)
         if rank < maxRank then info.per = fm.skill.CatchesFor(rank) end
     end
-    if fm.JournalRate and mapID then info.goldPerHour = fm.JournalRate(mapID) end
     return info
 end
 
@@ -121,12 +120,12 @@ local function Row(block, left, right, y)
 end
 
 --------------------------------------------------------------------
--- The water: the chance now, what makes up your skill, and the bar with the float
+-- The gauge: the chance now, what makes up your skill, and the bar with the float
 --------------------------------------------------------------------
 
 local ROUND = "Interface/CharacterFrame/TempPortraitAlphaMask"
 local GLOSS = "Interface/TargetingFrame/UI-StatusBar"
-local POND_H, BAR_Y, SLOT, SLOT_GAP, EDGE = 112, 80, 28, 8, 8
+local GAUGE_H, BAR_Y, SLOT, SLOT_GAP, EDGE = 102, 75, 28, 8, 2 -- EDGE: room for the frames of icons and bar
 local SLIP, FLASH = 0.9, 0.7       -- seconds: the float drifts to a new skill, the green part lights up
 local LURE_ICON, FOOD_ICON = 6532, 13930 -- shown grey while there is none: Bright Baubles, Filet of Redgill
 
@@ -153,51 +152,51 @@ local function Float(parent, alpha)
     return f
 end
 
-local function X(pond, value)
-    return math.max(0, math.min(1, (value - pond.low) / (pond.high - pond.low))) * pond.bar.width
+local function X(gauge, value)
+    return math.max(0, math.min(1, (value - gauge.low) / (gauge.high - gauge.low))) * gauge.bar.width
 end
 
 -- a number centred at x of the bar, kept inside it
-local function Number(pond, fs, text, x, y)
+local function Number(gauge, fs, text, x, y)
     fs:SetText(text)
     local half = fs:GetStringWidth()
     half = type(half) == "number" and half / 2 or 0
     fs:ClearAllPoints()
-    fs:SetPoint("BOTTOM", pond.bar, "TOPLEFT", math.max(half, math.min(pond.bar.width - half, x)), y)
+    fs:SetPoint("BOTTOM", gauge.bar, "TOPLEFT", math.max(half, math.min(gauge.bar.width - half, x)), y)
 end
 
 -- the float, its number and the chance at skill `value`; on arrival the chance is the one of `info`
-local function DrawFloat(pond, value)
-    local info = pond.info
-    pond.at, pond.x = value, X(pond, value)
-    Number(pond, pond.value, math.floor(value + 0.5), pond.x, 17)
-    local arrived = value == pond.to
-    pond.percent:SetText(fm.ZonePercent(arrived and info or { percent = fm.skill.Percent(nil, info.need, math.floor(value + 0.5)) }))
+local function DrawFloat(gauge, value)
+    local info = gauge.info
+    gauge.at, gauge.x = value, X(gauge, value)
+    Number(gauge, gauge.value, math.floor(value + 0.5), gauge.x, 17)
+    local arrived = value == gauge.to
+    gauge.percent:SetText(fm.ZonePercent(arrived and info or { percent = fm.skill.Percent(nil, info.need, math.floor(value + 0.5)) }))
 end
 
 -- Runs while the block can be seen: the float bobs and drifts, what is missing pulses.
-local function Live(pond, dt)
-    pond.t = pond.t + dt
-    if pond.from then
-        pond.slip = pond.slip + dt
-        local p = math.min(1, pond.slip / SLIP)
+local function Live(gauge, dt)
+    gauge.t = gauge.t + dt
+    if gauge.from then
+        gauge.slip = gauge.slip + dt
+        local p = math.min(1, gauge.slip / SLIP)
         if p >= 1 then
-            if pond.from < pond.info.need and pond.to >= pond.info.need then pond.flash = FLASH end
-            pond.from = nil
-            DrawFloat(pond, pond.to)
+            if gauge.from < gauge.info.need and gauge.to >= gauge.info.need then gauge.flash = FLASH end
+            gauge.from = nil
+            DrawFloat(gauge, gauge.to)
         else
-            DrawFloat(pond, pond.from + (pond.to - pond.from) * (1 - (1 - p) ^ 3))
+            DrawFloat(gauge, gauge.from + (gauge.to - gauge.from) * (1 - (1 - p) ^ 3))
         end
     end
-    pond.float:ClearAllPoints()
-    pond.float:SetPoint("CENTER", pond.bar, "LEFT", pond.x, 1 + 1.5 * math.sin(pond.t * 2.8))
-    if pond.flash then
-        pond.flash = pond.flash - dt
-        pond.light:SetAlpha(math.max(0, pond.flash / FLASH))
-        if pond.flash <= 0 then pond.flash = nil end
+    gauge.float:ClearAllPoints()
+    gauge.float:SetPoint("CENTER", gauge.bar, "LEFT", gauge.x, 1 + 1.5 * math.sin(gauge.t * 2.8))
+    if gauge.flash then
+        gauge.flash = gauge.flash - dt
+        gauge.light:SetAlpha(math.max(0, gauge.flash / FLASH))
+        if gauge.flash <= 0 then gauge.flash = nil end
     end
-    for _, slot in ipairs(pond.slots) do
-        if slot.want then slot.rim:SetAlpha(0.65 + 0.35 * math.sin(pond.t * 4)) end
+    for _, slot in ipairs(gauge.slots) do
+        if slot.want then slot.rim:SetAlpha(0.65 + 0.35 * math.sin(gauge.t * 4)) end
     end
 end
 
@@ -213,24 +212,24 @@ local function FillSlot(slot, icon, on, plan, missing)
     slot.text:SetText(dead and GREY .. "-|r" or slot.want and GOLD .. "+" .. plan .. "|r" or "+" .. on)
 end
 
-local function FillPond(pond, info, animate)
+local function FillGauge(gauge, info, animate)
     local need, live = info.need, info.live
     local short = live < need
     local plan = math.max(live, info.skill)
-    local same = pond.info and pond.info.need == need and pond.info.title == info.title
-    pond.info = info
-    pond.low = math.max(0, need - 110) -- 15 under the skill at which the first fish is landed
-    pond.high = math.max(need, plan) + 15
-    local half, safe = X(pond, need - 50), X(pond, need)
-    Band(pond.bands[1], 0, half)
-    Band(pond.bands[2], half, safe)
-    Band(pond.bands[3], safe, pond.bar.width)
-    Number(pond, pond.need, LF("%d safe", need), safe, -26)
-    pond.ghost:SetShown(plan > live and short)
-    pond.ghost:ClearAllPoints()
-    pond.ghost:SetPoint("CENTER", pond.bar, "LEFT", X(pond, plan), 1)
+    local same = gauge.info and gauge.info.need == need and gauge.info.title == info.title
+    gauge.info = info
+    gauge.low = math.max(0, need - 110) -- 15 under the skill at which the first fish is landed
+    gauge.high = math.max(need, plan) + 15
+    local half, safe = X(gauge, need - 50), X(gauge, need)
+    Band(gauge.bands[1], 0, half)
+    Band(gauge.bands[2], half, safe)
+    Band(gauge.bands[3], safe, gauge.bar.width)
+    Number(gauge, gauge.need, LF("%d safe", need), safe, -26)
+    gauge.ghost:SetShown(plan > live and short)
+    gauge.ghost:ClearAllPoints()
+    gauge.ghost:SetPoint("CENTER", gauge.bar, "LEFT", X(gauge, plan), 1)
 
-    local supply, slots = fm.supply, pond.slots
+    local supply, slots = fm.supply, gauge.slots
     FillSlot(slots[1], "Interface/Icons/Trade_Fishing", info.rank, 0)
     slots[1].text:SetText(info.rank)
     FillSlot(slots[2], fm.ItemIcon(info.poleID), info.gear, 0)
@@ -238,38 +237,28 @@ local function FillPond(pond, info, animate)
         short or info.lureOn == 0 and supply.Luremaster())
     FillSlot(slots[4], fm.ItemIcon(info.foodOn > 0 and supply.foodID or info.foodID or FOOD_ICON), info.foodOn, info.food, short)
 
-    if same and pond.from and pond.to == live then return end -- on its way there
-    if animate and same and pond.to ~= live then
-        pond.from, pond.to, pond.slip = pond.at, live, 0
+    if same and gauge.from and gauge.to == live then return end -- on its way there
+    if animate and same and gauge.to ~= live then
+        gauge.from, gauge.to, gauge.slip = gauge.at, live, 0
         return
     end
-    pond.from, pond.to = nil, live
-    DrawFloat(pond, live)
+    gauge.from, gauge.to = nil, live
+    DrawFloat(gauge, live)
 end
 
-local function Pond(parent, width)
-    local pond = CreateFrame("Frame", nil, parent)
-    pond:SetSize(width, POND_H)
-    pond.t, pond.x, pond.slots, pond.bands = 0, 0, {}, {}
-    local rim = Colour(pond, "BACKGROUND", 0, 0.17, 0.35, 0.44)
-    rim:SetAllPoints()
-    local water = Colour(pond, "BACKGROUND", 1, 0.06, 0.18, 0.25)
-    water:SetPoint("TOPLEFT", 1, -1)
-    water:SetPoint("BOTTOMRIGHT", -1, 1)
-    if water.SetGradient and CreateColor then -- deeper, darker
-        water:SetColorTexture(1, 1, 1, 1)
-        water:SetGradient("VERTICAL", CreateColor(0.03, 0.10, 0.16, 1), CreateColor(0.09, 0.27, 0.36, 1))
-    end
-    pond.percent = pond:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge4")
-    pond.percent:SetPoint("TOPLEFT", EDGE + 2, -EDGE)
-    local caption = Text(pond, "LEFT")
-    caption:SetPoint("TOPLEFT", EDGE + 3, -(EDGE + SLOT + 4))
-    caption:SetTextColor(0.62, 0.72, 0.77)
-    caption:SetText(L("catch chance"))
+local function Gauge(parent, width)
+    local gauge = CreateFrame("Frame", nil, parent)
+    gauge:SetSize(width, GAUGE_H)
+    gauge.t, gauge.x, gauge.slots, gauge.bands = 0, 0, {}, {}
+    gauge.percent = gauge:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge4")
+    gauge.percent:SetPoint("TOPLEFT", 0, -EDGE)
+    local caption = Text(gauge, "LEFT")
+    caption:SetPoint("TOPLEFT", 0, -(EDGE + SLOT + 4))
+    caption:SetText(GREY .. L("catch chance") .. "|r")
     for i = 1, 4 do
-        local slot = CreateFrame("Frame", nil, pond)
+        local slot = CreateFrame("Frame", nil, gauge)
         slot:SetSize(SLOT, SLOT)
-        slot:SetPoint("TOPRIGHT", -(EDGE + 2 + (4 - i) * (SLOT + SLOT_GAP)), -EDGE)
+        slot:SetPoint("TOPRIGHT", -(EDGE + (4 - i) * (SLOT + SLOT_GAP)), -EDGE)
         slot.rim = Colour(slot, "BACKGROUND", 0, 0.40, 0.38, 0.34)
         slot.rim:SetPoint("TOPLEFT", -2, 2)
         slot.rim:SetPoint("BOTTOMRIGHT", 2, -2)
@@ -280,26 +269,26 @@ local function Pond(parent, width)
         slot.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         slot.text = Text(slot, "CENTER")
         slot.text:SetPoint("TOP", slot, "BOTTOM", 0, -4)
-        pond.slots[i] = slot
+        gauge.slots[i] = slot
     end
-    local bar = Bar(pond, width - 2 * (EDGE + 2), 12)
-    bar:SetPoint("TOPLEFT", EDGE + 2, -BAR_Y)
-    pond.bar = bar
+    local bar = Bar(gauge, width - 2 * EDGE, 12)
+    bar:SetPoint("TOPLEFT", EDGE, -BAR_Y)
+    gauge.bar = bar
     for i, c in ipairs({ { 0.80, 0.22, 0.16 }, { 0.95, 0.70, 0.12 }, { 0.25, 0.75, 0.25 } }) do
-        pond.bands[i] = bar:CreateTexture(nil, "ARTWORK")
-        pond.bands[i]:SetTexture(GLOSS)
-        pond.bands[i]:SetVertexColor(c[1], c[2], c[3])
+        gauge.bands[i] = bar:CreateTexture(nil, "ARTWORK")
+        gauge.bands[i]:SetTexture(GLOSS)
+        gauge.bands[i]:SetVertexColor(c[1], c[2], c[3])
     end
-    pond.light = Colour(bar, "ARTWORK", 2, 0.7, 1, 0.7) -- the green part lights up when you reach it
-    pond.light:SetAllPoints(pond.bands[3])
-    pond.light:SetBlendMode("ADD")
-    pond.light:SetAlpha(0)
-    pond.ghost, pond.float = Float(bar, 0.45), Float(bar, 1)
-    pond.float:SetFrameLevel(pond.ghost:GetFrameLevel() + 1)
-    pond.value, pond.need = Text(bar, "CENTER"), Text(bar, "CENTER")
-    pond.need:SetTextColor(0.5, 0.88, 0.5)
-    pond:SetScript("OnUpdate", Live)
-    return pond
+    gauge.light = Colour(bar, "ARTWORK", 2, 0.7, 1, 0.7) -- the green part lights up when you reach it
+    gauge.light:SetAllPoints(gauge.bands[3])
+    gauge.light:SetBlendMode("ADD")
+    gauge.light:SetAlpha(0)
+    gauge.ghost, gauge.float = Float(bar, 0.45), Float(bar, 1)
+    gauge.float:SetFrameLevel(gauge.ghost:GetFrameLevel() + 1)
+    gauge.value, gauge.need = Text(bar, "CENTER"), Text(bar, "CENTER")
+    gauge.need:SetTextColor(0.5, 0.88, 0.5)
+    gauge:SetScript("OnUpdate", Live)
+    return gauge
 end
 
 --------------------------------------------------------------------
@@ -359,23 +348,16 @@ end
 local function Fill(block, info, animate)
     block.click.info = info
     local y = 2
-    block.pond:SetShown(info.live ~= nil)
+    block.gauge:SetShown(info.live ~= nil)
     if info.live then
-        FillPond(block.pond, info, animate)
-        y = y + POND_H + AIR
+        FillGauge(block.gauge, info, animate)
+        y = y + GAUGE_H + AIR
     end
     local advice = fm.ZoneAdvice(info)
     block.advice:SetText(advice)
-    y = y + Row(block, block.advice, block.more, y)
+    block.advice:SetPoint("TOPLEFT", 0, -y)
+    y = y + Height(block.advice)
     block.click:SetHeight(y)
-    local gold = info.goldPerHour
-    block.goldLabel:SetShown(gold ~= nil)
-    block.gold:SetShown(gold ~= nil)
-    if gold then
-        block.gold:SetText(fm.ShortMoney(gold, true) .. "/h")
-        y = y + 4
-        y = y + Row(block, block.goldLabel, block.gold, y)
-    end
 
     local learning = info.maxRank ~= nil and info.maxRank < 300 or info.per ~= nil
     local cap = not info.per
@@ -420,12 +402,10 @@ function fm.CreateZoneBlock(parent, width)
     click:SetScript("OnEnter", Tip)
     click:SetScript("OnLeave", function() fm.HideTooltip() end)
     block.click = click
-    block.pond = Pond(block, width)
-    block.pond:SetPoint("TOPLEFT", 0, -2)
-    block.advice, block.more = Text(block, "LEFT"), Text(block, "RIGHT")
-    block.more:SetText(GREY .. ">|r") -- a click opens something
-    block.goldLabel, block.gold = Text(block, "LEFT"), Text(block, "RIGHT")
-    block.goldLabel:SetText(GREY .. L("Your average here") .. "|r")
+    block.gauge = Gauge(block, width)
+    block.gauge:SetPoint("TOPLEFT", 0, -2)
+    block.advice = Text(block, "LEFT")
+    block.advice:SetWidth(width)
     block.line = Colour(block, "ARTWORK", 0, 0.30, 0.28, 0.24)
     block.line:SetHeight(1)
     local bar = Bar(block, width, SKILL_H)

@@ -60,11 +60,7 @@ local t = ns.JournalTotals()
 assert(t.n == 2 and t.seconds == 1800 and t.value == 1600 and math.abs(t.goldPerHour - 3200) < 1e-6, "total gold per hour: 1600 in 1800 s")
 assert(math.abs(t.catchesPerHour - 24) < 1e-6 and t.avgSeconds == 900 and t.avgValue == 800, "catches per hour, averages per session")
 assert(ns.JournalTotals(100).n == 2 and ns.JournalTotals(999).n == 0, "per zone")
-local per, secs = ns.JournalRate(100)
-assert(per == 3200 and secs == 1800, "rate of a zone")
-assert(ns.JournalRate(999) == nil, "no time: no rate")
 db.journal[1].seconds, db.journal[2].seconds = 100, 100
-assert(ns.JournalRate(100) == nil, "under 5 minutes: no rate yet")
 
 -- the running session counts in the averages and tops the list
 ns.NewSession(); ns.session.casts, ns.session.catches, ns.session.value = 5, 2, 100
