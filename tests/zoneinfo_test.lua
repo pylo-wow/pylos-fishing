@@ -74,7 +74,7 @@ block.click.scripts.OnClick(); eq(opened, 1, "a click opens the skill check")
 -- a water of 425, the bar 196 px wide: 5 % at 330, 50 % at 375, 100 % from 425 on, then slower and slower
 Look({ state = "full", lure = 75, food = 18, skill = 428, lureID = 6532, foodID = 13930 }); Fill(true)
 local T = 196 / 3
-assert(gauge.shown and height > 90, "the gauge"); eq(Plain(gauge.percent.text), "10%", "the chance"); eq(gauge.value.text, 335, "your skill"); eq(gauge.plan.text, 428, "with the bags"); eq(gauge.need.text, 425, "where nothing gets away")
+assert(gauge.shown and height > 90, "the gauge"); eq(Plain(gauge.percent.text), "10%", "the chance"); eq(gauge.value.text, 335, "your skill"); eq(gauge.plan.text, 428, "with the bags"); eq(gauge.need.text, 425, "where nothing gets away"); eq(gauge.half.text, 375, "where half of them do")
 eq(Parts(), "7.3 58.1 - 65.3 - 4.6", "a bit is there, the bags fill it up to the green"); near(gauge.now.x, T * 5 / 45, "white arrow"); near(gauge.bag.x, T * (2 + 3 / 43), "gold arrow"); assert(gauge.bag.shown and gauge.plan.shown, "both shown")
 near(gauge.value.x, 12, "the number stays inside")
 local function Slots() local s = {}; for i, slot in ipairs(gauge.slots) do s[i] = Plain(tostring(slot.text.text)) .. (slot.want and "!" or "") end; return table.concat(s, " ") end
@@ -90,7 +90,7 @@ Look({ state = "part", food = 10, skill = 385, gear = 75 }); Fill(); near(gauge.
 -- far above it the arrow keeps off the end of the bar
 Look({ state = "plain", need = 150 }); Fill(true); near(gauge.now.x, 96 + 100 * 185 / 225, "185 over: four fifths of the green"); eq(Parts(), "42.0 - 54.0 - 100.0 -", "all filled"); eq(Slots(), "300 +35 - -", "nothing needed")
 luremaster, look.lure, look.skill = true, 25, 360; Fill(true); eq(Slots(), "300 +35 +25! -", "Luremaster: a lure is worth it"); assert(not gauge.bag.shown, "but nothing in gold on the bar"); luremaster = false
-Look({ state = "plain", need = 25 }); Fill(); eq(Parts(), "42.0 - 54.0 - 100.0 -", "a starter zone")
+Look({ state = "plain", need = 25 }); Fill(); eq(Parts(), "42.0 - 54.0 - 100.0 -", "a starter zone"); eq(gauge.half.text, "", "no skill for 50 % there")
 Look({ need = 450 }); Fill(); eq(Parts(), "- - - - - -", "every fish gets away: empty"); eq(Plain(gauge.percent.text), "0%", "0 %")
 
 -- the skill bar: 225 to 300 is its whole width; a rise slides, everything else snaps

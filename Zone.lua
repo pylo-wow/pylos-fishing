@@ -171,6 +171,7 @@ local function Divide(gauge, short)
         band.label:SetPoint("CENTER", gauge.bar, "LEFT", (from + to) / 2, 0)
         if band.line then band.line:SetPoint("CENTER", gauge.bar, "LEFT", from, 0) end
     end
+    gauge.half:SetPoint("TOP", gauge.bar, "BOTTOMLEFT", red, -4)
     gauge.need:SetPoint("TOP", gauge.bar, "BOTTOMLEFT", red + yellow, -4)
 end
 
@@ -221,6 +222,7 @@ local function FillGauge(gauge, info)
         band.label:SetTextColor(shade, shade, shade)
     end
     gauge.need:SetText(need)
+    gauge.half:SetText(need > 50 and need - 50 or "") -- a starter zone has no such skill
     gauge.value:SetText(live)
     gauge.plan:SetText(plan)
     Point(gauge, now, plan > live and reach or nil)
@@ -284,6 +286,9 @@ local function Gauge(parent, width)
     gauge.value:SetFontObject("GameFontHighlightMedium") -- to be read at a glance
     gauge.plan:SetFontObject("GameFontHighlightMedium")
     gauge.plan:SetTextColor(1, 0.82, 0)
+    gauge.half = Text(bar, "CENTER")
+    gauge.half:SetFontObject("GameFontHighlight")
+    gauge.half:SetTextColor(1, 0.82, 0.35)
     gauge.need:SetFontObject("GameFontHighlight")
     gauge.need:SetTextColor(0.5, 0.88, 0.5)
     return gauge
