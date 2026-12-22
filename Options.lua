@@ -171,7 +171,7 @@ local function display()
             { kind = "buttons", label = "Windows", buttons = { { "Reset window places", 170, resetPlaces } },
               tip = "Fish window and cast timer back to their standard places, also in immersion mode." },
             { kind = "buttons", label = "Cast timer", buttons = { { "Reset position", 150, function() fm.castBar.Toggle("reset") end, confirm = true } },
-              tip = "The timer relearns the bite times and returns to the screen centre." },
+              tip = "The cast timer returns to the screen centre." },
             { kind = "buttons", label = "Options", buttons = { { "Reset all options", 150, resetOptions, confirm = true } },
               tip = "All options back to standard. Keys, controller buttons, picked lure, food and mount, and records stay." },
             { kind = "buttons", label = "Everything", buttons = { { "Erase all records", 150, function() SlashCmdList.PYLOSFISHING("wipe yes") end, confirm = true } },
@@ -188,7 +188,7 @@ local function controller()
               tip = "While fishing, the game's controller targeting skips mobs and players." },
             slot("padCast", "Fish", "Fish button", "Does what the cast key does, while fishing mode is on."),
             slot("padStop", "Reel in", "Reel-in button", "Gives up a cast: pulls the line in without a catch. Only while the line is out or a lure goes on."),
-            slot("padMount", "Mount", "Mount button", "Mounts and dismounts. Right click the mount icon above the cast timer to pick a mount."),
+            slot("padMount", "Mount", "Mount button", "Mounts and dismounts. Right click the mount button in the cast timer to pick a mount."),
             slot("padWalk", "Water walking", "Water walking button", "Drinks the draught when it is due; otherwise the game keeps the button."),
             { kind = "buttons", label = "All buttons", buttons = {
                 { "Use A, B, X, Y", 160, function() fm.pad.Defaults() end, tip = "A fishes, B gives up the cast, X drinks the draught, Y mounts." },

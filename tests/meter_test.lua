@@ -86,9 +86,9 @@ C_UnitAuras.GetAuraDataByIndex = nil; now = now + 1
 -- lure
 casting = { name = "Shiny Bauble", s = now, e = now + 5 }
 fire("UNIT_SPELLCAST_START", "player", "g", 8087); tick()
-assert(has("Shiny Bauble"), "lure applying")
+assert(has("Shiny Bauble") and has("Next: Cast"), "lure applying, and what comes then")
 fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 8087); tick()
-assert(has("Shiny Bauble"), "lure done")
+assert(has("Shiny Bauble") and has("No cast key set"), "lure done: the line says what the key does")
 now = now + 3; tick() -- hides, clears act
 texts = {}
 
@@ -102,7 +102,7 @@ fire("UNIT_SPELLCAST_START", "player", "g", 1234); tick()
 assert(not has("Swift Horse"), "no fishing mode: nothing")
 ns.mode.on = true
 fire("UNIT_SPELLCAST_START", "player", "g", 1234); tick()
-assert(has("Swift Horse") and has("1.2 s"), "mount cast with its time")
+assert(has("Swift Horse") and has("1.2 s") and has("Next: Cast"), "mount cast with its time")
 fire("UNIT_SPELLCAST_INTERRUPTED", "player", "g", 1234); tick()
 assert(has("Mount interrupted"), "interrupted says so")
 now = now + 3; tick(); texts = {}
@@ -115,7 +115,7 @@ C_MountJournal = nil
 -- meal: Rockscale Cod, Food aura 1127, 27 s
 auras[1127] = { expirationTime = now + 27, duration = 27 }
 fire("UNIT_AURA", "player"); tick()
-assert(has("10 s"), "the value counts down to the buff, not to the end of the meal")
+assert(has("10 s") and has("Next: Cast"), "the value counts down to the buff, not to the end of the meal")
 now = now + 10; auras[1249521] = { expirationTime = now + 900 }
 fire("UNIT_AURA", "player"); tick()
 assert(has("No cast key set"), "buff there: the meal bar goes, idle again")
@@ -145,7 +145,7 @@ local names = ns.ItemName; ns.ItemName = function(id) return "Item" .. id end
 ns.castBar.Apply(); listens.CATCH({ { id = 7, qty = 1 }, { id = 4, qty = 3 } }); Caught(); texts = {}; tick(); assert(has("Catch") and has("Item4 +1 more"), "the catch by name, the most valuable first")
 listens.CATCH_MORE({ { id = 90 } }); tick(); assert(has("Item90 +2 more"), "more of it"); ns.ItemName = names
 listens.CONTAINER_OPENED(5000, { { id = 4000, qty = 1 } }); tick()
-assert(frames.PylosFishingCastBar.shown and has("Big-mouth Clam"), "container opened: tells you to cast again")
+assert(frames.PylosFishingCastBar.shown and has("Big-mouth Clam") and has("No cast key set"), "container opened: and what the key does")
 now = now + 5; tick()
 assert(frames.PylosFishingCastBar.shown and has("double right-click: cast") == nil, "the bar stays")
 assert(has("No cast key set"), "idle: says so without a key")

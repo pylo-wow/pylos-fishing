@@ -253,10 +253,26 @@ end
 local function ItemIcon(id) return id and fm.ItemIcon(id) end
 local function ItemName(id) return id and fm.ItemName and fm.ItemName(id) end
 
+-- what the key does now, as the line under the bar (Steps.lua)
+local STEPS = { pole = "Equip %s", choose = "Choose a pole", lure = "Apply %s", food = "Eat %s", open = "Open %s",
+    walk = "Drink %s", eating = "Eating" }
+local function StepText()
+    if not ((fm.keys and fm.keys.Names()) or fm.db.rightClickCast) then return "No cast key set" end
+    local step, id = fm.steps.step, fm.steps.item
+    local text = step and STEPS[step] or "Cast"
+    return text:find("%s", 1, true) and fm.LF(text, ItemName(id) or fm.L("it")) or text
+end
+
+-- what comes after what is running; `idle`: when that is just a cast
+local function NextText(idle)
+    if nextStep and nextStep ~= "cast" then return fm.LF("Next: %s", ItemName(nextID) or fm.L("it")) end
+    return idle or fm.LF("Next: %s", fm.L("Cast"))
+end
+
 local function DrawLure(elapsed, duration)
     DrawSpan()
-    local right, color, part, text = ("%.0f s"):format(duration - elapsed), "blue", elapsed / duration, ""
-    if act.result == "done" then right, color, part = "", "green", 1
+    local right, color, part, text = ("%.0f s"):format(duration - elapsed), "blue", elapsed / duration, NextText()
+    if act.result == "done" then right, color, part, text = "", "green", 1, StepText()
     elseif act.result == "failed" then right, color, text = "", "red", "Lure interrupted" end
     Draw(act.name or "Lure", right, color, part, text)
 end
@@ -264,8 +280,8 @@ end
 -- a mount, or the form chosen as mount, being cast
 local function DrawMount(elapsed, duration)
     DrawSpan()
-    local right, color, part, text = ("%.1f s"):format(duration - elapsed), "blue", elapsed / duration, ""
-    if act.result == "done" then right, color, part = "", "green", 1
+    local right, color, part, text = ("%.1f s"):format(duration - elapsed), "blue", elapsed / duration, NextText()
+    if act.result == "done" then right, color, part, text = "", "green", 1, StepText()
     elseif act.result == "failed" then right, color, text = "", "red", "Mount interrupted" end
     Draw(act.name or "Mount", right, color, part, text)
 end
@@ -278,24 +294,14 @@ local function DrawFood(elapsed, buffAt)
     if act.result == "done" then
         Draw(name, "", "red", 1, "Meal ended, no buff")
     else
-        Draw(name, ("%.0f s"):format(buffAt - elapsed), "blue", elapsed / buffAt, "")
+        Draw(name, ("%.0f s"):format(buffAt - elapsed), "blue", elapsed / buffAt, NextText())
     end
 end
 
 -- A container was opened: the window says so for a moment.
 local function DrawOpened()
     DrawSpan()
-    Draw(act.name or "Container", "", "green", 1, fm.steps.step == "open" and "One more to open" or "")
-end
-
--- what the key does now, as the line under the bar (Steps.lua)
-local STEPS = { pole = "Equip %s", choose = "Choose a pole", lure = "Apply %s", food = "Eat %s", open = "Open %s",
-    walk = "Drink %s", eating = "Eating" }
-local function StepText()
-    if not ((fm.keys and fm.keys.Names()) or fm.db.rightClickCast) then return "No cast key set" end
-    local step, id = fm.steps.step, fm.steps.item
-    local text = step and STEPS[step] or "Cast"
-    return text:find("%s", 1, true) and fm.LF(text, ItemName(id) or fm.L("it")) or text
+    Draw(act.name or "Container", "", "green", 1, fm.steps.step == "open" and "One more to open" or StepText())
 end
 
 -- between casts the window stays
@@ -449,7 +455,7 @@ end
 local function DrawRunningCast(elapsed, duration, first)
     local part = math.min(1, elapsed / duration)
     if first and elapsed < first then return Draw("Too early for a bite", odds, "yellow", part, "Press to cast again") end
-    Draw("Line is out", odds, "blue", part, nextStep and nextStep ~= "cast" and fm.LF("Next: %s", ItemName(nextID) or fm.L("it")) or "Wait for the bite")
+    Draw("Line is out", odds, "blue", part, NextText("Wait for the bite"))
 end
 
 -- the camping buffs "Uncommon Fishing" (Fishing Rack), "Rare Fishing" (Fishing Hut)

@@ -10,7 +10,7 @@ local HELP = {
     "pad, padexit, padmount, padwalk: controller buttons to fish, give up a cast, mount, drink the water walking draught. Alone: press the button next; or a name like PAD1, or off.",
     "dbl: right mouse button. interact: reel in by key. loot: take catches without asking. sound: hear the splash.",
     "pole: pick the pole. reset: a new session.",
-    "meter: cast timer on or off. meter reset: forget the bite times.",
+    "meter: cast timer on or off. meter reset: back to its place.",
     "minimap: the button on the minimap.",
     "pools: are you in a pool, and which ones are near. poolask: may the addon ask when it cannot tell.",
     "log: what is recorded, and what bit under which buff.",
