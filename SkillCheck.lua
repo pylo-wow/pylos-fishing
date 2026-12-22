@@ -142,7 +142,29 @@ function check.Auto(place)
     return lure, food
 end
 
--- The list: { { name, active = skill it gives now (nil: not known), items = { { id, bonus, state = "on" | "bag" | "bank" |
+-- The skill the best pole (with the line, when there is one to put on) and the best gear would give, of all that is worn, in
+-- the bags and in the bank
+local function Reach()
+    local data = fm.data
+    local function Have(id) return fm.ItemCount(id) > 0 or fm.BankCount(id) > 0 end
+    local _, rank = fm.skill.Total()
+    local line = rank and rank >= data.LINE.skill and Have(data.LINE.id) and data.LINE.bonus or 0
+    local best, gear = {}, 0
+    local function Add(slot, total) best[slot] = math.max(best[slot] or 0, total) end
+    for _, item in ipairs(fm.rod.FishingItems()) do
+        if item.slot then Add(item.slot, item.total + (item.kind == "pole" and not item.line and line or 0))
+        elseif item.worn then gear = gear + item.total end -- a ring or trinket
+    end
+    for _, entry in ipairs(data.FISHING_GEAR) do
+        if Have(entry[1]) then Add(entry[3], entry[2] + (entry[3] == fm.MAIN_HAND and line or 0)) end
+    end
+    for slot, total in pairs(best) do
+        if slot ~= fm.MAIN_HAND then gear = gear + total end
+    end
+    return best[fm.MAIN_HAND] or 0, gear
+end
+
+-- The list: { { name, reach = see Reach (pole and gear only), active = skill it gives now (nil: not known), items = { { id, bonus, state = "on" | "bag" | "bank" |
 -- "missing", count = in the bags, bank = in the bank, auto = true for the one the cast key would take }, ... }, auto = the answer of check.Auto }, ... }, in a
 -- group the strongest first. Missing gear only when it beats what is there; lures and food all
 -- but the "Secret" Bait.
@@ -150,7 +172,7 @@ function check.Groups(place)
     local data, supply = fm.data, fm.supply
     local lureOn, foodOn = Active()
     local groups = {}
-    local function Group(name, active, items)
+    local function Group(name, active, items, reach)
         for _, item in ipairs(items) do
             item.bank = fm.BankCount(item.id)
             if item.state == "missing" and item.bank > 0 then item.state = "bank" end
@@ -160,8 +182,9 @@ function check.Groups(place)
             if a.bonus ~= b.bonus then return a.bonus > b.bonus end
             return a.id < b.id
         end)
-        groups[#groups + 1] = { name = name, active = active, items = items }
+        groups[#groups + 1] = { name = name, active = active, items = items, reach = reach }
     end
+    local poleReach, gearReach = Reach()
 
     local poles, gear, best, poleOn, gearOn = {}, {}, {}, 0, 0
     local held, anyLine
@@ -197,8 +220,8 @@ function check.Groups(place)
     local lines = fm.ItemCount(line.id)
     poles[#poles + 1] = { id = line.id, bonus = line.bonus, count = lines, last = true, -- it stays on the pole once it is put on
         state = lineOn and "on" or (anyLine or lines > 0) and "bag" or "missing" }
-    Group("Pole and line", poleOn + (lineOn and line.bonus or 0), poles)
-    Group("Gear", gearOn, gear)
+    Group("Pole and line", poleOn + (lineOn and line.bonus or 0), poles, poleReach)
+    Group("Gear", gearOn, gear, gearReach)
 
     -- lures and food: all there are. `auto`: what the cast key would take (check.Auto)
     local function Used(name, set, bonusOf, active, activeID, auto)
@@ -444,7 +467,8 @@ local function DrawRow(row, line)
         if auto.off then notes[1] = L("off") end
         if auto.none then notes[#notes + 1] = L(auto.none) end
         row.head:SetText(L(line.name) .. (#notes > 0 and "  " .. GREY .. L("Auto") .. ": " .. table.concat(notes, ", ") .. "|r" or ""))
-        row.bonus:SetText(line.active and "+" .. line.active or "?")
+        row.bonus:SetWidth(90)
+        row.bonus:SetText((line.active and "+" .. line.active or "?") .. (line.reach and " (+" .. line.reach .. ")" or ""))
         row.bonus:SetTextColor(1, 0.82, 0)
         return
     end
@@ -461,6 +485,7 @@ local function DrawRow(row, line)
     local text = table.concat(where, ", ")
     if item.auto then text = "|cffffd100" .. L("Auto") .. "|r  " .. text end
     row.state:SetText(text)
+    row.bonus:SetWidth(34)
     row.bonus:SetText("+" .. item.bonus)
     for _, part in ipairs({ row.name, row.state, row.bonus }) do part:SetTextColor(c[1], c[2], c[3]) end
 end

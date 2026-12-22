@@ -139,6 +139,18 @@ wheel.scripts.OnMouseWheel(wheel, 9); eq(rows[1].head.text, "Pole and line", "ba
 tall = 200; check.Draw(); eq(rows[#rows].shown, false, "a lower page: fewer rows"); eq(rows[1].shown, true, "the first stay"); tall = 340
 total = nil; check.Draw(); eq(rows[1].shown, false, "no rows"); total = 300
 
+-- pole and gear: what is worn, and in brackets the best of bags and bank
+do
+    local keep, keepCounts = items, counts
+    items = { { id = 6256, slot = 16, bonus = 0, total = 0, worn = true, kind = "pole" }, { id = 19972, slot = 1, bonus = 5, total = 5, kind = "gear" }, { id = 1, bonus = 3, total = 3, worn = true, kind = "gear" } }
+    counts, bank = { [19972] = 1 }, { [6367] = 1, [19969] = 1 }
+    fm.db.checkFolded = { ["Pole and line"] = true }; check.Draw()
+    eq(rows[1].bonus.text, "+0 (+20)", "the pole in the bank"); eq(rows[2].bonus.text, "+3 (+13)", "hat of the bags, boots of the bank, the ring that is worn")
+    bank[19971] = 1; check.Draw(); eq(rows[1].bonus.text, "+0 (+25)", "with the line")
+    items, counts, bank, fm.db.checkFolded = {}, {}, {}, { ["Pole and line"] = true }; check.Draw(); eq(rows[1].bonus.text, "+0 (+0)", "nothing there")
+    items, counts, fm.db.checkFolded = keep, keepCounts, {}; check.Draw()
+end
+
 -- a click on a head folds its group
 rows[1].scripts.OnClick(); eq(fm.db.checkFolded["Pole and line"], true, "kept"); eq(rows[1].head.text, "Pole and line", "the head stays"); eq(rows[2].head.text, "Gear", "the next group follows")
 rows[2].scripts.OnClick(); eq(rows[3].head.text:find("^Lure") ~= nil, true, "each by itself")
