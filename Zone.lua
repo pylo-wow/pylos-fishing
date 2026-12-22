@@ -176,7 +176,7 @@ local function FillGauge(gauge, info)
     local short = live < need
     local plan = math.max(live, info.skill)
     gauge.low = math.max(0, need - 110) -- 15 under the skill at which the first fish is landed
-    gauge.high = math.max(need, plan) + 15
+    gauge.high = math.min(math.max(need, plan) + 15, need + 110) -- far above it the mark stays at the end: room for the chances
     local cuts = { gauge.low, need - 95, need - 50, need, gauge.high }
     for i, band in ipairs(gauge.bands) do
         local from, to = X(gauge, cuts[i]), X(gauge, cuts[i + 1])

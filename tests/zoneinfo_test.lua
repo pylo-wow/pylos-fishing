@@ -82,8 +82,8 @@ block.click.scripts.OnEnter(block.click); eq(tip[2][1], "Fishing 300, gear +35, 
 -- they go on: the mark stands there
 lureOn, foodOn = 75, 18; Fill(true); eq(gauge.value.text, 428, "with both"); eq(Plain(gauge.percent.text), "100%", "all of them"); near(gauge.mark.x, px(428), "mark"); assert(not gauge.ghost.shown, "no pale mark")
 eq(Slots(), "300 +35 +75 +18", "nothing missing"); lureOn, foodOn = 0, 0
--- far above it the bar reaches up to you
-Look({ state = "plain", need = 150 }); Fill(true); near(gauge.mark.x, (335 - 40) / 310 * 196, "far in the green"); eq(Slots(), "300 +35 - -", "nothing needed")
+-- far above it the mark stands at the end of the bar
+Look({ state = "plain", need = 150 }); Fill(true); near(gauge.mark.x, 196, "at the end"); eq(gauge.high, 260, "the green part takes half of it at most"); eq(Slots(), "300 +35 - -", "nothing needed")
 luremaster, look.lure, look.skill = true, 25, 360; Fill(true); eq(Slots(), "300 +35 +25! -", "Luremaster: a lure is worth it"); assert(not gauge.ghost.shown, "but no pale mark"); luremaster = false
 Look({ state = "plain", need = 25 }); Fill(); eq(gauge.low, 0, "a starter zone begins at 0"); assert(not gauge.bands[1].shown and not gauge.bands[2].shown and gauge.bands[3].shown, "no part below 0"); eq(Labels(), "100%", "and no label for it")
 
