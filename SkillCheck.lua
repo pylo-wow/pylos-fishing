@@ -165,7 +165,7 @@ local function Reach()
 end
 
 -- The list: { { name, reach = see Reach (pole and gear only), active = skill it gives now (nil: not known), items = { { id, bonus, state = "on" | "bag" | "bank" |
--- "missing", count = in the bags, bank = in the bank, auto = true for the one the cast key would take }, ... }, auto = the answer of check.Auto }, ... }, in a
+-- "missing", count = in the bags, bank = in the bank, auto = true for the one the cast key would take and those with the same bonus }, ... }, auto = the answer of check.Auto }, ... }, in a
 -- group the strongest first. Missing gear only when it beats what is there; lures and food all
 -- but the "Secret" Bait.
 function check.Groups(place)
@@ -231,7 +231,7 @@ function check.Groups(place)
             local on = active ~= nil and active > 0 and id == activeID
             if id ~= SECRET_BAIT or on or count > 0 or fm.BankCount(id) > 0 then
                 items[#items + 1] = { id = id, bonus = bonus, count = count, state = on and "on" or count > 0 and "bag" or "missing",
-                    auto = id == auto.id }
+                    auto = auto.id ~= nil and bonus == bonusOf(set[auto.id]) }
             end
         end
         Group(name, active, items)
@@ -441,7 +441,6 @@ local function Row(i)
     row.state:SetJustifyH("RIGHT")
     row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.name:SetPoint("LEFT", ROW_H + 6, 0)
-    row.name:SetPoint("RIGHT", row.state, "LEFT", -6, 0)
     row.name:SetJustifyH("LEFT")
     row.name:SetWordWrap(false)
     parts.rows[i] = row
@@ -477,13 +476,13 @@ local function DrawRow(row, line)
     row.icon:SetDesaturated(item.state == "missing")
     row.icon:SetAlpha(item.state == "missing" and 0.6 or 1)
     row.name:SetText(fm.ItemName(item.id) or "...")
+    row.name:SetPoint("RIGHT", row.state, "LEFT", -6, 0)
     local where = {} -- none of it: empty, the grey says it
     local function Add(what, count) where[#where + 1] = L(what) .. (count > 1 and " x" .. count or "") end
     if item.state == "on" then Add("in use", 1) end
     if item.count > 0 or item.state == "bag" then Add("bags", item.count) end
     if item.bank > 0 then Add("bank", item.bank) end
     local text = table.concat(where, ", ")
-    if item.auto then text = "|cffffd100" .. L("Auto") .. "|r  " .. text end
     row.state:SetText(text)
     row.bonus:SetWidth(34)
     row.bonus:SetText("+" .. item.bonus)
@@ -499,6 +498,29 @@ local function DrawRows()
         if line then DrawRow(row, line) end
         row:SetShown(line ~= nil)
     end
+    -- "Auto" once for marked rows that follow each other, in the middle of their height, left of the longest text
+    local used, i = 0, 1
+    while i <= parts.fit do
+        local first, wide = i, 0
+        while i <= parts.fit and (lines[i + parts.scroll.offset] or {}).auto == true do
+            wide = math.max(wide, parts.rows[i].state:GetStringWidth())
+            i = i + 1
+        end
+        if i > first then
+            used = used + 1
+            local tag = parts.tags[used] or parts.over:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            parts.tags[used] = tag
+            tag:SetText(L("Auto"))
+            local right = -36 - wide - (wide > 0 and 8 or 0)
+            tag:ClearAllPoints()
+            tag:SetPoint("RIGHT", parts.over, "TOPRIGHT", right - SCROLL_W, -(first + i - 2) * ROW_H / 2)
+            for k = first, i - 1 do parts.rows[k].name:SetPoint("RIGHT", right - tag:GetStringWidth() - 6, 0) end
+            tag:Show()
+        else
+            i = i + 1
+        end
+    end
+    for k = used + 1, #parts.tags do parts.tags[k]:Hide() end
 end
 
 -- builds the page into `content`, a frame of the journal
@@ -519,6 +541,10 @@ function check.Build(content)
     parts.text, parts.hint = Text("GameFontHighlight"), Text("GameFontHighlight")
     parts.chips = {}
     parts.list = CreateFrame("Frame", nil, content)
+    parts.over = CreateFrame("Frame", nil, parts.list) -- the "Auto" of the rows, above them
+    parts.over:SetAllPoints()
+    parts.over:SetFrameLevel(parts.list:GetFrameLevel() + 5)
+    parts.tags = {}
     parts.scroll = Scroller(parts.list, DrawRows)
     parts.scroll.bar:SetPoint("TOPRIGHT")
     parts.scroll.bar:SetPoint("BOTTOMRIGHT")

@@ -108,11 +108,11 @@ local function Marked(place)
 end
 local there = { map = 2 }; gain = 12
 eq(Marked(there), "none needed here|nothing usable in the bags", "no lure needed, no food"); eq(askedPlace, there, "asked for the chosen zone"); eq(askedExtra, 12, "with the gear from the bags on")
-skip, autoLure, autoFood = false, 6529, 8957; bank = { [6529] = 3 }; eq(Marked(there), "6529bag|8957bag", "the ones in the bags are marked, not those in the bank"); bank = {}
+skip, autoLure, autoFood = false, 6529, 8957; bank = { [6529] = 3 }; eq(Marked(there), "6529bag|8957bag|13930bag", "the ones it takes, and what is as strong"); bank = {}
 fm.db.autoGear = false; Marked(there); eq(askedExtra, 12, "also while the automatic gear is off"); fm.db.autoGear = nil
-fm.db.autoLure = false; eq(Marked(), "off|6529bag|8957bag", "lures off: still what it would take"); fm.db.autoLure = nil
-fm.db.autoFood = false; eq(Marked(), "6529bag|off|8957bag", "food off"); fm.db.autoFood = nil
-fm.db.keyPrepares = false; eq(Marked(), "off|6529bag|off|8957bag", "all off")
+fm.db.autoLure = false; eq(Marked(), "off|6529bag|8957bag|13930bag", "lures off: still what it would take"); fm.db.autoLure = nil
+fm.db.autoFood = false; eq(Marked(), "6529bag|off|8957bag|13930bag", "food off"); fm.db.autoFood = nil
+fm.db.keyPrepares = false; eq(Marked(), "off|6529bag|off|8957bag|13930bag", "all off")
 fm.db.keyPrepares = nil
 gain = 0
 
@@ -149,6 +149,19 @@ do
     bank[19971] = 1; check.Draw(); eq(rows[1].bonus.text, "+0 (25)", "with the line")
     items, counts, bank, fm.db.checkFolded = {}, {}, {}, { ["Pole and line"] = true }; check.Draw(); eq(rows[1].bonus.text, "+0 (0)", "nothing there")
     items, counts, fm.db.checkFolded = keep, keepCounts, {}; check.Draw()
+end
+
+-- two of the same bonus: both rows marked, one "Auto" between them
+do
+    local keep = { counts, skip, autoLure }
+    counts, skip, autoLure = { [6532] = 3 }, false, 6532; fm.db.checkFolded = { ["Pole and line"] = true, Gear = true, Food = true }; tall = 900; check.Draw()
+    local at, tags = {}, {}
+    for i, row in ipairs(rows) do if row.shown and row.mark.shown then at[#at + 1] = i .. row.name.text end end
+    eq(table.concat(at, "|"), "5Item6532|6Item7307", "both rows")
+    for _, f in ipairs(ALL_FRAMES) do if rawget(f, "text") == "Auto" and f.shown then tags[#tags + 1] = f end end
+    eq(#tags, 1, "written once")
+    local y; tags[1].SetPoint = function(_, _, _, _, _, v) y = v end; check.Draw(); eq(y, -5 * 18, "on the line between row 5 and 6")
+    counts, skip, autoLure = keep[1], keep[2], keep[3]; fm.db.checkFolded, tall = {}, 340; check.Draw()
 end
 
 -- a click on a head folds its group
