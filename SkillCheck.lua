@@ -567,7 +567,7 @@ local function DrawRow(row, line, span)
     if line.head then c = { 1, 0.82, 0 } end
     for _, part in ipairs({ row.name, row.price, row.bags, row.bank }) do part:SetTextColor(c[1], c[2], c[3]) end
     for _, key in ipairs(COLUMNS) do
-        local middle = key ~= "price" and (line.price or line.cols) and parts.wide[key] -- how many: in the middle of the column
+        local middle = (line.price or line.cols) and parts.wide[key] -- lures and food: in the middle of the column
         row[key]:ClearAllPoints()
         row[key]:SetPoint(middle and "CENTER" or "RIGHT", row, "RIGHT", parts.ends[key] - (middle or 0) / 2, 0)
         row[key]:SetText(line.cells[key] or "")
