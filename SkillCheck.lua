@@ -406,8 +406,8 @@ local JOIN = 5 -- from the edge of the frame's art to its line, where the tabs e
 local MORE_X, MORE_Y = 3.5, 7 -- the frame reaches this much further right and down: as near to the metal of the window as on the left
 local PANEL_X, PANEL_Y = 12, 10 -- from the frame of the panel to the list
 local ITEM_H, ICON = 30, 22 -- a row of the list
-local BONUS_W = 48 -- room of the bonus at the left
-local ICON_X = BONUS_W + 10
+local BONUS_W = 40 -- room of the bonus at the left
+local ICON_X = BONUS_W + 18
 local COLUMNS, COLUMN_GAP, PRICE_GAP = { "price", "bank", "bags" }, 10, 20 -- right of the name, from the right; as wide as their texts
 local TABS = { Gear = true, Lure = true, Food = true }
 
@@ -495,7 +495,8 @@ local function Row(i)
     row.ring:SetSize(ITEM_H, ITEM_H)
     row.ring:SetPoint("CENTER", row.icon)
     for _, key in ipairs(COLUMNS) do row[key] = RowText(row) end
-    row.bonus = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    row.bonus = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    Bigger(row.bonus) -- as big as the names
     row.name = RowText(row)
     row.name:SetJustifyH("LEFT")
     parts.rows[i] = row
