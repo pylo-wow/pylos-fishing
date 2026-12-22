@@ -1,5 +1,5 @@
--- Zone block of the fish window: does a fish get away here right now, and what helps? A bar from red to green with a
--- mark at your skill, the four things that make it up, the advice of the skill check (SkillCheck.lua), and until 300
+-- Zone block of the fish window: does a fish get away here right now, and what helps? A bar from 5 to 100 % filled up
+-- to your skill, the four things that make it up, the advice of the skill check (SkillCheck.lua), and until 300
 -- how far the fishing skill is.
 
 local _, fm = ...
@@ -57,7 +57,7 @@ local function Tip(owner)
     if info.live then
         lines[2] = { LF("Fishing %d, gear +%d, lure +%d, food +%d", info.rank, info.gear, info.lureOn, info.foodOn), 0.8, 0.8, 0.8 }
         lines[3] = { LF("Together %d, needed %d", info.live, info.need), 0.8, 0.8, 0.8 }
-        if info.skill > info.live and info.live < info.need then lines[4] = { "Pale mark: with lure and food from your bags.", 0.8, 0.8, 0.8, true } end
+        if info.skill > info.live and info.live < info.need then lines[4] = { "Gold: with lure and food from your bags.", 0.8, 0.8, 0.8, true } end
     end
     if info.own or info.measured then lines[#lines + 1] = { "By the table nothing gets away here. What you caught at about this skill says otherwise.", 0.8, 0.8, 0.8, true } end
     lines[#lines + 1] = { "Click: skill check", 0.25, 1, 0.25 }
@@ -120,44 +120,60 @@ local function Row(block, left, right, y)
 end
 
 --------------------------------------------------------------------
--- The gauge: the chance now, what makes up your skill, and the bar with a mark at it
+-- The gauge: the chance now, what makes up your skill, and the bar filled up to it
 --------------------------------------------------------------------
 
 local GLOSS = "Interface/TargetingFrame/UI-StatusBar"
-local GAUGE_H, BAR_Y, BAR_H, SLOT, SLOT_GAP, EDGE = 106, 75, 16, 28, 8, 2 -- EDGE: room for the frames of icons and bar
+local GAUGE_H, BAR_Y, BAR_H, SLOT, SLOT_GAP, EDGE = 111, 80, 16, 28, 8, 2 -- EDGE: room for the frames of icons and bar
 local LURE_ICON, FOOD_ICON = 6532, 13930 -- shown grey while there is none: Bright Baubles, Filet of Redgill
 
--- the parts of the bar: the chance to land a fish in each, and its colour
-local BANDS = { { "<5%", 0.50, 0.18, 0.14 }, { "5-50%", 0.74, 0.36, 0.16 }, { "50-100%", 0.72, 0.58, 0.12 }, { "100%", 0.22, 0.56, 0.22 } }
+-- The parts of the bar, a third of it each in every water: the chance to land a fish, and the colour.
+local BANDS = { { "5-50%", 0.80, 0.34, 0.17 }, { "50-100%", 0.86, 0.66, 0.12 }, { "100%", 0.25, 0.64, 0.25 } }
+local BAG, MISSING = 0.55, 0.22 -- how bright a part is that lure and food from the bags would fill, and one still missing
 
--- A white line with a dark edge. It stands on the bar and reaches 3 px into it, so it never covers the chances.
-local function Mark(bar, alpha)
-    local mark = CreateFrame("Frame", nil, bar)
-    mark:SetSize(5, 11)
-    mark:SetAlpha(alpha)
-    Colour(mark, "ARTWORK", 1, 0.03, 0.03, 0.03):SetAllPoints()
-    local line = Colour(mark, "ARTWORK", 2, 1, 1, 1)
-    line:SetPoint("TOPLEFT", 1, -1)
-    line:SetPoint("BOTTOMRIGHT", -1, 1)
-    return mark
+-- An arrow pointing down at the bar, drawn row by row: no art needed.
+local function Arrow(bar, r, g, b)
+    local arrow = CreateFrame("Frame", nil, bar)
+    arrow:SetSize(9, 5)
+    for i = 0, 4 do
+        local row = Colour(arrow, "ARTWORK", 1, r, g, b)
+        row:SetSize(9 - 2 * i, 1)
+        row:SetPoint("TOP", 0, -i)
+    end
+    return arrow
 end
 
-local function X(gauge, value)
-    return math.max(0, math.min(1, (value - gauge.low) / (gauge.high - gauge.low))) * gauge.bar.width
+-- Where skill `value` stands on the bar in a water that asks for `need`: 5 % at 95 points under it, 50 % at 50 under it. The
+-- green part ends 100 points above it.
+local function X(gauge, need, value)
+    local over = value - need
+    local thirds = over < -50 and (over + 95) / 45 or over < 0 and 2 + over / 50 or 2 + over / 100
+    return math.max(0, math.min(1, thirds / 3)) * gauge.bar.width
 end
 
-local function Place(gauge, mark, value)
-    mark:ClearAllPoints()
-    mark:SetPoint("BOTTOM", gauge.bar, "TOPLEFT", X(gauge, value), -4)
+local function Half(fs)
+    local w = fs:GetStringWidth()
+    return type(w) == "number" and w / 2 or 0
 end
 
--- a number centred at x of the bar, kept inside it
-local function Number(gauge, fs, text, x, y)
-    fs:SetText(text)
-    local half = fs:GetStringWidth()
-    half = type(half) == "number" and half / 2 or 0
-    fs:ClearAllPoints()
-    fs:SetPoint("BOTTOM", gauge.bar, "TOPLEFT", math.max(half, math.min(gauge.bar.width - half, x)), y)
+-- the arrows and the numbers over them; two numbers that would overlap move apart, both stay inside the bar
+local function Point(gauge, now, bag)
+    local bar, value, plan = gauge.bar, gauge.value, gauge.plan
+    local half, planHalf = Half(value), Half(plan)
+    local x, planX = math.max(half, math.min(bar.width - half, now)), bag and math.max(planHalf, math.min(bar.width - planHalf, bag))
+    local gap = half + planHalf + 4
+    if bag and planX - x < gap then
+        x = math.max(half, math.min(bar.width - planHalf - gap, (x + planX - gap) / 2))
+        planX = x + gap
+    end
+    value:SetPoint("BOTTOM", bar, "TOPLEFT", x, 9)
+    gauge.now:SetPoint("BOTTOM", bar, "TOPLEFT", now, 3)
+    plan:SetShown(bag ~= nil)
+    gauge.bag:SetShown(bag ~= nil)
+    if bag then
+        plan:SetPoint("BOTTOM", bar, "TOPLEFT", planX, 9)
+        gauge.bag:SetPoint("BOTTOM", bar, "TOPLEFT", bag, 3)
+    end
 end
 
 -- bonus on now, bonus of the plan; `need`: it is missing. Gold: put it on, grey: nothing there or not needed.
@@ -174,23 +190,21 @@ end
 local function FillGauge(gauge, info)
     local need, live = info.need, info.live
     local short = live < need
-    local plan = math.max(live, info.skill)
-    gauge.low = math.max(0, need - 110) -- 15 under the skill at which the first fish is landed
-    gauge.high = math.min(math.max(need, plan) + 15, need + 110) -- far above it the mark stays at the end: room for the chances
-    local cuts = { gauge.low, need - 95, need - 50, need, gauge.high }
+    local plan = short and math.max(live, info.skill) or live -- with what lies in the bags, where it helps
+    local now, reach = X(gauge, need, live), X(gauge, need, plan)
+    local third = gauge.bar.width / 3
     for i, band in ipairs(gauge.bands) do
-        local from, to = X(gauge, cuts[i]), X(gauge, cuts[i + 1])
-        Band(band, from, to)
-        local w = band.label:GetStringWidth()
-        band.label:SetPoint("CENTER", gauge.bar, "LEFT", (from + to) / 2, 0)
-        band.label:SetShown(to > from and not (type(w) == "number" and w + 2 > to - from)) -- only where it fits
+        local from, to = (i - 1) * third, i * third
+        Band(band.now, from, math.min(to, now))
+        Band(band.bag, math.max(from, now), math.min(to, reach))
+        local shade = (from + to) / 2 <= reach and 1 or 0.55
+        band.label:SetTextColor(shade, shade, shade)
     end
-    Number(gauge, gauge.need, need, X(gauge, need), -(BAR_H + 15))
-    Number(gauge, gauge.value, live, X(gauge, live), 8)
+    gauge.need:SetText(need)
+    gauge.value:SetText(live)
+    gauge.plan:SetText(plan)
+    Point(gauge, now, plan > live and reach or nil)
     gauge.percent:SetText(fm.ZonePercent(info))
-    Place(gauge, gauge.mark, live)
-    gauge.ghost:SetShown(plan > live and short)
-    Place(gauge, gauge.ghost, plan)
 
     local supply, slots = fm.supply, gauge.slots
     FillSlot(slots[1], "Interface/Icons/Trade_Fishing", info.rank, 0)
@@ -230,17 +244,31 @@ local function Gauge(parent, width)
     bar:SetPoint("TOPLEFT", EDGE, -BAR_Y)
     gauge.bar = bar
     for i, c in ipairs(BANDS) do
-        local band = bar:CreateTexture(nil, "ARTWORK")
-        band:SetTexture(GLOSS)
-        band:SetVertexColor(c[2], c[3], c[4])
+        local band = {}
+        for level, part in ipairs({ { "missing", MISSING }, { "bag", BAG }, { "now", 1 } }) do
+            local tex, k = bar:CreateTexture(nil, "ARTWORK", nil, level), part[2]
+            tex:SetTexture(GLOSS)
+            tex:SetVertexColor(c[2] * k, c[3] * k, c[4] * k)
+            band[part[1]] = tex
+        end
+        local third = bar.width / 3
+        Band(band.missing, (i - 1) * third, i * third)
         band.label = Text(bar, "CENTER")
+        band.label:SetPoint("CENTER", bar, "LEFT", (i - 0.5) * third, 0)
         band.label:SetText(c[1])
+        if i > 1 then
+            local line = Colour(bar, "OVERLAY", 1, 0.05, 0.05, 0.05)
+            line:SetSize(1, BAR_H)
+            line:SetPoint("CENTER", bar, "LEFT", (i - 1) * third, 0)
+        end
         gauge.bands[i] = band
     end
-    gauge.ghost, gauge.mark = Mark(bar, 0.45), Mark(bar, 1)
-    gauge.mark:SetFrameLevel(gauge.ghost:GetFrameLevel() + 1)
-    gauge.value, gauge.need = Text(bar, "CENTER"), Text(bar, "CENTER")
-    gauge.value:SetFontObject("GameFontHighlightMedium") -- your skill, to be read at a glance
+    gauge.now, gauge.bag = Arrow(bar, 1, 1, 1), Arrow(bar, 1, 0.82, 0)
+    gauge.value, gauge.plan, gauge.need = Text(bar, "CENTER"), Text(bar, "CENTER"), Text(bar, "CENTER")
+    gauge.value:SetFontObject("GameFontHighlightMedium") -- to be read at a glance
+    gauge.plan:SetFontObject("GameFontHighlightMedium")
+    gauge.plan:SetTextColor(1, 0.82, 0)
+    gauge.need:SetPoint("TOP", bar, "BOTTOMLEFT", bar.width * 2 / 3, -4)
     gauge.need:SetFontObject("GameFontHighlight")
     gauge.need:SetTextColor(0.5, 0.88, 0.5)
     return gauge
