@@ -228,3 +228,9 @@ now = now + 5; tick()
 assert(has("Shiny Bauble"), "the lure stays on the bar")
 assert(drawn["Interface/Icons/Trade_Fishing"], "a plain cast has the fishing icon")
 print("meter tests ok")
+-- a line that ran out has no catch; one that was cut off says so
+for _, case in ipairs({ { 30, "No catch", "Cast interrupted" }, { 4, "Cast interrupted", "No catch" } }) do
+    ns.castBar.Apply(); LineOut(); now = now + case[1]
+    record.result, record.seconds = "missed", case[1]; listens.CAST_RESULT("missed", case[1], nil, record)
+    texts = {}; tick(); assert(has(case[2]) and not has(case[3]), "after " .. case[1] .. " s: " .. case[2])
+end
