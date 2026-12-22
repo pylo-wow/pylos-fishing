@@ -2,7 +2,7 @@
 local dir = arg[1]
 local Frame = dofile(dir .. "/tests/frame_stub.lua")()
 local logins, shown = {}, {}
-local tip = { SetOwner = function() end, SetText = function(_, s) shown.title = s end, AddDoubleLine = function(_, s, n) shown[#shown + 1] = s .. " " .. n end, Show = function() end }
+local tip = { SetOwner = function() end, SetText = function(_, s) shown.title = s end, AddLine = function(_, s) shown.line = s end, Show = function() end }
 local ns = { L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function(fn) logins[#logins + 1] = fn end,
     data = { IS_FISH = { [5] = true, [9] = true } }, boxes = { Is = function(id) return id == 7 end },
     Tooltip = function() return tip end, HideTooltip = function() end, db = { catchSpots = {} } }
@@ -83,18 +83,9 @@ local last, part = row.pieces[12], row.pieces[14]
 assert(last.file == 112 and last.x == 384 and last.y == -256 and last.w == 116 and last.right == 232 / 256 and last.bottom == 88 / 256, "the last tile is cut")
 assert(part.file == 202 and part.x == 133 and part.y == -10 and part.w == 22 and part.right == 44 / 64 and part.bottom == 100 / 128, "the rest of an explored part")
 spots.DrawMap(row, rows[3].map, 500); assert(reads == 2, "the art is set once per zoom")
--- places close together are one dot, on the place of the most; closer at the map they part
-local far = { { key = 1, x = 0.5, y = 0.5, n = 9, sub = "A" }, { key = 2, x = 0.52, y = 0.5, n = 4, sub = "B" }, { key = 3, x = 0.54, y = 0.5, n = 3, sub = "A" }, { key = 4, x = 0.6, y = 0.5, n = 2, sub = "C" } }
-local groups = spots.Groups(far, 500, 333)
-assert(#groups == 2 and groups[1].n == 16 and groups[1].x == 0.5 and groups[2].n == 2, "whole zone: three places in one")
-assert(#groups[1].subs == 2 and groups[1].subs[1].key == "A" and groups[1].subs[1].n == 12, "their sub-zones, the most first")
-assert(#spots.Groups(far, 1600, 1066) == 4, "close: each its own")
-local one = { id = 1, item = 6, fields = far } -- another fish: it begins close
-spots.DrawMap(row, one, 500)
-row.zoom.scripts.OnClick()
-assert(row.dots[1].count.text == 16 and row.dots[2].shown and not row.dots[3].shown, "the number beside the dot; dots not needed are gone")
-row.dots[1].scripts.OnEnter(row.dots[1])
-assert(shown.title == "16 caught" and shown[1] == "A 12" and shown[2] == "B 4", "tooltip")
+assert(#row.dots == 3, "a dot per place, however close")
+row.dots[2].scripts.OnEnter(row.dots[2])
+assert(shown.title == "B" and shown.line == "4 caught", shown.line)
 local function At(x, y) return { key = 1, x = x, y = y, n = 1, sub = "" } end
 spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.6, 0.5), At(0.7, 0.4) } }, 300)
 assert(row.zoom.text == "Whole zone" and math.abs(at.w - 1000) < 1e-6 and math.abs(at.x + 500) < 1e-6 and math.abs(at.y - 200) < 1e-6, "another fish: close again, its places in the middle")
