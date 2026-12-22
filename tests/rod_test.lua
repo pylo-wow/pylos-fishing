@@ -238,6 +238,12 @@ is(byId[POLE_A].worn and byId[POLE_A].kind, "pole", "the pole in the hand: worn"
 is(byId[POLE_B].worn, false, "the other pole in the bags"); is(byId[POLE_B].bonus, 20, "its skill")
 is(byId[BOOTS].worn, true, "boots worn"); is(byId[HAT].worn, false, "hat in the bags"); is(byId[HAT].kind, "gear", "gear")
 is(byId[CAP], nil, "no fishing skill: not listed"); is(byId[19972].bonus, 0, "the lucky hat counts without skill from the game")
+-- what the bags hold that is better: pole 20 for 5, hat 5 for nothing; the lucky hat gives nothing here
+local sum, pieces = rod.Better()
+is(sum, 20, "15 of the pole, 5 of the hat"); is(#pieces, 2, "two pieces"); is(pieces[1].id, POLE_B, "the pole first"); is(pieces[2].id, HAT, "the hat")
 local scansBefore = scans; rod.FishingItems(); is(scans, scansBefore, "kept until a change")
 bags = {}; handlers.BAG_UPDATE_DELAYED(); is(#rod.FishingItems(), 2, "looked up again after a change: pole in hand and boots")
+reset(); worn[16], worn[1] = SWORD, CAP; bags = { POLE_B, HAT }; handlers.BAG_UPDATE_DELAYED(); fm.db.autoGear, fm.mode.on = false, false
+rod.WearBest(); is(worn[16], POLE_B, "pole put on, also without the option"); is(worn[1], HAT, "and the hat")
+is(fm.char.usualGear[16], SWORD, "the weapon is noted"); is(fm.char.usualArmor[1], CAP, "and the cap")
 print("rod gear 2 ok")

@@ -199,7 +199,8 @@ function rod.GearWants(keepPole)
     return wants
 end
 
--- Every pole and every piece of gear with fishing skill, worn and in the bags: { { id, bonus, worn, kind = "pole" | "gear" } }.
+-- Every pole and every piece of gear with fishing skill, worn and in the bags: { { id, bonus, worn, kind = "pole" | "gear",
+-- slot (nil: a ring or trinket) } }.
 -- The two always-worn pieces and the hook count even when the game gives no skill for them. Looked up again after a change of
 -- the bags or the equipment, and every 30 s (an item the game had not loaded yet).
 local fishingItems = {}
@@ -214,13 +215,52 @@ function rod.FishingItems()
         local pole = isPole(id)
         if pole or bonus > 0 or ALWAYS[id] or id == HOOK then
             seen[id] = true
-            list[#list + 1] = { id = id, bonus = bonus, worn = isWorn, kind = pole and "pole" or "gear" }
+            list[#list + 1] = { id = id, bonus = bonus, worn = isWorn, kind = pole and "pole" or "gear",
+                slot = pole and MAIN or gearSlot(id) }
         end
     end
     for slot = 1, 18 do add(worn(slot), true) end
     fm.EachBagItem(function(id) add(id, false) end)
     fishingItems = list
     return list
+end
+
+-- What the bags hold that is better than what is worn: the skill it adds, and the pieces { id, slot, gain }, the pole first.
+-- Without a pole in hand the best one counts even when it adds nothing.
+-- shortcut: what a piece asks for (skill, level) is not checked; the game refuses it and the swap says so
+function rod.Better()
+    local has, best = {}, {}
+    for _, item in ipairs(rod.FishingItems()) do
+        if item.slot and item.worn then has[item.slot] = item.bonus end
+    end
+    for _, item in ipairs(rod.FishingItems()) do
+        local slot = item.slot
+        if slot and not item.worn and item.bonus > (has[slot] or (slot == MAIN and -1 or 0))
+            and not (best[slot] and best[slot].bonus >= item.bonus) then best[slot] = item end
+    end
+    local sum, pieces = 0, {}
+    for slot, item in pairs(best) do
+        local gain = item.bonus - (has[slot] or 0)
+        sum = sum + gain
+        pieces[#pieces + 1] = { id = item.id, slot = slot, gain = gain }
+    end
+    table.sort(pieces, function(a, b)
+        if (a.slot == MAIN) ~= (b.slot == MAIN) then return a.slot == MAIN end
+        return a.slot < b.slot
+    end)
+    return sum, pieces
+end
+
+-- puts those pieces on; what comes off is noted and comes back when fishing stops
+function rod.WearBest()
+    if InCombatLockdown() then return end
+    local _, pieces = rod.Better()
+    fm.char.usualArmor = fm.char.usualArmor or {}
+    for _, piece in ipairs(pieces) do
+        if piece.slot == MAIN then rod.KeepWeapons()
+        elseif not fm.char.usualArmor[piece.slot] then fm.char.usualArmor[piece.slot] = worn(piece.slot) end
+    end
+    if #pieces > 0 then swap(pieces) end
 end
 
 function rod.WearGear()

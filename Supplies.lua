@@ -40,6 +40,8 @@ local function usableFood(id)
     return not level or UnitLevel("player") >= level
 end
 
+supply.UsableLure, supply.UsableFood = usableLure, usableFood -- in the bags and allowed at this skill and level
+
 -- usable ids of set, weakest first
 local function ranked(set, bonus, usable)
     local list = {}
