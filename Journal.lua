@@ -899,7 +899,7 @@ local function CardDetail(c)
     table.sort(zones, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
     local price = AveragePrice(c.id)
     if price then rows[#rows + 1] = { note = ("Worth %s on average when caught"):format(Money(price)) } end
-    for _, row in ipairs(fm.spots.Rows(c.id)) do rows[#rows + 1] = row end -- where it bites, with a map
+    for _, row in ipairs(fm.spots.Rows(c.id)) do rows[#rows + 1] = row end -- where it was caught, with a map
     if zones[1] then rows[#rows + 1] = { head = { "Zone", "Caught" } } end
     for _, z in ipairs(zones) do rows[#rows + 1] = { name = z.name, text = tostring(z.n), fill = z.n / zones[1].n } end
     local times = fm.CatchTimes(c.id) or {}
@@ -1339,8 +1339,8 @@ local function MakeLine(pane, class)
         row.drop:SetPoint("LEFT")
         row.drop:SetupMenu(function(_, root)
             for _, z in ipairs(row.zones) do
-                root:CreateRadio(z.text, function() return z.map == row.zone.map end, -- by the id: the tables are new with every draw
-                    function() z.pick(); Refresh() end, z.map)
+                root:CreateRadio(z.text, function() return z.key == row.zone.key end, -- by the id: the tables are new with every draw
+                    function() z.pick(); Refresh() end, z.key)
             end
         end)
         return row
@@ -1439,7 +1439,7 @@ end
 local function DrawZones(row, line, w)
     row.zones, row.zone = line.zones, line.zone
     row.drop:SetWidth(w)
-    local shown = { line.item, line.zone.map } -- the item too: a pick is kept for the one the menu was made for
+    local shown = { line.item, line.zone.key } -- the item too: a pick is kept for the one the menu was made for
     for _, z in ipairs(line.zones) do shown[#shown + 1] = z.text end
     shown = table.concat(shown, "|")
     if shown ~= row.menu then row.menu = shown; row.drop:GenerateMenu() end -- not every second: it may be open

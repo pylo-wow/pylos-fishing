@@ -649,16 +649,16 @@ do
     local function RowOf(class) for _, row in ipairs(list.rows) do if row.class == class and row.shown then return row end end end
     local names, keep = { [7] = "Azshara", [8] = "Feralas" }, C_Map
     C_Map = setmetatable({ GetMapInfo = function(id) return { name = names[id] or "zone" .. id } end }, { __index = keep })
-    db.catchSpots = { [7] = { [1010] = { n = 40, sub = "Bay", items = { [10] = 20 } } } }
+    db.catchSpots = { [7] = { [1010] = { sub = "Bay", items = { [10] = 20 } } } }
     card.scripts.OnClick(card)
     assert(Shown("^Where caught$") and Shown("^Azshara$") and not RowOf("zones"), "one zone: its name stands in the heading")
     assert(RowOf("map") and RowOf("map").dots[1].shown, "the map")
     list.scripts.OnMouseWheel(list, -1)
     assert(Shown("^Bay$"), "the sub-zones under it")
-    db.catchSpots[8] = { [5] = { n = 40, sub = "Coast", items = { [10] = 4 } } }
+    db.catchSpots[8] = { [5] = { sub = "Coast", items = { [10] = 4 } } }
     Tab("collection").scripts.OnClick()
     local radios = RowOf("zones").drop.radios
-    assert(#radios == 2 and radios[1].text == "Azshara  50%" and radios[1].selected and radios[2].text == "Feralas  10%", "the best zone first")
+    assert(#radios == 2 and radios[1].text == "Azshara  20" and radios[1].selected and radios[2].text == "Feralas  4", "the zone with the most first")
     radios[2].pick()
     assert(RowOf("zones").drop.radios[2].selected, "the other zone")
     list.scripts.OnMouseWheel(list, -1)

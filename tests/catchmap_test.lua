@@ -14,41 +14,40 @@ local function Cast(map, x, y, sub, ...)
     spots.Count({ map = map, x = x, y = y, sub = sub, items = items })
 end
 
--- counting: per cast, not per piece; junk has no card; no position, no field
-Cast(1, 0.505, 0.101, "Bay", 5, 5, 6, 7)
+-- counting: every piece caught; junk has no card; nothing caught or no position: no field
+Cast(1, 0.505, 0.101, "Bay", 5, 6, 7)
 local field = db.catchSpots[1][5 * 50 + 25]
-assert(field.n == 1 and field.items[5] == 1 and field.items[7] == 1 and field.items[6] == nil and field.sub == "Bay", "one cast, one hit")
-Cast(1, 0.519, 0.119, "Bay"); assert(field.n == 2, "a cast without a catch counts too")
-Cast(1, 1, 1, "Edge"); assert(db.catchSpots[1][2499].n == 1, "the edge belongs to the last field")
-Cast(2, nil, nil, "Cave", 5); Cast(2, 0, 0, "Cave", 5); Cast(nil, 0.5, 0.5, "", 5)
-assert(db.catchSpots[2] == nil, "no position: nothing")
+assert(field.items[5] == 3 and field.items[7] == 3 and field.items[6] == nil and field.sub == "Bay", "fish and container")
+Cast(1, 0.519, 0.119, "Bay", 5); assert(field.items[5] == 6, "the same field")
+Cast(1, 1, 1, "Edge", 5); assert(db.catchSpots[1][2499].items[5] == 3, "the edge belongs to the last field")
+Cast(2, nil, nil, "Cave", 5); Cast(2, 0, 0, "Cave", 5); Cast(nil, 0.5, 0.5, "", 5); Cast(2, 0.5, 0.5, "Lake"); Cast(2, 0.5, 0.5, "Lake", 6)
+assert(db.catchSpots[2] == nil, "nothing to mark")
 
 -- the cast log goes in once
 db.catchSpots = {}
 db.castLog = { "1|3|10|9|Pond|505|101|1|2||0|catch|5.0|5:2,6:1|1", "1|3|10|9|Pond|505|101|1|2||0|missed|5.0||1", "1|3|10|9|Pond|||1|2||0|catch|5.0|5:1|1" }
 logins[1](); logins[1]()
-assert(db.catchSpots[9][275].n == 2 and db.catchSpots[9][275].items[5] == 1, "two casts with a position, once")
+assert(db.catchSpots[9][275].items[5] == 2, "what was caught at a known position, once")
 
--- reading: the best zone first, one with few casts after it; few casts in a field: not on the map
+-- reading: the most first; a zone or field without the fish is not there
 db.catchSpots = {
-    [1] = { [0] = { n = 100, sub = "A", items = { [5] = 10 } }, [51] = { n = 20, sub = "B", items = { [5] = 10 } }, [2] = { n = 9, sub = "C", items = { [5] = 9 } },
-        [3] = { n = 40, sub = "", items = {} } },
-    [2] = { [0] = { n = 50, sub = "D", items = { [5] = 1 } } },
-    [3] = { [0] = { n = 12, sub = "E", items = { [5] = 12 } } },
-    [4] = { [0] = { n = 9, sub = "F", items = { [5] = 9 } } },
+    [1] = { [0] = { sub = "A", items = { [5] = 16 } }, [51] = { sub = "B", items = { [5] = 4 } }, [3] = { sub = "", items = { [7] = 1 } }, [4] = { sub = "B", items = { [5] = 1 } } },
+    [2] = { [0] = { sub = "D", items = { [5] = 1 } } },
+    [4] = { [0] = { sub = "F", items = { [7] = 9 } } },
 }
 C_Map = { GetMapInfo = function(id) return { name = "zone" .. id } end }
 local zones = spots.Zones(5)
-assert(#zones == 3 and zones[1].map == 1 and zones[2].map == 2 and zones[3].map == 3, "enough casts first, then the rate; under 10 casts no map")
+assert(#zones == 2 and zones[1].key == 1 and zones[1].n == 21 and zones[2].key == 2, "zones, the most first")
 assert(#spots.Zones(9) == 0 and #spots.Rows(9) == 0, "never caught: nothing to show")
 local fields, subs = spots.Fields(5, 1)
-assert(#fields == 3 and fields[1].hits == 0 and fields[3].sub == "B" and fields[3].x == 0.03 and fields[3].y == 0.03, "the best on top, in the middle of its field")
-assert(#subs == 2 and subs[1].name == "B" and subs[1].rate == 0.5, "sub-zones: enough casts and a catch")
+assert(#fields == 3 and fields[1].sub == "A" and fields[3].n == 1 and fields[2].x == 0.03 and fields[2].y == 0.03, "the most first, in the middle of its field")
+assert(#subs == 2 and subs[2].key == "B" and subs[2].n == 5, "sub-zones")
 local rows = spots.Rows(5)
-assert(rows[1].head[1] == "Where caught" and rows[2].zone == rows[2].zones[1] and rows[3].map.id == 1 and rows[4].name == "B" and rows[4].fill == 1 and rows[5].text == "10%", "heading, zones, map, sub-zones")
+assert(rows[1].head[1] == "Where caught" and rows[2].zone == rows[2].zones[1] and rows[2].zone.text == "zone1  21" and rows[3].map.id == 1
+    and rows[4].name == "A" and rows[4].fill == 1 and rows[5].text == "5", "heading, zones, map, sub-zones")
 rows[2].zones[2].pick()
 rows = spots.Rows(5)
-assert(rows[3].map.id == 2 and rows[4].text == "2.0%", "the picked zone; small rates with a decimal")
+assert(rows[3].map.id == 2 and rows[4].text == "1", "the picked zone")
 rows[2].zones[1].pick()
 
 -- the art: tiles cut at the edge, explored parts from files of 16, 32, 64 ...; not again while nothing changed
@@ -75,11 +74,14 @@ local last, part = row.pieces[12], row.pieces[14]
 assert(last.file == 112 and last.x == 384 and last.y == -256 and last.w == 116 and last.right == 232 / 256 and last.bottom == 88 / 256, "the last tile is cut")
 assert(part.file == 202 and part.x == 133 and part.y == -10 and part.w == 22 and part.right == 44 / 64 and part.bottom == 100 / 128, "the rest of an explored part")
 spots.DrawMap(row, rows[3].map, 500); assert(reads == 1, "the art is set once")
-assert(#row.dots == 3 and row.dots[3].alpha == 0.55 and row.dots[2].alpha == 1, "a field under 30 casts is pale")
-row.dots[3].scripts.OnEnter(row.dots[3])
-assert(shown.title == "B" and shown.line == "10 catches in 20 casts (50%)", shown.line)
-spots.DrawMap(row, { id = 1, fields = {}, rate = 0.9 }, 500)
-assert(not row.dots[1].shown and not row.legend.text:find("135"), "no dots left; no colour that cannot be reached")
+assert(#row.dots == 3, "a dot per field")
+row.dots[2].scripts.OnEnter(row.dots[2])
+assert(shown.title == "B" and shown.line == "4 caught", shown.line)
+local size
+row.dots[2].SetSize = function(_, w) size = w end
+spots.DrawMap(row, rows[3].map, 500); assert(size == 13, "a quarter of the most: half way between small and big")
+spots.DrawMap(row, { id = 1, fields = {} }, 500)
+assert(not row.dots[1].shown, "no dots left")
 C_Map.GetMapArtLayers = function() end
 spots.DrawMap(row, rows[3].map, 400); assert(row.used == 0 and not row.pieces[1].shown and row.dots[1].shown, "no art: only the dots")
 print("ok")

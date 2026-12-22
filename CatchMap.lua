@@ -1,4 +1,4 @@
--- Where a fish bites: the casts and catches per field of the zone map (db.catchSpots), and the map of them that the
+-- Where a fish was caught and how often: the catches per field of the zone map (db.catchSpots), and the map of them that the
 -- collection of the Journal shows under a card. Kept on this computer only, like everything here.
 
 local _, fm = ...
@@ -8,51 +8,42 @@ local spots = {}
 fm.spots = spots
 
 local SIDE = 50 -- fields per side of a map: one is 2 % of it, so a zone holds some dozens, not one entry per cast
-local MIN_SAMPLE, SURE_SAMPLE = 10, 30 -- casts of a field: under the first it is not shown, under the second pale (as the charts)
-local GOOD = 1.5 -- this many times the zone's average is a very good place
 
 --------------------------------------------------------------------
 -- Counting
 --------------------------------------------------------------------
 
--- db.catchSpots[mapID][field] = { n = casts, sub = sub-zone, items = { [id] = casts that brought it } }; x, y: 0 to 1,
--- where you stood. Only what has a card in the collection is counted.
-local function Count(mapID, sub, x, y, ids)
+-- db.catchSpots[mapID][field] = { sub = sub-zone, items = { [id] = how many were caught } }; x, y: 0 to 1, where you
+-- stood; items: { { id, qty } }. Only what has a card in the collection is counted.
+local function Count(mapID, sub, x, y, items)
     local all = fm.db.catchSpots
     if not (all and mapID and x and y) or (x == 0 and y == 0) then return end
     local function Field(v) return math.max(0, math.min(SIDE - 1, math.floor(v * SIDE))) end
     local key = Field(y) * SIDE + Field(x)
-    all[mapID] = all[mapID] or {}
-    local field = all[mapID][key] or { n = 0, items = {} }
-    all[mapID][key] = field
-    field.n, field.sub = field.n + 1, sub or ""
-    local seen = {}
-    for _, id in ipairs(ids) do
-        if not seen[id] and (fm.data.IS_FISH[id] or fm.boxes.Is(id)) then
-            seen[id] = true
-            field.items[id] = (field.items[id] or 0) + 1
+    for _, item in ipairs(items) do
+        if fm.data.IS_FISH[item.id] or fm.boxes.Is(item.id) then
+            all[mapID] = all[mapID] or {}
+            local field = all[mapID][key] or { items = {} }
+            all[mapID][key], field.sub = field, sub or ""
+            field.items[item.id] = (field.items[item.id] or 0) + item.qty
         end
     end
 end
 
 -- a finished cast with all its items (Stats.lua)
-function spots.Count(ctx)
-    local ids = {}
-    for i, drop in ipairs(ctx.items) do ids[i] = drop.id end
-    Count(ctx.map, ctx.sub, ctx.x, ctx.y, ids)
-end
+function spots.Count(ctx) Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items) end
 
--- Once: the casts of the cast log, so the map has something from the start (fields of a line: Stats.lua FillFromLog).
+-- Once: the catches of the cast log, so the map has something from the start (fields of a line: Stats.lua FillFromLog).
 function spots.FillFromLog()
     local db = fm.db
     if db.catchSpotsFromLog then return end
     db.catchSpotsFromLog = true
     for _, line in ipairs(db.castLog or {}) do
-        local f, ids = {}, {}
+        local f, items = {}, {}
         for piece in (line .. "|"):gmatch("([^|]*)|") do f[#f + 1] = piece end
-        for id in (f[14] or ""):gmatch("(%d+):%d+") do ids[#ids + 1] = tonumber(id) end
+        for id, qty in (f[14] or ""):gmatch("(%d+):(%d+)") do items[#items + 1] = { id = tonumber(id), qty = tonumber(qty) } end
         local x, y = tonumber(f[6]), tonumber(f[7])
-        Count(tonumber(f[4]), f[5], x and x / 1000, y and y / 1000, ids)
+        Count(tonumber(f[4]), f[5], x and x / 1000, y and y / 1000, items)
     end
 end
 fm.OnLogin(spots.FillFromLog)
@@ -61,55 +52,43 @@ fm.OnLogin(spots.FillFromLog)
 -- Reading
 --------------------------------------------------------------------
 
--- The zones with a map for this item, the best first (one with few casts comes after those with enough):
--- { map, name, n casts, hits, rate }.
+local function MostFirst(a, b)
+    if a.n ~= b.n then return a.n > b.n end
+    return a.key < b.key
+end
+
+-- The zones this item was caught in, the most first: { key = map id, name, n }.
 function spots.Zones(id)
     local out = {}
     for mapID, fields in pairs(fm.db.catchSpots or {}) do
-        local z = { map = mapID, n = 0, hits = 0 }
-        local shown = false
-        for _, field in pairs(fields) do
-            z.n, z.hits = z.n + field.n, z.hits + (field.items[id] or 0)
-            shown = shown or field.n >= MIN_SAMPLE
-        end
-        if shown and z.hits > 0 then
+        local n = 0
+        for _, field in pairs(fields) do n = n + (field.items[id] or 0) end
+        if n > 0 then
             local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
-            z.name, z.rate = info and info.name or "?", z.hits / z.n
-            out[#out + 1] = z
+            out[#out + 1] = { key = mapID, name = info and info.name or "?", n = n }
         end
     end
-    table.sort(out, function(a, b)
-        local sureA, sureB = a.n >= SURE_SAMPLE, b.n >= SURE_SAMPLE
-        if sureA ~= sureB then return sureA end
-        if a.rate ~= b.rate then return a.rate > b.rate end
-        return a.map < b.map
-    end)
+    table.sort(out, MostFirst)
     return out
 end
 
--- The fields of a map with enough casts, the best last (it lies on top), and its sub-zones with the item, the best first.
+-- The fields of a map this item was caught in and their sub-zones, the most first.
 function spots.Fields(id, mapID)
     local fields, subs, byName = {}, {}, {}
     for key, field in pairs(fm.db.catchSpots[mapID] or {}) do
-        local hits = field.items[id] or 0
-        if field.n >= MIN_SAMPLE then
-            fields[#fields + 1] = { key = key, x = (key % SIDE + 0.5) / SIDE, y = (math.floor(key / SIDE) + 0.5) / SIDE,
-                n = field.n, hits = hits, rate = hits / field.n, sub = field.sub }
+        local n = field.items[id]
+        if n then
+            fields[#fields + 1] = { key = key, x = (key % SIDE + 0.5) / SIDE, y = (math.floor(key / SIDE) + 0.5) / SIDE, n = n, sub = field.sub }
+            local s = byName[field.sub]
+            if not s then s = { key = field.sub, n = 0 }; byName[field.sub] = s; subs[#subs + 1] = s end
+            s.n = s.n + n
         end
-        local s = byName[field.sub]
-        if not s then s = { name = field.sub, n = 0, hits = 0 }; byName[field.sub] = s end
-        s.n, s.hits = s.n + field.n, s.hits + hits
     end
-    for _, s in pairs(byName) do
-        s.rate = s.hits / s.n
-        if s.n >= MIN_SAMPLE and s.hits > 0 then subs[#subs + 1] = s end
-    end
-    table.sort(fields, function(a, b) if a.rate ~= b.rate then return a.rate < b.rate end return a.key < b.key end)
-    table.sort(subs, function(a, b) if a.rate ~= b.rate then return a.rate > b.rate end return a.name < b.name end)
+    table.sort(fields, MostFirst)
+    table.sort(subs, MostFirst)
     return fields, subs
 end
 
-local function Percent(rate) return (rate > 0 and rate < 0.0995 and "%.1f%%" or "%.0f%%"):format(rate * 100) end
 local function Place(sub) return sub ~= "" and sub or L("(no sub-zone)") end
 
 local picked = {} -- [item id] = the map picked for it; not saved
@@ -120,17 +99,16 @@ function spots.Rows(id)
     if not zones[1] then return {} end
     local zone = zones[1]
     for _, z in ipairs(zones) do
-        if z.map == picked[id] then zone = z end
-        z.text = z.name .. "  " .. Percent(z.rate)
-        z.pick = function() picked[id] = z.map end
+        if z.key == picked[id] then zone = z end
+        z.text = z.name .. "  " .. z.n
+        z.pick = function() picked[id] = z.key end
     end
-    local fields, subs = spots.Fields(id, zone.map)
+    local fields, subs = spots.Fields(id, zone.key)
     local rows = { { head = { "Where caught", zones[2] and "" or zone.name } } }
     if zones[2] then rows[2] = { zones = zones, zone = zone, item = id } end
-    rows[#rows + 1] = { map = { id = zone.map, fields = fields, rate = zone.rate } }
+    rows[#rows + 1] = { map = { id = zone.key, fields = fields } }
     for _, s in ipairs(subs) do
-        rows[#rows + 1] = { name = Place(s.name), text = Percent(s.rate), fill = s.rate / subs[1].rate,
-            tip = { title = Place(s.name), LF("%d catches in %d casts (%.0f%%)", s.hits, s.n, s.rate * 100) } }
+        rows[#rows + 1] = { name = Place(s.key), text = tostring(s.n), fill = s.n / subs[1].n }
     end
     return rows
 end
@@ -139,15 +117,10 @@ end
 -- The map
 --------------------------------------------------------------------
 
-local LEGEND_H, DOT = 22, 12
-local BEST, GOODISH, LESS, NEVER = { 1, 0.42, 0.17 }, { 0.95, 0.76, 0.19 }, { 0.31, 0.61, 0.88 }, { 0.54, 0.54, 0.54 }
+local SMALL, BIG = 8, 18 -- a dot: the more were caught there, the bigger, against the field with the most
 local ROUND = "Interface/CharacterFrame/TempPortraitAlphaMask"
 
-local function Color(field, average)
-    return field.hits == 0 and NEVER or field.rate >= GOOD * average and BEST or field.rate >= average and GOODISH or LESS
-end
-
-function spots.Height(width) return math.floor(width * 2 / 3) + LEGEND_H end -- the zone maps are 3 to 2
+function spots.Height(width) return math.floor(width * 2 / 3) end -- the zone maps are 3 to 2
 
 -- one piece of the map's art; x, y, w, h in the pixels of the map, the file is fileW x fileH
 local function Piece(row, file, x, y, w, h, fileW, fileH, sub)
@@ -206,13 +179,12 @@ local function DotTip(dot)
     local GameTooltip = fm.Tooltip()
     GameTooltip:SetOwner(dot, "ANCHOR_TOP")
     GameTooltip:SetText(Place(field.sub), 1, 1, 1)
-    GameTooltip:AddLine(LF("%d catches in %d casts (%.0f%%)", field.hits, field.n, field.rate * 100), 0.8, 0.8, 0.8)
+    GameTooltip:AddLine(LF("%d caught", field.n), 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end
 
 local function MakeDot(row, i)
     local dot = CreateFrame("Frame", nil, row.box)
-    dot:SetSize(DOT, DOT)
     dot:SetFrameLevel(row.box:GetFrameLevel() + i)
     local function Disc(layer, inset)
         local t, mask = dot:CreateTexture(nil, layer), dot:CreateMaskTexture()
@@ -225,7 +197,7 @@ local function MakeDot(row, i)
         return t
     end
     Disc("ARTWORK", 0):SetVertexColor(0, 0, 0)
-    dot.color = Disc("OVERLAY", 1)
+    Disc("OVERLAY", 1):SetVertexColor(1, 0.42, 0.17)
     dot:EnableMouse(true)
     dot:SetScript("OnEnter", DotTip)
     dot:SetScript("OnLeave", function() fm.HideTooltip() end)
@@ -239,32 +211,21 @@ function spots.MakeMap(row)
     local shade = row.box:CreateTexture(nil, "BORDER") -- the dots stand out better
     shade:SetAllPoints()
     shade:SetColorTexture(0, 0, 0, 0.25)
-    row.legend = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.legend:SetPoint("BOTTOMLEFT", 2, 5)
     row:SetScript("OnHide", function() row.art = nil end) -- what was explored meanwhile is there the next time
 end
 
 function spots.DrawMap(row, map, width)
-    local height = spots.Height(width) - LEGEND_H
+    local height = spots.Height(width)
     row.box:SetSize(width, height)
     DrawArt(row, map.id, width)
-    for i, field in ipairs(map.fields) do
+    for i, field in ipairs(map.fields) do -- the big ones first, the small ones lie over them
         local dot = row.dots[i] or MakeDot(row, i)
         row.dots[i], dot.field = dot, field
         dot:ClearAllPoints()
         dot:SetPoint("CENTER", row.box, "TOPLEFT", field.x * width, -field.y * height)
-        local c = Color(field, map.rate)
-        dot.color:SetVertexColor(c[1], c[2], c[3])
-        dot:SetAlpha(field.n >= SURE_SAMPLE and 1 or 0.55)
+        local size = SMALL + (BIG - SMALL) * math.sqrt(field.n / map.fields[1].n)
+        dot:SetSize(size, size)
         dot:Show()
     end
     for i = #map.fields + 1, #row.dots do row.dots[i]:Hide() end
-    local function Part(color, text) return ("|cff%02x%02x%02x%s|r"):format(color[1] * 255, color[2] * 255, color[3] * 255, text) end
-    local parts = {}
-    if GOOD * map.rate <= 1 then parts[1] = Part(BEST, LF("from %s", Percent(GOOD * map.rate))) end
-    parts[#parts + 1] = Part(GOODISH, LF("from %s", Percent(map.rate)))
-    parts[#parts + 1] = Part(LESS, L("less"))
-    parts[#parts + 1] = Part(NEVER, L("never"))
-    parts[#parts + 1] = "|cff999999" .. LF("pale: under %d casts", SURE_SAMPLE) .. "|r"
-    row.legend:SetText(table.concat(parts, "   "))
 end
