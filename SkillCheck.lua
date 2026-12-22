@@ -531,18 +531,20 @@ end
 -- The right end of each column from the right edge of a row (parts.ends; name: that of the name), from the widest text of
 -- all lines, so nothing moves while it scrolls.
 local function Measure(lines)
-    local wide = {}
+    local wide, prices = {}, 0
     for _, line in ipairs(lines) do
         line.cells = Cells(line)
         for key, text in pairs(line.cells) do
             if text ~= "" then
                 parts.ruler:SetText(text)
                 wide[key] = math.max(wide[key] or 0, math.ceil(parts.ruler:GetStringWidth()))
+                if key == "price" and line.item then prices = math.max(prices, math.ceil(parts.ruler:GetStringWidth())) end
             end
         end
     end
     local x = 8
     parts.ends, parts.wide = {}, wide
+    parts.spare = ((wide.price or 0) - prices) / 2 -- the title of the prices is wider than they are: half of that right of them
     for _, key in ipairs(COLUMNS) do
         parts.ends[key] = -x
         if wide[key] then x = x + wide[key] + (key == "price" and PRICE_GAP or COLUMN_GAP) end
@@ -569,7 +571,11 @@ local function DrawRow(row, line, span)
     for _, key in ipairs(COLUMNS) do
         local middle = (line.price or line.cols) and parts.wide[key] -- lures and food: in the middle of the column
         row[key]:ClearAllPoints()
-        row[key]:SetPoint(middle and "CENTER" or "RIGHT", row, "RIGHT", parts.ends[key] - (middle or 0) / 2, 0)
+        if key == "price" and line.item then -- the coins below each other, the title over their middle
+            row.price:SetPoint("RIGHT", parts.ends.price - parts.spare, 0)
+        else
+            row[key]:SetPoint(middle and "CENTER" or "RIGHT", row, "RIGHT", parts.ends[key] - (middle or 0) / 2, 0)
+        end
         row[key]:SetText(line.cells[key] or "")
     end
     row.bonus:SetText(span > 0 and "+" .. item.bonus or "")
