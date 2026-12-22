@@ -1,7 +1,7 @@
 -- Extras.lua: small things that go with fishing, one module each. Their tabs, small ones, stand at the lower right of the
 -- fish window. A click opens the page of a module under the fish window, as far from it as the journal is; it slides
--- out from behind it and back. The open tab or the X closes it. Modules (Camping.lua, ExtraWindow.lua, SkillCheck.lua)
--- add themselves:
+-- out from behind it and back. The open tab or the X closes it. Modules (Camping.lua, ExtraWindow.lua) add
+-- themselves:
 --   fm.extras.Add{ key, name, icon, visible = function() return bool end, attention = function() return bool end (optional: a
 --                  dot on the tab), autoOpen = function() return token end (optional: the page opens by itself once for each
 --                  token, a string such as the day; nil = not now), inactive = function() return bool end (optional: the icon is

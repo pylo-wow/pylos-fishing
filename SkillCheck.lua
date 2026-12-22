@@ -1,4 +1,4 @@
--- SkillCheck.lua: a page of the extra window (Extras.lua) to plan with: what does the water of a zone ask for, what do I
+-- SkillCheck.lua: a page of the journal (Journal.lua) to plan with: what does the water of a zone ask for, what do I
 -- wear and carry, and what is there that would be better? The zone is where you stand or one picked from a list with a
 -- search box (check.place). Nothing here is used by a click: the cast key and the fish window do that.
 local _, fm = ...
@@ -10,7 +10,7 @@ local CAMPER = 291005 -- the Camper's Lure, new in Forever
 local PAD = 14
 local PLACE_H = 34 -- the dropdown with the zone; under it the three numbers, the bar, the verdict, the list
 local NUMBER_H, BAR_H = 16, 10
-local ROWS, ROW_H, SCROLL_W = 13, 18, 14
+local ROW_H, SCROLL_W = 18, 14
 local GREEN, ORANGE, GREY, BLUE = "|cff40ff40", "|cffff9933", "|cff999999", "|cffa6d1ff"
 
 -- what works now: bonus of the lure (nil: one this addon did not put on) and of the meal
@@ -145,9 +145,9 @@ function check.Groups()
     return groups
 end
 
--- A scroll bar and the wheel for a frame that shows `rows` lines of a longer list: s.offset is the first line less one,
--- s.Fit(count) keeps it in range and sets the bar, `draw` is called after a scroll.
-local function Scroller(frame, rows, draw)
+-- A scroll bar and the wheel for a frame that shows some lines of a longer list: s.offset is the first line less one,
+-- s.Fit(count, rows) keeps it in range and sets the bar, `draw` is called after a scroll.
+local function Scroller(frame, draw)
     local s = { offset = 0, last = 0 }
     local bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
     s.bar = bar
@@ -160,7 +160,7 @@ local function Scroller(frame, rows, draw)
     end
     frame:EnableMouseWheel(true)
     frame:SetScript("OnMouseWheel", function(_, delta) s.offset = s.offset - delta * 3; draw() end)
-    function s.Fit(count)
+    function s.Fit(count, rows)
         s.last = math.max(0, count - rows)
         s.offset = math.max(0, math.min(s.offset, s.last))
         bar:SetShown(s.last > 0)
@@ -212,11 +212,11 @@ end
 local function Pick(place) -- false = where you stand
     check.place = place or nil
     list:Hide()
-    fm.extras.Refresh()
+    check.Draw()
 end
 
 local function DrawList()
-    list.scroll.Fit(#list.places)
+    list.scroll.Fit(#list.places, PLACES)
     for i, row in ipairs(list.rows) do
         local place = list.places[i + list.scroll.offset]
         row.place = place
@@ -278,7 +278,7 @@ local function CreateList()
     list.none = list:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     list.none:SetPoint("TOPLEFT", LIST_PAD + 4, -(LIST_PAD + SEARCH_H + 2))
     list.none:SetText(L("No zone found"))
-    list.scroll = Scroller(list, PLACES, DrawList)
+    list.scroll = Scroller(list, DrawList)
     list.scroll.bar:SetPoint("TOPRIGHT", -LIST_PAD, -(LIST_PAD + SEARCH_H))
     list.scroll.bar:SetPoint("BOTTOMRIGHT", -LIST_PAD, LIST_PAD)
     list:SetScript("OnShow", function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
@@ -304,7 +304,7 @@ local function ToggleList()
     list.search:SetFocus()
 end
 
-local parts = { rows = {} }
+local parts = { rows = {}, fit = 0 } -- fit: the rows there is room for
 
 -- the tooltip of the item, and for a missing one where it comes from
 local function ShowItem(row)
@@ -386,16 +386,18 @@ end
 
 local function DrawRows()
     local lines = parts.lines
-    parts.scroll.Fit(#lines)
-    for i = 1, ROWS do
-        local line = lines[i + parts.scroll.offset]
+    parts.scroll.Fit(#lines, parts.fit)
+    for i = 1, math.max(parts.fit, #parts.rows) do
+        local line = i <= parts.fit and lines[i + parts.scroll.offset] or nil
         local row = parts.rows[i] or Row(i)
         if line then DrawRow(row, line) end
         row:SetShown(line ~= nil)
     end
 end
 
-local function Build(content)
+-- builds the page into `content`, a frame of the journal
+function check.Build(content)
+    parts.content = content
     field = CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate") -- the game's look with a list of our own
     field:SetPoint("TOPLEFT", PAD, -2)
     field:SetPoint("TOPRIGHT", -PAD, -2)
@@ -430,13 +432,14 @@ local function Build(content)
     parts.text:SetJustifyH("LEFT")
     parts.text:SetWordWrap(true)
     parts.list = CreateFrame("Frame", nil, content)
-    parts.scroll = Scroller(parts.list, ROWS, DrawRows)
+    parts.scroll = Scroller(parts.list, DrawRows)
     parts.scroll.bar:SetPoint("TOPRIGHT")
     parts.scroll.bar:SetPoint("BOTTOMRIGHT")
 end
 
--- returns the height of the page (drawn only out of combat, Extras.lua)
-local function Draw(content)
+-- fills the page; the list takes the height the rest leaves
+function check.Draw()
+    local content = parts.content
     field:OverrideText(PlaceName())
     local info = check.Look(check.place)
     local learned, known = info.now ~= nil, info.need ~= nil
@@ -465,20 +468,10 @@ local function Draw(content)
         parts.lines[#parts.lines + 1] = group
         for _, item in ipairs(group.items) do parts.lines[#parts.lines + 1] = item end
     end
-    local height = math.min(#parts.lines, ROWS) * ROW_H
+    parts.fit = math.max(1, math.floor((content:GetHeight() - y) / ROW_H))
     parts.list:ClearAllPoints()
     parts.list:SetPoint("TOPLEFT", PAD, -y)
     parts.list:SetPoint("TOPRIGHT", -PAD, -y)
-    parts.list:SetHeight(math.max(1, height))
+    parts.list:SetHeight(parts.fit * ROW_H)
     DrawRows()
-    return y + height + 6
 end
-
-fm.extras.Add{ key = "boosts", name = "Skill check", icon = "Interface/Icons/INV_Misc_Food_26", -- the key is saved (extrasPage)
-    visible = function() return true end,
-    attention = function() -- the dot: fish get away now
-        if not fm.mode.on then return false end
-        local state = check.Look().state
-        return state == "bags" or state == "short"
-    end,
-    Build = Build, Draw = Draw }

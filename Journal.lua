@@ -1,6 +1,6 @@
 -- Journal: every finished session is kept (db.journal) and the averages come from it. The window docks to the
 -- fish window (right side, left when there is no room) and is as wide as it, as high as the list needs. It looks like
--- the game's Skills window, with side tabs on its left edge: Zones (one entry per zone, the last sessions), Collection (the fish cards, the containers) and Pools.
+-- the game's Skills window, with side tabs on its left edge: Zones (one entry per zone, the last sessions), Collection (the fish cards, the containers), Skill check (SkillCheck.lua) and Pools.
 
 local _, fm = ...
 
@@ -370,11 +370,12 @@ end
 local TABS = {
     { key = "collection", name = "Collection", icon = "Interface/Icons/INV_Misc_Note_02" },
     { key = "zones", name = "Zones", icon = "Interface/Icons/INV_Misc_Map_01" },
+    { key = "skill", name = "Skill check", icon = "Interface/Icons/INV_Misc_Food_26" }, -- draws itself (SkillCheck.lua)
     { key = "pools", name = "Pools", icon = "Interface/Icons/INV_Fishingpole_02" },
     { key = "extravaganza", name = "STV Fishing Extravaganza", icon = "Interface/Icons/Trade_Fishing", item = 19970 }, -- the icon of the Arcanite Fishing Pole
 }
 
-local VIEWS_BY_KEY = { zones = true, collection = true, pools = true, extravaganza = true }
+local VIEWS_BY_KEY = { zones = true, collection = true, skill = true, pools = true, extravaganza = true }
 
 -- the collection shows only fish whose name holds this (lower case, not saved)
 local query = ""
@@ -1519,16 +1520,27 @@ end
 Refresh = function()
     if not frame or not frame:IsShown() then return end
     local view = View()
+    local pane, page = frame.panes[1], frame.skill
+    -- the same fixed height as the settings window; more than fits scrolls
+    local height = fm.SideHeight(frame:GetParent())
+    frame:SetHeight(height)
+    page:SetShown(view == "skill")
+    pane:SetShown(view ~= "skill")
+    if view == "skill" then
+        pane.scroll:Hide()
+        frame.search:Hide()
+        frame.empty:Hide()
+        page:SetSize(frame.width, height - HEAD_TOP - PAD)
+        fm.check.Draw()
+        frame.PlaceTabs()
+        return
+    end
     local model = VIEWS[view]()
     local width = frame.width - 2 * PAD - SCROLL_W
     local perRow = math.max(1, math.floor((width + CARD_GAP) / (CARD_W + CARD_GAP)))
     local lines = TableLines(view, model, perRow)
-    -- the same fixed height as the settings window; more than fits scrolls
-    local height = fm.SideHeight(frame:GetParent())
-    frame:SetHeight(height)
     local top = HEAD_TOP + (view == "collection" and SEARCH_H or 0)
     local avail = height - top - PAD
-    local pane = frame.panes[1]
     pane:ClearAllPoints()
     pane:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -top)
     pane:SetSize(width, avail)
@@ -1610,6 +1622,10 @@ local function Build(panel)
     search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     frame.search = search
     frame.panes = { MakePane(PAD) }
+    frame.skill = CreateFrame("Frame", nil, frame)
+    frame.skill:SetPoint("TOPLEFT", 0, -HEAD_TOP)
+    frame.skill:Hide()
+    fm.check.Build(frame.skill)
     panel:HookScript("OnSizeChanged", Refresh) -- grows and shrinks with the fish window
     local since = 0
     frame:SetScript("OnUpdate", function(_, elapsed) -- the running session changes every second

@@ -27,6 +27,8 @@ assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Session.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Cards.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Flyout.lua"))("PylosFishing", ns)
+local skillDrawn = 0
+ns.check = { Build = function() end, Draw = function() skillDrawn = skillDrawn + 1 end }
 assert(loadfile(dir .. "/Journal.lua"))("PylosFishing", ns)
 local db = ns.db
 
@@ -235,10 +237,13 @@ ns.extra = { NEEDED = 40, TASTY = 19807, MACE = 19808,
         { day = "2026-12-06", time = 1796562000, fish = 0, rares = { [19803] = 1 }, mace = 0 } } end,
     Base = function(w) return w.started end,
     Spans = function(w) if not w.at40 then return nil, nil end return w.at40 - w.started, w.wonAt - w.started end }
-for _, view in ipairs({ "zones", "collection", "pools", "extravaganza" }) do
+for _, view in ipairs({ "zones", "skill", "collection", "pools", "extravaganza" }) do
     assert(Tab(view), "tab " .. view)
     Tab(view).scripts.OnClick()
     assert(db.journalView == view, "tab sets the view")
+    local j = ns.JournalFrame()
+    assert(j.skill.shown == (view == "skill") and j.panes[1].shown == (view ~= "skill"), "the skill check has the page to itself")
+    assert(skillDrawn == (view == "zones" and 0 or 1), "drawn only while its tab is open")
 end
 db.catchPrices = { [10] = { n = 2, sum = 300 }, [11] = { n = 1, sum = 500 } }
 -- pools tab: catches, zones, learned loot with share

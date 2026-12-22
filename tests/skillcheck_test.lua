@@ -4,9 +4,6 @@ local Frame = dofile(dir .. "/tests/frame_stub.lua")()
 local H = dofile(dir .. "/tests/harness.lua")
 local eq = H.eq
 local fm = H.newFm()
-local module
-local redraws = 0
-fm.extras = { Add = function(m) module = m end, Refresh = function() redraws = redraws + 1 end }
 fm.ApplyWindowStyle = function() end
 assert(loadfile(dir .. "/Data.lua"))("PylosFishing", fm) -- the real lists of items
 local counts, total, rank, base = {}, 300, 300, 330
@@ -14,7 +11,6 @@ fm.ItemCount = function(id) return counts[id] or 0 end
 fm.ItemName = function(id) return "Item" .. id end
 fm.ItemIcon = function(id) return "icon" .. id end
 fm.Whereabouts = function() return 1430, "Deadwind Pass" end
-fm.mode = { on = true }
 fm.skill = { Total = function() if total then return total, rank end end,
     NeedsOf = function(map, sub) local b = sub and fm.data.SUBZONE_BASE[map][sub] or fm.data.ZONE_BASE[map]; if b then return b, b + 95 end end,
     ZoneNeeds = function() if base then return base, base + 95 end end }
@@ -76,17 +72,17 @@ UnitFactionGroup = function() return "Horde" end; assert(Show():find("19970? 190
 
 -- the page: rows, more than fit scroll
 local content = Frame(); content.GetWidth = function() return 300 end
-module.Build(content)
-local high = module.Draw(content)
+local tall = 340; content.GetHeight = function() return tall end
+check.Build(content); check.Draw()
 local rows = {}
 for _, f in ipairs(ALL_FRAMES) do if rawget(f, "bonus") and rawget(f, "head") then rows[#rows + 1] = f end end
-eq(#rows, 13, "13 rows at most"); eq(rows[1].head.text, "Pole", "a group first"); eq(rows[2].name.text, "Item19970", "its strongest"); eq(rows[2].state.text, "missing", "missing")
+assert(#rows > 5 and #rows <= 16, "as many rows as fit: " .. #rows); eq(rows[1].head.text, "Pole", "a group first"); eq(rows[2].name.text, "Item19970", "its strongest"); eq(rows[2].state.text, "missing", "missing")
 eq(rows[4].state.text, "in use", "worn"); eq(rows[4].bonus.text, "+20", "its skill")
 local wheel; for _, f in ipairs(ALL_FRAMES) do wheel = f.scripts.OnMouseWheel and f or wheel end
 wheel.scripts.OnMouseWheel(wheel, -1); eq(rows[1].state.text, "in use", "scrolled by three")
 wheel.scripts.OnMouseWheel(wheel, 9); eq(rows[1].head.text, "Pole", "back to the top, not over it")
-eq(module.attention(), true, "the dot while fish get away"); fm.mode.on = false; eq(module.attention(), false, "not outside fishing mode")
-total = nil; assert(module.Draw(content) < high, "not learned: no list"); eq(rows[1].shown, false, "no rows"); total = 300
+tall = 200; check.Draw(); eq(rows[#rows].shown, false, "a lower page: fewer rows"); eq(rows[1].shown, true, "the first stay"); tall = 340
+total = nil; check.Draw(); eq(rows[1].shown, false, "no rows"); total = 300
 
 -- another zone: the list with its search, a pick, back to where you stand
 fm.supply.lureSeconds = nil
@@ -108,7 +104,7 @@ for _, f in ipairs(ALL_FRAMES) do if rawget(f, "SetMenuOpen") then field = f end
 field.GetEffectiveScale = function() return 1 end; fm.Root = function() return field end
 field.GetWidth = function() return 270 end; field.GetBottom = function() return 500 end
 local shownText; field.OverrideText = function(_, t) shownText = t end
-module.Draw(content); eq(shownText, "Here: Deadwind Pass", "the dropdown names the place")
+check.Draw(); eq(shownText, "Here: Deadwind Pass", "the dropdown names the place")
 local plain = CreateFrame -- the list needs real texts and sizes
 CreateFrame = function(...) local f = plain(...); f.GetText = function(self) return self.text end; f.GetHeight = function() return 250 end; return f end
 field:SetMenuOpen(true)
@@ -117,9 +113,7 @@ eq(list.shown, true, "open"); eq(#list.places, 5, "where I am and four places");
 list.search:SetText("west"); list.search.scripts.OnTextChanged(list.search)
 eq(list.rows[1].text.text, "Westfall", "found"); eq(list.rows[2].shown, false, "nothing else")
 list.search.scripts.OnEnterPressed(list.search)
-eq(list.shown, false, "picked: closed"); eq(check.place.map, 1, "Enter takes the first"); eq(redraws, 1, "drawn at once")
-module.Draw(content); eq(shownText, "Westfall", "its name on the dropdown")
-fm.mode.on = true; eq(module.attention(), true, "the dot stays with the place you stand at")
+eq(list.shown, false, "picked: closed"); eq(check.place.map, 1, "Enter takes the first"); eq(shownText, "Westfall", "drawn at once: its name on the dropdown")
 field:SetMenuOpen(true); eq(#list.places, 5, "the search starts empty")
 list.rows[1].scripts.OnClick(list.rows[1]); eq(check.place, nil, "back to where you stand")
 field:SetMenuOpen(true); field:SetMenuOpen(true); eq(list.shown, false, "a second click closes")
