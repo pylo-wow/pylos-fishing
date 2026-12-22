@@ -10,10 +10,12 @@ GameTooltip = Frame("tip")
 local logins, modeChanges, ticks, events = {}, {}, {}, {}
 local printed = {}
 local shown = { open = false }
+local rank, percent = 267, 67
+GetSubZoneText = function() return "" end
 local ns = { boxes = { Is = function() return false end, CreateButton = function() local b = Frame("open"); return b end, Update = function() end }, settings = {}, tally = { Zone = function() return nil, 1, "Tanaris" end },
     castBar = {}, keys = { Refresh = function() end, Clash = function() end }, mode = { Toggle = function() ns.mode.on = not ns.mode.on end, on = false }, steps = { WALK_POTION = 8827 },
-    mapButton = {}, rod = { Held = function() return true end }, skill = { CatchesFor = function() return 6.4, true end, Forecast = function() return 300, 288, 5160 end, Odds = function() return 0.67 end, OddsPrepared = function() return 0.67, 0 end, Total = function() return 267, 267, 300, 0 end, ZoneNeeds = function() return 205, 300 end }, IsHidden = function() return false end, supply = { Plan = function() return {} end, RefreshLure = function() end, Eating = function() return false end, FoodTimer = function() end, WaterWalk = function() end }, worth = { Spent = function() return 0 end, Of = function() return 0 end, PerHour = function() return 0, 0, 0 end },
-    Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { showOnLogin = true, castKey = "F" }, char = {}, data = { LURES = {}, FOODS = {} }, 
+    mapButton = {}, rod = { Held = function() return true end }, skill = { CatchesFor = function() return 6.4, true end, Rank = function() return rank, 300, 0 end }, check = { Look = function() return { state = "part", percent = percent, rank = rank, gear = 0, lure = 0, food = 0, skill = rank, need = 300, poleID = 1 } end }, IsHidden = function() return false end, supply = { Plan = function() return {} end, RefreshLure = function() end, Eating = function() return false end, FoodTimer = function() end, WaterWalk = function() end }, worth = { Spent = function() return 0 end, Of = function() return 0 end, PerHour = function() return 0, 0, 0 end },
+    Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { showOnLogin = true, castKey = "F" }, char = {}, data = { LURES = {}, FOODS = {}, SUBZONE_BASE = {} }, 
     Print = function(msg) printed[#printed + 1] = msg end,
     OnLogin = function(fn) logins[#logins + 1] = fn end, OnTick = function(fn) ticks[#ticks + 1] = fn end,
     WhenMode = function(fn) modeChanges[#modeChanges + 1] = fn end,
@@ -93,6 +95,12 @@ ns.Redraw()
 assert(panel.h < full, "folded blocks make the window shorter")
 ns.db.zoneCollapsed = false
 ns.Redraw(); assert(panel.h == full, "unfolded: same height again")
+-- the zone block is as high as what it has to say; the light of a skill-up flies to its bar while there is one
+assert(ns.SkillBarTarget(), "below 300: the skill bar")
+percent = 100; ns.Redraw(); local safe = panel.h; assert(safe < full, "nothing gets away: no chance bar")
+rank = 300; ns.Redraw(); assert(panel.h < safe and not ns.SkillBarTarget(), "at 300: no skill bar")
+combat, percent = true, 67; ns.Redraw(); assert(panel.h < safe, "in combat the block and the window stay as they are")
+combat, rank = false, 267; ns.Redraw(); assert(panel.h == full, "after it: all of it again")
 -- no session: only the heading row of the session block
 ns.session = nil; ns.Redraw(); assert(panel.h < full, "no session: shorter")
 ns.session = { catches = 3, casts = 9, items = { [6291] = 2 }, segSince = 90 }

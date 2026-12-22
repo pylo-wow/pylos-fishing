@@ -12,7 +12,8 @@ local bank = {}; fm.BankCount = function(id) return bank[id] or 0 end
 fm.ItemName = function(id) return "Item" .. id end
 fm.ItemIcon = function(id) return "icon" .. id end
 fm.Whereabouts = function() return 1430, "Deadwind Pass" end
-fm.skill = { Total = function() if total then return total, rank end end,
+local measured = nil
+fm.skill = { Measured = function(map, need, total) if measured then assert(map == 1430 and need and total >= need, "asked for this water"); return unpack(measured) end end, Total = function() if total then return total, rank end end,
     NeedsOf = function(map, sub) local b = sub and fm.data.SUBZONE_BASE[map][sub] or fm.data.ZONE_BASE[map]; if b then return b, b + 95 end end,
     ZoneNeeds = function() if base then return base, base + 95 end end }
 local function has(id) return (counts[id] or 0) > 0 end
@@ -48,6 +49,9 @@ skip, autoLure, autoFood = false, 6532, 8957; local _, words = check.Words(check
 base, gain = 330, 35; local info = check.Look(); eq(info.gear .. " " .. info.lure .. " " .. info.food .. " " .. info.percent, "35 75 18 100", "gear from the bags, lure, food")
 total, lureIn, foodIn = 393, 75, 18; info = check.Look(); eq(info.gear .. " " .. info.skill, "35 428", "what is on is not counted twice"); total, lureIn, foodIn = 300, 0, 0
 autoFood = nil; info = check.Look(); eq(info.percent, 85, "80 over the base"); assert(select(2, check.Words(info)):find("Skill 300 + 110 = 410, needed 425", 1, true), "the sum in the text")
+base, measured = 205, { 77, 14, 61 }; local percent, says, hint = check.Words(check.Look()) -- the table says 100 %, your own catches do not
+assert(percent:find("77%", 1, true) and not says:find("No fish gets away", 1, true) and hint:find("14 of 61 fish got away", 1, true), "measured: " .. percent .. says .. hint)
+base, measured = 330, nil
 fm.db.autoSupplies, fm.db.autoGear, fm.db.keyPrepares = false, false, false; info = check.Look(); eq(info.gear .. " " .. info.lure, "35 75", "switched off: counted all the same")
 fm.db.autoSupplies, fm.db.autoGear, fm.db.keyPrepares = nil, nil, nil
 counts, bank, items, gain, autoLure, skip = {}, {}, {}, 0, nil, true

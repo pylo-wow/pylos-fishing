@@ -71,7 +71,7 @@ end
 
 -- Fishing there with the best gear, lure and food from the bags (check.Auto). What is on right now does not count: this is
 -- to plan with. { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that are caught, poleID,
--- way = see Way }. `place`: { map, sub } of a chosen zone, nil = where you stand:
+-- way = see Way, measured = { away, hooked } when your own catches say less than the table (skill.Measured) }. `place`: { map, sub } of a chosen zone, nil = where you stand:
 --   "unlearned", "unknown" (no numbers for this water), "plain" (enough without lure and food), "full" (enough with them),
 --   "part" (some get away)
 function check.Look(place)
@@ -94,6 +94,10 @@ function check.Look(place)
     local info = { rank = rank, gear = gear, lure = lure, food = food, skill = rank + gear + lure + food, need = need, poleID = pole and pole.id }
     if not base then info.state = "unknown" return info end
     info.percent = math.max(0, math.min(100, 5 + info.skill - base)) -- 5 % are caught at the base, 1 % more per point
+    if info.percent == 100 then
+        local percent, away, hooked = fm.skill.Measured(place and place.map or fm.Whereabouts(), need, info.skill)
+        if percent then info.percent, info.measured = percent, { away = away, hooked = hooked } end
+    end
     if rank + gear >= need then info.state = "plain"
     elseif info.skill >= need then info.state = "full"
     else
@@ -142,7 +146,8 @@ function check.Words(info)
         return GREY .. "?|r", L("Nobody has measured yet what this water asks for.") .. "\n" .. GREY .. LF("Skill %d", info.skill) .. "|r", hint
     end
     local color = info.percent == 100 and GREEN or info.percent >= 50 and GOLD or ORANGE
-    local text = s ~= "part" and "No fish gets away." or info.percent > 0 and "of the fish on the hook are yours." or "Every fish gets away here."
+    if info.measured then hint = GOLD .. LF("%d of %d fish got away at this skill", info.measured.away, info.measured.hooked) .. ".|r" end
+    local text = s ~= "part" and not info.measured and "No fish gets away." or info.percent > 0 and "of the fish on the hook are yours." or "Every fish gets away here."
     local skill = s == "plain" and info.rank + info.gear or info.skill
     return color .. info.percent .. "%|r", L(text) .. "\n" .. GREY .. (skill > info.rank
         and LF("Skill %d + %d = %d, needed %d", info.rank, skill - info.rank, skill, info.need) or LF("Skill %d, needed %d", skill, info.need)) .. "|r", hint

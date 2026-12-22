@@ -1704,6 +1704,16 @@ function fm.ToggleJournal()
     frame:SetShown(not frame:IsShown())
 end
 
+-- The skill check of the water you stand at; a second time closes it (the zone block, Zone.lua).
+function fm.OpenSkillCheck()
+    if not frame then Build(fm.PanelFrame()) end
+    local open = frame:IsShown()
+    if open and View() == "skill" and not fm.check.place then frame:Hide() return end
+    fm.db.journalView, fm.check.place = "skill", nil
+    ScrollToTop()
+    if open then Refresh() else frame:Show() end
+end
+
 -- What is open in the journal, to have it again after a reload (Flyout.lua); nil while it is closed.
 function fm.JournalState()
     if not (frame and frame:IsShown()) then return nil end

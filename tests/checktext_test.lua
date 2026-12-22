@@ -15,7 +15,7 @@ fm.ItemName = function(id) return NAMES[id] or "Item" .. id end
 fm.LegacyRank = function() return talent end
 fm.Whereabouts = function() return 1430 end
 fm.worth = { Cost = function() return 0 end }
-fm.skill = { Rank = function() return rank end, Total = function() if skill then return skill, rank end end,
+fm.skill = { Measured = function() end, Rank = function() return rank end, Total = function() if skill then return skill, rank end end,
     ZoneNeeds = function() if need then return need - 95, need end end, NeedsOf = function() return 330, 425 end }
 fm.WhenMode, fm.OnTick, fm.OnInit = function() end, function() end, function() end
 local POLE = { id = 6256, slot = 16, total = 0, bonus = 0, worn = true, kind = "pole" }

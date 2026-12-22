@@ -154,14 +154,6 @@ function supply.Plan(how)
         noFood = not food and not f.new and (best.enough and needless or empty) or nil }
 end
 
--- the bonuses of the strongest usable lure and meal in the bags
-function supply.Strongest()
-    local lure, food = 0, 0
-    for id in pairs(LURES) do if usableLure(id) then lure = math.max(lure, lureBonus(id)) end end
-    for id in pairs(FOODS) do if usableFood(id) then food = math.max(food, foodBonus(id)) end end
-    return lure, food
-end
-
 function supply.FoodOn()
     local data, known = lookup("GetPlayerAuraBySpellID", fm.data.FOOD_BUFF)
     if known then return data ~= nil end

@@ -12,7 +12,7 @@ local WIDTH, PAD = 300, 14
 local INNER = WIDTH - 2 * PAD
 local INSET = 3-- the art of the heading bars ends inside their width
 local BODY = INNER - 2 * INSET     -- what stands under a bar
-local BAR_INSET = 5                -- the skill bar stands this much further in on both sides, in line with the heading bars
+local BAR_INSET = 5                -- the zone block stands this much further in on both sides, in line with the heading bars
 local HEAD_H = 24                  -- height of a block heading (a category bar)
 local GAP = 6                      -- space between two blocks
 local TOP = 62                     -- the blocks start under the portrait
@@ -281,11 +281,12 @@ local function BuildWindow()
     parts.immersion:SetScript("OnLeave", function() fm.HideTooltip() end)
 
     parts.zoneHead = FoldHead("Zone", "zoneCollapsed", "zone")
-    parts.zoneTitle = Text(INNER - 80, "LEFT", nil, parts.zoneHead) -- on the bar, so its child
+    parts.zonePercent = Text(40, "RIGHT", nil, parts.zoneHead)
+    parts.zonePercent:SetPoint("RIGHT", parts.zoneHead, "RIGHT", -26, 0) -- left of the +/-
+    parts.zoneTitle = Text(INNER - 116, "LEFT", nil, parts.zoneHead) -- on the bar, so its child
     parts.zoneTitle:SetPoint("LEFT", parts.zoneHead.Name, "RIGHT", 8, 0)
     parts.zoneTitle:SetWordWrap(false) -- one line, the bar is not higher
-    parts.bar = fm.CreateZoneBar(panel, BODY - 2 * BAR_INSET)
-    parts.zone = Text(BODY)
+    parts.zone = fm.CreateZoneBlock(panel, BODY - 2 * BAR_INSET)
 
     parts.sessionHead = FoldHead("Session", "sessionCollapsed", "session")
     parts.sessionHead:SetScript("OnEnter", function(self) -- the bar holds the times: the tooltip explains them
@@ -500,7 +501,7 @@ local FOLDED_H, TOP_KEEP, BOTTOM_KEEP = 62, 71, 40
 local function FitCorners(folding) fm.FoldCorners(panel, folding, TOP_KEEP, BOTTOM_KEEP) end
 
 -- Stacks the blocks; sets the window height. Not in combat.
-local function Layout(session, zoneInfo, zoneHasBar)
+local function Layout(session)
     local db = fm.db
     Place(parts.mode, 30, BUTTON_X)
     Place(parts.immersion, 30, BUTTON_X + HALF + 4)
@@ -523,16 +524,10 @@ local function Layout(session, zoneInfo, zoneHasBar)
     Arrow(parts.zoneHead, folded)
     Place(parts.zoneHead, y, PAD)
     parts.zone:SetShown(not folded)
-    parts.bar:SetShown(not folded and zoneHasBar)
     local bottom = y + HEAD_H
     if not folded then
-        local textY = y + HEAD_H + 4
-        if zoneHasBar then
-            Place(parts.bar, y + HEAD_H + 22, PAD + INSET + BAR_INSET) -- room above the bar for the marker values
-            textY = y + HEAD_H + 22 + 16 + 28 -- the bar, then room for its tick marks
-        end
-        Place(parts.zone, textY)
-        bottom = textY + Height(parts.zone, 12)
+        Place(parts.zone, y + HEAD_H + 4, PAD + INSET + BAR_INSET)
+        bottom = bottom + 4 + parts.zone.height
     end
     NextBlock(bottom)
 
@@ -838,11 +833,12 @@ function fm.Redraw()
     UpdateCaught(s)
 
     local info = fm.ZoneInfo()
-    local hasBar = info.base and info.skill and true or false
     parts.zoneTitle:SetText(info.title)
-    parts.zone:SetText(fm.ZoneLines(info))
-    if hasBar then fm.ShowZoneSkill(parts.bar, info, parts.bar:IsVisible()) end
-    if not InCombatLockdown() then Layout(s, info, hasBar) end
+    parts.zonePercent:SetText(fm.ZonePercent(info))
+    if not InCombatLockdown() then
+        parts.zone.Fill(info, parts.zone:IsVisible())
+        Layout(s)
+    end
 end
 
 --------------------------------------------------------------------
@@ -865,7 +861,8 @@ end
 
 -- The skill bar of the zone block when it can be seen, else nil.
 function fm.SkillBarTarget()
-    if panel and parts.built and panel:IsShown() and parts.bar:IsShown() then return parts.bar end
+    local bar = parts.zone and parts.zone.skill
+    if panel and parts.built and panel:IsShown() and parts.zone:IsShown() and bar:IsShown() then return bar end
 end
 
 --------------------------------------------------------------------

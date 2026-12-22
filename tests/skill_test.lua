@@ -1,15 +1,10 @@
 local dir = arg[1]
 local SECRET = {}
 local handlers, listeners, fired, inits = {}, {}, {}, {}
-local lure, food, activeFood = { 6529, 25 }, { 13927, 10 }, { 0, 0 }
 
 local fm = {
     data = { LURES = { [6529] = 25, [6530] = 50 }, ZONE_BASE = { [10] = 100 }, SUBZONE_BASE = { [10] = { Pond = 150 } } },
     db = {}, rod = { bonus = nil }, skillName = "Fishing", lastLureID = nil,
-    supply = {
-        Strongest = function() return lure[2] or 0, food[2] or 0 end,
-        FoodTimer = function() return activeFood[1], activeFood[2] end,
-    },
     IsHidden = function(v) return v == SECRET end,
     On = function(ev, fn) handlers[ev] = fn end,
     Listen = function(ev, fn) listeners[ev] = fn end,
@@ -57,18 +52,17 @@ is(skill.Odds(10), 0.04, "below base"); prof.rank = 100; is(skill.Odds(10), 0.05
 prof.rank = 101; is(skill.Odds(10), 0.06, "one above"); prof.rank = 194; is(skill.Odds(10), 0.99, "just below certain")
 prof.rank = 195; is(skill.Odds(10), 1, "certain"); prof.rank = 400; is(skill.Odds(10), 1, "capped")
 prof.rank = 90; is(skill.Odds(10), 0, "never below 0")
-prof.rank = 100; is(skill.Odds(10, 20), 0.25, "extra points"); is(skill.Odds(99), nil, "no zone data")
+is(skill.Odds(99), nil, "no zone data")
 prof.rank = SECRET; is(skill.Odds(10), nil, "unknown skill"); prof.rank = 100
 
--- OddsPrepared: only what lure and food add beyond what is active
-lure, food, activeFood = { 6530, 50 }, { 13927, 10 }, { 0, 0 }
-fm.supply.lureSeconds = nil
-local odds, added = skill.OddsPrepared(10); is(added, 60, "lure + food"); is(odds, 0.65, "odds with both")
-fm.supply.lureSeconds = 60; fm.supply.lureID = 6529; activeFood = { 100, 4 }
-odds, added = skill.OddsPrepared(10); is(added, 25 + 6, "difference to what is active"); close(odds, 0.36, "odds")
-fm.supply.lureID = 6530; activeFood = { 100, 12 }; odds, added = skill.OddsPrepared(10); is(added, 0, "never negative")
-fm.supply.lureID = nil; odds, added = skill.OddsPrepared(10); is(added, 0, "active lure unknown: no second one on top")
-lure, food = {}, {}; fm.supply.lureSeconds = nil; odds, added = skill.OddsPrepared(10); is(added, 0, "nothing in bags"); is(odds, 0.05, "plain odds")
+-- Measured: own catches at about this skill against the table (base 100, nothing gets away from 195)
+fm.db.outcomes = { [10] = { [""] = { [200] = { 40, 10 }, [205] = { 7, 4 }, [230] = { 300, 0 } }, Pond = { [200] = { 0, 90 } } } }
+local percent, away, hooked = skill.Measured(10, 195, 200); is(percent, 77, "47 of 61"); is(away, 14, "got away"); is(hooked, 61, "hooked")
+is(skill.Measured(10, 195, 230), nil, "further up nothing got away"); is(skill.Measured(99, 195, 200), nil, "nothing fished there")
+prof.rank = 200; is(skill.Odds(10), 0.77, "the chance follows"); prof.rank = 230; is(skill.Odds(10), 1, "and is full again further up")
+fm.db.outcomes[10][""] = { [200] = { 90, 2 } }; is(skill.Measured(10, 195, 200), nil, "two getaways are no proof")
+fm.db.outcomes[10][""] = { [200] = { 10, 5 } }; is(skill.Measured(10, 195, 200), nil, "15 fish are too few")
+fm.db.outcomes[10][""] = { [200] = { 900, 3 } }; is(skill.Measured(10, 195, 200), 99, "never 100 with getaways"); fm.db.outcomes = nil
 
 -- Pace measuring
 prof.rank, prof.mod = 10, 0
@@ -100,18 +94,5 @@ c, measured = skill.CatchesFor(25); is(c, 3.5, "band start"); c = skill.CatchesF
 is(skill.CatchesFor(74), 1, "below 75 a catch per point"); c, measured = skill.CatchesFor(75); is(c, 1, "at 75: 2500/25 = 100%")
 close(skill.CatchesFor(150), 4, "2500/100 = 25% per catch"); is(select(2, skill.CatchesFor(150)), false, "rule is not measured")
 is(skill.CatchesFor(100), 15, "measured at 100")
-
--- Forecast: ranks 70..77 need 5 + 1 + 1.04 + 1.08 = 8.12 catches, rounded up
-fm.db.pace = {}
-prof.rank, prof.max, prof.mod = 70, 78, 0
-local fmax, need, secs = skill.Forecast()
-is(fmax, 78, "maximum"); is(need, 9, "catches rounded up"); is(secs, 180, "20 s per catch without a session")
-fm.session = { catches = 9, seconds = 90 }; is(select(3, skill.Forecast()), 180, "below 10 catches: 20 s")
-fm.session = { catches = 10, seconds = 50 }; is(select(3, skill.Forecast()), 45, "from 10 catches: measured, 5 s each")
-fm.session = nil
-fm.db.pace = { [75] = { gained = 3, catches = 6 } } -- 2 catches per point at 75..99: ranks 75-77 need 6
-prof.rank = 75; fmax, need = skill.Forecast(); is(need, 6, "measured pace used")
-prof.rank, prof.max = 150, 150; is(skill.Forecast(), nil, "at the maximum")
-prof.rank = SECRET; is(skill.Forecast(), nil, "unknown")
 
 print("skill tests ok")

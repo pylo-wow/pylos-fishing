@@ -37,22 +37,32 @@ end
 
 function skill.ZoneNeeds(mapID) return skill.NeedsOf(mapID, GetSubZoneText()) end
 
-function skill.Odds(mapID, extra)
-    local base = skill.ZoneNeeds(mapID)
-    local total = skill.Total()
-    if not (base and total) then return end
-    local percent = 5 + total + (extra or 0) - base
-    return math.max(0, math.min(100, percent)) / 100
+local NEAR = 15               -- skill points around yours whose casts say how it goes at your skill
+local DOUBT, ENOUGH = 3, 20   -- getaways and fish hooked before they say more than the table
+
+-- Where the table says that nothing gets away with `total` skill, but fish did (db.outcomes, Stats.lua): the percent caught
+-- at about that skill, getaways, fish hooked. nil while the table holds.
+function skill.Measured(mapID, need, total)
+    local caught, away = 0, 0
+    for sub, bySkill in pairs(fm.db.outcomes and fm.db.outcomes[mapID] or {}) do
+        local _, own = skill.NeedsOf(mapID, sub)
+        if own == need then
+            for at, o in pairs(bySkill) do
+                if type(at) == "number" and math.abs(at - total) <= NEAR then caught, away = caught + (o[1] or 0), away + (o[2] or 0) end
+            end
+        end
+    end
+    if away < DOUBT or caught + away < ENOUGH then return nil end
+    return math.min(99, math.floor(caught / (caught + away) * 100 + 0.5)), away, caught + away
 end
 
-function skill.OddsPrepared(mapID)
-    local lure, food = fm.supply.Strongest()
-    -- a lure of unknown strength on the pole adds nothing: better too low than counted twice
-    local activeLure = fm.supply.lureSeconds and (fm.data.LURES[fm.supply.lureID] or lure) or 0
-    local _, activeFood = fm.supply.FoodTimer()
-    local added = math.max(0, lure - activeLure) + math.max(0, food - (activeFood or 0))
-    local odds = skill.Odds(mapID, added)
-    if odds then return odds, added end
+function skill.Odds(mapID)
+    local base, need = skill.ZoneNeeds(mapID)
+    local total = skill.Total()
+    if not (base and total) then return end
+    local percent = math.max(0, math.min(100, 5 + total - base))
+    if percent == 100 then percent = skill.Measured(mapID, need, total) or 100 end
+    return percent / 100
 end
 
 -- Pace of learning: fm.db.pace[band] = { gained = points, catches = n }, band = first rank of its 25 ranks.
@@ -88,16 +98,4 @@ function skill.CatchesFor(rank)
     if entry and entry.gained >= 2 then return entry.catches / entry.gained, true end
     -- classic rule: a point per catch below 75, then a chance of 2500 / (rank - 50) percent per catch
     return rank < 75 and 1 or (rank - 50) / 25, false
-end
-
-function skill.Forecast()
-    local rank, max = skill.Rank()
-    if not rank or rank >= max then return end
-    local needed = 0
-    for r = rank, max - 1 do needed = needed + skill.CatchesFor(r) end
-    needed = math.ceil(needed - 1e-9)
-    local s = fm.session
-    local perCatch = 20
-    if s and (s.catches or 0) >= 10 then perCatch = fm.FishingTime(s) / s.catches end
-    return max, needed, needed * perCatch
 end

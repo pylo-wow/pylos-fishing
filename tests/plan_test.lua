@@ -99,6 +99,4 @@ eq(New({ all = true, noPole = true }), Pair(nil, REDGILL), "no pole: no lure")
 -- another zone: nothing is on there; and skill on top
 enchant = { 500, 265 }; meal = { 500, 18 }; skill = 243; eq(New({ place = { map = 5 } }), Pair(BAUBLE), "150 of 175, with what is on taken off")
 eq(New({ place = { map = 5 }, extra = 25 }), Pair(), "25 more from the gear"); eq(New({ place = { map = 6 } }), Pair(ATTRACTOR, REDGILL), "a zone that is not known"); enchant, meal = nil, nil
-
-local l, f = supply.Strongest(); eq(l, 100, "strongest lure"); eq(f, 18, "strongest meal"); bags = {}; l, f = supply.Strongest(); eq(l + f, 0, "none")
 print("plan tests ok")
