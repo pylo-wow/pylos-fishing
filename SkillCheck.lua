@@ -123,7 +123,7 @@ function check.Hint(info)
     if not info.poleID then return L("You need a fishing pole first."), L("See Gear below.") end
     if s == "unknown" then return L("No data for this water.") end
     if s == "plain" then
-        return L(fm.supply.Luremaster() and "No lure and no food needed. Use the weakest lure anyway for Luremaster."
+        return L(fm.supply.Luremaster() and "No lure and no food needed here. Use the weakest lure anyway for Luremaster."
             or "Your skill is enough. Save your lures and food.")
     end
     if s == "full" then

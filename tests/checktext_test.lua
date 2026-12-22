@@ -49,7 +49,7 @@ skill = nil; Says("/You have not learned Fishing./A fishing trainer teaches you.
 need = nil; Says("?/Skill 300/No data for this water.", "not measured"); need = 425
 -- enough
 skill = 425; Says(FULL .. "Your skill is enough. Save your lures and food.", "enough without anything")
-talent = 1; Says(FULL .. "No lure and no food needed. Use the weakest lure anyway for Luremaster.", "Luremaster"); talent = 0
+talent = 1; Says(FULL .. "No lure and no food needed here. Use the weakest lure anyway for Luremaster.", "Luremaster"); talent = 0
 bags = { [BRIGHT] = 1, [REDGILL] = 1 }
 skill = 350; Says(FULL .. "You need a lure (+75) here, no food.", "a lure"); skill = 407; Says(FULL .. "You need food (+18) here, no lure.", "food")
 skill = 332; Says(FULL .. "You need a lure (+75) and food (+18) here.", "both")
