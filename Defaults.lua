@@ -59,25 +59,13 @@ fm.DEFAULTS.account = {
     zoneCollapsed = false,
     boxContents = {},        -- [container id] = { opened, [item id] = amount }
     containerHits = {},        -- [container id] = { opens, [item id] = openings it came out in }
-    castLog = {},              -- one line per finished cast, the newest last, capped (format in castLogFormat; Stats.lua)
-    castLogFormat = nil,
-    catchLog = {},             -- one line per caught item (where, when, what, price, gear, state), the newest last, capped (format in catchLogFormat; Stats.lua)
-    catchLogFormat = nil,
-    auraCatches = {},          -- [buff spell id] = { name, casts, catches, items = { [item id] = amount } }: what was caught while a buff was on (Stats.lua)
-    itemInfo = {},             -- [item id] = { name, quality, vendor price }: what the ids in the logs are (Stats.lua)
     catchPrices = {},          -- [item id] = { n, sum }: pieces caught with a price and the sum of their unit prices (average worth when caught, Journal)
-    priceLog = {},             -- [item id] = { time, price, time, price, ... }: the price now and then, at most one entry in 20 hours
     outcomes = {},             -- [mapID][sub-zone] = { [effective skill] = { catches, escapes, too early, missed } }
-    skillLog = {},             -- one line per skill-up: time|mapID|sub-zone|new rank|old rank
-    openLog = {},              -- "time|container id|character level|openings|id:qty,..." per opening (Items.lua)
-    openTrace = {},            -- what the open and loot events saw around containers, newest last, capped (Items.lua)
     poolAsk = true,            -- ask when a catch may have come from a pool and nothing else can tell (Pools.lua)
     extravaganza = {},         -- [day] = one Stranglethorn Fishing Extravaganza (Extravaganza.lua)
     serverOffset = nil,        -- the server's offset from UTC in seconds (Extravaganza.lua)
     extraDone = {},            -- [rare fish id] = its Fishbot quest was handed in
     extraBackfilled = false,   -- the weeks from before the records were rebuilt from the logs
-    poolAnswers = {},          -- one line per question and answer, format in poolAnswersFormat (Pools.lua)
-    poolAnswersFormat = nil,
     poolSpots = {},                -- [mapID] = { { entry, x, y, n catches, visits, last, name }, ... }: spots where the loot window named a pool (Pools.lua)
     catchHours = {},           -- [item id] = { server = { [hour] = catches }, pc = { [hour] = catches }, months = { [month] = catches } }; id 0 counts every catch (Stats.lua)
     zoneBites = {},            -- [mapID] = { casts = { [hour] = casts }, fish = { [item id] = { [hour] = catches } }, months = { [item id] = { [month] = catches } } }: when which fish was caught where, server hours (Stats.lua, Journal "Time of day")

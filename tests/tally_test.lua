@@ -14,8 +14,7 @@ function fm.RunningSession() return session end
 local kind, containerNow = "fishing", false
 function fm.LootWindowKind() return kind end
 function fm.ContainerLootNow() return containerNow end
-local traces, sources = 0, {}
-function fm.Trace() traces = traces + 1 end
+local sources = {}
 function fm.NoteLootSource(guid) sources[#sources + 1] = guid end
 fm.mode = { on = true }
 fm.data = { ESCAPE_NAMES = { ERR_FISH_ESCAPED = true }, EARLY_NAMES = { ERR_FISH_NOT_HOOKED = true } }
@@ -88,7 +87,6 @@ window("LOOT_READY"); window("LOOT_OPENED"); window("LOOT_READY")
 H.eq(count("CATCH"), 1, "one catch")
 H.eq(zone().catches .. "/" .. zone().items[2001], "1/1", "zone")
 H.eq(#sources, 1, "loot source noted once")
-H.eq(traces, 3, "trace per report")
 local _, first = H.fired(fm, "CATCH")
 H.eq(first[1][1].isNew, false, "first catch of a zone has nothing new")
 loot = { { id = 2001, qty = 1 }, { id = 2003, qty = 2 } }

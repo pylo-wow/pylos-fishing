@@ -65,8 +65,8 @@ function spots.FillFromLog()
 end
 fm.OnLogin(spots.FillFromLog)
 
--- Once: pool or open water of the catches in the catch log (one line per item, fields: Stats.lua CATCH_FORMAT). Shorter
--- lines are from before the pools were told by their tooltip: not known.
+-- Once: pool or open water of the catches in the catch log (up to 1.2.0 one line per item: 8 map, 10
+-- sub-zone, 14 and 15 place, 17 item, 18 amount, 55 pool name). Shorter lines are from before the pools were told by their tooltip: not known.
 local FULL = 56
 function spots.WaterFromLog()
     local db = fm.db

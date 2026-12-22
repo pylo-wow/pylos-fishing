@@ -51,9 +51,7 @@ local function CatchLine(n, pool)
     f[8], f[10], f[14], f[15], f[17], f[18], f[n - 1] = 9, "Pond", 505, 101, 5, 2, pool
     return table.concat(f, "|")
 end
-local stats = io.open(dir .. "/Stats.lua"):read("*a")
-local _, bars = stats:match('CATCH_FORMAT = "(.-)"'):gsub("|", "")
-db.catchLog = { CatchLine(bars + 1, "Eel Swarm"), CatchLine(bars + 1, ""), CatchLine(bars, "9") }
+db.catchLog = { CatchLine(56, "Eel Swarm"), CatchLine(56, ""), CatchLine(55, "9") }
 logins[2](); logins[2]()
 assert(db.catchSpots[9][275].pool[5] == 2 and db.catchSpots[9][275].open[5] == 2, "pool and open water of the full lines, once")
 

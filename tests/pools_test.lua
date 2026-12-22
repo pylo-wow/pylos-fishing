@@ -11,11 +11,11 @@ dofile(dir .. "/tests/frame_stub.lua")()
 local timers = {}
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 local last
-local ns = { Collecting = function() return true end, pad = { Active = function() return false end },
+local ns = { pad = { Active = function() return false end },
     keys = {},
     LastCast = function() return last end, NewDialog = function() return CreateFrame("Frame") end, On = function() end, IsHidden = function() end, Print = function(s) printed[#printed + 1] = s end,
     Listen = function(ev, fn) handlers[ev] = fn end, OnInit = function(fn) local before = handlers.INIT; handlers.INIT = function() if before then before() end; fn() end end,
-    data = { BOBBER_ENTRY = "35591" }, db = { poolSpots = {}, poolAnswers = {}, poolAsk = true },
+    data = { BOBBER_ENTRY = "35591" }, db = { poolSpots = {}, poolAsk = true },
     Whereabouts = function() return map end,
     MapPosition = function() return px, py end,
 }
@@ -89,24 +89,8 @@ ns.db.poolSpots = {}
 handlers.LOOT_SOURCE({ map = 1, lootEntry = "180656", lootSpawn = "Z", softName = nil })
 assert(ns.CurrentPool() and not ns.db.poolSpots[1], "no position: in a pool, no spot")
 
--- known spots ahead: a saved spot 15 yards north is ahead when looking north, behind when looking south
-ns.db.poolSpots = { [1] = { { entry = "180656", x = 0.5, y = 0.485, n = 3, visits = 1, last = 1, name = "Sagefish School" } } }
-now = now + 1000; -- (the state is stale)
-facing = 0
-local near = ns.PoolsNear(8)
-assert(#near == 1 and near[1].ahead and math.floor(near[1].dist + 0.5) == 15, "15 yd ahead")
-facing = math.pi
-assert(not ns.PoolsNear(8)[1].ahead, "behind: not ahead")
-facing = 0; py = 0.5 + 0.05 -- 50 yards away
-assert(not ns.PoolsNear(8)[1].ahead, "too far to count as ahead")
-GetPlayerFacing = function() return nil end
-py = 0.5
-assert(ns.PoolsNear(8)[1].ahead == nil, "no facing: distance only")
-
--- the list command
-printed = {}
-ns.PrintPools()
-assert(#printed >= 3 and printed[1]:find("not in a pool") and printed[2]:find("1 saved pool spots, 1 on this map") and printed[3]:find("Sagefish School"), table.concat(printed, " / "))
+facing, py = 0, 0.5
+now = now + 1000 -- (the state is stale)
 
 -- the cap on saved spots
 ns.db.poolSpots = { [1] = {} }
@@ -134,7 +118,6 @@ local function Bobber(x, y, items, extra)
     for k, v in pairs(extra or {}) do c[k] = v end
     return c
 end
-local function Last() return ns.db.poolAnswers[#ns.db.poolAnswers] end
 -- a catch 20 seconds later; returns its pool and the open question's buttons
 local function Fish(x, ...) now = now + 20; px = x; local c = Bobber(x, 0.5, { ... }); Catch(c); return c.hoverPool, Buttons(), c end
 local function Press(buttons, text)
@@ -152,9 +135,9 @@ hoverCall({}, { lines = { { leftText = "Oily Blackmouth School" } } }) -- not th
 Hover("Auberdine Sentinel"); Hover("Schoolteacher Rob")
 assert(not (Fish(0.5, 6358)), "a person is no pool")
 Hover("Oily Blackmouth School")
-local p1, b1, c1 = Fish(0.5, 6358)
+local p1, b1 = Fish(0.5, 6358)
 assert(p1 == "Oily Blackmouth School" and not b1[1] and ns.CurrentPool().entry == p1 and ns.db.poolLoot[p1][6358] == 1, "hover makes the pool, not asked")
-assert(Last():find("|skipped|hover") and c1.recentHovers:find("Auberdine Sentinel") and ns.db.poolStats[p1].n == 1, Last())
+assert(ns.db.poolStats[p1].n == 1, "counted once")
 now = now + 100
 local p2, b2 = Fish(0.5, 6358)
 assert(p2 == p1 and not b2[1] and ns.CurrentPool().count == 2, "without a new hover the same pool goes on")
@@ -164,7 +147,6 @@ assert(not (Fish(0.5, 778)), "hover older than 90 seconds")
 px = 0.5; Hover("Oil Spill")
 assert(not (Fish(0.7, 778)), "hovered 200 yards from the catch")
 
-ns.db.poolAnswers = {}
 -- open-water fish known from earlier "no" answers
 ns.db.openFish = { [1] = { [4603] = 3, [6359] = 3 } }
 local of = ns.db.openFish[1]
@@ -186,18 +168,18 @@ now = now + 700
 local g3, gb3, gc3 = Fish(0.3, 6359)
 assert(not g3 and #gb3 == 3 and gb3[3].text == "Don't know", "the one open case is asked")
 Press(gb3, "Yes")
-assert(gc3.hoverPool == "Firefin Snapper School" and ns.CurrentPool().entry == gc3.hoverPool and Last():find("|yes|"), "yes: in the pool")
+assert(gc3.hoverPool == "Firefin Snapper School" and ns.CurrentPool().entry == gc3.hoverPool, "yes: in the pool")
 timers[#timers - 1]() -- the question's job once more
 assert(not Buttons()[1], "one question per cast")
 for _ = 1, 4 do local p, b = Fish(0.3, 6359); assert(p == "Firefin Snapper School" and not b[1], "asked once per pool") end
 now = now + 700
 local _, gb4 = Fish(0.7, 6359); Press(gb4, "No")
-assert(ns.CurrentPool() == nil and Last():find("|no|"), "no: open water")
-local _, gb5 = Fish(0.7, 6359)
-assert(not gb5[1] and Last():find("|skipped|openspot|"), "same place after a no: not asked")
+assert(ns.CurrentPool() == nil, "no: open water")
+local _, gb5, gc5 = Fish(0.7, 6359)
+assert(not gb5[1] and gc5.openSpot, "same place after a no: not asked")
 now = now + 700
 local _, gb6 = Fish(0.1, 6359); assert(gb6[1], "asked"); timers[#timers]() -- 25 seconds without an answer
-assert(Last():find("|none|") and not Buttons()[1], "unanswered: logged as none")
+assert(not Buttons()[1], "unanswered: the question goes")
 ns.db.poolAsk = false
 now = now + 700
 local g7, gb7 = Fish(0.5, 6359)
@@ -246,22 +228,17 @@ local learned = ns.db.poolLoot[other][3820]
 assert(SpotAt(t2, 0.8) and not SpotAt(other, 0.8), "the named pool has the spot until the answer")
 Press(tb2, other)
 assert(SpotAt(other, 0.8) and not SpotAt(t2, 0.8), "the spot goes over to the picked pool")
-assert(ns.CurrentPool().entry == other and ns.db.poolLoot[other][3820] == learned + 1 and Last():find("|" .. other .. "$"), "the picked pool is the pool, its loot is kept")
+assert(ns.CurrentPool().entry == other and ns.db.poolLoot[other][3820] == learned + 1, "the picked pool is the pool, its loot is kept")
 now = now + 700; px = 0.9; Hover("Oily Blackmouth School"); now = now + 2; Hover("Floating Wreckage")
 local before = ns.db.poolLoot["Floating Wreckage"][3820] + ns.db.poolLoot["Oily Blackmouth School"][3820]
 local t3, tb3 = Fish(0.9, 3820); Press(tb3, "Can't tell (in a pool)")
-assert(t3 and before == ns.db.poolLoot["Floating Wreckage"][3820] + ns.db.poolLoot["Oily Blackmouth School"][3820] and Last():find("|yes|.*|%?$"), "can't tell: a pool, no loot learned")
+assert(t3 and before == ns.db.poolLoot["Floating Wreckage"][3820] + ns.db.poolLoot["Oily Blackmouth School"][3820], "can't tell: a pool, no loot learned")
 
 -- the next cast is out before the job runs: the catch keeps its own cast, the new one stays untouched
 now = now + 700; px = 0.5; Hover("Oily Blackmouth School")
 local r1, r2 = Bobber(0.5, 0.5), Bobber(0.5, 0.5, {})
 last = r1; handlers.CATCH({}); last = r2; timers[#timers]()
 assert(r1.asked and not r2.asked and not r2.decided, "the catch belongs to its own cast")
--- cap
-for _ = 1, 1100 do table.insert(ns.db.poolAnswers, "x") end
-Fish(0.5, 6358)
-assert(#ns.db.poolAnswers == 1000, "answer log capped: " .. #ns.db.poolAnswers)
-
 -- with a controller the D-pad is bound while the question is up, and given back with it
 local bound = {}
 InCombatLockdown = function() return false end

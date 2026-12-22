@@ -3,17 +3,6 @@ local ADDON, fm = ...
 fm.MAIN_HAND = 16
 fm.OFF_HAND = 17
 
--- The record logs (every cast, every catch, the pool answers, the container trace) are for the developer's own analysis:
--- they are written only while the private addon PylosDev is loaded. Looked up once, at the first need (all addons are loaded then).
-local collecting
-function fm.Collecting()
-    if collecting == nil then
-        local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
-        collecting = loaded and loaded("PylosDev") and true or false
-    end
-    return collecting
-end
-
 function fm.IsHidden(value)
     return (issecretvalue and issecretvalue(value)) and true or false
 end

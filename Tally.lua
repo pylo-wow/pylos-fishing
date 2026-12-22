@@ -116,12 +116,11 @@ end)
 local function readSlots()
     local ok, total = pcall(GetNumLootItems)
     if not ok or type(total) ~= "number" then total = 0 end
-    local items, byID, read = {}, {}, 0
+    local items, byID = {}, {}
     for slot = 1, total do
         local link = GetLootSlotLink and GetLootSlotLink(slot)
         local id = fm.LinkID(link)
         if id then
-            read = read + 1
             local amount = select(3, GetLootSlotInfo(slot))
             if type(amount) ~= "number" or fm.IsHidden(amount) or amount < 1 then amount = 1 end
             if byID[id] then
@@ -132,7 +131,7 @@ local function readSlots()
             end
         end
     end
-    return items, total, read
+    return items, total
 end
 
 local function lootSource()
@@ -147,7 +146,7 @@ local function autoLootSlots(total, gameLoots)
     for slot = total, 1, -1 do pcall(LootSlot, slot) end
 end
 
-local function onLootWindow(event, byGame)
+local function onLootWindow(byGame)
     if fm.LootWindowKind() == "container" then return end
     local source = lootSource()
     if source and source:find("^Creature%-") then
@@ -160,9 +159,8 @@ local function onLootWindow(event, byGame)
     if source and not gameSaysFishing() and source:find("^GameObject%-") and not source:find("%-" .. ((fm.data and fm.data.BOBBER_ENTRY) or "35591") .. "%-") then return end
 
     local now = GetTime()
-    local items, total, read = readSlots()
+    local items, total = readSlots()
     local same = window ~= nil and not window.closed and now - window.time < 2
-    fm.Trace("fish window", event .. " slots=" .. total .. " read=" .. read .. " same=" .. tostring(same))
 
     if same then
         local more = {}
@@ -184,8 +182,8 @@ local function onLootWindow(event, byGame)
     autoLootSlots(total, not fm.IsHidden(byGame) and byGame == true)
 end
 
-fm.On("LOOT_READY", function(byGame) onLootWindow("LOOT_READY", byGame) end)
-fm.On("LOOT_OPENED", function(byGame) onLootWindow("LOOT_OPENED", byGame) end)
+fm.On("LOOT_READY", onLootWindow)
+fm.On("LOOT_OPENED", onLootWindow)
 fm.On("LOOT_CLOSED", function()
     if window then window.closed = true end
 end)

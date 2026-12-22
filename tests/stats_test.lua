@@ -5,8 +5,8 @@ GetTime = function() return now end
 local handlers, timers, fired, logins = {}, {}, {}, {}
 C_Timer = { After = function(_, f) timers[#timers + 1] = f end }
 local session
-local ns = { Collecting = function() return true end, line = { IsFishing = function(id) return id == 7620 end, IsOut = function() return true end, Note = function(kind) fired[#fired + 1] = { "MARK", kind } end },
-    LootWindowKind = function() end, ContainerLootNow = function() end, Trace = function() end, NoteLootSource = function() end, mode = {},
+local ns = { Facing = function() return 1.5 end, line = { IsOut = function() return true end, Note = function(kind) fired[#fired + 1] = { "MARK", kind } end },
+    LootWindowKind = function() end, ContainerLootNow = function() end, NoteLootSource = function() end, mode = {},
     rod = {}, skill = {}, supply = {}, worth = { Auction = function() end },
     MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end,
     On = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end,
@@ -14,7 +14,7 @@ local ns = { Collecting = function() return true end, line = { IsFishing = funct
     OnLogin = function(fn) logins[#logins + 1] = fn end, OnInit = function() end,
     Fire = function(name, ...) fired[#fired + 1] = { name, ... } end,
     data = { ESCAPE_NAMES = { ERR_FISH_ESCAPED = true }, EARLY_NAMES = { ERR_FISH_NOT_HOOKED = true }, ZONE_BASE = { [1434] = 130 }, SUBZONE_BASE = { [1434] = { ["Jaguero Isle"] = 205 } } },
-    db = { zoneStats = {}, pace = {}, castLog = {}, outcomes = {}, skillLog = {}, auraCatches = {}, itemInfo = {}, priceLog = {}, catchPrices = {}, catchLog = {} }, Whereabouts = function() return 1, "Tanaris" end,
+    db = { zoneStats = {}, pace = {}, outcomes = {}, catchPrices = {} }, Whereabouts = function() return 1, "Tanaris" end,
     RunningSession = function() return session end, ItemQuality = function(id) return id == 99 and 0 or 1 end,
     LinkID = function(l) return l and tonumber(l:match("item:(%d+)")) end,
 }
@@ -138,31 +138,17 @@ ns.FillBitesFromLog()
 assert(from.fish[6][3] == 1 and from.casts[3] == 2 and from.fish[5][3] == 1 and ns.db.zoneBitesClams, "clams of the log, casts and fish not twice")
 ns.FillBitesFromLog(); assert(from.fish[6][3] == 1, "the clams only once")
 ns.data.CLAMS = nil
-ns.db.zoneBites = {}; ns.db.castLog = {}
+ns.db.zoneBites = {}; ns.db.castLog = nil
 
--- the cast log and the outcome counts
-time = function() return 1700000000 end
+-- the outcome counts
 GetSubZoneText = function() return "Jaguero Isle" end
 C_Map = { GetPlayerMapPosition = function() return { GetXY = function() return 0.4567, 0.1234 end } end }
 local auras = { { spellId = 1249521, name = "Well Fed" }, { spellId = 77, name = "Uncommon Fishing" } }
 C_UnitAuras = { GetAuraDataByIndex = function(_, i) return auras[i] end }
-ns.supply.FoodTimer = function() return 600, 8 end
-UnitLevel = function() return 41 end
-UnitName = function() return "Janus" end
-GetRealmName = function() return "Forever" end
-GetNumGroupMembers = function() return 0 end
-GetInventoryItemID = function() return 6256 end
-GetNetStats = function() return 0, 0, 40, 55 end
-GetPlayerFacing = function() return 1.5 end
-GetBuildInfo = function() return "1.60.1", "71346" end
-C_DateAndTime = { GetCurrentCalendarTime = function() return { weekday = 2, month = 4, monthDay = 3, year = 2027 } end }
-C_Container = { GetContainerNumFreeSlots = function(bag) return bag == 0 and 4 or 1 end }
-ns.GetItemInfo = function(id) return "Fish " .. id, nil, 1, nil, nil, nil, nil, nil, nil, nil, 7 end
 ns.worth.Of = function(id) return id == 5 and 100 or 50, "AH" end
-ns.rod.bonus = 3
 local ctx = ns.CastContext()
-ctx.duration = 20
-assert(ctx.map == 1 and ctx.sub == "Jaguero Isle" and #ctx.buffs == 2 and ctx.buffNames[77] == "Uncommon Fishing", "context: zone, sub-zone, buffs")
+assert(ctx.map == 1 and ctx.sub == "Jaguero Isle" and #ctx.buffs == 2 and ctx.buffs[2] == 77 and ctx.x == 0.4567 and ctx.facing == 1.5, "context: zone, sub-zone, place, buffs")
+local counted = {}; ns.CountCamp = function(_, buffs, caught, items) counted[#counted + 1] = { #buffs, caught, #items } end
 handlers["bus:CATCH"]({ { id = 5, qty = 2 }, { id = 6, qty = 1 } }) -- the loot comes before the result
 handlers["bus:CAST_RESULT"]("catch", 12.34, ctx)
 local at = ns.db.outcomes[1]["Jaguero Isle"][ctx.skill]
@@ -171,57 +157,25 @@ handlers["bus:CAST_RESULT"]("recast", 3, ns.CastContext())
 handlers["bus:CAST_RESULT"]("cut", 3, ns.CastContext())
 local ctx2 = ns.CastContext(); handlers["bus:CAST_RESULT"]("escape", 15, ctx2)
 assert(ns.db.outcomes[1]["Jaguero Isle"][ctx2.skill][2] >= 1, "escape counted")
-assert(#ns.db.castLog == 0, "log lines are written after a moment")
+assert(#counted == 0 and not ns.db.catchPrices[5], "counted after a moment")
 now = now + 4.9
 local late = ns.CastContext(); handlers["bus:CAST_RESULT"]("missed", 2, late)
 local lateTimer = table.remove(timers)
 now = now + 0.1; timers[#timers]()
-assert(#ns.db.castLog == 2 and #late.items == 0, "a cast that just ended waits for its own time")
+assert(#counted == 2 and #late.items == 0, "a cast that just ended waits for its own time")
 now = now + 4.9; lateTimer()
-assert(#ns.db.castLog == 3, "then it is written too"); ns.db.castLog[3] = nil
-assert(#ns.db.castLog == 2, "a recast and a cast cut off are no result: two lines")
-assert(#ns.db.catchLog == 2 and ns.db.catchLogFormat, "catch log: one line per item of the catch")
-local cf = {}; for part in (ns.db.catchLog[1] .. "|"):gmatch("([^|]*)|") do cf[#cf + 1] = part end
-assert(cf[8] == "1" and cf[10] == "Jaguero Isle" and cf[14] == "457" and cf[17] == "5" and cf[18] == "2" and cf[20] == "100" and cf[21] == "AH" and cf[#cf] == "71346", "catch log fields: map, sub-zone, player x, item, amount, price: " .. ns.db.catchLog[1])
-local n = 0; for _ in ns.db.catchLogFormat:gmatch("|") do n = n + 1 end
-assert(#cf == n + 1, "the format names every field: " .. #cf .. " vs " .. (n + 1))
-local fields = {}; for part in (ns.db.castLog[1] .. "|"):gmatch("([^|]*)|") do fields[#fields + 1] = part end
-assert(fields[1] == "1700000000" and fields[4] == "1" and fields[5] == "Jaguero Isle" and fields[6] == "457" and fields[7] == "123", "time, zone, position: " .. ns.db.castLog[1])
-assert(fields[12] == "catch" and fields[13] == "12.3" and fields[14] == "5:2,6:1" and fields[15] == "1249521,77", "result, seconds, items, buffs: " .. ns.db.castLog[1])
-assert(fields[16] == "3" and fields[17] == "" and fields[18] == "6256" and fields[19] == "20.0", "gear skill, no lure, pole, line seconds: " .. ns.db.castLog[1])
-assert(fields[20] == "41" and fields[21] == "Janus-Forever" and fields[24] == "8" and fields[25] == "55" and fields[26] == "1500", "level, character, free slots (4+1+1+1+1), latency, facing: " .. ns.db.castLog[1])
-assert(fields[27] == "2" and fields[28] == "4" and fields[29] == "3" and fields[30] == "2027" and fields[31] == "71346" and fields[32] == "250", "server date, build, value 2x100 + 50: " .. ns.db.castLog[1])
-assert(ns.db.itemInfo[5][1] == "Fish 5" and ns.db.itemInfo[5][3] == 7, "item names are kept")
-assert(#ns.db.priceLog[5] == 2 and ns.db.priceLog[5][1] == 1700000000 and ns.db.priceLog[5][2] == 100, "price logged")
+assert(#counted == 3, "then it is counted too; a recast and a cast cut off are no result")
+assert(counted[1][1] == 2 and counted[1][2] == true and counted[1][3] == 2 and counted[2][2] == false, "buffs, catch, items")
 assert(ns.db.catchPrices[5].n == 2 and ns.db.catchPrices[5].sum == 200 and ns.db.catchPrices[6].n == 1 and ns.db.catchPrices[6].sum == 50, "catch price averages: pieces and sum of unit prices")
-local buff = ns.db.auraCatches[77]
-assert(buff.name == "Uncommon Fishing" and buff.casts == 3 and buff.catches == 1 and buff.items[5] == 2 and buff.items[6] == 1, "what was caught under the buff")
-for _ = 1, 3100 do ns.db.castLog[#ns.db.castLog + 1] = "x" end
-handlers["bus:CAST_RESULT"]("missed", 20, ns.CastContext()); now = now + 5; timers[#timers]()
-assert(#ns.db.castLog == 2700 and ns.db.castLog[2700] ~= "x", "over 3000 the oldest tenth goes, the newest line stays: " .. #ns.db.castLog)
 
--- pool signals: spell target and soft interact object before the cast, the game object the loot came from
-UnitGUID = function(unit) return unit == "softinteract" and "GameObject-0-3726-0-6-180655-0000A5D1B3" or nil end
-UnitName = function(unit) return unit == "softinteract" and "Floating Debris" or "Janus" end
-ns.data.FISHING_SPELLS = { [7620] = true }
-handlers.UNIT_SPELLCAST_SENT[1]("player", "Floating Debris", "cast-1", 7620)
-handlers.UNIT_SPELLCAST_SENT[1]("player", "Other", "cast-2", 1) -- no fishing spell: ignored
-local pctx = ns.CastContext()
-assert(pctx.target == "Floating Debris" and pctx.softName == "Floating Debris" and pctx.softEntry == "180655", "order stash read into the context")
-now = now + 100
-assert(ns.CastContext().target == nil, "a stale order is not used")
-handlers.UNIT_SPELLCAST_SENT[1]("player", "Floating Debris", "cast-3", 7620); ns.CastContext()
+-- the game object the loot came from
 GetLootSourceInfo = function() return "GameObject-0-3726-0-6-180655-0000A5D1B3", 1 end
 IsFishingLoot = function() return true end
 loot = { { link = "item:5", qty = 1 } }
 handlers.LOOT_OPENED[1]()
 local src = fired[#fired]
 assert(src[1] == "LOOT_SOURCE" and src[2].lootEntry == "180655" and src[2].lootSpawn == "0000A5D1B3", "loot source named: entry and spawn")
-local before = #ns.db.castLog
-handlers["bus:CAST_RESULT"]("catch", 9, src[2]); handlers.PLAYER_LOGOUT[1]() -- at logout nothing waits
-local pf = {}; for part in (ns.db.castLog[#ns.db.castLog] .. "|"):gmatch("([^|]*)|") do pf[#pf + 1] = part end
-assert(pf[33] == "180655" and pf[34] == "0000A5D1B3" and pf[35] == "Floating Debris" and pf[36] == "Floating Debris" and pf[37] == "180655",
-    "log fields 33-37: " .. ns.db.castLog[#ns.db.castLog])
+handlers["bus:CAST_RESULT"]("catch", 9, src[2]); handlers.PLAYER_LOGOUT[1](); assert(#counted == 4, "at logout nothing waits")
 GetLootSourceInfo = function() error("not there") end -- a client without the function result: unknown, no error
 now = now + 10; fired = {}; handlers.LOOT_OPENED[1]()
 for _, e in ipairs(fired) do assert(e[1] ~= "LOOT_SOURCE", "no source, no signal") end

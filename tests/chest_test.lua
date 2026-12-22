@@ -11,7 +11,7 @@ local count = 0
 local fired = {} -- events the addon sent: { name, args... }
 -- every container counts as caught 99 times in the test sessions
 local function Caught() return setmetatable({}, { __index = function() return 99 end }) end
-local ns = { Trace = function() end, Collecting = function() return true end, Whereabouts = function() return 1, "Zone" end,
+local ns = { Whereabouts = function() return 1, "Zone" end,
     MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, BagSize = function() return 1 end, session = { items = Caught() }, ItemCount = function() return count end,
     LinkID = function(l) return l and tonumber(l:match("item:(%d+)")) end, OnLogin = function() end,
     EachBagItem = function(fn) local i = C_Container.GetContainerItemInfo(0, 1); if i then fn(i.itemID, 0, 1) end end,
@@ -138,7 +138,7 @@ local stats = {
     OnLogin = function() end, Listen = function() end, IsHidden = function() end, data = { ESCAPE_NAMES = {}, EARLY_NAMES = {} },
     db = { zoneStats = {} }, Whereabouts = function() return 1, "Zone" end,
     RunningSession = function() return nil end, ItemQuality = function() return 1 end,
-    LinkID = ns.LinkID, ContainerLootNow = function() return containerNow end, LootWindowKind = function() end, Trace = function() end, NoteLootSource = function() end, mode = {}, IsHidden = function() return false end, line = { IsOut = function() end },
+    LinkID = ns.LinkID, ContainerLootNow = function() return containerNow end, LootWindowKind = function() end, NoteLootSource = function() end, mode = {}, IsHidden = function() return false end, line = { IsOut = function() end },
     Fire = function(name) if name == "CATCH" then caught = caught + 1 end end,
 }
 assert(loadfile(arg[1] .. "/Tally.lua"))("PylosFishing", stats)
@@ -183,15 +183,6 @@ assert(ns.boxes.Next() == nil, "still the old reading")
 handlers.LOOT_CLOSED(); for _, f in ipairs(timers) do f() end
 assert(ns.boxes.Next() and ns.boxes.Next().id == 9000, "read again after the window closed")
 slotItem = nil
--- the trace of the open events
-db.openTrace = {}
-now = 3000; locked, slotItem = nil, nil
-set({ id = 5000, t = 3000 }); record()
-local trace = table.concat(db.openTrace, "\n")
-assert(trace:find("|click|") and trace:find("|opened|") and trace:find("container 5000 via click"), "trace has click and the opened window: " .. trace)
-for _ = 1, 400 do db.openTrace[#db.openTrace + 1] = "x" end
-set({ id = 5000, t = 3000 }); assert(#db.openTrace == 300, "trace capped")
-db.openTrace = nil
 
 -- The loot window names its own source: an item GUID is the container, exact however
 -- fast the openings follow each other.

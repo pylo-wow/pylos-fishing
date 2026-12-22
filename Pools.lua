@@ -2,9 +2,9 @@
 --.
 --
 -- The signal is the loot window: GetLootSourceInfo names the game object the loot came from. The bobber is
--- game object 35591; anything else is a pool (or a wreck, a school, a swarm). Whether Forever reports the pool
--- there is not known yet, so the raw signals (loot source, spell target, soft interact name) are also written
--- to the cast log (Stats.lua) and a missing one only means "unknown", never "no pool".
+-- game object 35591; anything else is a pool (or a wreck, a school, a swarm). Forever names the bobber for pools too
+-- (2077 of 2077 catches until 2026-12-22, and neither the spell target nor soft interact ever named a pool), so a
+-- missing signal only means "unknown", never "no pool".
 --
 -- A saved pool is a possible spawn spot, not a pool that is there now: pools give a few catches and then move.
 -- Spots are kept by position, not by the game's spawn id (it changes with every respawn): the bobber lands about
@@ -18,8 +18,6 @@ local REACH_YARDS = 15   -- the bobber lands about this far in front (the same g
 local MERGE_YARDS = 10   -- catches closer than this, of one entry, are one spot
 local MOVE_YARDS = 8     -- moving further than this from the pool's cast spot ends "in a pool"
 local TURN = 0.6         -- ... and so does turning more than this (radians)
-local AHEAD_YARDS = 25   -- a saved spot this far in front, at most SIDE_YARDS off the line, is "known pool spot ahead"
-local SIDE_YARDS = 12
 local STALE = 300        -- seconds without a pool catch after which "in a pool" ends (pools go away)
 local MAX_SPOTS = 1500   -- shortcut: new spots stop at this number, no pruning of old ones
 
@@ -46,26 +44,10 @@ local function Landing(x, y, facing, w, h)
     return x - math.sin(facing) * REACH_YARDS / w, y - math.cos(facing) * REACH_YARDS / h
 end
 
--- Where the bobber landed (map position 0-1), a guess: REACH_YARDS in front of the player. nil without a map size.
-function fm.LandingPoint(mapID, x, y, facing)
-    if not (mapID and x and y) then return nil end
-    local w, h = MapYards(mapID)
-    if not w then return nil end
-    return Landing(x, y, facing, w, h)
-end
-
 local function SpotCount()
     local n = 0
     for _, list in pairs(fm.db.poolSpots) do n = n + #list end
     return n
-end
-
--- the name of a pool is the hovered one, or the soft interact target when that is a pool
--- (it is the bobber most of the time)
-local PoolName
-local function SpotName(ctx)
-    if ctx.hoverPool then return ctx.hoverPool end
-    if type(ctx.softName) == "string" and PoolName(ctx.softName) then return ctx.softName end
 end
 
 -- Adds a catch from a pool to the saved spots.
@@ -82,12 +64,12 @@ local function Learn(ctx, entry)
         if spot.entry == entry and dx * dx + dy * dy <= MERGE_YARDS * MERGE_YARDS then
             spot.x, spot.y = (spot.x * spot.n + x) / (spot.n + 1), (spot.y * spot.n + y) / (spot.n + 1)
             spot.n, spot.last = spot.n + 1, now
-            spot.name = spot.name or SpotName(ctx)
+            spot.name = spot.name or ctx.hoverPool
             return spot, list, x, y
         end
     end
     if SpotCount() >= MAX_SPOTS then return end
-    local spot = { entry = entry, x = x, y = y, n = 1, visits = 0, last = now, name = SpotName(ctx) }
+    local spot = { entry = entry, x = x, y = y, n = 1, visits = 0, last = now, name = ctx.hoverPool }
     list[#list + 1] = spot
     return spot, list, x, y
 end
@@ -97,7 +79,7 @@ local function Enter(ctx, entry, hover)
     -- a hover pool has no spawn id of its own (the bobber's changes with every cast): same name and place is the same pool
     local same = state and state.map == ctx.map and (hover and state.hover and state.entry == entry or (not hover and state.spawn == ctx.lootSpawn))
     state = { entry = entry, spawn = ctx.lootSpawn, map = ctx.map, x = ctx.x, y = ctx.y, facing = ctx.facing,
-        count = same and state.count + 1 or 1, time = GetTime(), name = SpotName(ctx), hover = hover }
+        count = same and state.count + 1 or 1, time = GetTime(), name = ctx.hoverPool, hover = hover }
     local spot, list, x, y = Learn(ctx, entry)
     if not spot then return end
     local visit = state.count == 1 and 1 or 0
@@ -135,9 +117,9 @@ local POOL_WORDS = { "school", "swarm", "wreckage", "debris", "oil spill", "elem
     "churning water", "flotsam", "pool of fire", "tastyfish" }
 -- shortcut: guessed from the German pool names, not seen in game; "lfleck" is Ölfleck (lower() leaves the umlaut)
 local POOL_WORDS_DE = { "schwarm", "wrack", "treibgut", "lfleck", "elementarwasser", "reines wasser", "aufgewühltes wasser" }
-local hovers = {} -- { name, time (last seen), first, n (times seen), map, x, y, facing, pool }, oldest first
+local hovers = {} -- { name, time (last seen), map, x, y, pool }, oldest first
 
-function PoolName(text)
+local function PoolName(text)
     local low = text:lower()
     for _, word in ipairs(POOL_WORDS) do
         if low:find("%f[%a]" .. word .. "%f[%A]") then return true end
@@ -154,11 +136,11 @@ local function Hovered(text)
     if type(text) ~= "string" or text == "" or fm.IsHidden(text) then return end
     local now = GetTime()
     local last = hovers[#hovers]
-    if last and last.name == text and now - last.time < 3 then last.time, last.n = now, last.n + 1; return end
+    if last and last.name == text and now - last.time < 3 then last.time = now; return end
     local map = fm.Whereabouts()
     local x, y
     if map then x, y = fm.MapPosition(map) end
-    hovers[#hovers + 1] = { name = text, time = now, first = now, n = 1, map = map, x = x, y = y, facing = Facing(), pool = PoolName(text) }
+    hovers[#hovers + 1] = { name = text, time = now, map = map, x = x, y = y, pool = PoolName(text) }
     if #hovers > MAX_HOVERS then table.remove(hovers, 1) end
 end
 
@@ -194,7 +176,7 @@ local function LootHits(name, ctx)
     return hit, total
 end
 
--- The pool tooltips seen near here shortly before, one per name, best first: { hv, age (s), dist (yards), hit, total }.
+-- The pool tooltips seen near here shortly before, one per name, best first: { hv, hit, total }.
 -- Two pools side by side were taken for one (the wreck hovered last, the school fished). Now the loot decides first:
 -- a pool whose confirmed loot holds an item of this catch beats one that does not, a pool whose loot is known (at
 -- least LOOT_KNOWN items) and holds none of it comes last, then the newest hover.
@@ -214,7 +196,7 @@ local function Candidates(ctx)
             if not dist or dist <= HOVER_YARDS then
                 seen[hv.name] = true
                 local hit, total = LootHits(hv.name, ctx)
-                out[#out + 1] = { hv = hv, age = now - hv.time, dist = dist, hit = hit, total = total, order = #out }
+                out[#out + 1] = { hv = hv, hit = hit, total = total, order = #out }
             end
         end
     end
@@ -314,26 +296,6 @@ local function Mismatch(ctx)
     return total >= LOOT_KNOWN and hit == 0
 end
 
--- name@age/distance/times seen/loot hits of each candidate, for the answer log.
-local function Describe(list)
-    local out = {}
-    for _, c in ipairs(list) do
-        out[#out + 1] = ("%s@%d/%d/%d/%d"):format(c.hv.name, c.age, c.dist or -1, c.hv.n, c.hit)
-    end
-    return table.concat(out, ",")
-end
-
--- The other object names seen in the last minute (to find pool names the list does not know yet).
-local function RecentHovers()
-    local now, seen, out = GetTime(), {}, {}
-    for i = #hovers, 1, -1 do
-        local hv = hovers[i]
-        if now - hv.time > 60 or #out >= 5 then break end
-        if not seen[hv.name] then seen[hv.name] = true; out[#out + 1] = hv.name end
-    end
-    return table.concat(out, ",")
-end
-
 -- places where the player said "no pool" (fishing open water next to a pool): for
 -- OPEN_SECONDS no pool is assumed within OPEN_YARDS of them and nothing is asked there, unless the loot of a hovered pool
 -- fits the catch. Each catch there keeps the place alive.
@@ -368,8 +330,7 @@ local function Decide(ctx)
     if ctx.lootEntry and ctx.lootEntry ~= data.BOBBER_ENTRY then Enter(ctx, ctx.lootEntry); return end
     local list = Candidates(ctx)
     if InOpenSpot(ctx) and not (list[1] and list[1].hit > 0) then ctx.openSpot = true; state = nil; return end
-    ctx.hoverCandidates, ctx.hoverList = list, Describe(list)
-    ctx.recentHovers = RecentHovers()
+    ctx.hoverCandidates = list
     local best = list[1]
     local name = best and best.hv.name
     if best and best.hit == 0 and best.total >= LOOT_KNOWN then
@@ -378,7 +339,7 @@ local function Decide(ctx)
         name = LootGuess(ctx) or name
     end
     if best then
-        ctx.hoverPool, ctx.hoverAge, ctx.hoverDist = name, best.age, best.dist
+        ctx.hoverPool = name
         Enter(ctx, name, true)
     elseif fm.CurrentPool() and fm.CurrentPool().hover then
         -- the pool goes on without a new hover, unless what it is known to give does not fit this catch
@@ -411,91 +372,11 @@ function fm.CurrentPool()
     return state
 end
 
--- The saved spots of this map nearest to you: { { spot, dist (yards), ahead }, ... }; ahead means in front of you.
-function fm.PoolsNear(limit)
-    local out = {}
-    local mapID = fm.Whereabouts()
-    local list = mapID and fm.db.poolSpots and fm.db.poolSpots[mapID]
-    local x, y = fm.MapPosition(mapID)
-    local w, h = MapYards(mapID)
-    if not (list and x and w) then return out end
-    local facing = Facing()
-    for _, spot in ipairs(list) do
-        local dx, dy = (spot.x - x) * w, (spot.y - y) * h
-        local ahead
-        if facing then
-            local fx, fy = -math.sin(facing), -math.cos(facing)
-            local along, side = dx * fx + dy * fy, math.abs(dx * fy - dy * fx)
-            ahead = along > 0 and along <= AHEAD_YARDS and side <= SIDE_YARDS
-        end
-        out[#out + 1] = { spot = spot, dist = math.sqrt(dx * dx + dy * dy), ahead = ahead }
-    end
-    table.sort(out, function(a, b) return a.dist < b.dist end)
-    for i = #out, (limit or 8) + 1, -1 do out[i] = nil end
-    return out
-end
-
 --------------------------------------------------------------------
 -- The question after a catch that may have come from a pool
 --------------------------------------------------------------------
 
--- Forever names the bobber as the loot source for pool catches too (seen 2026-12-10), so the only sign left is
--- the pattern: the same item caught three or more times in a row from one spot.
-local STREAK = 3
-local recent = {} -- the last catches with an item: { map, x, y, item }
-local function Streak(ctx)
-    local item = ctx.items and ctx.items[1] and ctx.items[1].id
-    if not (item and ctx.x and ctx.y and ctx.map) then return 0 end
-    local w, h = MapYards(ctx.map)
-    local n = 1
-    for i = #recent, 1, -1 do
-        local r = recent[i]
-        local dx, dy = w and (r.x - ctx.x) * w or math.huge, w and (r.y - ctx.y) * h or math.huge
-        if r.map == ctx.map and r.item == item and dx * dx + dy * dy <= MOVE_YARDS * MOVE_YARDS then n = n + 1 else break end
-    end
-    recent[#recent + 1] = { map = ctx.map, x = ctx.x, y = ctx.y, item = item }
-    if #recent > 10 then table.remove(recent, 1) end
-    return n
-end
-
--- Why the catch looks like a pool catch; empty means it does not. For the log, with the answer (yes / no / none / skipped).
-local function Reasons(ctx)
-    local why = {}
-    if ctx.hoverPool then why[#why + 1] = "hover" end
-    if ctx.lootEntry and ctx.lootEntry ~= data.BOBBER_ENTRY then why[#why + 1] = "source" end
-    if ctx.target and ctx.target ~= "" then why[#why + 1] = "target" end
-    if ctx.softEntry and ctx.softEntry ~= data.BOBBER_ENTRY then why[#why + 1] = "soft" end
-    for _, near in ipairs(fm.PoolsNear(8)) do
-        if near.ahead then why[#why + 1] = "spot"; break end
-    end
-    local streak = Streak(ctx)
-    if streak >= STREAK then why[#why + 1] = "streak" .. streak end
-    if ctx.lootGuess then why[#why + 1] = "loot" end
-    return why
-end
-
-local MAX_ANSWERS, ASK_SECONDS = 1000, 25
-local ANSWER_FORMAT = "time|answer (yes, no, none = not answered, skipped = not asked)|reasons|mapID|sub-zone|x 0-1000|y 0-1000|facing x1000 rad|loot source entry|spawn id|spell target|soft interact name|soft interact entry|items id:amount,...|seconds|catch number in the pool|distance to the nearest known spot (yards)|character|client build|hover pool name|hover age (seconds)|hover distance (yards)|object names hovered in the last minute|decided by hover (1 yes)|hover candidates name@age s/distance yd/times seen/loot hits (best first)|pool the player picked"
-
-local function Write(ctx, why, answer)
-    local db = fm.db
-    if not db.poolAnswers or not fm.Collecting() then return end
-    local items = {}
-    for _, drop in ipairs(ctx.items or {}) do items[#items + 1] = drop.id .. ":" .. drop.qty end
-    local near = fm.PoolsNear(1)[1]
-    local pool = fm.CurrentPool()
-    local function Scaled(v) return v and tostring(math.floor(v * 1000 + 0.5)) or "" end
-    local list = db.poolAnswers
-    list[#list + 1] = table.concat({ time and time() or "", answer, table.concat(why, ","), ctx.map or "", ctx.sub or "",
-        Scaled(ctx.x), Scaled(ctx.y), Scaled(ctx.facing), ctx.lootEntry or "", ctx.lootSpawn or "", ctx.target or "",
-        ctx.softName or "", ctx.softEntry or "", table.concat(items, ","), ctx.seconds and ("%.1f"):format(ctx.seconds) or "",
-        pool and pool.count or "", near and math.floor(near.dist + 0.5) or "", ctx.char or "", ctx.build or "",
-        ctx.hoverPool or "", ctx.hoverAge and math.floor(ctx.hoverAge) or "", ctx.hoverDist and math.floor(ctx.hoverDist + 0.5) or "",
-        ctx.recentHovers or "", ctx.hoverPool and 1 or "", ctx.hoverList or "", ctx.picked or "" }, "|")
-    db.poolAnswersFormat = ANSWER_FORMAT
-    while #list > MAX_ANSWERS do table.remove(list, 1) end
-end
-
+local ASK_SECONDS = 25
 local popup
 
 -- The items of a confirmed pool catch are what that pool gives: kept per pool name, so two pools side by side
@@ -543,7 +424,7 @@ end
 
 -- answer: "yes", "no" or "none"; pick: the name of the pool the player chose among several candidates.
 local function Answer(answer, pick)
-    local ctx, why = popup.ctx, popup.why
+    local ctx = popup.ctx
     if not ctx then return end
     if answer == "none" then lastTrack = GetTime() end -- no answer: the next catch must not count this one's time too
     popup.ctx = nil
@@ -551,11 +432,7 @@ local function Answer(answer, pick)
     local detected = ctx.hoverPool
     local guess = not detected and ctx.lootGuess -- no pool seen, the loot pointed to one
     local unsure = pick == "?" -- pools lie in each other: in a pool, which one cannot be told
-    if pick then
-        ctx.picked = pick
-        answer = (unsure or pick == detected) and "yes" or "no"
-    end
-    Write(ctx, why, answer) -- first: the pool state and spots in the line are those from before the answer
+    if pick then answer = (unsure or pick == detected) and "yes" or "no" end
     if answer == "yes" then
         if detected then
             if not unsure then LearnLoot(detected, ctx) end -- the loot of two pools in one is no pool's loot
@@ -692,12 +569,11 @@ end
 -- A short moment after a catch (the loot source and the items have arrived by then): hover and loot decide; asked is only
 -- what they leave open, once per pool (the answer holds while it is fished).
 local function Ask(ctx)
-    if not (ctx and not ctx.asked and fm.db.poolAnswers) then return end
+    if not (ctx and not ctx.asked) then return end
     ctx.asked = true
     Decide(ctx)
     if ctx.openSpot then -- said "no pool" here a moment ago: open water, nothing to ask
         Track(ctx, nil)
-        Write(ctx, { "openspot" }, "skipped")
         return
     end
     if not ctx.hoverPool and not (ctx.lootEntry and ctx.lootEntry ~= data.BOBBER_ENTRY) then ctx.lootGuess = LootGuess(ctx) end
@@ -709,18 +585,15 @@ local function Ask(ctx)
     elseif ctx.hoverPool and not Sure(ctx) then
         ask = fm.db.poolAsk and (not state or state.count == 1)
     end
-    local why = Reasons(ctx)
-    if #why == 0 then Track(ctx, nil); return end
     if not ask then
         -- a sure catch is a pool catch, so its loot counts for the pool too
         if Sure(ctx) then LearnLoot(ctx.hoverPool, ctx) end
         if ctx.hoverPool or not fm.CurrentPool() or (state and not state.hover) then Track(ctx, ctx.hoverPool or (state and state.name)) end
-        Write(ctx, why, "skipped")
         return
     end
     if not popup then BuildPopup() end
     if popup.ctx then Answer("none") end -- the older question was never answered
-    popup.ctx, popup.why = ctx, why
+    popup.ctx = ctx
     local list = ctx.hoverCandidates or {}
     local vertical, row
     if #list >= 2 then
@@ -728,7 +601,7 @@ local function Ask(ctx)
         for index = 1, math.min(#list, MAX_BUTTONS - 3) do specs[index] = { list[index].hv.name, "pick", list[index].hv.name } end
         specs[#specs + 1] = { L("Can't tell (in a pool)"), "pick", "?" }
         specs[#specs + 1] = { L("No pool"), "no" }
-        specs[#specs + 1] = { L("Don't know"), "none" } -- logged, counts for nothing
+        specs[#specs + 1] = { L("Don't know"), "none" } -- counts for nothing
         local pad = fm.pad and fm.pad.Active()
         Layout(L("Which pool did you fish?") .. (pad and ("\n" .. LF("%s %s choose, %s answer", fm.keys.Label("PADDUP"), fm.keys.Label("PADDDOWN"), fm.keys.Label("PADDRIGHT"))) or ""), specs, true)
         vertical = specs
@@ -755,17 +628,3 @@ fm.Listen("CATCH", function()
     local ctx = fm.LastCast and fm.LastCast()
     C_Timer.After(0.3, function() Ask(ctx) end)
 end)
-
--- /pf pools
-function fm.PrintPools()
-    local pool = fm.CurrentPool()
-    fm.Print(pool and LF("in a pool (entry %s), catch %d.", pool.entry, pool.count)
-        or L("not in a pool (the loot window has not named one)."))
-    local near = fm.PoolsNear(8)
-    local here = fm.db.poolSpots[fm.Whereabouts() or 0]
-    fm.Print(LF("%d saved pool spots, %d on this map.", SpotCount(), here and #here or 0))
-    for _, item in ipairs(near) do
-        fm.Print(LF("%s%s: %d yd, %d catches, %d visits", item.spot.name or (L("entry") .. " " .. item.spot.entry),
-            item.ahead and (" " .. L("(ahead)")) or "", math.floor(item.dist + 0.5), item.spot.n, item.spot.visits or 0))
-    end
-end

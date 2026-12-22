@@ -19,11 +19,6 @@ assert(ns.Money(0):find("^0") and ns.Money(12345):find("^1|T") and ns.Money(100)
 assert(ns.Shorten("abcdef", 5) == "ab..." and ns.Shorten("abc", 4) == "abc" and ns.Shorten(nil, 3) == "", "truncate")
 assert(ns.Shorten("\195\164\195\182\195\188xyz", 5) == "\195\164\195\182...", "truncate counts characters, not bytes")
 assert(ns.LinkID("|cff|Hitem:6291::|h[x]|h") == 6291 and ns.LinkID(5) == nil, "item id from link")
--- the record logs are written only while PylosDev is loaded (looked up once)
-IsAddOnLoaded = function(name) return name == "PylosDev" end
-assert(ns.Collecting() == true, "PylosDev loaded: collecting")
-IsAddOnLoaded = function() return false end
-assert(ns.Collecting() == true, "looked up once")
 assert(ns.ItemCount(nil) == 0 and ns.ItemName(nil) == nil and ns.ItemLink(nil) == "[?]", "nil item")
 
 -- defaults fill missing keys without touching saved ones, and copy tables

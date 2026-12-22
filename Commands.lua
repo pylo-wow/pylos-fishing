@@ -11,8 +11,6 @@ local HELP = {
     "pole: pick the pole. reset: a new session.",
     "meter: cast timer on or off. meter reset: back to its place.",
     "minimap: the button on the minimap.",
-    "pools: are you in a pool, and which ones are near.",
-    "log: what is recorded, and what bit under which buff.",
     "news: what the last update brought.",
     "fx, fx catch, fx open, fx stack, fx card: see the effects. fx all: every one, one after the other.",
     "chart: the journal's column charts with or without how much was measured behind each column.",
@@ -73,6 +71,10 @@ local function KeyCommand(rest)
     fm.Redraw()
 end
 
+-- records of earlier versions that nothing writes any more
+local OLD_LOGS = { "castLog", "castLogFormat", "catchLog", "catchLogFormat", "openLog", "openTrace", "skillLog", "auraCatches", "itemInfo",
+    "priceLog", "poolAnswers", "poolAnswersFormat" }
+
 local function Wipe(rest)
     if rest ~= "yes" then
         fm.Print("Every catch and session would be gone for good. If you mean it: /pf wipe yes")
@@ -84,17 +86,15 @@ local function Wipe(rest)
     fm.db.itemUses = {}
     wipe(fm.db.boxContents)
     fm.db.containerHits = {}
-    fm.db.openLog = {}
     fm.db.catchHours = {}
     fm.db.zoneBites = {}
     fm.db.catchSpots = {}
     fm.db.catchPrices = {}
-    fm.db.catchLog = {}
-    fm.db.castLog, fm.db.outcomes, fm.db.skillLog, fm.db.auraCatches, fm.db.campFishing = {}, {}, {}, {}, {}
+    fm.db.outcomes, fm.db.campFishing = {}, {}
     fm.db.subFishing = {}
-    fm.db.itemInfo, fm.db.priceLog, fm.db.poolSpots, fm.db.poolAnswers = {}, {}, {}, {}
+    fm.db.poolSpots = {}
     fm.db.poolLoot, fm.db.poolQty, fm.db.poolStats, fm.db.openFish = nil, nil, nil, {}
-    fm.db.openTrace = {}
+    for _, key in ipairs(OLD_LOGS) do fm.db[key] = nil end
     fm.db.extravaganza, fm.db.extraDone, fm.db.biteTimes = {}, {}, {}
     fm.session = nil -- not into the journal: it was just emptied
     fm.NewSession()
@@ -111,8 +111,6 @@ local COMMANDS = {
     padwalk = function(rest) if OutOfCombat() then PadCommand("padWalk", rest, "water walking button") end end,
     journal = function() fm.ToggleJournal() end,
     news = function() fm.news.Show() end,
-    log = function() fm.PrintLogSummary() end,
-    pools = function() fm.PrintPools() end,
     immersion = function() fm.SwitchImmersion() end,
     config = function() fm.settings.Toggle() end,
     pole = function() fm.rod.Offer(true) end,
