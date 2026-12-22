@@ -128,6 +128,8 @@ end
 local function display()
     return { name = "Display", icon = "Interface/Icons/INV_Misc_Spyglass_02", groups = {
         { name = "Windows", options = {
+            { kind = "choice", field = "theme", label = "Theme", changed = fm.ApplyTheme, options = fm.THEMES,
+              tip = "Background of all windows. Blizzard: the stone of the game's own windows. Blizzard Glass: dark and slightly see-through." },
             { kind = "check", field = "showOnLogin", label = "Open the fish window at login",
               tip = "Only on characters who can fish." },
             { kind = "check", field = "reopen", label = "Open windows again after a reload",

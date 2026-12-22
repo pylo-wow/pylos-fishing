@@ -35,6 +35,33 @@ function fm.ShowTip(owner, anchor, lines)
     GameTooltip:Show()
 end
 
+-- Themes (option "Theme", db.theme): what is behind the content of every window. "blizzard": the stone and the dark art of
+-- the game's own windows. "glass": the same frames, behind them only a dark, slightly see-through ground. Every window
+-- gets its background from one of the three functions below, so a new one follows the theme by itself.
+fm.THEMES = { { "blizzard", "Blizzard" }, { "glass", "Blizzard Glass" } }
+local GLASS = { 0.04, 0.04, 0.05, 0.75 }
+local grounds = {} -- { art = { textures of "blizzard" }, glass = texture }
+
+local function Paint(ground)
+    local glass = fm.db ~= nil and fm.db.theme == "glass"
+    for _, tex in ipairs(ground.art) do tex:SetShown(not glass) end
+    ground.glass:SetShown(glass)
+end
+
+function fm.ApplyTheme()
+    for _, ground in ipairs(grounds) do Paint(ground) end
+end
+
+-- `art` lies between these offsets from the corners of `f`; so does the glass that takes its place
+local function Themed(f, art, left, top, right, bottom)
+    local glass = f:CreateTexture(nil, "BACKGROUND", nil, -5)
+    glass:SetColorTexture(unpack(GLASS))
+    glass:SetPoint("TOPLEFT", left, top)
+    glass:SetPoint("BOTTOMRIGHT", right, bottom)
+    grounds[#grounds + 1] = { art = art, glass = glass }
+    Paint(grounds[#grounds])
+end
+
 -- One look for all windows, the one of the other Pylos addons: darkened stone background and the game's bronze
 -- "Dialog" frame (not the silver dialog border). The look is a frame (`f.fmBox`) just outside `f` (`outset` px, 6 by
 -- default) and one level below it, so the layout of `f` stays as it is; dressed on its first show. Returns the box.
@@ -49,6 +76,7 @@ function fm.ApplyWindowStyle(f, outset)
     box.bg = box:CreateTexture(nil, "BACKGROUND")
     box.bg:SetPoint("TOPLEFT", 4, -4)
     box.bg:SetPoint("BOTTOMRIGHT", -4, 4)
+    Themed(box, { box.bg }, 4, -4, -4, 4)
     local function Dress()
         if box.dressed then return end
         box.dressed = true
@@ -83,6 +111,7 @@ function fm.SkillsBackground(frame)
     bg:SetAtlas("UI-Character-Info-General-BG")
     bg:SetPoint("TOPLEFT", 2, -21)
     bg:SetPoint("BOTTOMRIGHT", -2, 2)
+    Themed(frame, { bg, frame.Bg }, 2, -21, -2, 2) -- Bg: the template's stone, under the art
     return bg
 end
 
@@ -123,6 +152,7 @@ function fm.ApplyPanelStyle(f, level)
     bg:SetAtlas("UI-Character-Info-General-BG")
     bg:SetPoint("TOPLEFT", 2, -2) -- to the middle of the bars
     bg:SetPoint("BOTTOMRIGHT", -2, 2)
+    Themed(f, { bg }, 2, -2, -2, 2)
     return metal
 end
 

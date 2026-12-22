@@ -52,6 +52,7 @@ fm.DEFAULTS.account = {
     poolMapSize = nil,         -- pool pins on the world map (nil = the standard of PoolMap.lua)
     poolMapOpacity = nil,
     mapButtonAngle = nil,      -- where the minimap button was dragged to
+    theme = "blizzard",        -- background of the windows (Look.lua): "blizzard" or "glass"
     windowScale = 100,         -- size of the fish window and the cast timer in percent, 60 to 150
     extrasPage = nil,          -- the page open in the extra window under the fish window (nil = only the row of icons)
     sessionCollapsed = false,

@@ -81,6 +81,8 @@ local function Tex()
     function t:SetTexCoord(...) self.coord = { ... } end
     function t:SetAtlas(a, own) self.atlas, self.used = a, self.coord; if own then self.w, self.h = 95, 100 end end
     function t:GetSize() return self.w, self.h end
+    function t:SetColorTexture() self.color = true end
+    function t:SetShown(on) self.shown = on end
     function t:SetSize(w, h) self.w, self.h = w, h end
     function t:SetPoint(...) self.points[#self.points + 1] = { ... } end
     function t:GetPoint() return "", nil, "", self.x, self.y end
@@ -105,6 +107,50 @@ local right = metal.TopRightCorner.points[1]
 assert(top.points[1][1] == "TOPLEFT" and top.points[1][2] == -13 and top.points[1][3] == 8, "as far out as the lower left corner")
 assert(right[1] == "TOPRIGHT" and right[2] == 2 and right[3] == 8, "as far out as the lower right corner: no step in the side bar")
 assert(metal.TopEdge.atlas == "_UI-Frame-Metal-EdgeBottom" and metal.TopEdge.used[3] == 1, "no title bar in the upper edge")
+-- the theme: every kind of window changes its background at once, a window built later has it from the start
+do
+    local made
+    local function Host(more)
+        local f = more or {}
+        f.CreateTexture = function() local tex = Tex(); setmetatable(tex, { __index = function() return function() end end }); made[#made + 1] = tex; return tex end
+        f.GetFrameLevel = function() return 7 end
+        return f
+    end
+    local keep = CreateFrame
+    local function Build(how) -- the backgrounds of a new window: { the art of the game }, the glass
+        made = {}
+        local stone = Tex()
+        if how == "skills" then ns.SkillsBackground(Host({ Bg = stone }))
+        elseif how == "panel" then CreateFrame = keep; ns.ApplyPanelStyle(Host(), 1); stone = nil
+        else
+            CreateFrame = function() return Host({ SetPoint = function() end, SetFrameLevel = function() end, SetScript = function() end, IsVisible = function() return false end }) end
+            ns.ApplyWindowStyle(Host()); stone = nil
+        end
+        local glass, art = nil, { stone }
+        for _, tex in ipairs(made) do if rawget(tex, "color") then glass = tex else art[#art + 1] = tex end end
+        assert(glass and #art >= 1, how .. ": art and glass")
+        return function(want, what)
+            assert(glass.shown == want, how .. ": " .. what)
+            for _, tex in ipairs(art) do assert(tex.shown == not want, how .. ": art, " .. what) end
+        end
+    end
+    local kinds, checks = { "skills", "panel", "dialog" }, {}
+    ns.db.theme = "blizzard"
+    for i, how in ipairs(kinds) do checks[i] = Build(how); checks[i](false, "as in the game") end
+    ns.db.theme = "glass"; ns.ApplyTheme()
+    for _, check in ipairs(checks) do check(true, "changed at once") end
+    for _, how in ipairs(kinds) do Build(how)(true, "built later") end
+    ns.db.theme = "blizzard"; ns.ApplyTheme()
+    for _, check in ipairs(checks) do check(false, "and back") end
+    CreateFrame = keep
+    -- no window has a background of its own beside the theme
+    for name in io.popen('dir /b "' .. repo:gsub("/", "\\") .. '\\*.lua"'):lines() do
+        if name ~= "Look.lua" then
+            local file = io.open(repo .. "/" .. name); local text = file:read("*a"); file:close()
+            assert(not text:find("General%-BG") and not text:find("Background%-Rock"), name .. " paints its background without the theme")
+        end
+    end
+end
 -- immersion mode: the game's tooltip is hidden, an own one stands in
 GameTooltip = { Hide = function() end }
 local own = { shown = true, SetFrameStrata = function() end, Hide = function(self) self.shown = false end }
