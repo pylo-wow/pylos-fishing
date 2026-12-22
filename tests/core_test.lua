@@ -135,6 +135,7 @@ do
         end
     end
     local kinds, checks = { "skills", "panel", "dialog" }, {}
+    assert(ns.db.theme == "glass", "Blizzard Glass is the standard")
     ns.db.theme = "blizzard"
     for i, how in ipairs(kinds) do checks[i] = Build(how); checks[i](false, "as in the game") end
     ns.db.theme = "glass"; ns.ApplyTheme()

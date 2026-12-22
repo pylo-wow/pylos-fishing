@@ -22,7 +22,7 @@ news.points = { -- { icon, title, one sentence }
     { "INV_Misc_Orb_03", "Lure and food without waste",
         "The key takes the weakest pair with which no fish gets away, else the strongest." },
     { "INV_Misc_Gem_Crystal_02", "See-through windows",
-        "Choose the theme Blizzard Glass in the settings under Display: a dark background you can slightly see through." },
+        "All windows have a dark background now that you can slightly see through. The old look is in the settings under Display, theme Blizzard." },
 }
 
 local TOP, SIDE, ICON, GAP, FOOT = 40, 20, 36, 16, 50

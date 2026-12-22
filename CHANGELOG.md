@@ -21,7 +21,7 @@
 - The Hook of the Master Angler is no longer put on by itself.
 
 ### Windows
-- Themes: "Blizzard Glass" gives every window a dark, slightly see-through background. "Blizzard" is the look as before.
+- Themes: "Blizzard Glass" is the new standard and gives every window a dark, slightly see-through background. "Blizzard" is the look as before.
 - After a /reload the windows that were open come back.
 - Camping opens from a small tab at the lower right of the fish window.
 - The Extravaganza page has no button any more. On Sundays in Stranglethorn Vale it opens by itself under the fish window, and again when the event starts.
