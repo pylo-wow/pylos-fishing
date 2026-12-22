@@ -13,9 +13,10 @@ local SIDE = 50 -- fields per side of a map: one is 2 % of it, so a zone holds s
 -- Counting
 --------------------------------------------------------------------
 
--- db.catchSpots[mapID][field] = { sub = sub-zone, items = { [id] = how many were caught } }; x, y: 0 to 1, where you
--- stood; items: { { id, qty } }. Only what has a card in the collection is counted.
-local function Count(mapID, sub, x, y, items)
+-- db.catchSpots[mapID][field] = { sub = sub-zone, items = { [id] = how many were caught }, pool = { [id] = of these from
+-- a pool }, open = { [id] = from open water } }; what is in neither is not known. x, y: 0 to 1, where you stood;
+-- items: { { id, qty } }; into: the list they count in. Only what has a card in the collection is counted.
+local function Count(mapID, sub, x, y, items, into)
     local all = fm.db.catchSpots
     if not (all and mapID and x and y) or (x == 0 and y == 0) then return end
     local function Field(v) return math.max(0, math.min(SIDE - 1, math.floor(v * SIDE))) end
@@ -25,13 +26,17 @@ local function Count(mapID, sub, x, y, items)
             all[mapID] = all[mapID] or {}
             local field = all[mapID][key] or { items = {} }
             all[mapID][key], field.sub = field, sub or ""
-            field.items[item.id] = (field.items[item.id] or 0) + item.qty
+            field[into] = field[into] or {}
+            field[into][item.id] = (field[into][item.id] or 0) + item.qty
         end
     end
 end
 
 -- a finished cast with all its items (Stats.lua)
-function spots.Count(ctx) Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items) end
+function spots.Count(ctx) Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items, "items") end
+
+-- the same catch once it is decided whether it came from a pool, by the addon or your answer (Pools.lua)
+function spots.Water(ctx, pool) Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items or {}, pool and "pool" or "open") end
 
 -- Once: the catches of the cast log, so the map has something from the start (fields of a line: Stats.lua FillFromLog).
 function spots.FillFromLog()
@@ -43,10 +48,29 @@ function spots.FillFromLog()
         for piece in (line .. "|"):gmatch("([^|]*)|") do f[#f + 1] = piece end
         for id, qty in (f[14] or ""):gmatch("(%d+):(%d+)") do items[#items + 1] = { id = tonumber(id), qty = tonumber(qty) } end
         local x, y = tonumber(f[6]), tonumber(f[7])
-        Count(tonumber(f[4]), f[5], x and x / 1000, y and y / 1000, items)
+        Count(tonumber(f[4]), f[5], x and x / 1000, y and y / 1000, items, "items")
     end
 end
 fm.OnLogin(spots.FillFromLog)
+
+-- Once: pool or open water of the catches in the catch log (one line per item, fields: Stats.lua CATCH_FORMAT). Shorter
+-- lines are from before the pools were told by their tooltip: not known.
+local FULL = 56
+function spots.WaterFromLog()
+    local db = fm.db
+    if db.catchSpotsWater then return end
+    db.catchSpotsWater = true
+    for _, line in ipairs(db.catchLog or {}) do
+        local f = {}
+        for piece in (line .. "|"):gmatch("([^|]*)|") do f[#f + 1] = piece end
+        local x, y, id = tonumber(f[14]), tonumber(f[15]), tonumber(f[17])
+        if #f == FULL and id then
+            Count(tonumber(f[8]), f[10], x and x / 1000, y and y / 1000, { { id = id, qty = tonumber(f[18]) or 1 } },
+                f[FULL - 1] ~= "" and "pool" or "open")
+        end
+    end
+end
+fm.OnLogin(spots.WaterFromLog)
 
 --------------------------------------------------------------------
 -- Reading
@@ -78,7 +102,8 @@ function spots.Fields(id, mapID)
     for key, field in pairs(fm.db.catchSpots[mapID] or {}) do
         local n = field.items[id]
         if n then
-            fields[#fields + 1] = { key = key, x = (key % SIDE + 0.5) / SIDE, y = (math.floor(key / SIDE) + 0.5) / SIDE, n = n, sub = field.sub }
+            fields[#fields + 1] = { key = key, x = (key % SIDE + 0.5) / SIDE, y = (math.floor(key / SIDE) + 0.5) / SIDE, n = n, sub = field.sub,
+                pool = field.pool and field.pool[id] or 0, open = field.open and field.open[id] or 0 }
             local s = byName[field.sub]
             if not s then s = { key = field.sub, n = 0 }; byName[field.sub] = s; subs[#subs + 1] = s end
             s.n = s.n + n
@@ -120,6 +145,7 @@ end
 local DOT = 6 -- pixels
 local CLOSEST, MARGIN = 0.3, 0.04 -- the smallest part of the zone shown (closer, its art would blur); room around the outer dots
 local STEP, NEAREST = 1.5, 0.12 -- one click on + or -; the smallest part the buttons reach
+local POOL, OPEN, UNKNOWN = { 0.25, 0.85, 1 }, { 1, 0.42, 0.17 }, { 0.75, 0.75, 0.75 }
 local ROUND = "Interface/CharacterFrame/TempPortraitAlphaMask"
 
 function spots.Height(width) return math.floor(width * 2 / 3) end -- the zone maps are 3 to 2
@@ -181,6 +207,8 @@ local function DotTip(dot)
     GameTooltip:SetOwner(dot, "ANCHOR_TOP")
     GameTooltip:SetText(Place(dot.field.sub), 1, 1, 1)
     GameTooltip:AddLine(LF("%d caught", dot.field.n), 0.8, 0.8, 0.8)
+    if dot.field.pool > 0 then GameTooltip:AddLine(LF("%d from a pool", dot.field.pool), unpack(POOL)) end
+    if dot.field.open > 0 then GameTooltip:AddLine(LF("%d from open water", dot.field.open), unpack(OPEN)) end
     GameTooltip:Show()
 end
 
@@ -192,10 +220,10 @@ local function MakeDot(row, i)
     local disc, mask = dot:CreateTexture(nil, "ARTWORK"), dot:CreateMaskTexture()
     disc:SetAllPoints()
     disc:SetTexture("Interface/Buttons/WHITE8x8")
-    disc:SetVertexColor(1, 0.42, 0.17)
     mask:SetTexture(ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetAllPoints(disc)
     disc:AddMaskTexture(mask)
+    dot.disc = disc
     dot:EnableMouse(true)
     dot:SetMouseClickEnabled(false) -- a click goes to the map under it, to drag it
     dot:SetScript("OnEnter", DotTip)
@@ -257,6 +285,8 @@ function spots.MakeMap(row)
     end)
     row.closer = Button(24, "BOTTOMRIGHT", -4, 26, "+", function() Zoom(row, 1 / STEP) end)
     row.wider = Button(24, "BOTTOMRIGHT", -4, 4, "-", function() Zoom(row, STEP) end)
+    row.legend = row.wider:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall") -- on the button: over the dots like it
+    row.legend:SetPoint("BOTTOMLEFT", row.box, "BOTTOMLEFT", 5, 5)
     -- dragging moves the part shown
     row.box:EnableMouse(true)
     row.box:SetScript("OnMouseDown", function(box, button)
@@ -297,12 +327,22 @@ function spots.DrawMap(row, map, width)
     row.canvas:ClearAllPoints()
     row.canvas:SetPoint("TOPLEFT", -left * mapW, top * mapH)
     DrawArt(row, map.id, mapW)
+    local used = {}
     for i, field in ipairs(map.fields) do
         local dot = row.dots[i] or MakeDot(row, i)
+        local color = field.pool > field.open and POOL or field.open > 0 and OPEN or UNKNOWN -- where most of them came from
+        used[color] = true
+        dot.disc:SetVertexColor(unpack(color))
         row.dots[i], dot.field = dot, field
         dot:ClearAllPoints()
         dot:SetPoint("CENTER", row.box, "TOPLEFT", (field.x - left) * mapW, -(field.y - top) * mapH)
         dot:SetShown(field.x >= left and field.x <= left + size and field.y >= top and field.y <= top + size)
     end
     for i = #map.fields + 1, #row.dots do row.dots[i]:Hide() end
+    local legend = {}
+    for _, part in ipairs({ { POOL, "Pool" }, { OPEN, "Open water" }, { UNKNOWN, "Not known" } }) do
+        local r, g, b = unpack(part[1])
+        if used[part[1]] then legend[#legend + 1] = ("|cff%02x%02x%02x%s|r"):format(r * 255, g * 255, b * 255, L(part[2])) end
+    end
+    row.legend:SetText(table.concat(legend, "   "))
 end

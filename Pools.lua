@@ -524,6 +524,7 @@ local OPEN, TRACK_MAX, lastTrack = "~open", 90, nil
 local function Track(ctx, name)
     if ctx.tracked then return end
     ctx.tracked = true
+    if fm.spots then fm.spots.Water(ctx, name ~= nil) end
     local now = GetTime()
     local secs = lastTrack and math.min(now - lastTrack, TRACK_MAX) or math.min(ctx.seconds or 20, TRACK_MAX)
     lastTrack = now

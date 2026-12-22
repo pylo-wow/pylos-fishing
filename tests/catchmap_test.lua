@@ -2,7 +2,7 @@
 local dir = arg[1]
 local Frame = dofile(dir .. "/tests/frame_stub.lua")()
 local logins, shown = {}, {}
-local tip = { SetOwner = function() end, SetText = function(_, s) shown.title = s end, AddLine = function(_, s) shown.line = s end, Show = function() end }
+local tip = { SetOwner = function() end, SetText = function(_, s) shown.title = s end, AddLine = function(_, s) shown[#shown + 1] = s end, Show = function() end }
 local ns = { L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function(fn) logins[#logins + 1] = fn end,
     data = { IS_FISH = { [5] = true, [9] = true } }, boxes = { Is = function(id) return id == 7 end },
     Tooltip = function() return tip end, HideTooltip = function() end, db = { catchSpots = {} } }
@@ -23,15 +23,33 @@ Cast(1, 1, 1, "Edge", 5); assert(db.catchSpots[1][2499].items[5] == 3, "the edge
 Cast(2, nil, nil, "Cave", 5); Cast(2, 0, 0, "Cave", 5); Cast(nil, 0.5, 0.5, "", 5); Cast(2, 0.5, 0.5, "Lake"); Cast(2, 0.5, 0.5, "Lake", 6)
 assert(db.catchSpots[2] == nil, "nothing to mark")
 
--- the cast log goes in once
+-- pool or open water: told a moment later, or before the cast itself is counted
+spots.Water({ map = 1, x = 0.505, y = 0.101, sub = "Bay", items = { { id = 5, qty = 2 }, { id = 6, qty = 1 } } }, true)
+spots.Water({ map = 1, x = 0.505, y = 0.101, sub = "Bay", items = { { id = 5, qty = 1 } } }, false)
+assert(field.pool[5] == 2 and field.pool[6] == nil and field.open[5] == 1 and field.items[5] == 6, "beside the count, not on top")
+spots.Water({ map = 3, x = 0.5, y = 0.5, sub = "", items = { { id = 5, qty = 1 } } }, true)
+assert(#spots.Zones(5) == 1, "not on the map before the cast is counted")
+
+-- the logs go in once
 db.catchSpots = {}
 db.castLog = { "1|3|10|9|Pond|505|101|1|2||0|catch|5.0|5:2,6:1|1", "1|3|10|9|Pond|505|101|1|2||0|missed|5.0||1", "1|3|10|9|Pond|||1|2||0|catch|5.0|5:1|1" }
 logins[1](); logins[1]()
 assert(db.catchSpots[9][275].items[5] == 2, "what was caught at a known position, once")
+local function CatchLine(n, pool)
+    local f = {}
+    for i = 1, n do f[i] = "" end
+    f[8], f[10], f[14], f[15], f[17], f[18], f[n - 1] = 9, "Pond", 505, 101, 5, 2, pool
+    return table.concat(f, "|")
+end
+local stats = io.open(dir .. "/Stats.lua"):read("*a")
+local _, bars = stats:match('CATCH_FORMAT = "(.-)"'):gsub("|", "")
+db.catchLog = { CatchLine(bars + 1, "Eel Swarm"), CatchLine(bars + 1, ""), CatchLine(bars, "9") }
+logins[2](); logins[2]()
+assert(db.catchSpots[9][275].pool[5] == 2 and db.catchSpots[9][275].open[5] == 2, "pool and open water of the full lines, once")
 
 -- reading: the most first; a zone or field without the fish is not there
 db.catchSpots = {
-    [1] = { [0] = { sub = "A", items = { [5] = 16 } }, [51] = { sub = "B", items = { [5] = 4 } }, [3] = { sub = "", items = { [7] = 1 } }, [4] = { sub = "B", items = { [5] = 1 } } },
+    [1] = { [0] = { sub = "A", items = { [5] = 16 } }, [51] = { sub = "B", items = { [5] = 4 }, pool = { [5] = 1 }, open = { [5] = 2 } }, [3] = { sub = "", items = { [7] = 1 } }, [4] = { sub = "B", items = { [5] = 1 } } },
     [2] = { [0] = { sub = "D", items = { [5] = 1 } } },
     [4] = { [0] = { sub = "F", items = { [7] = 9 } } },
 }
@@ -85,8 +103,9 @@ assert(part.file == 202 and part.x == 133 and part.y == -10 and part.w == 22 and
 spots.DrawMap(row, rows[3].map, 500); assert(reads == 2, "the art is set once per zoom")
 assert(#row.dots == 3, "a dot per place, however close")
 row.dots[2].scripts.OnEnter(row.dots[2])
-assert(shown.title == "B" and shown.line == "4 caught", shown.line)
-local function At(x, y) return { key = 1, x = x, y = y, n = 1, sub = "" } end
+assert(shown.title == "B" and shown[1] == "4 caught" and shown[2] == "1 from a pool" and shown[3] == "2 from open water" and #shown == 3, "tooltip")
+assert(row.legend.text:find("Open water") and not row.legend.text:find("|r   .*Pool") and row.legend.text:find("Not known"), "only the colours on the map: " .. row.legend.text)
+local function At(x, y) return { key = 1, x = x, y = y, n = 1, sub = "", pool = 0, open = 0 } end
 spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.6, 0.5), At(0.7, 0.4) } }, 300)
 assert(row.zoom.text == "Whole zone" and math.abs(at.w - 1000) < 1e-6 and math.abs(at.x + 500) < 1e-6 and math.abs(at.y - 200) < 1e-6, "another fish: close again, its places in the middle")
 spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.1, 0.5), At(0.95, 0.4) } }, 300)
