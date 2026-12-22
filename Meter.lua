@@ -36,6 +36,7 @@ local filled, drain = 1, nil -- the fill's width, and the running back { from, t
 local frame, icon, iconEdge, keyText, ghost, bar, fill, recast, title, value, statusText
 local buffIcons    -- what works or is missing, under the bar
 local BUFF_SIZE, BUFF_GAP = 20, 12
+local MISSING_WIDTH = 46 -- room for the word under a missing one
 local buffTip      -- own tooltip: the game's one is hidden with the interface in immersion mode
 
 local function ShowBuffTip(self)
@@ -549,25 +550,27 @@ end
 local function DrawBuffs()
     local list = castBar.Supplies()
     EachCampBuff(function(texture, left, tip) list[#list + 1] = { texture = texture, left = left < math.huge and left or nil, tip = tip } end)
-    local n = math.min(#list, #buffIcons)
-    for i, b in ipairs(buffIcons) do
-        local s = i <= n and list[i] or nil
+    local x, last = TEXT_END - WIDTH, nil
+    for i = #buffIcons, 1, -1 do -- from the right: flush with the bar's end
+        local b, s = buffIcons[i], list[i]
         b.step = s and s.step
         if not s then
             b.icon:Hide(); b.edge:Hide(); b.left:Hide(); b.hit:Hide()
-        else -- the row sits under the window, flush with the bar's end
+        else
+            local width = s.missing and MISSING_WIDTH or BUFF_SIZE + BUFF_GAP
+            if last then x = x - (last + width) / 2 end
+            last = width
             b.icon:SetTexture(s.texture)
             b.icon:SetDesaturated(s.missing or false)
             local blink = s.step == "lure" and s.left and s.left < 30 and GetTime() % 0.8 < 0.4
             b.icon:SetAlpha(blink and 0.2 or s.missing and 0.6 or 1)
-            if s.step and s.step ~= "walk" and castBar.Due(s.step) then b.edge:SetColorTexture(1, 0.82, 0, 1) else b.edge:SetColorTexture(0, 0, 0, 0.9) end
-            b.left:SetText(s.left and castBar.ShortTime(s.left) or "")
+            b.left:SetText(s.missing and "|cff999999" .. fm.L("Missing") .. "|r" or s.left and castBar.ShortTime(s.left) or "")
             b.count:SetText((s.count or 0) > 0 and s.count or "")
             b.none:SetShown(s.none or false)
             b.hit.tip = s.tip
             b.icon:Show(); b.edge:Show(); b.left:Show(); b.hit:Show()
             b.icon:ClearAllPoints()
-            b.icon:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", TEXT_END - WIDTH - (n - i) * (BUFF_SIZE + BUFF_GAP), -PAD - 8)
+            b.icon:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", x, -PAD - 8)
         end
     end
 end

@@ -607,3 +607,4 @@ de["Lure and food when they are needed: the weakest pair from your bags with whi
 de["Shows what the key does now and next, the chance to land a fish, what works or is missing, and buttons for lure and food, draught and mount."] = "Zeigt, was die Taste jetzt und als Nächstes tut, die Fangchance, was wirkt oder fehlt, und Knöpfe für Köder und Essen, Trank und Reittier."
 de["Reset position"] = "Position zurücksetzen"
 de["The cast bar is back in its place."] = "Die Wurfzeitanzeige ist wieder an ihrem Platz."
+de["Missing"] = "Fehlt"

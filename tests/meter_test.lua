@@ -217,7 +217,7 @@ local x, y, size = ns.castBar.Target(5523); assert(x == 126 and y == 174 and siz
 ns.flying = { [5523] = now }; drawn = {}; tick(); assert(not drawn.clam, "a card on its way: the icon waits"); ns.flying = nil; tick(); assert(drawn.clam, "arrived")
 -- a due lure flies from its icon under the window into the big one
 ns.supply.Plan = function() return { lure = 5, noFood = "none needed here" } end; now = now + 1; tick(); flights = 0
-ns.ItemIcon = function(id) return id == 5 and "lureicon" or nil end; drawn = {}
+ns.ItemIcon = function(id) return id == 5 and "lureicon" or nil end; drawn = {}; assert(has("Missing"), "a missing lure says so under its icon")
 ns.steps.step, ns.steps.item = "lure", 5; for _ = 1, 8 do now = now + 0.1; updater._upd(nil, 0.1) end; assert(drawn.lureicon and flights > 0, "the lure flies from under the window into the big icon"); ns.supply.Plan = function() return { noLure = "none needed here", noFood = "none needed here" } end
 ns.steps.step, ns.steps.item = nil, nil
 -- a lure applied while the catch is still shown is not cut off by the catch's timer
