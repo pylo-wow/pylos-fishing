@@ -88,8 +88,6 @@ assert(binds.F == "bind:INTERACTTARGET", "line out: hook")
 ns.db.keyReels = false; ns.keys.Bind(); assert(binds.F == "click:PylosFishingKey", "hook option off: cast button")
 ns.db.keyReels = true
 -- in the first 3 s the key casts again, then it hooks, from the first cast of a new player on
-local first, last, known = ns.line.BiteSpan()
-assert(first == 3 and last == nil and known == 0, "nothing caught yet: the start is fixed, the end not known")
 local was = now; now = now - 1.1
 ns.keys.Bind(); assert(binds.F == "click:PylosFishingKey", "2.9 s: cast again")
 ns.keys.Bind(); assert(binds.BUTTON2 == "bind:INTERACTTARGET", "right click reels in before the bite window too")
@@ -97,9 +95,7 @@ ns.db.recastEarly = false; ns.keys.Bind(); assert(binds.F == "bind:INTERACTTARGE
 ns.db.recastEarly = true
 now = was - 0.9; ns.keys.Bind(); assert(binds.F == "bind:INTERACTTARGET", "3.1 s: hook")
 now = was
-ns.db.biteTimes = { 9, 12, 14, 9, 9, 9, 9, 9, 20, 9 }; first, last = ns.line.BiteSpan()
-assert(first == 3 and last == 19, "late first catches do not move the start; the end is learned")
-ns.db.biteTimes = {}; ns.keys.Bind()
+ns.keys.Bind()
 -- the soft interact target is not the bobber (a mob, an NPC, another object, nothing): the key never interacts
 for _, state in ipairs({ "covered", "object", "far" }) do
     ns.line.bobber = state; ns.keys.Bind()

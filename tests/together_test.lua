@@ -17,7 +17,7 @@ UnitName = function() return "Bobber" end
 local cvars = { SoftTargetInteract = "0" }
 fm.GetCVar = function(n) return cvars[n] end
 fm.SetCVar = function(n, v) cvars[n] = tostring(v) end
-fm.db = { castKey = "F", keyReels = true, keyPrepares = true, equipMode = true, autoLure = false, autoFood = false,
+fm.db = { castKey = "F", keyReels = true, keyPrepares = true, equipMode = true, autoSupplies = false,
     biteTimes = { 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 } }
 fm.data = { FISHING_SPELLS = { [1] = true }, LURE_SPELLS = {}, BOBBER_ENTRY = "35591" }
 fm.char.usualGear = {}

@@ -70,16 +70,14 @@ C_UnitAuras.GetPlayerAuraBySpellID = lasting
 auras = {}
 ns.mode.on = false; now = now + 20
 assert(step() == "nil:nil", "mode off -> no food")
--- fish window toggles: autoLure / autoFood = false skip those steps
+-- the switch in the cast bar skips both steps
 ns.mode.on = true; auras = {}; now = now + 20; ns.supply.ateAt = -100
 bag[6529] = 3
 ns.supply.lureSeconds = nil
 assert(step() == "lure:6529", "lure step")
-ns.db.autoLure = false
-assert(step() == "food:13930", "autoLure off: lure skipped, food next")
-ns.db.autoFood = false
-assert(step() == "nil:nil", "both off: plain cast")
-ns.db.autoLure, ns.db.autoFood = nil, nil
+ns.db.autoSupplies = false
+assert(step() == "nil:nil", "off: plain cast")
+ns.db.autoSupplies = nil
 assert(step() == "lure:6529", "options unset = on")
 ns.supply.lureSeconds = 25
 assert(step() == "food:13930", "25 s left: the lure still holds")
@@ -112,7 +110,7 @@ ns.skill.Rank = function() return 50 end
 modeOn(true)
 assert(#printed >= 1, "only a locked lure: message")
 -- containers: opened after the other steps; one that stays (bags full) is not tried again at once
-ns.db.autoLure, ns.db.autoFood = false, false
+ns.db.autoSupplies = false
 ns.boxes.Next = function() return { id = 5523, bag = 1, slot = 3 }, 1 end
 bag[5523] = 2
 assert(step() == "open:5523", "container -> open step")
@@ -133,7 +131,7 @@ assert(step() == "open:5523", "a new one is not held back by the one opened befo
 ns.line.cast = {}
 assert(ns.steps.Now() ~= "open", "not while the cast is not over")
 assert(select(2, ns.steps.After(nil)) == 5523, "but announced as the next step")
-ns.db.autoLure, ns.db.autoFood = nil, nil
+ns.db.autoSupplies = nil
 ns.supply.lureSeconds = 45
 assert(ns.steps.After(nil) ~= "lure", "45 s left: not announced yet")
 ns.supply.lureSeconds, bag[6529] = 24, 1
@@ -141,7 +139,7 @@ ns.skill.Rank = function() return 100 end
 assert(ns.steps.After(nil) == "lure", "under 30 s: next")
 assert(ns.steps.After("lure") ~= "lure", "not the current one again")
 ns.supply.lureSeconds = 600
-ns.db.autoLure, ns.db.autoFood = false, false
+ns.db.autoSupplies = false
 bag[5523] = 2
 assert(ns.steps.After("open") == "open", "two in the bags: another one is next")
 bag[5523] = 1
@@ -155,7 +153,7 @@ assert(step() == "nil:nil", "nothing to open")
 -- a lure apply that did not work frees the step at once; a press during the apply does not
 local casting
 UnitCastingInfo = function() return casting end
-ns.db.autoLure, ns.supply.lureSeconds = nil, nil
+ns.db.autoSupplies, ns.supply.lureSeconds = nil, nil
 ns.skill.Rank = function() return 100 end; bag[6529], bag[6532] = 1, 0
 assert(step() == "lure:6529", "a lure is due")
 ns.steps.step, ns.steps.item = "lure", 6529; ns.steps.Pressed()
@@ -166,7 +164,7 @@ casting = nil
 handlers.UNIT_SPELLCAST_INTERRUPTED("player", "g", 8087)
 assert(step() == "lure:6529", "interrupted: the lure is next again")
 -- a caught clam is announced before it reaches the bags
-ns.db.autoOpen, ns.db.autoLure, ns.db.autoFood = nil, false, false
+ns.db.autoOpen, ns.db.autoSupplies = nil, false
 ns.boxes.Next = function() return nil, 0 end
 ns.boxes.Is = function(id) return id == 5523 end
 listens.CATCH({ { id = 5523, qty = 1 } })

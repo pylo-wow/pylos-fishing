@@ -49,7 +49,7 @@ for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do
 end end
 
 -- what the audit brought in: nothing is only a command or only a button of the fish window
-for _, field in ipairs({ "loudSplash", "keyReels", "poolAsk", "autoLure", "autoFood", "autoWalk", "keyMount", "keyWalk", "extraWindow", "cardReveal", "cardSound", "alertSound" }) do
+for _, field in ipairs({ "loudSplash", "keyReels", "poolAsk", "autoSupplies", "autoWalk", "keyMount", "keyWalk", "extraWindow", "cardReveal", "cardSound", "alertSound" }) do
     assert(option(field), "option: " .. field)
 end
 assert(not option("windowOpen") and not option("resumeMode"), "state and always-on things are no options")

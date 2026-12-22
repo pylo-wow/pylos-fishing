@@ -1,4 +1,4 @@
--- The fish window: start/stop button, lure and food icons, zone with skill bar, session and caught items.
+-- The fish window: start/stop button, zone with skill bar, session and caught items.
 -- Every block can be folded.
 --
 -- Layout: one pass (Layout) stacks the blocks from the top with a running y. Everything is anchored to the
@@ -280,9 +280,6 @@ local function BuildWindow()
     end)
     parts.immersion:SetScript("OnLeave", function() fm.HideTooltip() end)
 
-    parts.itemsHead = FoldHead("Items", "itemsCollapsed", "items")
-    parts.buffs = fm.CreateBuffRow(panel, BODY)
-
     parts.zoneHead = FoldHead("Zone", "zoneCollapsed", "zone")
     parts.zoneTitle = Text(INNER - 80, "LEFT", nil, parts.zoneHead) -- on the bar, so its child
     parts.zoneTitle:SetPoint("LEFT", parts.zoneHead.Name, "RIGHT", 8, 0)
@@ -521,16 +518,8 @@ local function Layout(session, zoneInfo, zoneHasBar)
     local y = TOP
     local function NextBlock(bottom) y = bottom + GAP end
 
-    -- items
-    local folded = db.itemsCollapsed and true or false
-    Arrow(parts.itemsHead, folded)
-    Place(parts.itemsHead, y, PAD)
-    parts.buffs:SetShown(not folded)
-    if not folded then Place(parts.buffs, y + HEAD_H + 4) end
-    NextBlock(y + HEAD_H + (folded and 0 or 4 + fm.BUFF_ICON_SIZE))
-
     -- zone
-    folded = db.zoneCollapsed and true or false
+    local folded = db.zoneCollapsed and true or false
     Arrow(parts.zoneHead, folded)
     Place(parts.zoneHead, y, PAD)
     parts.zone:SetShown(not folded)
@@ -846,7 +835,6 @@ function fm.Redraw()
     parts.immersion:SetText(fm.zenActive and (L("Immersion") .. ": |cff33ff33" .. L("on") .. "|r") or fm.db.zenAuto and (L("Immersion") .. ": |cffffd100auto|r") or (L("Immersion") .. ": " .. L("off")))
     local s = fm.session
     UpdateSession(s)
-    fm.UpdateBuffRow(parts.buffs)
     UpdateCaught(s)
 
     local info = fm.ZoneInfo()

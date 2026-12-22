@@ -20,7 +20,7 @@ local waiting = {}   -- item id -> { kind, count, at }: uses that wait for the b
 
 -- id of the lure to apply, or nil
 local function lureStep()
-    if fm.db.autoLure == false then return nil end
+    if fm.db.autoSupplies == false then return nil end
     local supply = fm.supply
     supply.RefreshLure()
     local left = supply.lureSeconds
@@ -32,7 +32,7 @@ end
 
 -- "eating", or "food" and its id, or nil
 local function foodStep()
-    if fm.db.autoFood == false then return nil end
+    if fm.db.autoSupplies == false then return nil end
     local supply = fm.supply
     local on = supply.FoodOn()
     if on == nil then return nil end

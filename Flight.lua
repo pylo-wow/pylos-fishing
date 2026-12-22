@@ -48,7 +48,7 @@ local MAX_SPARKS = 180           -- sparks alive at once
 local EMIT = 110                 -- sparks per second thrown off by the light
 local BURST = 45                 -- sparks when it lands
 local GRAVITY = 140              -- units per second squared the sparks fall
-local ABOVE_BAR = 18              -- the whole catch display stands this far above the cast bar (its buff icons hang under it)
+local ABOVE_BAR = 18              -- the whole catch display stands this far above the cast bar
 local FALLBACK = { 0, -140 }     -- offset from the screen center when there is no cast bar
 
 local stage                      -- frame holding everything; shown only while something moves
@@ -368,7 +368,7 @@ local function NewEntry(b, item, now, appear)
         batch = b, slot = #b.cards + 1, born = now + appear, countFrom = 0, shown = 0 }
     b.live = (b.live or 0) + 1
     c.countAt = c.born + COUNT_DELAY
-    -- a caught container flies to its place on the cast bar, not into the list
+    -- a caught container flies to the big icon of the cast bar when opening it is next, else into the list
     if container and b.fx == CATCH_FX and fm.castBar then
         c.toBar = true
         fm.flying = fm.flying or {}

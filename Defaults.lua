@@ -24,10 +24,8 @@ fm.DEFAULTS.account = {
     quickLoot = true,           -- loot catches without the window while fishing
     recastEarly = true,        -- in the first seconds (line.FIRST) the key casts again instead of hooking
     keyPrepares = true,         -- the key goes pole -> lure -> food -> cast
-    autoLure = true,
-    autoFood = true,
-    quickBar = true,           -- the quick buttons (draught, mount) on the cast bar
-    autoWalk = false,          -- the cast key drinks the water walking draught when it is due (icon in the fish window)
+    autoSupplies = true,        -- the cast key uses lure and food (Supplies.lua takes over the two older switches)
+    autoWalk = false,          -- the cast key drinks the water walking draught when it is due (its button in the cast bar)
     autoOpen = true,           -- the key also opens chests and clams from the bags
     equipMode = false,         -- equipping a pole turns fishing mode on
     autoGear = true,           -- fishing gear from the bags goes on with the pole, the usual pieces return afterwards
@@ -58,7 +56,6 @@ fm.DEFAULTS.account = {
     extrasPage = nil,          -- the page open in the extra window under the fish window (nil = only the row of icons)
     sessionCollapsed = false,
     zoneCollapsed = false,
-    itemsCollapsed = false,
     boxContents = {},        -- [container id] = { opened, [item id] = amount }
     containerHits = {},        -- [container id] = { opens, [item id] = openings it came out in }
     castLog = {},              -- one line per finished cast, the newest last, capped (format in castLogFormat; Stats.lua)

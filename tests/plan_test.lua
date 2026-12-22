@@ -18,7 +18,8 @@ fm.skill = { Rank = function() return rank end, Total = function() return skill 
 fm.rod = { Held = function() return true end }
 fm.worth = { Cost = function(id) asked = asked + 1; return fm.data.FREE[id] and 0 or price[id] or 0 end }
 fm.db, fm.char = {}, {}
-fm.WhenMode, fm.OnTick, fm.OnInit = function() end, function() end, function() end
+local init
+fm.WhenMode, fm.OnTick, fm.OnInit = function() end, function() end, function(fn) init = fn end
 GetTime = function() return now end
 UnitLevel = function() return level end
 C_Item = { GetItemInfo = function(id) return "n", "l", 1, 1, id == SPINEFIN and 45 or id == REDGILL and 35 or 1 end }
@@ -87,10 +88,14 @@ enchant, meal, skill, bags, supply.foodID, supply.ateAt, eating = { 500, 265 }, 
 eq(New(), Pair(), "the last meal over one that runs out: the lure stays")
 enchant, meal, eating, bags, supply.foodID = nil, nil, false, all(), nil
 
--- one side switched off: the other does not count on it
-skill = 340; fm.db.autoLure = false; eq(New(), Pair(nil, REDGILL), "no lure: the strongest meal"); skill = 407; eq(New(), Pair(nil, REDGILL), "enough with it")
-skill = 340; fm.db.autoLure, fm.db.autoFood = nil, false; eq(New(), Pair(ATTRACTOR), "no food: +100"); eq(New({ all = true }), Pair(BRIGHT, COD), "what both would take")
-eq(New({ all = true, noPole = true }), Pair(nil, REDGILL), "no pole: no lure"); fm.db.autoFood = nil
+-- the two switches of 1.1.0 become one: with one off nothing is used up unasked
+for _, was in ipairs({ { true, true, nil }, { false, true, false }, { true, false, false }, { false, false, false } }) do
+    fm.db = { autoLure = was[1], autoFood = was[2] }; init(); eq(fm.db.autoSupplies, was[3], "taken over"); eq(fm.db.autoLure, nil, "the old one is gone")
+end
+fm.db = {}
+-- switched off
+skill = 340; fm.db.autoSupplies = false; eq(New(), Pair(), "off: neither"); eq(New({ all = true }), Pair(BRIGHT, COD), "what they would be"); fm.db.autoSupplies = nil
+eq(New({ all = true, noPole = true }), Pair(nil, REDGILL), "no pole: no lure")
 -- another zone: nothing is on there; and skill on top
 enchant = { 500, 265 }; meal = { 500, 18 }; skill = 243; eq(New({ place = { map = 5 } }), Pair(BAUBLE), "150 of 175, with what is on taken off")
 eq(New({ place = { map = 5 }, extra = 25 }), Pair(), "25 more from the gear"); eq(New({ place = { map = 6 } }), Pair(ATTRACTOR, REDGILL), "a zone that is not known"); enchant, meal = nil, nil

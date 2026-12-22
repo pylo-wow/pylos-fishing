@@ -9,7 +9,7 @@ local function Obj(name)
     local o = { shown = false }
     return setmetatable(o, { __index = function(t, k)
         if k == "SetTexture" then return function(self, v) if v then drawn[v] = true end rawset(self, "tex", v); textured[self] = true end end
-        if k == "SetColorTexture" then return function(self, red, green) if red == 1 and green == 0.82 then yellow = self end end end
+        if k == "SetColorTexture" then return function(self, red, green, _, alpha) if red == 1 and green == 0.82 and alpha < 1 then yellow = self end end end
         if k == "SetShown" then return function(self, on) rawset(self, "visible", on) end end
         if k == "SetWidth" then return function(self, w) rawset(self, "wide", w) end end
         if k == "SetText" then return function(self, s) texts[self] = s end end
@@ -43,7 +43,11 @@ ns.WhenMode = function(fn) ns.modeCb = fn end
 ns.mode = { on = true }
 ns.db, ns.char = { castTimer = true }, {}
 ns.BorderAround, ns.MakeDraggable = function() end, function() end
-ns.line = { BiteSpan = function() return 3, nil, 3 end, NEEDED = 10 }
+ns.line = { FIRST = 3 }
+local chance = 1
+ns.rod, ns.skill, ns.Whereabouts = { Held = function() return true end }, { Odds = function() return chance end }, function() return 1 end
+ns.worth = { Of = function(id) return id end }
+ns.Print = error
 ns.keys = { Names = function() end, Refresh = function() end }
 ns.steps = { After = function() end }
 local function fire(ev, ...) for _, fn in ipairs(handlers[ev] or {}) do fn(...) end end
@@ -64,40 +68,21 @@ local function tick() now = now + 0.1; updater._upd(nil, 1) end -- long enough t
 local function status() local last; for o, s in pairs(texts) do if type(s) == "string" and (s:find("Lure") or s:find("lure") or s:find("Eating") or s:find("Buff") or s:find("Applying") or s:find("Done") or s:find("Meal")) then last = (last and last .. " | " or "") .. s end end return last end
 local function has(sub) for _, s in pairs(texts) do if type(s) == "string" and s:find(sub, 1, true) then return true end end end
 
--- buff icons under the bar: only active buffs, with their time left
-local walkLeft = 300
-ns.supply.lureSeconds, ns.supply.WaterWalk = 90, function() return walkLeft end
-fire("UNIT_SPELLCAST_START", "player", nil, 0)
-listens.CONTAINER_OPENED(1); tick()
-assert(has("2 m") and has("5 m"), "lure and water walking times on the bar, rounded like the game's")
-ns.supply.lureSeconds, walkLeft = nil, 0
-now = now + 1 -- the camping buffs are read once a second
+-- the camping buffs under the bar, with their time left; lure, food and draught have their buttons (BuffIcons.lua)
 C_UnitAuras.GetAuraDataByIndex = function(_, i)
     return ({ { name = "Blessing of Kings", expirationTime = now + 7200.5, icon = 1 },
-        { name = "Rare Fishing", expirationTime = now + 2900.5, icon = 2 } })[i]
+        { name = "Rare Fishing", expirationTime = now + 2900.5, icon = 2, spellId = 77 } })[i]
 end
-tick()
+listens.CONTAINER_OPENED(1); tick()
 assert(has("49 m") and not has("3 h"), "camping fishing buff on the bar, other buffs not")
-C_UnitAuras.GetAuraDataByIndex = nil; now = now + 1
--- auto-apply on and the buff missing: its icon stands there with a "!"
-ns.supply.FoodOn = function() return false end
-tick(); tick() -- the buff row is drawn five times a second
-assert(has("|cffff4040!|r") and type(hovers[1].tip) == "table", "missing lure and food are shown")
-ns.supply.Plan = function() return { noLure = "none needed here", noFood = "none needed here" } end; tick(); tick()
-assert(not hovers[1].shown and not hovers[2].shown, "none needed: nothing to miss"); ns.supply.Plan = function() return {} end
-ns.db.autoLure, ns.db.autoFood = false, false
-tick(); tick()
-assert(not hovers[1].shown and not hovers[2].shown, "auto off: nothing to miss")
-ns.db.autoLure, ns.db.autoFood, ns.supply.FoodOn = nil, nil, function() end
-ns.supply.lureSeconds = 90; tick(); ns.supply.lureSeconds = nil
--- under 30 s the lure icon blinks, not before
-local function blink(left) ns.supply.lureSeconds, dimmed = left, false; for _ = 1, 10 do tick() end; ns.supply.lureSeconds = nil; return dimmed end
-assert(blink(20) and not blink(60), "lure blinks only when about to run out")
+local short = ns.castBar.ShortTime
+assert(short(89.9) == "|cffffffff89 s|r" and short(90) == "2 m" and short(5400) == "2 h", "times rounded like the game's")
 -- hovering an icon opens the addon's own tooltip
 assert(hovers[1] and hovers[1].tip, "the first icon knows its buff")
 hovers[1].OnEnter(hovers[1])
 assert(frames.PylosFishingBuffTooltip and frames.PylosFishingBuffTooltip.shown, "tooltip on hover")
 
+C_UnitAuras.GetAuraDataByIndex = nil; now = now + 1
 -- lure
 casting = { name = "Shiny Bauble", s = now, e = now + 5 }
 fire("UNIT_SPELLCAST_START", "player", "g", 8087); tick()
@@ -138,9 +123,12 @@ assert(has("No cast key set"), "buff there: the meal bar goes, idle again")
 UnitChannelInfo = function() return "Fishing", nil, nil, now * 1000, (now + 30) * 1000 end
 ns.line.IsOut = function() return true end
 LineOut(); texts = {}; tick()
-assert(not has("fish now"), "fishing owns meter")
+assert(has("Too early for a bite") and has("Press to cast again") and has("|cff40ff40100%|r"), "the first seconds: the key casts again; the chance here")
 assert(yellow.visible and math.abs(yellow.wide - 16.3) < 0.01, "the first 3 of 30 s are marked yellow")
-ns.db.recastEarly = false; tick(); assert(not yellow.visible, "option off: no yellow stretch"); ns.db.recastEarly = nil
+ns.db.recastEarly = false; tick(); assert(not yellow.visible and has("Line is out") and has("Wait for the bite"), "option off: no yellow stretch"); ns.db.recastEarly = nil
+now = now + 3; chance = 0.254; tick(); tick(); assert(has("Line is out") and has("Wait for the bite") and has("|cffff993325%|r"), "after 3 s: wait")
+ns.steps.After = function() return "lure", 5 end; ns.ItemName = function(id) return "Item" .. id end; tick()
+assert(has("Next: Item5") and ns.castBar.Due("lure") and not ns.castBar.Due("food"), "a lure is due"); ns.steps.After = function() end; tick(); assert(not ns.castBar.Due("lure"), "no more")
 auras[1127] = nil; fire("UNIT_AURA", "player") -- meal cancelled while fishing: ignored
 -- fishing mode off: the meter goes away and does not come back for a meal
 assert(frames.PylosFishingCastBar.shown, "meter was up")
@@ -153,7 +141,9 @@ fire("UNIT_AURA", "player"); tick()
 assert(not frames.PylosFishingCastBar.shown, "no meter for a meal outside fishing mode")
 -- a container was opened: the bar says so for a few seconds
 ns.mode.on = true; ns.ItemName = function() return "Big-mouth Clam" end
-Caught() -- the earlier cast ends with a catch: the bar is free
+local names = ns.ItemName; ns.ItemName = function(id) return "Item" .. id end
+ns.castBar.Apply(); listens.CATCH({ { id = 7, qty = 1 }, { id = 4, qty = 3 } }); Caught(); texts = {}; tick(); assert(has("Catch") and has("Item4 +1 more"), "the catch by name, the most valuable first")
+listens.CATCH_MORE({ { id = 90 } }); tick(); assert(has("Item90 +2 more"), "more of it"); ns.ItemName = names
 listens.CONTAINER_OPENED(5000, { { id = 4000, qty = 1 } }); tick()
 assert(frames.PylosFishingCastBar.shown and has("Big-mouth Clam"), "container opened: tells you to cast again")
 now = now + 5; tick()
@@ -166,12 +156,13 @@ assert(has("Eat Rockscale Cod"), "idle: what the key does next")
 local rebuilt = 0; ns.steps.step, ns.steps.item = nil, nil
 ns.keys.Refresh = function() rebuilt = rebuilt + 1 end
 ns.steps.After = function(current) if current == nil then return "open", 5523 end return "cast" end
+ns.QuickFrame = function() end
 ns.ItemIcon = function(id) return id == 5523 and "clam" or nil end
 ns.ItemName = function() return "Small Barnacled Clam" end
 ns.line.IsOut = function() return true end
 UnitChannelInfo = function() return "Fishing", nil, nil, now * 1000, (now + 30) * 1000 end
-LineOut(); tick()
-assert(drawn.clam, "hint during the cast")
+LineOut(); now = now + 4; tick()
+assert(has("Next: Small Barnacled Clam"), "hint during the cast")
 Caught(); tick()
 now = now + 5; tick()
 assert(rebuilt == 1, "idle again: the macro is rebuilt, the key opens it")
@@ -185,10 +176,15 @@ ns.steps.step, ns.steps.item = "open", 5523
 local real = pcall; pcall = function(f, ...) return true, f(...) end -- an error in the animation fails the test
 for _ = 1, 8 do now = now + 0.1; updater._upd(nil, 0.1) end
 pcall = real
-local moving, arrived = 0, 0
-for o in pairs(textured) do if o.tex == "clam" then if o.shown then moving = moving + 1 else arrived = arrived + 1 end end end
-assert(arrived >= 1, "the grow has finished and the clam stays on an icon")
-assert(drawn.clam, "the clam is on the icons")
+assert(drawn.clam, "the clam is on the big icon")
+local bar = frames.PylosFishingCastBar
+rawset(bar, "GetLeft", function() return 100 end); rawset(bar, "GetTop", function() return 200 end); rawset(bar, "GetEffectiveScale", function() return 1 end); rawset(UIParent, "GetEffectiveScale", function() return 1 end)
+local x, y, size = ns.castBar.Target(5523); assert(x == 126 and y == 174 and size == 36, "its card flies there"); assert(ns.castBar.Target(1) == nil, "another one into the list")
+ns.flying = { [5523] = now }; drawn = {}; tick(); assert(not drawn.clam, "a card on its way: the icon waits"); ns.flying = nil; tick(); assert(drawn.clam, "arrived")
+-- a due lure flies from its button into the big icon
+ns.QuickFrame = function() return { IsShown = function() return true end, lure = { GetCenter = function() return 126, 126 end, GetWidth = function() return 36 end } } end
+ns.ItemIcon = function(id) return id == 5 and "lureicon" or nil end; drawn = {}
+ns.steps.step, ns.steps.item = "lure", 5; for _ = 1, 8 do now = now + 0.1; updater._upd(nil, 0.1) end; assert(drawn.lureicon, "the lure is on the big icon")
 ns.steps.step, ns.steps.item = nil, nil
 -- a lure applied while the catch is still shown is not cut off by the catch's timer
 ns.line.IsOut = function() return false end

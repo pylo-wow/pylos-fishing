@@ -88,10 +88,10 @@ assert(tl.h == 95 and tl.coords[4] == 1 and nine.LeftEdge.shown and tl.layer[2] 
 panel.NineSlice = nil
 -- a session with a catch list and the folded blocks change the height
 local full = panel.h
-ns.db.zoneCollapsed, ns.db.itemsCollapsed = true, true
+ns.db.zoneCollapsed = true
 ns.Redraw()
 assert(panel.h < full, "folded blocks make the window shorter")
-ns.db.zoneCollapsed, ns.db.itemsCollapsed = false, false
+ns.db.zoneCollapsed = false
 ns.Redraw(); assert(panel.h == full, "unfolded: same height again")
 -- no session: only the heading row of the session block
 ns.session = nil; ns.Redraw(); assert(panel.h < full, "no session: shorter")

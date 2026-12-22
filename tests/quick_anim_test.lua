@@ -1,4 +1,4 @@
--- Time-stepped simulation of the quick use window (BuffIcons.lua): every animation in every state it can be in.
+-- Time-stepped simulation of the row of buttons in the cast bar (BuffIcons.lua): every animation in every state it can be in.
 -- Frames are modelled with what matters here (shown flags and OnShow/OnHide, sizes, anchors, alpha) and one rule of the
 -- game: a protected button, and the window that holds it, must not be shown, hidden, moved or resized in a fight.
 -- Run with QUICK_TRACE=1 in the environment to print the traces.
@@ -87,7 +87,7 @@ local UIParent = NewFrame("Frame", "UIParent")
 CreateFrame = function(kind, name, parent, template) return NewFrame(kind, name, parent or UIParent, template) end
 
 -------------------------------------------------------------- the addon around it
-local fm = { db = { quickBar = true }, mode = { on = false }, char = {} }
+local fm = { L = function(s) return s end, LF = string.format, db = {}, mode = { on = false }, char = {} }
 local bag, walkLeft = { [8827] = 3 }, nil
 local logins, ticks, events, modeFns = {}, {}, {}, {}
 fm.Root = function() return UIParent end
@@ -96,7 +96,10 @@ fm.steps = { WALK_POTION = 8827 }
 fm.ItemCount = function(id) return bag[id] or 0 end
 fm.ItemIcon = function(id) return "icon" .. id end
 fm.IsHidden = function() return false end
-fm.supply = { WaterWalk = function() return walkLeft end }
+local used = 0
+fm.steps.WhenUsed = function() used = used + 1 end
+fm.rod, fm.Duration = { Held = function() return true end }, tostring
+fm.supply = { WaterWalk = function() return walkLeft end, RefreshLure = function() end, Plan = function() return { lure = 6529, food = 4594 } end, FoodTimer = function() end, Eating = function() end }
 fm.OnLogin = function(fn) logins[#logins + 1] = fn end
 fm.OnTick = function(fn) ticks[#ticks + 1] = fn end
 fm.WhenMode = function(fn) modeFns[#modeFns + 1] = fn end
@@ -105,7 +108,11 @@ fm.Tooltip = function() return {} end
 fm.HideTooltip = function() end
 fm.ShowTip = function() end
 local bar = NewFrame("Frame", "bar", UIParent)
-fm.castBar = { Build = function() return bar end, Frame = function() return bar end }
+bar.shown, bar.w = false, 224
+function Frame:GetFrameLevel() return 1 end
+for _, script in ipairs({ "OnShow", "OnHide" }) do bar:SetScript(script, function() fm.UpdateQuickBar() end) end -- as in Meter.lua
+local due = {}
+fm.castBar = { Build = function() return bar end, Frame = function() return bar end, Due = function(step) return due[step] end, ShortTime = function(s) return s .. "s" end }
 fm.keys = { Refresh = function() end }
 fm.Redraw = function() end
 fm.db.mountChoice = nil
@@ -115,7 +122,7 @@ C_MountJournal = { GetMountInfoByID = function() return "Horse", 1, "mounticon" 
 assert(loadfile(dir .. "/BuffIcons.lua"))("PylosFishing", fm)
 for _, fn in ipairs(logins) do fn() end
 local quick = fm.QuickFrame()
-local walk, mount = quick.walk, quick.mount
+local lure, walk, mount = quick.lure, quick.walk, quick.mount
 
 -------------------------------------------------------------- simulation helpers
 local function emit(ev, ...) for _, fn in ipairs(events[ev] or {}) do fn(...) end end
@@ -130,7 +137,6 @@ local function run(seconds, each, dt)
     local n = math.floor(seconds / dt + 0.5)
     for i = 1, n do frame(dt); if each then each(i * dt) end end
 end
-local function mountX() return mount.point and mount.point.x end
 local function say(...) if trace then print(string.format(...)) end end
 local function check(ok, msg) assert(ok, msg) end
 local function monotone(list, dir_, what, slack)
@@ -147,93 +153,43 @@ end
 
 -------------------------------------------------------------- 0: before fishing mode
 fm.UpdateQuickBar()
-check(not quick.shown, "hidden without fishing mode")
-check(quick.layoutW == 94, "layout ready before the first show: " .. tostring(quick.layoutW))
+check(not quick.shown, "hidden without the bar")
+check(lure.point.x == 8 and quick.food.point.x == 50 and walk.point.x == 103 and mount.point.x == 145, "every button has its place")
 
--------------------------------------------------------------- A: fishing mode starts
-fm.mode.on = true
+-------------------------------------------------------------- A: the bar opens
 nextTick = clock + 1
-for _, fn in ipairs(modeFns) do fn() end
-check(quick.shown, "shown at once with fishing mode")
-local wSizes, mSizes, wAlpha, mAlpha, widths = {}, {}, {}, {}, {}
-run(0.3, function(t)
-    wSizes[#wSizes + 1], mSizes[#mSizes + 1] = iconSize(walk), iconSize(mount)
-    wAlpha[#wAlpha + 1], mAlpha[#mAlpha + 1] = walk.icon.alpha, mount.icon.alpha
-    widths[#widths + 1] = quick.w
-    say("A t=%.3f walk=%5.1f mount=%5.1f mA=%d", t, wSizes[#wSizes], mSizes[#mSizes], mount.icon.alpha)
-end)
-monotone(wSizes, 1, "walk pop"); monotone(mSizes, 1, "mount pop")
-check(wSizes[#wSizes] == 36 and mSizes[#mSizes] == 36, "both end at full size")
-check(walk.icon.mode == "all" and mount.icon.mode == "all", "icons back on the whole button")
-check(mount.icon.alpha == 1 and walk.icon.alpha == 1, "both opaque at the end")
-check(mAlpha[1] == 0 and wSizes[1] < 36, "pop starts from nothing")
-local firstWalk, firstMount
-for i, s in ipairs(wSizes) do if not firstWalk and s > 4 then firstWalk = i end end
-for i, s in ipairs(mSizes) do if not firstMount and s > 4 then firstMount = i end end
-check(firstMount > firstWalk, "the mount button follows the draught")
-check(firstMount - firstWalk <= 6, "but only just (stagger " .. (firstMount - firstWalk) .. " frames)")
-for _, w in ipairs(widths) do check(w == 94, "no width animation on a fresh start") end
-check(#violations == 0, "no protected change in A: " .. table.concat(violations, "; "))
+bar:Show()
+check(quick.shown, "shown at once with the bar")
+local sizes = { {}, {}, {}, {} }
+local buttons = { lure, quick.food, walk, mount }
+run(0.4, function() for i, b in ipairs(buttons) do table.insert(sizes[i], iconSize(b)) end end)
+local before = 0
+for i, b in ipairs(buttons) do
+    monotone(sizes[i], 1, "pop " .. i)
+    check(sizes[i][1] < 36 and b.icon.mode == "all" and b.icon.alpha == b.alpha, "from nothing to its place " .. i)
+    local first; for n, s in ipairs(sizes[i]) do if not first and s > 4 then first = n end end
+    check(first > before and first - before <= 4, "one after the other " .. i); before = first
+end
 
--------------------------------------------------------------- B: auto-use switched on: the draught button goes
-fm.db.autoWalk = true
-run(0.02) -- (the tick is one second; the click calls Redraw -> UpdateQuickBar at once)
-fm.UpdateQuickBar()
-check(not walk:IsShown(), "draught button away at once")
-local bw, bx = {}, {}
-run(0.3, function(t) bw[#bw + 1], bx[#bx + 1] = quick.w, mountX(); say("B t=%.3f w=%6.2f mountX=%6.2f", t, quick.w, mountX()) end)
-monotone(bw, -1, "window narrows"); monotone(bx, -1, "mount slides left")
-check(quick.w == 52 and mountX() == 8, "ends exactly: " .. quick.w .. " / " .. tostring(mountX()))
-local settled
-for i, w in ipairs(bw) do if w == 52 and not settled then settled = i end end
-check(settled and settled / 60 <= 0.16, "done in 0.15 s (" .. tostring(settled) .. " frames)")
+-------------------------------------------------------------- B: a lure about to run out blinks
+fm.supply.lureSeconds = 60; fm.UpdateQuickBar()
+local dim = 0; run(1, function() if lure.icon.alpha < 0.5 then dim = dim + 1 end end); check(dim == 0, "60 s: steady")
+fm.supply.lureSeconds = 20; fm.UpdateQuickBar(); run(1, function() if lure.icon.alpha < 0.5 then dim = dim + 1 end end); check(dim > 10, "20 s: blinks")
+fm.supply.lureSeconds = nil; fm.UpdateQuickBar(); check(lure.icon.alpha == 1, "over: steady")
 
--------------------------------------------------------------- C: auto-use off again: the draught comes back
-fm.db.autoWalk = false
-fm.UpdateQuickBar()
-check(not walk:IsShown(), "draught waits for room")
-local cw, cx, shownAt = {}, {}, nil
-run(0.4, function(t)
-    cw[#cw + 1], cx[#cx + 1] = quick.w, mountX()
-    if walk:IsShown() and not shownAt then shownAt = t; check(mountX() >= 8 + 24, "the mount button has left the draught's place when it shows (x=" .. mountX() .. ")") end
-    say("C t=%.3f w=%6.2f mountX=%6.2f walk=%s size=%.1f", t, quick.w, mountX(), tostring(walk:IsShown()), iconSize(walk))
-end)
-monotone(cw, 1, "window widens"); monotone(cx, 1, "mount slides right")
-check(shownAt and shownAt <= 0.1, "draught pops while the slide is still running (" .. tostring(shownAt) .. ")")
-check(iconSize(walk) == 36 and walk.icon.alpha == 1, "draught fully there")
+-------------------------------------------------------------- C: clicks
+lure.scripts.OnClick(lure); check(fm.db.autoSupplies == false and quick.food.icon.alpha == 0.6, "a click on one switches both off")
+quick.food.scripts.OnClick(quick.food); check(fm.db.autoSupplies == true and lure.icon.alpha == 1, "and on")
+walk.hooks.PostClick[1](walk, "RightButton"); check(fm.db.autoWalk == true and used == 0, "right click: the key drinks it")
+walk.hooks.PostClick[1](walk, "RightButton"); check(fm.db.autoWalk == false, "and no more"); walk.hooks.PostClick[1](walk, "LeftButton"); check(used == 1, "left click: a use")
+check(walk.attrs.type1 == "macro" and walk.attrs.type == nil, "only the left click drinks")
 
--------------------------------------------------------------- D: changed mind in the middle of the slide
-fm.db.autoWalk = true; fm.UpdateQuickBar()
-run(0.07)
-local mid = quick.w
-check(mid < 94 and mid > 52, "caught in the middle: " .. mid)
-fm.db.autoWalk = false; fm.UpdateQuickBar()
-local dw = { mid }
-run(0.4, function() dw[#dw + 1] = quick.w end)
-monotone(dw, 1, "turns around without a jump")
-check(quick.w == 94 and mountX() == 50 and walk:IsShown(), "ends open with both buttons")
-check(math.abs(dw[2] - mid) <= (94 - mid) * 0.25, "no jump at the turn (" .. mid .. " -> " .. dw[2] .. ")")
-
--------------------------------------------------------------- E: a fight in the middle of the slide
-fm.db.autoWalk = true; fm.UpdateQuickBar()
-run(0.05)
+-------------------------------------------------------------- E: a fight: the bar goes just before it, nothing is touched during it
+bar:Hide(); check(not quick.shown, "gone with the bar")
 combat = true
-local frozen = quick.w
-run(0.5)
-check(quick.w == frozen, "nothing moves in a fight")
-fm.UpdateQuickBar(); emit("UNIT_AURA", "player"); emit("BAG_UPDATE_DELAYED")
+fm.UpdateQuickBar(); emit("UNIT_AURA", "player"); emit("BAG_UPDATE_DELAYED"); fm.PlaceQuickBar(); run(1.5)
+combat = false; bar:Show(); run(0.4); check(quick.shown, "back after it")
 check(#violations == 0, "no protected change in a fight: " .. table.concat(violations, "; "))
-combat = false
-run(0.3)
-check(quick.w == 52 and mountX() == 8, "finishes after the fight")
-fm.db.autoWalk = false; fm.UpdateQuickBar(); run(0.4)
-combat = true
-fm.db.autoWalk = true; fm.UpdateQuickBar(); run(0.2)
-check(walk:IsShown() and quick.w == 94, "a change in a fight waits (walk still there)")
-combat = false; fm.UpdateQuickBar(); run(0.3)
-check(not walk:IsShown() and quick.w == 52, "and happens right after")
-fm.db.autoWalk = false; fm.UpdateQuickBar(); run(0.4)
-check(#violations == 0, "no protected change at all: " .. table.concat(violations, "; "))
 
 -------------------------------------------------------------- F: the rim lights up (mounting) and goes out
 local flashes = {}
@@ -282,63 +238,11 @@ fm.db.mountChoice = nil; mounted = false; fm.UpdateQuickRims()
 UnitClassBase, IsPlayerSpell, C_Spell, GetNumShapeshiftForms, GetShapeshiftFormInfo = nil, nil, nil, nil, nil
 run(0.3)
 
--------------------------------------------------------------- H: fishing mode ends mid-pop, comes back
-fm.mode.on = false; fm.UpdateQuickBar()
-check(not quick.shown, "gone with fishing mode")
-fm.db.autoWalk = true; fm.UpdateQuickBar(); run(0.1) -- changed while away
-fm.mode.on = true; fm.UpdateQuickBar()
-check(quick.w == 52 and mountX() == 8, "changed while away: snaps, no slide")
-local ps = {}
-run(0.15, function() ps[#ps + 1] = iconSize(mount) end)
-monotone(ps, 1, "pop again from nothing"); check(ps[1] < 20, "starts small")
-mount.icon.alpha = 0
-fm.mode.on = false; fm.UpdateQuickBar(); run(0.01)
-fm.mode.on = true; fm.UpdateQuickBar(); run(0.3)
-check(mount.icon.alpha == 1 and mount.icon.mode == "all", "interrupted pop recovers")
-fm.db.autoWalk = false; fm.UpdateQuickBar(); run(0.4)
-
--------------------------------------------------------------- L: no riding skill: no mount button
-local known, usable = false, false
-IsPlayerSpell = function(id) return known and id == 33388 end
-C_MountJournal = { GetMountIDs = function() return { 1 } end,
-    GetMountInfoByID = function() return "Horse", 1, "mounticon", false, usable, 0, false, false, nil, false, true end }
-clock = clock + 6 -- the look through the collection is not repeated within 5 s
-fm.UpdateQuickBar()
-check(not mount:IsShown(), "no riding skill: mount button away")
-check(walk:IsShown() and quick.shown, "the draught stays")
-run(0.3)
-check(quick.w == 52 and quick.shown, "the window is one button wide")
-fm.db.autoWalk = true; fm.UpdateQuickBar(); run(0.3)
-check(not quick.shown, "no button at all: no window")
-fm.db.autoWalk = false; fm.UpdateQuickBar()
-check(quick.shown and walk:IsShown() and quick.w == 52 and not mount:IsShown(), "back with the draught alone")
--- riding learned: the button pops in beside the draught, the window widens
-run(0.3)
-known = true; fm.UpdateQuickBar()
-local lw, ms = {}, {}
-check(not mount:IsShown(), "waits for room")
-run(0.4, function(t) lw[#lw + 1] = quick.w; ms[#ms + 1] = iconSize(mount) end)
-monotone(lw, 1, "window widens"); monotone(ms, 1, "mount pops")
-check(mount:IsShown() and quick.w == 94 and iconSize(mount) == 36, "both buttons again")
--- unlearned guess: a usable collected mount shows the button as well, once it is looked for
-known = false
-fm.db.autoWalk = true; fm.UpdateQuickBar(); run(0.4)
--- (it was learned above and stays known: riding is not unlearned)
-check(mount:IsShown(), "once known, the button stays")
-fm.db.autoWalk = false; fm.UpdateQuickBar(); run(0.4)
-IsPlayerSpell = nil
-C_MountJournal = { GetMountInfoByID = function() return "Horse", 1, "mounticon" end }
-
--------------------------------------------------------------- I: hover rim must not hang
-local entered
-for _, b in ipairs({ walk, mount }) do
-    for _, h in ipairs(b.hooks.OnEnter or {}) do h(b) end
-end
-local function hoverShown(b) for _, t in ipairs(b.textures) do if t.vertex == nil and t.hoverFlag then return t.shown end end end
--- find the hover rim: the last texture created with a white vertex colour is not tracked by the model, so check via OnHide
-fm.db.autoWalk = true; fm.UpdateQuickBar(); run(0.3)
-check(#(walk.hooks.OnHide or {}) >= 1, "the draught button hides its hover rim when it goes")
-fm.db.autoWalk = false; fm.UpdateQuickBar(); run(0.4)
+-------------------------------------------------------------- L: no riding skill: the mount button is grey, in its place
+IsPlayerSpell = function() return false end
+C_MountJournal = { GetMountIDs = function() return {} end }
+clock = clock + 31; fm.UpdateQuickBar(); check(mount:IsShown() and mount.icon.alpha == 0.6, "grey"); IsPlayerSpell = nil
+fm.UpdateQuickBar(); check(mount.icon.alpha == 1, "can ride")
 
 -------------------------------------------------------------- J: sweeps are not restarted by every tick
 local starts = 0
@@ -350,11 +254,9 @@ GetItemCooldown = function() return 105, 60 end
 fm.UpdateQuickBar(); check(starts == 2, "a new sweep starts")
 GetItemCooldown = nil
 
--------------------------------------------------------------- K: a draught that works: rim and flash like the mount
-walkLeft = 0; fm.UpdateQuickRims(); check(not walk.active.shown, "no effect, no rim")
-walkLeft = 600; emit("UNIT_AURA", "player"); check(walk.active.shown and walk.flashAt, "effect on: rim and flash")
-run(0.4)
-walkLeft = 0; emit("UNIT_AURA", "player"); check(not walk.active.shown, "effect over: rim out")
+-------------------------------------------------------------- K: due: rim and flash like the mount
+due.walk = true; fm.UpdateQuickRims(); check(walk.active.shown and walk.flashAt, "due: rim and flash"); run(0.4)
+due.walk = nil; fm.UpdateQuickRims(); check(not walk.active.shown, "drunk: rim out")
 
 check(#violations == 0, "no protected change anywhere: " .. table.concat(violations, "; "))
 print("quick animation simulation ok")

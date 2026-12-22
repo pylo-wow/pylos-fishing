@@ -107,7 +107,7 @@ bags = { [BRIGHT] = 1, [WORM] = 1 }; combatRank = 40; mode(true); is(#printed, 2
 bags = { [BAUBLE] = 1 }; mode(true); is(#printed, 2, "usable lure: silent")
 bags = {}; mode(true); is(#printed, 3, "situation changed: no-lure hint again"); assert(printed[3]:find("Lure Name", 1, true), "name from the game")
 bags = { [BRIGHT] = 1, [WORM] = 1 }; mode(true); is(#printed, 4, "locked hint again after a usable one"); assert(printed[4]:find("%[6530%]"), "lowest requirement named")
-fm.db.autoLure = false; bags = {}; printed = {}; mode(true); is(#printed, 0, "autoLure off"); fm.db.autoLure = nil
+fm.db.autoSupplies = false; bags = {}; printed = {}; mode(true); is(#printed, 0, "switched off"); fm.db.autoSupplies = nil
 fm.db.keyPrepares = false; mode(true); is(#printed, 0, "keyPrepares off"); fm.db.keyPrepares = true
 
 -- SKILL_UP: macro refresh always, newly usable lures named while in mode

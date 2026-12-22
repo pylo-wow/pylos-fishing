@@ -23,7 +23,8 @@ local function wire()
     local s = fm.supply
     s.LURE_LOW, s.FOOD_LOW = 25, 30
     s.Plan = function()
-        return { newLure = fm.db.autoLure ~= false and (S.swap or not (S.lureSecs and S.lureSecs >= 25)) and S.lure or nil,
+        assert(fm.db.autoSupplies ~= false, "switched off: not asked")
+        return { newLure = fm.db.autoSupplies ~= false and (S.swap or not (S.lureSecs and S.lureSecs >= 25)) and S.lure or nil,
             newFood = (S.swap or not (S.foodOn and not (type(S.foodTimer) == "number" and S.foodTimer < 30))) and S.food or nil }
     end
     s.EatingNow = function() return S.eating and not S.foodOn end
@@ -88,8 +89,8 @@ S.lureSecs = 25; expect(nil, nil, "25 s left")
 S.lureSecs = 30; expect(nil, nil, "30 s left: not yet")
 S.lureSecs = H.SECRET; expect(nil, nil, "hidden time left: unknown")
 S.lureSecs = nil; S.lure = nil; expect(nil, nil, "no lure in the bags")
-S.lure = 3; fm.db.autoLure = false; expect(nil, nil, "autoLure false")
-fm.db.autoLure = nil; expect("lure", 3, "autoLure nil is on")
+S.lure = 3; fm.db.autoSupplies = false; expect(nil, nil, "switched off")
+fm.db.autoSupplies = nil; expect("lure", 3, "nil is on")
 
 -- retry time of a lure and failed tries
 steps.step, steps.item = "lure", 3
@@ -148,8 +149,8 @@ S.foodTimer = 30; expect(nil, nil, "buff with 30 s")
 S.foodTimer = H.SECRET; expect(nil, nil, "hidden timer")
 S.foodOn, S.eating = false, true; expect("eating", nil, "eating now")
 S.eating, S.food = false, nil; expect(nil, nil, "no food in the bags")
-S.food = 4; fm.db.autoFood = false; expect(nil, nil, "autoFood false")
-fm.db.autoFood = nil
+S.food = 4; fm.db.autoSupplies = false; expect(nil, nil, "switched off: no meal")
+fm.db.autoSupplies = nil
 H.now = 2000
 fm.supply.ateAt = 1988; expect(nil, nil, "meal exactly 12 s ago: wait")
 fm.supply.ateAt = 1987.9; expect("food", 4, "meal over 12 s ago")

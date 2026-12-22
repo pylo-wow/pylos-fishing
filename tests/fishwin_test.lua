@@ -1,4 +1,4 @@
--- Offline check of the fish window rows: BuffIcons.lua (UpdateBuffRow) and CatchList.lua (CatchRows, CatchCells)
+-- Offline check of the row of buttons in the cast bar: BuffIcons.lua (UpdateQuickBar), and of the caught list: CatchList.lua (CatchRows, CatchCells)
 local dir = arg[1]
 local function Sub()
     local o = { vals = {} }
@@ -35,12 +35,14 @@ local ns = { boxes = { Is = function(id) return id == 5000 end },
 }
 ns.db = {}
 ns.ItemIcon = nil -- CatchList.lua defines it
-local mini = { lure = Row(), food = Row(), walk = Row() }
-mini.walk.itemID = 8827
 local function Lit() local t = {}; function t:SetShown(v) self.shown = v end; return t end
-local quick = { walk = UseRow(), mount = Row(), SetShown = function() end, SetWidth = function() end, IsShown = function() return true end } -- the strip on the cast bar
+local quick = { SetShown = function(self, v) self.on = v end, IsShown = function(self) return self.on end }
+for _, key in ipairs({ "lure", "food", "walk", "mount" }) do
+    local b = UseRow(); b.low, b.auto, b.active = Sub(), Lit(), Lit(); quick[key] = b
+end
 quick.walk.itemID, quick.walk.fallback = 8827, "fw"
-quick.walk.active, quick.mount.active = Lit(), Lit()
+local due, barShown = {}, true
+ns.castBar = { Frame = function() return { IsShown = function() return barShown end } end, Due = function(step) return due[step] end, ShortTime = function(s) return s .. "s" end }
 ns.On = function() end
 GetTime = GetTime or function() return 0 end
 ns.OnLogin, ns.OnTick, ns.IsHidden = function() end, function() end, function() return false end
@@ -50,44 +52,35 @@ assert(loadfile(dir .. "/CatchList.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/BuffIcons.lua"))("PylosFishing", ns)
 local db = ns.db
 InCombatLockdown = function() return false end
-local function update() ns.UpdateBuffRow(mini) end
+local function update() ns.UpdateQuickBar(quick) end
+local function low(key) return quick[key].low.vals.text end
 local rowsOf = ns.CatchRows
 
+barShown = false; update(); assert(quick.on == false and quick.lure.icon.vals.tex == nil, "no bar: no row, nothing drawn"); barShown = true
 update()
-assert(mini.lure.icon.vals.tex == "icon6529" and mini.lure.icon.vals.desat == false, "auto on: icon in colour")
-assert(not mini.lure.none.shown, "lure still in the bags: not crossed out")
-assert(mini.lure.time.vals.text == "" and mini.lure.count.vals.text == 3 and mini.lure.info:find("No lure on the pole"), "no lure up: no time, count 3")
-assert(quick.walk.icon.vals.desat == nil, "strip not updated yet")
-ns.UpdateQuickBar(quick)
-assert(quick.walk.icon.vals.desat == true and quick.walk.count.vals.text == "", "no draught: grey, no count")
-assert(quick.walk.none.shown == true, "no draught: crossed out")
--- the gold rim: the draught works / the mount is on
-walkLeft = 300; ns.UpdateQuickBar(quick); assert(quick.walk.active.shown == true, "effect running: rim")
-assert(quick.walk.flashAt ~= nil, "the rim coming on flashes once"); quick.walk.flashAt = nil
-ns.UpdateQuickBar(quick); assert(quick.walk.flashAt == nil, "no new flash while it stays on")
-walkLeft = 0; ns.UpdateQuickBar(quick); assert(quick.walk.active.shown == false, "no effect: no rim")
-IsMounted = function() return true end; ns.UpdateQuickBar(quick); assert(quick.mount.active.shown == true, "mounted: rim")
-IsMounted = nil; ns.UpdateQuickBar(quick); assert(quick.mount.active.shown == false, "on foot: no rim"); walkLeft = nil
+assert(quick.on and quick.lure.icon.vals.tex == "icon6529" and quick.lure.icon.vals.desat == false, "on: icon in colour")
+assert(not quick.lure.none.shown, "lure still in the bags: not crossed out")
+assert(low("lure") == "" and quick.lure.count.vals.text == 3 and quick.lure.info:find("No lure on the pole"), "no lure up: no time, count 3")
+assert(quick.walk.icon.vals.desat == true and quick.walk.count.vals.text == "" and quick.walk.none.shown, "no draught: grey, no count, crossed out")
+-- the gold rim: the key uses it next / the mount is on
+assert(not quick.lure.active.shown, "not due: no rim"); due.lure = true; update(); assert(quick.lure.active.shown and not quick.food.active.shown, "due: rim")
+assert(quick.lure.flashAt ~= nil, "the rim coming on flashes once"); quick.lure.flashAt = nil
+update(); assert(quick.lure.flashAt == nil, "no new flash while it stays on"); due = {}; update(); assert(not quick.lure.active.shown, "used: no rim")
+IsMounted = function() return true end; update(); assert(quick.mount.active.shown == true, "mounted: rim")
+IsMounted = nil; update(); assert(quick.mount.active.shown == false, "on foot: no rim")
 -- cooldown sweep: only a real wait counts; hidden values are ignored
 GetItemCooldown = function() return 100, 30 end
 ns.UpdateQuickBar(quick); assert(quick.walk.cooldown.set and quick.walk.cooldown.set[2] == 30, "draught on cooldown: the sweep runs")
 GetItemCooldown = function() return 0, 0 end
 ns.UpdateQuickBar(quick); assert(quick.walk.cooldown.set == nil, "ready: no sweep")
 GetItemCooldown = nil
--- the draught as auto-use leaves the strip
-db.autoWalk = true; ns.UpdateQuickBar(quick); assert(quick.walk.IsShownNow() == false, "auto on: the button is gone")
-walkLeft = 0; ns.UpdateQuickBar(quick); assert(quick.walk.IsShownNow() == true, "auto on, no water walking at all: the button shows")
-walkLeft = 20; ns.UpdateQuickBar(quick); assert(quick.walk.IsShownNow() == false, "auto on, still running: gone again"); walkLeft = nil
-db.autoWalk = nil
-ns.UpdateQuickBar(quick); assert(quick.walk.IsShownNow() == true, "auto off: the button is back")
--- the draught as an auto-use icon: off until switched on, time left, crossed out without draught
-assert(mini.walk.icon.vals.desat == true and mini.walk.none.shown and mini.walk.info:find("No draught"), "off, none in the bags")
-bag[8827] = 2; walkLeft = 0; db.autoWalk = true; update()
-assert(mini.walk.icon.vals.desat == false and mini.walk.count.vals.text == 2 and mini.walk.info:find("No water walking"), "on, in the bags, no effect")
-walkLeft = 300; update(); assert(mini.walk.time.vals.text == "300s" and mini.walk.info:find("Still works"), "effect running: time left")
-bag[8827] = 0; walkLeft = nil; db.autoWalk = nil
+-- the draught: time left, the mark while the key drinks it
+walkLeft = 0; bag[8827] = 2; db.autoWalk = true; update()
+assert(quick.walk.icon.vals.desat == false and quick.walk.count.vals.text == 2 and low("walk") == "" and quick.walk.auto.shown, "in the bags, no effect, auto")
+walkLeft = 300; bag[8827] = 0; db.autoWalk = nil; update()
+assert(low("walk") == "300s" and quick.walk.icon.vals.desat == false and not quick.walk.none.shown and not quick.walk.auto.shown, "the last one works: time left, by hand"); walkLeft = nil
 ns.supply.lureSeconds = 200; foodLeft, foodBonus = 500, 8
-update(); ns.UpdateQuickBar(quick)
+update()
 assert(quick.mount.icon.vals.tex == "Interface/Icons/Ability_Mount_RidingHorse", "no mount chosen: the horse icon")
 C_MountJournal = { GetMountInfoByID = function() return "Horse", 1, "mounticon" end }; db.mountChoice = 7; ns.UpdateQuickBar(quick)
 assert(quick.mount.icon.vals.tex == "mounticon", "chosen mount: its icon"); db.mountChoice = nil; C_MountJournal = nil
@@ -104,22 +97,23 @@ db.mountChoice = "travel"; ns.UpdateQuickBar(quick)
 assert(attrs.type1 == nil and ns.MountForm() == nil, "a form of another class: nothing")
 db.mountChoice = nil; ns.UpdateQuickBar(quick); assert(attrs.type1 == nil, "no choice: no macro")
 UnitClassBase, IsPlayerSpell, C_Spell = nil, nil, nil
-assert(mini.lure.time.vals.text == "200s", "lure time on the icon")
-assert(mini.food.time.vals.text == "500s" and mini.food.count.vals.text == 2 and mini.food.info:find("%+8"), "food time, count, bonus")
-db.autoLure, db.autoFood = false, false
+assert(low("lure") == "200s", "lure time on the icon")
+assert(low("food") == "500s" and quick.food.count.vals.text == 2 and quick.food.info:find("%+8"), "food time, count, bonus")
+db.autoSupplies = false
 update()
-assert(mini.lure.icon.vals.desat == true and mini.food.icon.vals.desat == true, "auto off: icons grey")
-assert(mini.lure.icon.vals.tex == "icon6529", "grey icon keeps the item")
+assert(quick.lure.icon.vals.desat == true and quick.food.icon.vals.desat == true, "auto off: icons grey")
+assert(quick.lure.icon.vals.tex == "icon6529", "grey icon keeps the item")
+assert(low("lure") == "200s", "what is on still runs"); ns.supply.lureSeconds = nil; update(); assert(low("lure") == "off", "else it says so"); db.autoSupplies = nil
 bag[4594] = 0; foodLeft = nil
 update()
-assert(mini.food.none.shown, "no food in the bags: crossed out")
-assert(mini.food.info:find("No food in the bags") and mini.food.count.vals.text == "", "no food at all")
+assert(quick.food.none.shown, "no food in the bags: crossed out")
+assert(quick.food.info:find("No food in the bags") and quick.food.count.vals.text == "", "no food at all")
 pole, ns.supply.lureSeconds = false, nil
 update()
-assert(mini.lure.info:find("Pole not equipped"), "no pole")
+assert(quick.lure.info:find("Pole not equipped"), "no pole")
 pole = true; ns.supply.Plan = function() return { noLure = "none needed here", noFood = "none needed here" } end; update()
-assert(mini.lure.info:find("No lure needed here") and mini.food.info:find("No food needed here"), "none needed: says so")
-assert(not mini.lure.none.shown and not mini.food.none.shown, "and is not crossed out"); pole = false
+assert(quick.lure.info:find("No lure needed here") and quick.food.info:find("No food needed here"), "none needed: says so")
+assert(not quick.lure.none.shown and not quick.food.none.shown, "and is not crossed out"); pole = false
 
 -- the rows: sorted by the pile's value (price times amount) by default, "count" and "name" on demand
 local function ids(rows) local out = {} for _, r in ipairs(rows) do out[#out + 1] = r.id or r.kind end return out end

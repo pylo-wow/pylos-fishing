@@ -135,8 +135,8 @@ function supply.Plan(how)
         lureIn, foodIn = supply.Working()
     end
     local base = (total or 0) - lureIn - foodIn + (how.extra or 0)
-    local lures = choices(LURES, lureBonus, usableLure, lure, not how.noPole and (how.all or db.autoLure ~= false), how.from, how.none)
-    local foods = choices(FOODS, foodBonus, usableFood, food, how.all or db.autoFood ~= false, how.from, how.none)
+    local lures = choices(LURES, lureBonus, usableLure, lure, not how.noPole and (how.all or db.autoSupplies ~= false), how.from, how.none)
+    local foods = choices(FOODS, foodBonus, usableFood, food, how.all or db.autoSupplies ~= false, how.from, how.none)
     local master = supply.Luremaster()
     if master and not lure and #lures > 1 then table.remove(lures, 1) end
     local best
@@ -237,10 +237,15 @@ function supply.RefreshLure()
 end
 fm.OnTick(supply.RefreshLure)
 
-fm.OnInit(function() supply.lureID, supply.foodID = fm.char.lureID, fm.char.foodID end)
+fm.OnInit(function()
+    supply.lureID, supply.foodID = fm.char.lureID, fm.char.foodID
+    local db = fm.db -- up to 1.1.0 lure and food had a switch each: with one off nothing is used up unasked
+    if db.autoLure == false or db.autoFood == false then db.autoSupplies = false end
+    db.autoLure, db.autoFood = nil, nil
+end)
 
 local function hintsOn()
-    return fm.db.keyPrepares and fm.db.autoLure ~= false
+    return fm.db.keyPrepares and fm.db.autoSupplies ~= false
 end
 
 -- no lure at all, or only lures that are too demanding: say so once until a usable one has been there

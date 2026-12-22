@@ -1,11 +1,11 @@
--- The icon row of the fish window: lure, food and water walking (click switches auto-apply), and the quick buttons on the cast bar: a draught use-icon and a mount button (left click mounts, right
--- click picks from the mount collection).
+-- The row of buttons in the cast bar: lure and food (a click switches both on or off for the cast key), the water walking
+-- draught (left click drinks, right click: the cast key does it) and the mount (left click mounts, right click picks from
+-- the mount collection).
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
-local SIZE = 40
-local CLICK_ON_RELEASE = "AnyUp"
+local SIZE = 36
 local GREY = "|cff999999"
 local MENU_SIZE, MENU_GAP, MENU_PAD = 40, 10, 8
 local MOUNT_FALLBACK = "Interface/Icons/Ability_Mount_RidingHorse"
@@ -124,13 +124,19 @@ local function CountText(parent)
     return fs
 end
 
--- A use-icon: /use item:ID, count in the corner, grey with none in the bags. `x` = offset from the right edge.
-local function UseIcon(parent, x, itemID, fallback, name, what, size)
+local function Switch(flag, on)
+    fm.db[flag] = on
+    fm.keys.Refresh() -- the cast key's macro is cached
+    fm.Redraw()
+    fm.UpdateQuickBar()
+end
+
+-- A use-icon: /use item:ID, count in the corner, grey with none in the bags. A right click switches db[flag].
+local function UseIcon(parent, itemID, fallback, name, what, flag, tip)
     local b = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
-    b:SetSize(size or SIZE, size or SIZE)
-    b:SetPoint("RIGHT", parent, "RIGHT", x, 0) -- explicit frame: a protected frame refuses an implicit anchor
-    b:RegisterForClicks(CLICK_ON_RELEASE)
-    for attribute, value in pairs({ useOnKeyDown = false, type = "macro", macrotext = "/use item:" .. itemID }) do
+    b:SetSize(SIZE, SIZE)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    for attribute, value in pairs({ useOnKeyDown = false, type1 = "macro", macrotext1 = "/use item:" .. itemID }) do
         b:SetAttribute(attribute, value)
     end
     b:SetHighlightTexture("Interface/Buttons/ButtonHilight-Square", "ADD")
@@ -143,12 +149,16 @@ local function UseIcon(parent, x, itemID, fallback, name, what, size)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(fm.ItemName(self.itemID) or L(name), 1, 1, 1)
         GameTooltip:AddLine(L(what), 1, 0.82, 0, true)
-        GameTooltip:AddLine(L("Click: use"), 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L(fm.db[flag] == true and "Auto-apply on" or "Auto-apply off"), 1, 1, 1)
+        GameTooltip:AddLine(L(tip), 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L("Left click: use"), 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L("Right click: switch on / off"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
-    b:HookScript("PostClick", function(self) -- the journal counts the use
-        if fm.steps then fm.steps.WhenUsed(self.itemID, "Potion") end
+    b:HookScript("PostClick", function(self, button)
+        if button == "RightButton" then Switch(flag, fm.db[flag] ~= true)
+        elseif fm.steps then fm.steps.WhenUsed(self.itemID, "Potion") end -- the journal counts the use
     end)
     return b
 end
@@ -248,7 +258,7 @@ function fm.ToggleMount()
     end
 end
 
--- the mount buttons (icon in the window, controller button) cast a picked form with a
+-- the mount buttons (icon in the cast bar, controller button) cast a picked form with a
 -- left click: a secure macro that switches the form on and off. A mount or "random favorite" leaves the attribute
 -- empty, the click then runs ToggleMount. Attributes only change out of combat.
 fm.mountButtons = fm.mountButtons or {}
@@ -261,10 +271,9 @@ function fm.ApplyMountForm()
     end
 end
 
-local function MountButton(parent, x, size)
+local function MountButton(parent)
     local b = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
-    b:SetSize(size or SIZE, size or SIZE)
-    b:SetPoint("RIGHT", parent, "RIGHT", x, 0)
+    b:SetSize(SIZE, SIZE)
     b:SetAttribute("useOnKeyDown", false)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     fm.mountButtons[#fm.mountButtons + 1] = b
@@ -287,58 +296,38 @@ local function MountButton(parent, x, size)
     return b
 end
 
--- A buff icon: item picture, count in the corner, time left at the bottom. Left click switches the auto flag
--- db[flag] (grey icon). `info` is a line the tooltip shows, set by UpdateBuffs.
-local function BuffIcon(parent, x, flag, title, tip)
+-- The lure or the food: item picture, count in the corner, time left at the bottom. A click switches both.
+-- `info` is a line the tooltip shows, set by UpdateSupplies.
+local function SupplyIcon(parent, title, tip)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(SIZE, SIZE)
-    b:SetPoint("LEFT", x, 0)
     b:RegisterForClicks("LeftButtonUp")
     b:SetHighlightTexture("Interface/Buttons/ButtonHilight-Square", "ADD")
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
-    b.none = NoneMark(b)
     b.count = CountText(b)
-    b.time = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-    b.time:SetPoint("BOTTOM", 0, 2)
-    b:SetScript("OnClick", function()
-        fm.db[flag] = (fm.db[flag] == false)
-        fm.keys.Refresh() -- the cast key's macro is cached
-        fm.Redraw()
-    end)
+    b:SetScript("OnClick", function() Switch("autoSupplies", fm.db.autoSupplies == false) end)
     b:SetScript("OnEnter", function(self)
         local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(L(title), 1, 1, 1)
         if self.info then GameTooltip:AddLine(self.info, 1, 1, 1, true) end
-        GameTooltip:AddLine(L(fm.db[flag] == false and "Auto-apply off" or "Auto-apply on"), 1, 0.82, 0)
+        GameTooltip:AddLine(L(fm.db.autoSupplies == false and "Auto-apply off" or "Auto-apply on"), 1, 0.82, 0)
         GameTooltip:AddLine(L(tip), 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine(L("Left click: switch on / off"), 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L("Left click: switch lure and food on / off"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
     return b
 end
 
--- The four icons in a frame `width` wide and as high as an icon: lure and food at the left, the draught and the
--- mount button at the right. Fields: lure, food, walk, mount.
-function fm.CreateBuffRow(parent, width)
-    local row = CreateFrame("Frame", nil, parent)
-    row:SetSize(width, SIZE)
-    row.lure = BuffIcon(row, 0, "autoLure", "Lure", "The cast key puts on a lure when one is needed: with the food the weakest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure.")
-    row.food = BuffIcon(row, SIZE + 8, "autoFood", "Fishing food", "The cast key eats when it is needed: with the lure the weakest pair from your bags with which no fish gets away, else the strongest.")
-    -- the draught is an auto-use like lure and food; it is off until switched on
-    row.walk = BuffIcon(row, 2 * (SIZE + 8), "autoWalk", "Water walking", "The cast key drinks the draught when the effect has less than a minute left or is missing. Off by default: it costs a draught each time.")
-    row.walk.itemID = fm.steps.WALK_POTION
-    return row
-end
-
--- the quick buttons, a window of its own right beside the cast timer (the way the journal
--- docks to the fish window): the draught (click: drink) and the mount button (click: mount, right click: choose).
--- Same height and look as the cast timer, only as wide as its one or two buttons, it grows to the right.
--- Only in fishing mode, in immersion mode too; db.quickBar turns it off.
-local QUICK, QUICK_GAP, QUICK_PAD, QUICK_H = 36, 6, 8, 52 -- button size (that of the next icon on the bar), gap, room to the edge, height
-local QUICK_JOIN = 22 -- between the two frames: the stone borders (12 px around each) touch and overlap a little
+-- The row, a frame of its own over the lower part of the cast bar: its buttons are protected, and a window that holds
+-- some could not be hidden in a fight. It comes and goes with the bar, every button keeps its place.
+local ROW_Y, ROW_H = 52, 48 -- as in Meter.lua
+local BUTTON_Y = -7
+local ORDER = { "lure", "food", "walk", "mount" }
+local BUTTON_X = { lure = 8, food = 50, walk = 103, mount = 145 }
+local SPLIT_X = 94 -- the line between what the key does and what you press
 local quick
 function fm.PlaceQuickBar()
     local bar = fm.castBar and fm.castBar.Frame()
@@ -346,7 +335,7 @@ function fm.PlaceQuickBar()
     if InCombatLockdown() then return end -- the buttons are protected
     quick:SetScale(bar:GetScale())
     quick:ClearAllPoints()
-    quick:SetPoint("TOPLEFT", bar, "TOPRIGHT", QUICK_JOIN, 0) -- the left edge stays at the cast timer
+    quick:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, -ROW_Y)
 end
 
 -- the dark sweep of a button that is not ready yet; start and duration as the game gives them (0 = ready)
@@ -374,46 +363,28 @@ local function SpellCooldown(id)
     end
 end
 
--- the window: width and the place of the mount button; a change runs over RESIZE seconds like the cast timer's widening
-local RESIZE, FLASH, POP = 0.15, 0.25, 0.12 -- the same times as in Meter.lua
-local resize
-local function ApplyLayout(strip, width, mountX)
-    strip.layoutW, strip.layoutX = width, mountX
-    strip:SetWidth(width)
-    strip.mount:ClearAllPoints()
-    strip.mount:SetPoint("LEFT", strip, "LEFT", mountX, 0)
-end
-
--- Every frame, like Meter.lua's Animate: the window widens or narrows, a button pops up (grows fast, slows down at its size and
--- settles), a rim that comes on lights up in a turning burst and a spreading golden ring.
-local function AnimateQuick(strip, elapsed)
+local FLASH, POP = 0.25, 0.12
+-- Every frame: a button pops up when the bar opens (grows fast, slows down at its size and settles), a rim that comes on
+-- lights up in a turning burst and a spreading golden ring, a lure about to run out blinks.
+local function AnimateQuick(strip)
     local now = GetTime()
-    if resize and not InCombatLockdown() then -- protected buttons: not in a fight
-        resize.t = math.min(1, resize.t + elapsed / RESIZE)
-        local e = resize.t * (2 - resize.t) -- slows down at the end
-        ApplyLayout(strip, resize.w0 + (resize.w1 - resize.w0) * e, resize.x0 + (resize.x1 - resize.x0) * e)
-        if resize.t >= 1 then resize = nil end
-    end
-    -- room made (the other button has slid out of its way, a little before the end): the button pops up
-    if (not resize or resize.t >= 0.4) and not InCombatLockdown() then
-        for _, b in ipairs({ strip.walk, strip.mount }) do
-            if b.late then b.late = nil; b:Show() end
-        end
-    end
-    for _, b in ipairs({ strip.walk, strip.mount }) do
+    for _, key in ipairs(ORDER) do
+        local b = strip[key]
         if b.popAt then
             local q = (now - b.popAt) / POP
             if q <= 0 then
                 b.icon:SetAlpha(0)
             elseif q < 1 then
-                local size = QUICK * q * (1.6 - 0.6 * q)
+                local size = SIZE * q * (1.6 - 0.6 * q)
                 b.icon:SetAlpha(1)
                 b.icon:ClearAllPoints(); b.icon:SetPoint("CENTER"); b.icon:SetSize(size, size)
             else
-                b.icon:ClearAllPoints(); b.icon:SetAllPoints(); b.icon:SetAlpha(1)
+                b.icon:ClearAllPoints(); b.icon:SetAllPoints()
                 b.popAt = nil
-                fm.UpdateQuickBar() -- the icon's own alpha (grey without a draught)
+                b.icon:SetAlpha(b.alpha or 1)
             end
+        elseif b.ending then
+            b.icon:SetAlpha(now % 0.8 < 0.4 and 0.2 or 1)
         end
         local f = b.flashAt and (now - b.flashAt) / FLASH or 1
         if f < 1 then
@@ -432,92 +403,115 @@ local function AnimateQuick(strip, elapsed)
     end
 end
 
--- gold rim while it is in effect: the draught works, or the mount / the form is on. Light: runs at once on the
--- game's events, not only with the tick.
+-- Gold rim: the cast key uses it now or next, or the mount / the form is on. Light: runs at once on the game's events,
+-- not only with the tick.
 function fm.UpdateQuickRims(strip)
     strip = strip or quick
-    if not strip then return end
-    -- the bar is only there in fishing mode: with the mode off and the bar away there is nothing to draw (this ran on
-    -- every global cooldown of a fight)
-    if strip == quick and not (fm.mode and fm.mode.on) and not strip:IsShown() then return end
+    if not strip or not strip:IsShown() then return end
     local function Rim(b, on)
-        if not b.active then return end
         on = on and true or false
-        if on and not b.rimOn then b.flashAt = GetTime() end -- it takes effect: the same flash as an icon landing on the bar
+        if on and not b.rimOn then b.flashAt = GetTime() end -- the same flash as an icon landing on the bar
         b.rimOn = on
         b.active:SetShown(on)
     end
-    local left = fm.supply.WaterWalk()
-    Rim(strip.walk, left ~= nil and not fm.IsHidden(left) and left > 0)
+    for _, step in ipairs({ "lure", "food", "walk" }) do Rim(strip[step], fm.castBar.Due(step)) end
     local choice = fm.db.mountChoice
     Rim(strip.mount, type(choice) == "string" and fm.FormActive(choice) or (type(choice) ~= "string" and IsMounted and IsMounted()))
+end
+
+-- grey: it does nothing now; none: crossed out; low: the text at the bottom
+local function Dress(b, texture, grey, count, none, low)
+    b.icon:SetTexture(texture)
+    b.icon:SetDesaturated(grey and true or false)
+    b.alpha = grey and 0.6 or 1
+    if not b.popAt then b.icon:SetAlpha(b.alpha) end -- the pop up sets it itself
+    b.count:SetText(count > 0 and count or "")
+    b.none:SetShown(none and true or false)
+    b.low:SetText(low or "")
+end
+
+local function UpdateSupplies(strip)
+    local db, supply = fm.db, fm.supply
+    supply.RefreshLure()
+    local on = db.keyPrepares ~= false and db.autoSupplies ~= false
+    local plan = supply.Plan({ all = true }) -- switched off: what it would be
+    local function Set(b, id, fallback, left, needless, info)
+        local count = id and fm.ItemCount(id) or 0
+        Dress(b, id and fm.ItemIcon(id) or fallback, not on or needless and not left, count, count == 0 and not left and not needless,
+            left and fm.castBar.ShortTime(left) or not on and L("off") or nil)
+        b.info = info(count)
+    end
+    local left = supply.lureSeconds
+    local needless = plan.noLure == "none needed here"
+    strip.lure.ending = left and left < 30
+    Set(strip.lure, left and supply.lureID or plan.lure or supply.lureID, "Interface/Icons/INV_Misc_Orb_03", left, needless, function(count)
+        if left then return "|cff33ff33" .. LF("Still works for %s", fm.Duration(left)) .. "|r" end
+        if not fm.rod.Held() then return GREY .. L("Pole not equipped") .. "|r" end
+        if needless then return GREY .. L("No lure needed here") .. "|r" end
+        return count > 0 and "|cffffcc00" .. L("No lure on the pole") .. "|r" or GREY .. L("No lure in the bags") .. "|r"
+    end)
+    local foodLeft, bonus = supply.FoodTimer()
+    local foodNeedless = plan.noFood == "none needed here"
+    Set(strip.food, foodLeft and supply.foodID or plan.food or supply.foodID, "Interface/Icons/INV_Misc_Food_14", foodLeft, foodNeedless, function(count)
+        if foodLeft then return "|cff33ff33" .. L("Buff") .. ": " .. (bonus and ("+" .. bonus .. ", ") or "") .. fm.Duration(foodLeft) .. "|r" end
+        if supply.Eating() then return "|cffcccccc" .. L("Eating...") .. "|r" end
+        if foodNeedless then return GREY .. L("No food needed here") .. "|r" end
+        return count > 0 and "|cffffcc00" .. L("No food buff") .. "|r" or GREY .. L("No food in the bags") .. "|r"
+    end)
 end
 
 function fm.UpdateQuickBar(strip) -- `strip`: only for the tests
     strip = strip or quick
     if not strip then return end
-    local walk = strip.walk
-    local have = fm.ItemCount(walk.itemID)
-    walk.icon:SetTexture(fm.ItemIcon(walk.itemID) or walk.fallback)
-    walk.icon:SetDesaturated(have == 0)
-    if not walk.popAt then walk.icon:SetAlpha(have == 0 and 0.6 or 1) end -- the pop up sets it itself
-    walk.count:SetText(have > 0 and have or "")
-    if walk.none then walk.none:SetShown(have == 0) end -- none in the bags: crossed out
+    fm.ApplyMountForm()
+    if not InCombatLockdown() then
+        local bar = fm.castBar.Frame()
+        strip:SetShown(bar ~= nil and bar:IsShown())
+    end
+    if not strip:IsShown() then return end
+    UpdateSupplies(strip)
+    local walk, mount = strip.walk, strip.mount
+    local have, left = fm.ItemCount(walk.itemID), fm.supply.WaterWalk()
+    if fm.IsHidden(left) or left == 0 then left = nil end
+    Dress(walk, fm.ItemIcon(walk.itemID) or walk.fallback, have == 0 and not left, have, have == 0 and not left, left and fm.castBar.ShortTime(left))
+    walk.auto:SetShown(fm.db.keyPrepares ~= false and fm.db.autoWalk == true)
     Sweep(walk, ItemCooldown(walk.itemID))
     local choice = fm.db.mountChoice
     local _, spellID, mountIcon = fm.MountInfo(choice or -1)
-    strip.mount.icon:SetTexture(mountIcon or MOUNT_FALLBACK)
-    if strip.mount.none then strip.mount.none:SetShown(choice ~= nil and mountIcon == nil) end -- a choice that is gone
-    Sweep(strip.mount, spellID and SpellCooldown(spellID))
+    Dress(mount, mountIcon or MOUNT_FALLBACK, not fm.CanMount(), 0, choice ~= nil and mountIcon == nil) -- crossed out: a choice that is gone
+    Sweep(mount, spellID and SpellCooldown(spellID))
     fm.UpdateQuickRims(strip)
-    fm.ApplyMountForm()
-    -- the draught has its own icon in the fish window when the cast key drinks it: one button less here
-    local auto = fm.db.keyPrepares ~= false and fm.db.autoWalk == true
-    if strip.SetShown and not InCombatLockdown() then
-        local wasShown = strip:IsShown()
-        -- up to two buttons from the left: the window grows to the right. The draught is away while its auto-use
-        -- runs, the mount button without riding skill or form; no button at all: no window.
-        -- with auto-use the draught button is only there while the buff is missing altogether (the key does the rest)
-        local showWalk, showMount = not auto or fm.supply.WaterWalk() == 0, fm.CanMount()
-        local count = (showWalk and 1 or 0) + (showMount and 1 or 0)
-        local width = 2 * QUICK_PAD + count * QUICK + math.max(0, count - 1) * QUICK_GAP
-        local mountX = QUICK_PAD + (showWalk and QUICK + QUICK_GAP or 0)
-        strip:SetShown(count > 0 and fm.db.quickBar ~= false and fm.db.castTimer ~= false and fm.mode and fm.mode.on == true)
-        if walk.SetPoint then
-            if not strip.layoutW or not wasShown then -- the first look, or the window was away: no animation
-                resize = nil
-                ApplyLayout(strip, width, mountX)
-            elseif width ~= strip.wantW or mountX ~= strip.wantX then -- widens or narrows like the cast timer
-                resize = { t = 0, w0 = strip.layoutW, w1 = width, x0 = strip.layoutX, x1 = mountX }
-            end
-            strip.wantW, strip.wantX = width, mountX
-        end
-        -- a button goes at once; it comes back when the other has made room (AnimateQuick)
-        local function Place(b, wanted)
-            if not b.SetShown then return end
-            if not wanted then
-                b:SetShown(false)
-                b.late = nil
-            elseif not b:IsShown() then
-                if resize then b.late = true else b:Show(); b.late = nil end
-            end
-        end
-        Place(walk, showWalk)
-        Place(strip.mount, showMount)
-    end
 end
 
 fm.OnLogin(function()
     if not (fm.castBar and fm.castBar.Build) then return end
     quick = CreateFrame("Frame", "PylosFishingQuickBar", fm.Root())
     quick:SetFrameStrata("FULLSCREEN")
-    quick:SetSize(2 * QUICK_PAD + 2 * QUICK + QUICK_GAP, QUICK_H)
-    quick:Hide() -- the stone and the border are dressed at the first show
-    fm.ApplyWindowStyle(quick, 12) -- the same stone and bronze as around the cast timer (it uses 12 px)
-    quick.walk = UseIcon(quick, -(QUICK + QUICK_GAP), fm.steps.WALK_POTION, "Interface/Icons/INV_Potion_08",
-        "Draught of Water Walking", "Lets you walk on water.", QUICK)
-    quick.mount = MountButton(quick, 0, QUICK)
-    for _, b in ipairs({ quick.walk, quick.mount }) do -- like the big icon of the bar: cut rim, black edge all round
+    quick:SetSize(fm.castBar.Build():GetWidth(), ROW_H)
+    quick:SetFrameLevel(fm.castBar.Frame():GetFrameLevel() + 5)
+    quick:Hide()
+    local function Line(x, y, w, h)
+        local t = quick:CreateTexture(nil, "ARTWORK")
+        t:SetColorTexture(0.35, 0.28, 0.2, 1)
+        t:SetPoint("TOPLEFT", x, y)
+        t:SetSize(w, h)
+    end
+    Line(8, 0, quick:GetWidth() - 18, 1)
+    Line(SPLIT_X, BUTTON_Y, 1, SIZE)
+    quick.lure = SupplyIcon(quick, "Lure", "The cast key puts on a lure when one is needed: with the food the weakest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure.")
+    quick.food = SupplyIcon(quick, "Fishing food", "The cast key eats when it is needed: with the lure the weakest pair from your bags with which no fish gets away, else the strongest.")
+    quick.walk = UseIcon(quick, fm.steps.WALK_POTION, "Interface/Icons/INV_Potion_08", "Draught of Water Walking", "Lets you walk on water.",
+        "autoWalk", "The cast key drinks the draught when the effect has less than a minute left or is missing. Off by default: it costs a draught each time.")
+    quick.walk.auto = quick.walk:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    quick.walk.auto:SetPoint("TOPLEFT", 3, -3)
+    quick.walk.auto:SetText("|cffffd100A|r")
+    quick.mount = MountButton(quick)
+    quick.mount.count = CountText(quick.mount) -- stays empty
+    for i, key in ipairs(ORDER) do -- like the big icon of the bar: cut rim, black edge all round
+        local b = quick[key]
+        b:SetPoint("TOPLEFT", quick, "TOPLEFT", BUTTON_X[key], BUTTON_Y) -- explicit frame: a protected frame refuses an implicit anchor
+        b.low = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+        b.low:SetPoint("BOTTOM", 0, 2)
         b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         local edge = b:CreateTexture(nil, "BACKGROUND")
         edge:SetColorTexture(0, 0, 0, 1)
@@ -538,7 +532,7 @@ fm.OnLogin(function()
             t:SetTexture("Interface/Buttons/UI-ActionButton-Border")
             t:SetBlendMode("ADD")
             t:SetPoint("CENTER")
-            t:SetSize(QUICK * 1.6, QUICK * 1.6)
+            t:SetSize(SIZE * 1.6, SIZE * 1.6)
             t:SetVertexColor(r, g, bl, alpha)
             t:Hide()
             return t
@@ -555,8 +549,8 @@ fm.OnLogin(function()
         b.burst = Light("Interface/Cooldown/star4", 4)
         b.ring = Light("Interface/Buttons/UI-ActionButton-Border", 5)
         b.ring:SetVertexColor(1, 0.82, 0.2, 1)
-        b:HookScript("OnShow", function(self) -- pops up when the window opens (the mount button a moment after the draught)
-            self.popAt = GetTime() + (self == quick.mount and quick.walk:IsShown() and 0.06 or 0)
+        b:HookScript("OnShow", function(self) -- they pop up one after the other when the window opens
+            self.popAt = GetTime() + (i - 1) * 0.04
         end)
         local hover = Rim(1, 1, 1, 0.7)
         b:HookScript("OnEnter", function() hover:Show() end)
@@ -569,9 +563,7 @@ fm.OnLogin(function()
             b.icon:ClearAllPoints(); b.icon:SetAllPoints()
         end)
     end
-    quick.walk:ClearAllPoints(); quick.walk:SetPoint("LEFT", quick, "LEFT", QUICK_PAD, 0)
-    quick:SetScript("OnUpdate", function(self, elapsed) AnimateQuick(self, elapsed) end)
-    fm.castBar.Build()
+    quick:SetScript("OnUpdate", AnimateQuick)
     fm.PlaceQuickBar()
     fm.UpdateQuickBar()
 end)
@@ -586,56 +578,3 @@ for _, event in ipairs({ "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "SPELL_UPD
 end
 fm.On("UNIT_AURA", function(unit) if unit == "player" then fm.UpdateQuickRims(); fm.UpdateQuickBar() end end) -- mounted, water walking on or off
 if fm.WhenMode then fm.WhenMode(function() fm.UpdateQuickBar() end) end -- only in fishing mode
-
--- icon: item shown; left: seconds left of the buff (nil = none); count: in the bags; info: tooltip line; needless: none is asked for
-local function SetBuff(b, id, fallback, left, count, info, enabled, needless)
-    b.icon:SetTexture(fm.ItemIcon(id) or fallback)
-    b.icon:SetDesaturated(not enabled)
-    b.icon:SetAlpha(enabled and 1 or 0.6)
-    b.time:SetText(left and fm.Duration(left) or "")
-    b.count:SetText(count > 0 and count or "")
-    b.none:SetShown(count == 0 and not left and not needless) -- nothing in the bags and nothing active: crossed out
-    b.info = info
-end
-
-function fm.UpdateBuffRow(row)
-    local db = fm.db
-    fm.supply.RefreshLure()
-    local autoLure, autoFood = db.autoLure ~= false, db.autoFood ~= false
-    local plan = fm.supply.Plan()
-    local whole = autoLure and autoFood and plan or fm.supply.Plan({ all = true }) -- for what is switched off: what it would be
-    local mine = autoLure and plan or whole
-    local needless = mine.noLure == "none needed here"
-    local lureID = fm.supply.lureSeconds and fm.supply.lureID or mine.lure or fm.supply.lureID
-    local count = lureID and fm.ItemCount(lureID) or 0
-    local info
-    if not fm.rod.Held() and not fm.supply.lureSeconds then info = GREY .. L("Pole not equipped") .. "|r"
-    elseif fm.supply.lureSeconds then info = "|cff33ff33" .. LF("Still works for %s", fm.Duration(fm.supply.lureSeconds)) .. "|r"
-    elseif needless then info = GREY .. L("No lure needed here") .. "|r"
-    elseif count > 0 then info = "|cffffcc00" .. L("No lure on the pole") .. "|r"
-    else info = GREY .. L("No lure in the bags") .. "|r" end
-    SetBuff(row.lure, lureID, "Interface/Icons/INV_Misc_Orb_03", fm.supply.lureSeconds, count, info, db.keyPrepares ~= false and autoLure, needless)
-
-    local left, bonus = fm.supply.FoodTimer()
-    mine = autoFood and plan or whole
-    needless = mine.noFood == "none needed here"
-    local foodID = mine.food or fm.supply.foodID
-    count = foodID and fm.ItemCount(foodID) or 0
-    if left then info = "|cff33ff33" .. L("Buff") .. ": " .. (bonus and ("+" .. bonus .. ", ") or "") .. fm.Duration(left) .. "|r"
-    elseif fm.supply.Eating() then info = "|cffcccccc" .. L("Eating...") .. "|r"
-    elseif needless then info = GREY .. L("No food needed here") .. "|r"
-    elseif count > 0 then info = "|cffffcc00" .. L("No food buff") .. "|r"
-    else info = GREY .. L("No food in the bags") .. "|r" end
-    SetBuff(row.food, foodID, "Interface/Icons/INV_Misc_Food_14", left, count, info, db.keyPrepares ~= false and autoFood, needless)
-
-    local drink = fm.supply.WaterWalk()
-    if fm.IsHidden(drink) or drink == 0 then drink = nil end
-    local have = fm.ItemCount(row.walk.itemID)
-    if drink then info = "|cff33ff33" .. LF("Still works for %s", fm.Duration(drink)) .. "|r"
-    elseif have > 0 then info = "|cffffcc00" .. L("No water walking") .. "|r"
-    else info = GREY .. L("No draught in the bags") .. "|r" end
-    SetBuff(row.walk, row.walk.itemID, "Interface/Icons/INV_Potion_08", drink, have, info, db.keyPrepares ~= false and db.autoWalk == true)
-    fm.UpdateQuickBar()
-end
-
-fm.BUFF_ICON_SIZE = SIZE

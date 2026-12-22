@@ -154,8 +154,8 @@ function check.Auto(place)
     local db = fm.db
     local gain, pole = fm.rod.Plan()
     local plan = PlanWith(place, gain, pole)
-    return { id = plan.lure, bonus = plan.lureBonus, none = plan.noLure, off = db.keyPrepares == false or db.autoLure == false },
-        { id = plan.food, bonus = plan.foodBonus, none = plan.noFood, off = db.keyPrepares == false or db.autoFood == false }
+    return { id = plan.lure, bonus = plan.lureBonus, none = plan.noLure, off = db.keyPrepares == false or db.autoSupplies == false },
+        { id = plan.food, bonus = plan.foodBonus, none = plan.noFood, off = db.keyPrepares == false or db.autoSupplies == false }
 end
 
 -- The list: { { name, reach = what the sum at the top counts of it,
