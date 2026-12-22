@@ -145,6 +145,8 @@ local function display()
               tip = "Scales the fish window and the cast timer. Waits in a fight." },
             { kind = "check", field = "minimapButton", label = "Minimap button", changed = function() fm.mapButton.Refresh() end,
               tip = "Left: fish window. Middle: fishing mode. Right: settings." },
+            { kind = "check", field = "poolMinimap", label = "Pools on the minimap", changed = function() fm.poolMap.Refresh() end,
+              tip = "Shows the pools you have fished before on the minimap too. The mouse over one says what it was." },
             { kind = "buttons", label = "What is new", buttons = { { "What is new", 150, function() fm.news.Show() end } },
               tip = "What the last update brought. Comes by itself once after an update." },
         } },

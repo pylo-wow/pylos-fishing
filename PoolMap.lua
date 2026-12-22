@@ -1,8 +1,8 @@
--- Saved pool spots on the world map.
+-- Saved pool spots on the world map and the minimap.
 -- One icon (a fishing pool) per place with known pool spots on the shown map, own frames on the map canvas (no map
 -- data provider: Blizzard's pin classes taint in Forever). Schools share their places, so the tooltip lists every pool
 -- seen there with its catches and visits. A round button in the map's top left column opens a small panel with
--- sliders for the icon size and opacity.
+-- sliders for the icon size and opacity. The minimap shows the places of the zone you are in that lie inside its circle.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -40,9 +40,9 @@ local function Clusters(mapID)
     return out
 end
 
-local function Pin()
-    local pin = CreateFrame("Button", nil, layer)
-    pin:SetFrameLevel(layer:GetFrameLevel() + 5)
+local function Pin(parent)
+    local pin = CreateFrame("Button", nil, parent)
+    pin:SetFrameLevel(parent:GetFrameLevel() + 5)
     -- one round picture of its own (Media/pool.tga, made by tools/make_pool_icon.lua): gold
     -- fish and rim on a night blue disc, readable down to 12 px; the rim is part of the picture
     pin.icon = pin:CreateTexture(nil, "ARTWORK")
@@ -68,7 +68,6 @@ local function Pin()
     end)
     pin:SetScript("OnLeave", function(self) self.glow:Hide(); GameTooltip:Hide() end)
     pin:SetScript("OnHide", function(self) self.glow:Hide() end)
-    pins[#pins + 1] = pin
     return pin
 end
 
@@ -92,7 +91,8 @@ local function Update()
     local used = 0
     for _, c in ipairs(clusters) do
         used = used + 1
-        local pin = pins[used] or Pin()
+        local pin = pins[used] or Pin(layer)
+        pins[used] = pin
         pin.cluster = c
         pin:SetSize(size, size)
         pin:SetAlpha(alpha)
@@ -102,6 +102,83 @@ local function Update()
         pin:Show()
     end
     for i = used + 1, #pins do pins[i]:Hide() end
+end
+
+--------------------------------------------------------------------
+-- The minimap
+--------------------------------------------------------------------
+
+local MINI_SIZE = 16
+local MINI_STEP = 0.05  -- seconds between two placings
+local MINI_READ = 10    -- seconds between two readings of the spots, for new numbers in the tooltip
+local MINI_EDGE = 0.9   -- of the radius: further out an icon would lie on the frame
+local mini, near = nil, {}
+local places, placesOf, placesCount, placesAt = {}, nil, 0, 0 -- the icons of the zone: map, saved spots, when read
+
+local function MiniPlaces(mapID)
+    local spots = fm.db.poolSpots and fm.db.poolSpots[mapID]
+    local count, now = spots and #spots or 0, GetTime()
+    if mapID ~= placesOf or count ~= placesCount or now - placesAt > MINI_READ then
+        places, placesOf, placesCount, placesAt = count > 0 and Clusters(mapID) or {}, mapID, count, now
+    end
+    return places
+end
+
+local function UpdateMini()
+    local mapID = fm.Whereabouts()
+    local list = mapID and MiniPlaces(mapID) or {}
+    local x, y, w, h, radius
+    if #list > 0 then
+        x, y = fm.MapPosition(mapID)
+        w, h = fm.MapYards(mapID)
+        radius = C_Minimap and C_Minimap.GetViewRadius and C_Minimap.GetViewRadius()
+    end
+    local facing = 0
+    if fm.GetCVar("rotateMinimap") == "1" then facing = fm.Facing() end
+    if not (x and y and w and radius and radius > 0 and facing) then list = {} end -- no position in instances
+    local square = GetMinimapShape and GetMinimapShape() == "SQUARE" -- set by addons that change the minimap
+    local sin, cos = math.sin(facing or 0), math.cos(facing or 0)
+    local halfW, halfH = Minimap:GetWidth() / 2, Minimap:GetHeight() / 2
+    for i = 1, math.max(#list, #near) do -- an icon keeps its place while it is in sight, so its tooltip stays
+        local c, pin = list[i], near[i]
+        local right, up, inside = 0, 0, false
+        if c then
+            local east, north = (c.x - x) * w, (y - c.y) * h
+            right, up = (east * cos + north * sin) / radius, (north * cos - east * sin) / radius
+            inside = (square and math.max(math.abs(right), math.abs(up)) or math.sqrt(right * right + up * up)) <= MINI_EDGE
+        end
+        if inside then
+            if not pin then
+                pin = Pin(mini)
+                pin:SetSize(MINI_SIZE, MINI_SIZE)
+                if pin.SetMouseClickEnabled then pin:SetMouseClickEnabled(false) end -- a click still pings the minimap
+            end
+            pin.cluster = c
+            pin:ClearAllPoints()
+            pin:SetPoint("CENTER", Minimap, "CENTER", right * halfW, up * halfH)
+        end
+        if pin then pin:SetShown(inside) end
+        near[i] = pin or false
+    end
+end
+
+-- The option "Pools on the minimap".
+fm.poolMap = {}
+function fm.poolMap.Refresh()
+    if not mini then
+        if not Minimap then return end
+        mini = CreateFrame("Frame", nil, Minimap)
+        mini:SetAllPoints(Minimap)
+        mini:SetFrameLevel(Minimap:GetFrameLevel() + 1)
+        local since = 0
+        mini:SetScript("OnUpdate", function(_, elapsed)
+            since = since + elapsed
+            if since < MINI_STEP then return end
+            since = 0
+            UpdateMini()
+        end)
+    end
+    mini:SetShown(fm.db.poolMinimap ~= false)
 end
 
 -- A slider with a label and its value; stores a whole number in fm.db[key].
@@ -212,4 +289,5 @@ local function Hook()
 end
 
 fm.OnLogin(Hook)
+fm.OnLogin(fm.poolMap.Refresh)
 fm.On("ADDON_LOADED", function(name) if name == "Blizzard_WorldMap" then Hook() end end) -- load on demand

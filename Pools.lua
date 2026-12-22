@@ -38,7 +38,7 @@ local function Facing()
     if ok and type(facing) == "number" and not fm.IsHidden(facing) then return facing end
 end
 
-fm.MapYards = MapYards -- (PoolMap.lua)
+fm.MapYards, fm.Facing = MapYards, Facing -- (PoolMap.lua)
 
 -- Map position where a cast from (x, y) looking along facing lands. Without a facing the player's own spot.
 local function Landing(x, y, facing, w, h)

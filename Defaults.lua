@@ -51,6 +51,7 @@ fm.DEFAULTS.account = {
     journalView = nil,         -- the page of the journal
     poolMapSize = nil,         -- pool pins on the world map (nil = the standard of PoolMap.lua)
     poolMapOpacity = nil,
+    poolMinimap = true,        -- the pool pins are on the minimap too
     mapButtonAngle = nil,      -- where the minimap button was dragged to
     theme = "glass",           -- background of the windows (Look.lua): "blizzard" or "glass"
     windowScale = 100,         -- size of the fish window and the cast timer in percent, 60 to 150

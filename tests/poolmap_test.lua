@@ -1,7 +1,7 @@
 -- Offline check: PoolMap.lua (icons for the named pool spots of the shown map, button and sliders).
 local dir = arg[1]
 dofile(dir .. "/tests/frame_stub.lua")()
-local login, shown = nil, true
+local login, shown = {}, true
 local canvas = CreateFrame("Frame"); canvas.GetWidth = function() return 1000 end; canvas.GetHeight = function() return 500 end
 WorldMapFrame = CreateFrame("Frame")
 WorldMapFrame.ScrollContainer = { Child = canvas }
@@ -11,7 +11,7 @@ local hooks = {}
 hooksecurefunc = function(_, _, fn) hooks[#hooks + 1] = fn end
 ITEM_QUALITY_COLORS = { [3] = { r = 0, g = 0.4, b = 1 } }
 local ns = { boxes = { Is = function(id) return id == 21150 end },
-    OnLogin = function(fn) login = fn end, On = function() end,
+    OnLogin = function(fn) login[#login + 1] = fn end, On = function() end,
     IsPoolName = function(n) return n:find("School") ~= nil or n:find("Wreckage") ~= nil end,
     ItemIcon = function(id) return "icon" .. id end,
     GetItemInfo = function(id) return "n", "l", 3 end,
@@ -20,7 +20,7 @@ local ns = { boxes = { Is = function(id) return id == 21150 end },
             { name = "Fishing Bobber", x = 0.1, y = 0.1, n = 1 } } } } }
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/PoolMap.lua"))("PylosFishing", ns)
-login()
+for _, fn in ipairs(login) do fn() end
 assert(#hooks == 2, "map change and zoom hooked")
 hooks[1]()
 local clusters = {}
@@ -40,4 +40,42 @@ for _, fr in ipairs(ALL_FRAMES) do if fr.scripts.OnValueChanged then sliders = s
 assert(sliders == 2, "two sliders")
 for _, fr in ipairs(ALL_FRAMES) do if fr.scripts.OnValueChanged then fr.scripts.OnValueChanged(fr, 40, true) end end
 assert(ns.db.poolMapSize == 40 and ns.db.poolMapOpacity == 40, "sliders store size and opacity")
+
+-- the minimap: the places inside its circle, north up or turned with the player
+local now, cvar, facing, radius, px, py = 100, "0", 0, 100, 0.5, 0.25
+GetTime = function() return now end
+C_Minimap = { GetViewRadius = function() return radius end }
+ns.GetCVar = function() return cvar end
+ns.Facing = function() return facing end
+ns.Whereabouts = function() return 7 end
+ns.MapYards = function() return 1000, 1000 end
+ns.MapPosition = function() return px, py end
+Minimap = CreateFrame("Frame"); Minimap.GetWidth = function() return 200 end; Minimap.GetHeight = function() return 200 end
+local before = #ALL_FRAMES
+ns.poolMap.Refresh()
+local mini = ALL_FRAMES[before + 1]
+local function Draw()
+    now = now + 11 -- the spots are read again
+    mini.scripts.OnUpdate(mini, 1)
+    local seen = {}
+    for i = before + 2, #ALL_FRAMES do if ALL_FRAMES[i].cluster and ALL_FRAMES[i].shown then seen[#seen + 1] = ALL_FRAMES[i] end end
+    return seen
+end
+local at = {}
+local plain = CreateFrame
+CreateFrame = function(...) local f = plain(...); f.SetPoint = function(_, _, _, _, a, b) at[f] = { a, b } end; return f end
+local function Near(pin, a, b, what) assert(math.abs(at[pin][1] - a) < 0.01 and math.abs(at[pin][2] - b) < 0.01, what .. ": " .. at[pin][1] .. ", " .. at[pin][2]) end
+local seen = Draw()
+assert(#seen == 1 and #seen[1].cluster.names == 2, "only the place in range, 50 yards north; the other one is 206 yards away")
+Near(seen[1], 0, 50, "north is up, half way to the edge")
+cvar, facing = "1", math.pi / 2; Near(Draw()[1], 50, 0, "turned: looking west, north is right")
+facing = math.pi; Near(Draw()[1], 0, -50, "looking south, north is down")
+facing = nil; assert(#Draw() == 0, "turned without a facing: nothing in a wrong place")
+cvar = "0"; radius = 55; assert(#Draw() == 0, "zoomed in: on the frame, not shown")
+radius = 100; px = nil; assert(#Draw() == 0, "no position in an instance")
+px, py = 0.4, 0.25; assert(#Draw() == 0, "outside of the circle")
+px = 0.43; radius = 80; assert(#Draw() == 0, "in the corner of a square"); GetMinimapShape = function() return "SQUARE" end
+assert(#Draw() == 1, "a square minimap has corners"); GetMinimapShape = nil
+ns.db.poolMinimap = false; ns.poolMap.Refresh(); assert(mini.shown == false, "option off")
+ns.db.poolMinimap = true; ns.poolMap.Refresh(); assert(mini.shown == true, "and on")
 print("poolmap tests ok")
