@@ -143,8 +143,8 @@ function check.Auto(place)
     return lure, food
 end
 
--- The list: { { name, active = skill it gives now (nil: not known), reach = what the sum at the top counts of it, best = ids of
--- the items that stand for it, items = { { id, bonus, state = "on" | "bag" | "bank" | "missing", count = in the bags, bank = in
+-- The list: { { name, active = skill it gives now (nil: not known), reach = what the sum at the top counts of it,
+-- items = { { id, bonus, state = "on" | "bag" | "bank" | "missing", count = in the bags, bank = in
 -- the bank, auto = true for the one the cast key would take and those with the same bonus }, ... }, auto = the answer of
 -- check.Auto (lure and food only) }, ... }, in a group the strongest first. Missing gear only when it beats what is there;
 -- lures and food all but the "Secret" Bait.
@@ -152,7 +152,7 @@ function check.Groups(place)
     local data, supply = fm.data, fm.supply
     local lureOn, foodOn = Active()
     local groups = {}
-    local function Group(name, active, items, reach, top)
+    local function Group(name, active, items, reach)
         for _, item in ipairs(items) do
             item.bank = fm.BankCount(item.id)
             if item.state == "missing" and item.bank > 0 then item.state = "bank" end
@@ -162,7 +162,7 @@ function check.Groups(place)
             if a.bonus ~= b.bonus then return a.bonus > b.bonus end
             return a.id < b.id
         end)
-        groups[#groups + 1] = { name = name, active = active, items = items, reach = reach, best = top }
+        groups[#groups + 1] = { name = name, active = active, items = items, reach = reach }
     end
 
     -- pole, line and gear in one group, in this order
@@ -203,17 +203,15 @@ function check.Groups(place)
     local lines = fm.ItemCount(line.id)
     gear[#gear + 1] = { order = LINE, id = line.id, bonus = line.bonus, count = lines, -- it stays on the pole once it is put on
         state = lineOn and "on" or (anyLine or lines > 0) and "bag" or "missing" }
-    local top = tops[fm.MAIN_HAND]
-    local worth, taken = loose, { top and top.id }
+    local worth = loose
     for slot = 1, 18 do
         local item = tops[slot]
         if item then worth = worth + item.total end
-        if item and item ~= top and item.total > 0 then taken[#taken + 1] = item.id end
     end
-    Group("Gear", gearOn + (lineOn and line.bonus or 0), gear, worth, taken)
+    Group("Gear", gearOn + (lineOn and line.bonus or 0), gear, worth)
 
     -- lures and food: all there are. `auto`: what the cast key would take (check.Auto)
-    local function Used(name, set, bonusOf, active, activeID, auto, reach, id)
+    local function Used(name, set, bonusOf, active, activeID, auto, reach)
         local items = {}
         for id, value in pairs(set) do
             local bonus, count = bonusOf(value), fm.ItemCount(id)
@@ -223,13 +221,13 @@ function check.Groups(place)
                     auto = auto.id ~= nil and bonus == bonusOf(set[auto.id]) }
             end
         end
-        Group(name, active, items, reach or 0, { id })
+        Group(name, active, items, reach or 0)
         groups[#groups].auto = auto
     end
     local lure, food = check.Auto(place)
     local info = check.Look(place)
-    Used("Lure", data.LURES, LureBonus, lureOn, supply.lureID, lure, info.lure, info.lureID)
-    Used("Food", data.FOODS, FoodBonus, foodOn, supply.foodID, food, info.food, info.foodID)
+    Used("Lure", data.LURES, LureBonus, lureOn, supply.lureID, lure, info.lure)
+    Used("Food", data.FOODS, FoodBonus, foodOn, supply.foodID, food, info.food)
     return groups
 end
 
@@ -403,14 +401,14 @@ end
 local COLORS = { on = { 0.25, 1, 0.25 }, bag = { 1, 1, 1 }, bank = { 1, 1, 1 }, missing = { 0.66, 0.66, 0.66 } }
 -- Under the texts a tab for each group (db.checkSlot is the open one), and joined to it a framed panel with its list.
 local TAB_H, TAB_X, TAB_GAP = 28, 20, 2 -- above the panel; TAB_X: beside the ornaments in the corners of the frame
-local TAB_SCALE = 1.25 -- the art of the game is too low for an icon
+local TAB_SCALE = 1.25 -- the art of the game is low for this window
 local JOIN = 5 -- from the edge of the frame's art to its line, where the tabs end
 local PANEL_X, PANEL_Y = 12, 10 -- from the frame of the panel to the list
 local ITEM_H, ICON = 30, 22 -- a row of the list
 local BONUS, BANK, BAGS, NAME = -8, -54, -102, -162 -- the right ends of the columns
-local ICONS = { Gear = 6256, Lure = 6529, Food = 4593 } -- on the tab when nothing is taken
+local TABS = { Gear = true, Lure = true, Food = true }
 
-local function OpenTab() return ICONS[fm.db.checkSlot] and fm.db.checkSlot or "Lure" end
+local function OpenTab() return TABS[fm.db.checkSlot] and fm.db.checkSlot or "Lure" end
 
 local function Solid(frame, layer, sub, r, g, b, a)
     local t = frame:CreateTexture(nil, layer, nil, sub)
@@ -438,14 +436,10 @@ local function Worth(group)
 end
 
 local function Tab(i)
-    local tab = CreateFrame("Button", nil, parts.panel, "PanelTopTabButtonTemplate") -- its own text stays empty: no icon there
+    local tab = CreateFrame("Button", nil, parts.panel, "PanelTopTabButtonTemplate") -- its own text stays empty: it colors and moves it
     tab.text = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     tab.text:SetWordWrap(false)
     tab:SetScale(TAB_SCALE)
-    tab.icon = tab:CreateTexture(nil, "ARTWORK")
-    tab.icon:SetSize(13, 13)
-    tab.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    tab.icon:SetPoint("RIGHT", tab.text, "LEFT", -4, 0)
     tab:SetScript("OnClick", function()
         fm.db.checkSlot, parts.scroll.offset = tab.group, 0
         check.Draw()
@@ -464,10 +458,9 @@ local function DrawTabs(groups, width)
         tab:SetPoint("BOTTOMLEFT", parts.panel, "TOPLEFT", TAB_X / TAB_SCALE + (i - 1) * (w + TAB_GAP / TAB_SCALE), -JOIN / TAB_SCALE)
         tab:SetFrameLevel(parts.border:GetFrameLevel() + (open and 1 or -1)) -- the open one covers the line of the frame
         if open then PanelTemplates_SelectTab(tab) else PanelTemplates_DeselectTab(tab) end
-        tab.text:SetPoint("CENTER", 8, open and -3 or -5) -- the middle of what is seen of the art
+        tab.text:SetPoint("CENTER", 0, open and -3 or -5) -- the middle of what is seen of the art
         if open then tab.text:SetTextColor(1, 1, 1) else tab.text:SetTextColor(1, 0.82, 0) end
         tab.text:SetText(L(group.name) .. " " .. Worth(group))
-        SetIcon(tab.icon, group.best[1] or ICONS[group.name], group.best[1] == nil)
     end
 end
 
