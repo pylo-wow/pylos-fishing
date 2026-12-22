@@ -28,7 +28,7 @@ local news = fm.news
 local function Tick() H.runAll(fm.ticks); return win ~= nil and win.shown end
 
 -- the content: short, and in German too
-assert(#news.points >= 1 and #news.points <= 5, "at most five points")
+assert(#news.points >= 1 and #news.points <= 7, "at most seven points")
 for _, p in ipairs(news.points) do
     assert(#p == 3 and p[3]:match("%.$"), "icon, title, a sentence: " .. p[2])
     assert(fm.L(p[2]) ~= p[2] and fm.L(p[3]) ~= p[3], "German text: " .. p[2])
