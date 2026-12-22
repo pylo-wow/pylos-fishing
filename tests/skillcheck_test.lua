@@ -174,7 +174,7 @@ local function Chips()
 end
 local keepItems = items
 base, total, skip, autoLure, autoFood = 330, 312, false, 6532, 8957; counts[6532], counts[8957] = 1, 1; check.Draw()
-eq(Chips(), "300 Skill +12 Gear +75 Lure +18 Food =405", "all parts")
+eq(Chips(), "300 Skill +12 Gear +75 Lure +18 Food", "all parts")
 local at = {}; for _, f in ipairs(ALL_FRAMES) do if rawget(f, "sign") then f.SetPoint = function(_, _, x, y) at[f.text.text] = x .. "," .. y end end end
 check.Draw(); eq(at["300 Skill"] .. " " .. at["75 Lure"] .. " " .. at["18 Food"], "10,-54 175,-54 23,-78", "what does not fit goes into the next line")
 base = 205; check.Draw(); eq(Chips(), "", "enough without: no sum")

@@ -733,7 +733,7 @@ function check.Build(content)
     parts.scroll.bar:SetPoint("BOTTOMRIGHT")
 end
 
--- a box of the sum: a sign in front, an icon, a text; the result has neither icon nor border
+-- a box of the sum: a sign in front, an icon, a text
 local function Chip(i)
     local chip = CreateFrame("Frame", nil, parts.content)
     chip:SetHeight(CHIP_H)
@@ -756,7 +756,7 @@ local function Chip(i)
     return chip
 end
 
--- rank + gear + lure + food = skill, from `y` down, as many lines as it takes; returns their height
+-- rank + gear + lure + food, from `y` down, as many lines as it takes; returns their height
 local function DrawSum(info, y, width)
     local list = {}
     if info then
@@ -766,7 +766,6 @@ local function DrawSum(info, y, width)
                 list[#list + 1] = { sign = part[1] < 0 and "-" or "+", text = math.abs(part[1]) .. " " .. L(part[2]), icon = part[3] and fm.ItemIcon(part[3]) }
             end
         end
-        list[#list + 1] = { sign = "=", text = tostring(info.skill), sum = true }
     end
     local x, down = 0, 0
     for i = 1, math.max(#list, #parts.chips) do
@@ -777,12 +776,10 @@ local function DrawSum(info, y, width)
             chip.sign:SetText(entry.sign or "")
             chip.icon:SetShown(entry.icon ~= nil)
             if entry.icon then chip.icon:SetTexture(entry.icon) end
-            chip.edge:SetShown(not entry.sum)
-            chip.back:SetShown(not entry.sum)
-            local left = entry.sum and 0 or entry.icon and CHIP_H + 1 or 6
+            local left = entry.icon and CHIP_H + 1 or 6
             chip.text:ClearAllPoints()
             chip.text:SetPoint("LEFT", left, 0)
-            local w = left + math.ceil(chip.text:GetStringWidth()) + (entry.sum and 0 or 6)
+            local w = left + math.ceil(chip.text:GetStringWidth()) + 6
             local at = x + (entry.sign and SIGN_W or 0)
             if x > 0 and at + w > width then at, down = SIGN_W, down + CHIP_H + CHIP_GAP end
             chip:SetWidth(w)
