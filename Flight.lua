@@ -1,23 +1,28 @@
--- Effects that fly between the windows. A catch shows one line per item above the cast bar, without a background (icon, count,
--- value counting up, and the total of several), then its icon flies to its row in the caught list; a skill-up sends a light around the cast bar and into the skill bar. Start and target are read
--- again every frame, so the windows can sit anywhere and be moved while it runs.
+-- Effects that fly between the windows. A catch stands above the cast bar like a receipt, without a background: one line
+-- per kind (icon, name, value) and under them the total, always at the same place, for a single fish too. Then the icons
+-- fly to their rows in the caught list. A skill-up sends a light around the cast bar and into the skill bar. Start and
+-- target are read again every frame, so the windows can sit anywhere and be moved while it runs.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
-local ICON_SIZE = 22
-local CARD_H, CARD_GAP = 24, 5    -- one line per kind, as wide as its texts, centred
-local SUM_H = 18                 -- the total line under them
+local WIDTH = 260                -- of a line and the total: fixed, so names, values and total keep their places
+local ICON_SIZE = 24
+local CARD_H, CARD_GAP = 26, 2   -- one line per kind
+local SUM_H = 24                 -- the total under them
+local NAME_X = ICON_SIZE + 8     -- where the names start
 local LANDED_SIZE = 14           -- the icon size in the list
 -- How cards behave: at most `max` of them, one appearing `appear` seconds after the other, `hold` seconds above the
 -- bar, then each icon flies for `fly` seconds, the next one `stagger` seconds after the one before.
-local CATCH_FX = { max = 5, appear = 0.12, hold = 2.8, fly = 0.6, stagger = 0.08 }
-local OPENED_FX = { max = 6, appear = 0.1, hold = 1.8, fly = 0.45, stagger = 0.12 } -- what came out of a container
-local POP = 0.35                 -- a card pops in
-local SHAKE, BURST_OUT = 0.55, 0.3 -- a container: it shakes, then bursts and its content shoots out
+local CATCH_FX = { max = 5, appear = 0.06, hold = 2.8, fly = 0.45, stagger = 0.06 }
+local OPENED_FX = { max = 6, appear = 0.06, hold = 2.2, fly = 0.45, stagger = 0.06 } -- what came out of a container
+local POP = 0.18                 -- a card pops in
+local SHAKE, BURST_OUT = 0.4, 0.25 -- a container: it shakes, then bursts and its content shoots out
 local BOX_SIZE = 40
-local COUNT_DELAY, COUNT = 0.15, 0.5 -- then its value counts up
-local FADE = 0.25                -- the card fades once its icon has left
+local COUNT = 0.3                -- the total counts up at once, then
+local PUNCH, PUNCH_SIZE = 0.16, 0.3 -- it jumps: seconds, how much bigger
+local FADE = 0.2                 -- the texts fade once the icon has left
+local TO_BAR = { from = 0.2, giveUp = 1, fly = 0.35 } -- a caught container that is opened next: a copy of its icon flies to the big icon of the cast bar
 local RAYS = "Interface/Cooldown/star4"
 -- What a line is worth (copper, the whole stack) decides how loud it is: `rays` = their size in icons (0 = none),
 -- `sparks` thrown at the start, `slam` = how much too big the icon comes in, `hold` = seconds longer on screen,
@@ -29,14 +34,14 @@ local TIERS = {
     { from = 50000, rays = 3.8, sparks = 80, slam = 1.6, hold = 1.8, flash = 6, gold = true, shower = 45 }, -- 5 gold
 }
 local QUALITY_TIER = { [2] = 2, [3] = 3, [4] = 4, [5] = 4 } -- a green or better item is never a quiet one
-local GOLD = { 1, 0.8, 0.2 }
+local GOLD, WHITE = { 1, 0.8, 0.2 }, { 1, 1, 1 }
 local COLORS = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 0.9, 0.82, 0.6 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 },
     [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 } }
 local MAX_BATCHES, MAX_CARDS = 4, 14 -- catches that may stand above each other; past either the oldest leaves at once
 local BATCH_GAP = 6              -- between two catches
 local DIM_STEP, DIM_MIN = 0.18, 0.55 -- each older catch is this much fainter than the one below it, down to this
 -- Everything below moves by easing: this share of the way to where it should be, per second.
-local LIFT_SPEED, COLUMN_SPEED, DIM_SPEED = 8, 10, 5
+local LIFT_SPEED, DIM_SPEED = 14, 8
 local ARC = 40                   -- how far a flight bulges upwards
 local LAP = 1.1                  -- the light runs once around the cast bar
 local LIGHT_FLY = 0.8            -- from the bar to the skill bar
@@ -55,9 +60,9 @@ local stage                      -- frame holding everything; shown only while s
 local icons, pool = {}, {}       -- catch cards, spare ones
 local batch                      -- the newest catch: { cards, total, more, fx, lift, ... } (the one more items are added to)
 local batches = {}               -- every catch on screen, the oldest first; an older one stands above the newer ones
-local column                     -- width of the column all lines share (the widest standing line), eased
-local columnLive = false         -- whether there were lines standing at the last frame
-local spareSums, spareBoxes = {}, {} -- total lines and container frames not in use
+local sum                        -- the total: one frame, for the newest catch
+local sumOf, sumGone             -- the catch it shows; when its last line left
+local spareBoxes = {}            -- container frames not in use
 local above                      -- sparks and light: a frame over the cards, or they would be drawn behind them
 local base                       -- { x, y }: top middle of the cast bar, kept while the bar is hidden
 local light                      -- running skill-up effect: { t0, lap, fx, fy }
@@ -205,41 +210,38 @@ local function Base()
     return base[1], base[2]
 end
 
-local function NeedsSum(b) return #b.cards + b.more > 1 end
-
 -- Where a catch stands: the cast bar, and the older ones above the newer. A catch and an opened container stand alike.
 local function Origin(b)
     local x, y = Base()
     return x, y + ABOVE_BAR + (b.lift or 0)
 end
 
--- Room a catch still needs above the cast bar: its lines that have not left yet (0 when none).
-local function Height(b)
-    local standing = 0
-    for _, c in ipairs(b.cards) do
-        if not c.t0 then standing = standing + 1 end
-    end
-    if standing == 0 then return 0 end
-    return 8 + (NeedsSum(b) and SUM_H + CARD_GAP or 0) + standing * (CARD_H + CARD_GAP)
+-- Lines of a catch that have not left yet.
+local function Standing(b)
+    local n = 0
+    for _, c in ipairs(b.cards) do if not c.t0 then n = n + 1 end end
+    return n
 end
 
 -- Middle of card `c`: the first one on top.
 local function Home(c)
-    local b = c.batch
-    local x, y = Origin(b)
-    return x, y + 8 + (NeedsSum(b) and SUM_H + CARD_GAP or 0) + (#b.cards - c.slot) * (CARD_H + CARD_GAP) + CARD_H / 2
+    local x, y = Origin(c.batch)
+    return x, y + SUM_H + (#c.batch.cards - c.slot) * (CARD_H + CARD_GAP) + CARD_H / 2
 end
 
-local function Text(parent, font)
+-- Outlined: it stands on the world, without a background.
+local function Text(parent, font, size)
     local fs = parent:CreateFontString(nil, "OVERLAY", font)
+    local file = fs.GetFont and fs:GetFont()
+    if file then fs:SetFont(file, size, "OUTLINE") end
     fs:SetShadowOffset(1, -1)
-    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(false)
     return fs
 end
 
 local function NewCard()
     local f = CreateFrame("Frame", nil, stage)
-    f:SetSize(ICON_SIZE, CARD_H)
+    f:SetSize(WIDTH, CARD_H)
     local body = CreateFrame("Frame", nil, f) -- the texts; they fade while the icon flies
     body:SetAllPoints()
     f.body = body
@@ -247,11 +249,11 @@ local function NewCard()
     local pic = CreateFrame("Frame", nil, f) -- the icon leaves the line and flies on its own
     pic:SetFrameLevel(body:GetFrameLevel() + 2)
     f.pic = pic
-    f.rays = pic:CreateTexture(nil, "BACKGROUND", nil, -1)
+    f.rays = f:CreateTexture(nil, "BACKGROUND", nil, -1) -- of the line itself: under the texts of all lines
     f.rays:SetTexture(RAYS)
     f.rays:SetBlendMode("ADD")
     f.rays:SetPoint("CENTER", pic, "CENTER", 0, 0)
-    f.flash = pic:CreateTexture(nil, "BACKGROUND", nil, -2)
+    f.flash = f:CreateTexture(nil, "BACKGROUND", nil, -2)
     f.flash:SetTexture(RAYS)
     f.flash:SetBlendMode("ADD")
     f.flash:SetPoint("CENTER", pic, "CENTER", 0, 0)
@@ -262,71 +264,72 @@ local function NewCard()
     f.icon = pic:CreateTexture(nil, "ARTWORK")
     f.icon:SetAllPoints()
     f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    f.count = pic:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-    f.count:SetPoint("BOTTOMRIGHT", pic, "BOTTOMRIGHT", 3, -3)
-
-    f.worth = Text(body, "GameFontHighlightSmall")
-    f.worth:SetPoint("LEFT", body, "LEFT", ICON_SIZE + 7, 0) -- no name, the icon says it
-    f.detail = Text(body, "GameFontDisableSmall")
-    f.detail:SetPoint("LEFT", f.worth, "RIGHT", 7, 0)
+    f.worth = Text(body, "GameFontHighlight", 14)
+    f.worth:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+    f.worth:SetJustifyH("RIGHT")
+    f.name = Text(body, "GameFontHighlight", 14)
+    f.name:SetPoint("LEFT", body, "LEFT", NAME_X, 0)
+    f.name:SetPoint("RIGHT", f.worth, "LEFT", -8, 0) -- a long one ends in dots, the value is always whole
+    f.name:SetJustifyH("LEFT")
+    f.copy = CreateFrame("Frame", nil, stage)
+    f.copy:SetFrameLevel(pic:GetFrameLevel() + 1)
+    f.copy.tex = f.copy:CreateTexture(nil, "ARTWORK")
+    f.copy.tex:SetAllPoints()
+    f.copy.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    f.copy:Hide()
     return f
 end
 
 -- The list row of a new catch is hidden until its icon is nearly there.
 local function Release(c)
-    if c.toBar then fm.flying[c.id] = nil end
+    if c.toBar then c.toBar = nil; fm.flying[c.id] = nil; c.f.copy:Hide() end
     if c.hold then c.hold = false; if fm.ReleaseCatchRow then fm.ReleaseCatchRow(c.id) end end
 end
 
--- Texts that change when more of the same kind arrives.
+-- Texts that change when more of the same kind arrives, or when the game has the name at last.
 local function Describe(c)
     local f = c.f
-    f.count:SetText(c.qty > 1 and ("x" .. c.qty) or "")
-    local detail = ""
-    if c.container then
-        detail = L("open it")
-    elseif c.price <= 0 then
-        detail = L("no price")
-    elseif c.qty > 1 then
-        detail = ("%d x %s"):format(c.qty, fm.ShortMoney(c.price)) -- short: it shares the line with the value
+    local name = fm.ItemName(c.id)
+    c.named = name ~= nil
+    f.name:SetText((c.qty > 1 and c.qty .. "x " or "") .. (name or ""))
+    f.worth:SetText(c.container and L("open it") or c.price > 0 and fm.Money(c.price * c.qty) or L("no price"))
+    if c.price > 0 then f.worth:SetTextColor(1, 1, 1) else f.worth:SetTextColor(0.6, 0.6, 0.6) end
+end
+
+local function TierOf(quality, value)
+    local tier = QUALITY_TIER[quality] or 1
+    for i, t in ipairs(TIERS) do
+        if i > tier and value >= t.from then tier = i end
     end
-    f.detail:SetText(detail)
+    return tier
 end
 
 -- The tier of a line. It can go up when more of the kind arrives: then it bursts again.
 local function Rank(c)
-    local tier = QUALITY_TIER[c.quality] or 1
-    for i, t in ipairs(TIERS) do
-        if i > tier and c.price * c.qty >= t.from then tier = i end
-    end
+    local tier = TierOf(c.quality, c.price * c.qty)
     if c.tier and tier > c.tier then c.sparked = false end
     c.tier = tier
-    local t, f = TIERS[tier], c.f
-    local color = t.gold and GOLD or COLORS[c.quality] or COLORS[1]
-    f.rays:SetVertexColor(color[1], color[2], color[3])
-    f.flash:SetVertexColor(color[1], color[2], color[3])
-    f.worth:SetFontObject(t.gold and "GameFontNormalLarge" or "GameFontHighlightSmall")
+    local color = TIERS[tier].gold and GOLD or COLORS[c.quality] or COLORS[1]
+    c.f.rays:SetVertexColor(color[1], color[2], color[3])
+    c.f.flash:SetVertexColor(color[1], color[2], color[3])
 end
 
--- Width of a line, the value taken at its final amount, so nothing wanders while it counts up.
-local function Measure(c)
-    local f = c.f
-    f.worth:SetText(c.price > 0 and fm.Money(c.price * c.qty) or "")
-    c.width = ICON_SIZE + 7 + f.worth:GetStringWidth() + 7 + f.detail:GetStringWidth()
-    f:SetWidth(c.width)
-    f.worth:SetText(c.price > 0 and fm.Money(c.shown) or "")
-end
-
--- The total line and the container of a catch: each catch has its own, so a newer one does not take them away.
-local function TakeSum()
-    local sum = table.remove(spareSums)
-    if not sum then
-        sum = CreateFrame("Frame", nil, stage)
-        sum:SetSize(1, SUM_H)
-        sum.text = Text(sum, "GameFontNormal")
-        sum.text:SetPoint("CENTER", sum, "CENTER", 0, 0)
-    end
-    return sum
+local function NewSum()
+    local s = CreateFrame("Frame", nil, stage)
+    s:SetSize(WIDTH, SUM_H)
+    s.rule = s:CreateTexture(nil, "ARTWORK")
+    s.rule:SetColorTexture(1, 0.82, 0.3, 0.6)
+    s.rule:SetPoint("TOPLEFT", 0, 0)
+    s.rule:SetSize(WIDTH, 1)
+    s.text = Text(s, "GameFontNormal", 14)
+    s.text:SetPoint("LEFT", s, "LEFT", NAME_X, -1)
+    s.big = CreateFrame("Frame", nil, s) -- grows from its right edge, which stays where it is
+    s.big:SetSize(1, SUM_H)
+    s.big:SetPoint("RIGHT", s, "RIGHT", 0, 0)
+    s.value = Text(s.big, "GameFontNormalLarge", 18)
+    s.value:SetPoint("RIGHT", s.big, "RIGHT", 0, -1)
+    s.value:SetJustifyH("RIGHT")
+    return s
 end
 
 local function TakeBox()
@@ -350,7 +353,6 @@ end
 
 -- A catch is over: its frames go back to the spares.
 local function DropBatch(b)
-    if b.sumF then b.sumF:Hide(); spareSums[#spareSums + 1] = b.sumF; b.sumF = nil end
     if b.boxF then b.boxF:Hide(); spareBoxes[#spareBoxes + 1] = b.boxF; b.boxF = nil end
     for i = #batches, 1, -1 do
         if batches[i] == b then table.remove(batches, i) end
@@ -358,27 +360,33 @@ local function DropBatch(b)
     if batch == b then batch = nil end
 end
 
+local function PriceOf(item)
+    if fm.boxes and fm.boxes.Is(item.id) then return 0 end -- a container: its vendor price is no value
+    return item.price or fm.worth and fm.worth.Of(item.id) or 0
+end
+
+local function QualityOf(id) return fm.ItemQuality and fm.ItemQuality(id) or 1 end
+
 local function NewEntry(b, item, now, appear)
     local f = table.remove(pool) or NewCard()
-    f.toBar = nil
     local container = fm.boxes and fm.boxes.Is(item.id) and true or false
-    local price = item.price or 0
-    if fm.worth and not container and not item.price then price = fm.worth.Of(item.id) end -- a container: its vendor price is no value
-    local c = { f = f, id = item.id, qty = item.qty, price = price or 0, container = container,
-        batch = b, slot = #b.cards + 1, born = now + appear, countFrom = 0, shown = 0 }
+    local c = { f = f, id = item.id, qty = item.qty, price = PriceOf(item), container = container,
+        batch = b, slot = #b.cards + 1, born = now + appear }
     b.live = (b.live or 0) + 1
-    c.countAt = c.born + COUNT_DELAY
     -- a caught container flies to the big icon of the cast bar when opening it is next, else into the list
     if container and b.fx == CATCH_FX and fm.castBar then
         c.toBar = true
         fm.flying = fm.flying or {}
         fm.flying[item.id] = now
     end
-    local quality = fm.ItemQuality and fm.ItemQuality(item.id) or 1
+    local quality = QualityOf(item.id)
     c.quality = quality
     local color = COLORS[quality] or COLORS[1]
     f.rim:SetVertexColor(color[1], color[2], color[3])
+    local text = quality == 1 and WHITE or color
+    f.name:SetTextColor(text[1], text[2], text[3])
     f.icon:SetTexture(IconOf(item.id))
+    f.copy.tex:SetTexture(IconOf(item.id))
     f.body:SetAlpha(1)
     f.pic:ClearAllPoints()
     f.pic:SetPoint("CENTER", f, "LEFT", ICON_SIZE / 2, 0)
@@ -389,21 +397,15 @@ local function NewEntry(b, item, now, appear)
     f:Show()
     Describe(c)
     Rank(c)
-    Measure(c)
     b.cards[#b.cards + 1] = c
     icons[#icons + 1] = c
     return c
 end
 
--- A value on its way up from `from` to `to`, started at `at`.
-local function Counted(from, to, at, now)
-    return from + (to - from) * Smooth(Clamp((now - at) / COUNT))
-end
-
 -- Where the container shakes: the middle of the lines it will leave.
 local function BoxHome(b)
     local x, y = Origin(b)
-    return x, y + 8 + (NeedsSum(b) and SUM_H + CARD_GAP or 0) + #b.cards * (CARD_H + CARD_GAP) / 2
+    return x, y + SUM_H + #b.cards * (CARD_H + CARD_GAP) / 2
 end
 
 -- The container of the batch: grows and rattles harder and harder, then goes off in a flash and sparks.
@@ -443,20 +445,54 @@ local function StepBox(b, now)
     box:Show()
 end
 
-local function StepSum(b, now)
-    local sum = b.sumF
-    if not NeedsSum(b) or b.gone or now < b.born then
+-- The total of the newest catch that stands (an older one keeps its lines only), always at the same place; it fades with
+-- the last line.
+local function StepSum(now)
+    local b
+    for i = #batches, 1, -1 do
+        if now >= batches[i].born and Standing(batches[i]) > 0 then b = batches[i]; break end
+    end
+    if b then sumOf, sumGone = b, nil
+    elseif sumOf then sumGone = sumGone or now end
+    b = sumOf
+    local left = b and (sumGone and 1 - (now - sumGone) / FADE or 1) or 0
+    if left <= 0 then
+        sumOf, sumGone = nil, nil
         if sum then sum:Hide() end
         return
     end
-    if not sum then sum = TakeSum(); b.sumF = sum end
-    local x, y = Origin(b)
-    PlaceAt(sum, x, y + 8 + SUM_H / 2)
-    b.shown = Counted(b.countFrom, b.total, b.countAt, now)
-    local more = b.more > 0 and LF("   +%d more", b.more) or ""
-    sum.text:SetText(b.total > 0 and (L("Total") .. "  " .. fm.Money(b.shown) .. more) or (L("Total") .. "  -" .. more))
-    sum:SetAlpha(Clamp((now - b.born) / POP) * b.dim)
+    sum = sum or NewSum()
+    local x, y = Base()
+    PlaceAt(sum, x, y + ABOVE_BAR + SUM_H / 2)
+    local e = Clamp((now - b.countAt) / COUNT)
+    b.shown = b.countFrom + (b.total - b.countFrom) * (1 - (1 - e) * (1 - e)) -- fast, then slower
+    sum.text:SetText(L("Total") .. (b.more > 0 and " |cff999999" .. LF("+%d more", b.more) .. "|r" or ""))
+    sum.value:SetText(b.total > 0 and fm.Money(b.shown) or "-")
+    local punch = (now - b.countAt - COUNT) / PUNCH
+    sum.big:SetScale(b.total > 0 and punch > 0 and punch < 1 and 1 + PUNCH_SIZE * (1 - punch) * (1 - punch) or 1)
+    sum:SetAlpha(left)
     sum:Show()
+end
+
+-- The copy of a container's icon on its way to the big icon of the cast bar; not opened next after all: none flies, and
+-- the icon goes to the list with the others.
+local function StepCopy(c, now, y)
+    local copy = c.f.copy
+    if not c.copyAt then
+        if now < c.born + TO_BAR.from then return end
+        if not fm.castBar.Target(c.id) then
+            if now > c.born + TO_BAR.giveUp then c.toBar = nil; fm.flying[c.id] = nil end
+            return
+        end
+        c.copyAt, c.copyX, c.copyY, c.copied = now, c.iconX, y, true
+    end
+    local e = (now - c.copyAt) / TO_BAR.fly
+    local tx, ty, size = fm.castBar.Target(c.id)
+    if e >= 1 or not tx then Release(c) return end
+    local s = Smooth(e)
+    PlaceAt(copy, Lerp(c.copyX, tx, s), Lerp(c.copyY, ty, s) + math.sin(math.pi * e) * ARC / 2)
+    copy:SetSize(Lerp(ICON_SIZE, size, s), Lerp(ICON_SIZE, size, s))
+    copy:Show()
 end
 
 -- Moves card `c` one frame on; false when it is done.
@@ -467,13 +503,13 @@ local function StepCard(c, now)
         local age = now - c.born
         local e = Clamp(age / POP)
         local x, y = Home(c)
-        local block = column or c.width -- all lines of all catches share one left edge, the widest line is centred
-        c.iconX = x - block / 2 + ICON_SIZE / 2
-        local px, py = x - block / 2 + c.width / 2, y - 12 * (1 - Smooth(e))
+        c.iconX = x - WIDTH / 2 + ICON_SIZE / 2
+        if not c.named then Describe(c) end
+        local px, py = x, y - 10 * (1 - e) * (1 - e)
         if c.batch.box then -- out of the container, a bit past its place and back
             local bx, by = BoxHome(c.batch)
             local s = BackOut(e)
-            px, py = Lerp(bx, x - block / 2 + c.width / 2, s), Lerp(by, y, s)
+            px, py = Lerp(bx, x, s), Lerp(by, y, s)
         end
         PlaceAt(f, px, py)
         f:SetAlpha(Clamp(age / (POP * 0.5)) * c.batch.dim)
@@ -497,31 +533,27 @@ local function StepCard(c, now)
             for _ = 1, math.floor(c.emit) do Emit(c.iconX, y, 0, 50, 110) end
             c.emit, c.last = c.emit % 1, now
         end
-        if c.price > 0 then
-            c.shown = Counted(c.countFrom, c.price * c.qty, c.countAt, now)
-            f.worth:SetText(fm.Money(c.shown))
-        end
         if not c.sparked then
             c.sparked = true
             for _ = 1, t.sparks do Emit(c.iconX, y, 0, 30, 60 + 30 * c.tier) end
         end
+        if c.toBar then StepCopy(c, now, y) end
         if now < c.leaveAt then return true end
         c.t0 = now
         c.fromX, c.fromY = c.iconX, y
-        if not c.toBar then c.batch.gone = true end -- the other cards of this catch are still standing
+        c.batch.gone = true
         f:SetAlpha(1) -- it may leave before it was fully there
         f.rays:Hide()
         f.flash:SetAlpha(0)
         if refreshedAt ~= now then refreshedAt = now; fm.Redraw() end -- the list must hold the new rows first
     end
     f.body:SetAlpha(1 - Clamp((now - c.t0) / FADE))
-    local e = (now - c.t0) / (c.toBar and 0.35 or c.batch.fx.fly)
-    if e >= (c.toBar and 1 or 0.75) then Release(c) end -- the row fades in as the icon arrives
+    local e = (now - c.t0) / c.batch.fx.fly
+    if e >= 0.75 or c.copied then Release(c) end -- the row fades in as the icon arrives
     if e >= 1 then return false end
-    local tx, ty, landed
-    if c.toBar then tx, ty, landed = fm.castBar.Target(c.id) end
-    if not tx and fm.CaughtTarget then tx, ty = fm.CaughtTarget(c.id) end
-    if not tx then -- no window to land in: the icon fades where it is
+    local tx, ty
+    if fm.CaughtTarget and not c.copied then tx, ty = fm.CaughtTarget(c.id) end
+    if not tx then -- no window to land in, or it flew to the cast bar already: the icon fades where it is
         Release(c)
         PlaceAt(f.pic, c.fromX, c.fromY)
         f.pic:SetAlpha(1 - e)
@@ -529,9 +561,9 @@ local function StepCard(c, now)
     end
     local s = Smooth(e)
     PlaceAt(f.pic, Lerp(c.fromX, tx, s), Lerp(c.fromY, ty, s) + math.sin(math.pi * e) * ARC)
-    local size = Lerp(ICON_SIZE, landed or LANDED_SIZE, s)
+    local size = Lerp(ICON_SIZE, LANDED_SIZE, s)
     f.pic:SetSize(size, size)
-    f.pic:SetAlpha(not landed and e > 0.85 and (1 - e) / 0.15 or 1)
+    f.pic:SetAlpha(e > 0.85 and (1 - e) / 0.15 or 1)
     return true
 end
 
@@ -547,6 +579,17 @@ local function Merge(items)
             at[item.id] = #list
         end
     end
+    -- what matters on top: containers, then the rarest and most valuable
+    local rank = {}
+    for i, item in ipairs(list) do
+        local value = PriceOf(item) * item.qty
+        rank[item] = { fm.boxes and fm.boxes.Is(item.id) and 9 or TierOf(QualityOf(item.id), value), value, -i }
+    end
+    table.sort(list, function(p, q)
+        p, q = rank[p], rank[q]
+        for i = 1, 3 do if p[i] ~= q[i] then return p[i] > q[i] end end
+        return false
+    end)
     return list
 end
 
@@ -573,11 +616,11 @@ local function ShowItems(items, fx, session, append, boxID)
     local b = batch
     if not (append and b and not b.gone and not b.box) then
         -- the older catches stay where they are and slide up to make room; they do not end when a new one comes
-        b = { cards = {}, total = 0, more = 0, fx = fx, born = now, countAt = now + COUNT_DELAY, countFrom = 0, shown = 0, lift = 0, live = 0, dim = 1 }
+        b = { cards = {}, total = 0, more = 0, fx = fx, born = now, countAt = now, countFrom = 0, shown = 0, lift = 0, live = 0, dim = 1 }
         batch = b
         batches[#batches + 1] = b
         if boxID then -- the lines and the total wait until the container goes off
-            b.box, b.boxBorn, b.born, b.countAt = boxID, now, now + SHAKE, now + SHAKE + COUNT_DELAY
+            b.box, b.boxBorn, b.born, b.countAt = boxID, now, now + SHAKE, now + SHAKE
             b.boxF = TakeBox()
             b.boxF.art:SetTexture(IconOf(boxID))
         end
@@ -590,10 +633,9 @@ local function ShowItems(items, fx, session, append, boxID)
         for _, card in ipairs(b.cards) do if card.id == item.id then c = card end end
         if c then
             c.qty = c.qty + item.qty
-            c.countFrom, c.countAt, c.popAt = c.shown, now, now
+            c.popAt = now
             Describe(c)
             Rank(c)
-            Measure(c)
             b.total = b.total + c.price * item.qty
         elseif #b.cards < b.fx.max then
             c = NewEntry(b, item, now, (b.box and SHAKE or 0) + added * b.fx.appear)
@@ -606,15 +648,13 @@ local function ShowItems(items, fx, session, append, boxID)
             end
         else -- no room for a card: it still counts in the total
             b.more = b.more + 1
-            if fm.worth and not (fm.boxes and fm.boxes.Is(item.id)) then
-                b.total = b.total + (fm.worth.Of(item.id) or 0) * item.qty
-            end
+            b.total = b.total + PriceOf(item) * item.qty
         end
     end
     local hold = b.fx.hold
     for _, c in ipairs(b.cards) do hold = math.max(hold, b.fx.hold + TIERS[c.tier].hold) end -- a treasure stays longer
     if b.box then hold = hold + SHAKE end
-    for slot, c in ipairs(b.cards) do c.leaveAt = now + (c.toBar and 0.25 or hold + (slot - 1) * b.fx.stagger) end
+    for slot, c in ipairs(b.cards) do c.leaveAt = now + hold + (slot - 1) * b.fx.stagger end
     MakeRoom(now)
     if holding and fm.Redraw then fm.Redraw() end -- the new row is drawn invisible
     stage:Show()
@@ -743,7 +783,6 @@ local REVEAL_TIER = {
         boom = { 97301 }, waveSounds = { 54127, nil, 50111 }, -- sound kits layered on the flip and the rings (the ids of the game's SOUNDKIT; one the client lacks is silent)
         charge = 0.95, shake = 2.2, size = 1.3, white = true, waves = 3, screen = 0.35, flashLen = 0.9, blast = 1.8 },
 }
-local WHITE = { 1, 1, 1 }
 local BACK_ICON = "Interface/Icons/Trade_Fishing"
 local revealCard                 -- the card frame, made with the first one
 local reveal                     -- the one on screen: { id, tier, n, at, t0, flipped, landed, named }
@@ -1093,27 +1132,18 @@ end
 -- The frame
 --------------------------------------------------------------------
 
--- The catches stand above each other in one column, the newest at the cast bar and the brightest; every older one slides
--- to its place and is a little fainter.
+-- The catches stand above each other, the newest at the total and the brightest; every older one slides to its place and
+-- is a little fainter.
 local function Stack(dt)
-    local up, rank, want = 0, 0, 0
+    local up, rank = 0, 0
     for i = #batches, 1, -1 do
         local b = batches[i]
         b.lift = b.lift + (up - b.lift) * math.min(1, dt * LIFT_SPEED)
         b.dim = b.dim + (math.max(DIM_MIN, 1 - DIM_STEP * rank) - b.dim) * math.min(1, dt * DIM_SPEED)
-        local h = Height(b)
-        if h > 0 then
-            up = up + h + BATCH_GAP
-            for _, c in ipairs(b.cards) do
-                if not c.t0 then want = math.max(want, c.width) end
-            end
-        end
+        local n = Standing(b)
+        if n > 0 then up = up + n * (CARD_H + CARD_GAP) + BATCH_GAP end
         rank = rank + 1
     end
-    if want > 0 then
-        column = columnLive and column + (want - column) * math.min(1, dt * COLUMN_SPEED) or want
-    end
-    columnLive = want > 0
 end
 
 local function Step()
@@ -1134,16 +1164,16 @@ local function Step()
         if b.live <= 0 and not (b.box and now - b.boxBorn < SHAKE + BURST_OUT) then
             DropBatch(b)
         else
-            StepSum(b, now)
             StepBox(b, now)
         end
     end
     Stack(dt)
+    StepSum(now)
     lastStep = now
     if light and not StepLight(now - light.t0, dt) then EndLight() end
     local revealing = StepReveal(now, dt) -- before the sparks, its burst moves at once
     StepSparks(dt)
-    if #icons == 0 and not light and #sparks == 0 and not revealing then stage:Hide() lastStep = nil end
+    if #icons == 0 and not sumOf and not light and #sparks == 0 and not revealing then stage:Hide() lastStep = nil end
 end
 
 -- for immersion mode's fade (Zen.lua); nil before the first catch
@@ -1177,7 +1207,8 @@ local function Build()
                 pool[#pool + 1] = table.remove(icons, i).f
             end
             for i = #batches, 1, -1 do DropBatch(batches[i]) end
-            batch = nil
+            batch, sumOf, sumGone = nil, nil, nil
+            if sum then sum:Hide() end
             reveal = nil -- the collector cards too
             for i = #reveals, 1, -1 do reveals[i] = nil end
             if revealCard then revealCard:Hide() end

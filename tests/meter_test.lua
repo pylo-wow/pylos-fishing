@@ -176,8 +176,7 @@ assert(not frames.PylosFishingCastBar.shown, "no meter for a meal outside fishin
 -- a container was opened: the bar says so for a few seconds
 ns.mode.on = true; ns.ItemName = function() return "Big-mouth Clam" end
 local names = ns.ItemName; ns.ItemName = function(id) return "Item" .. id end
-ns.castBar.Apply(); listens.CATCH({ { id = 7, qty = 1 }, { id = 4, qty = 3 } }); Caught(); texts = {}; tick(); assert(has("Catch") and has("Item4 +1 more"), "the catch by name, the most valuable first")
-listens.CATCH_MORE({ { id = 90 } }); tick(); assert(has("Item90 +2 more"), "more of it"); ns.ItemName = names
+ns.castBar.Apply(); Caught(); texts = {}; tick(); assert(has("Catch") and has("No cast key set") and not has("Item"), "a catch: no name here, it stands above the window (Flight.lua)"); ns.ItemName = names
 listens.CONTAINER_OPENED(5000, { { id = 4000, qty = 1 } }); tick()
 assert(frames.PylosFishingCastBar.shown and has("Big-mouth Clam") and has("No cast key set"), "container opened: and what the key does")
 now = now + 5; tick()

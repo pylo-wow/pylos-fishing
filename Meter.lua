@@ -28,7 +28,6 @@ local act         -- lure cast, mount cast or meal shown on the bar: { kind, sta
 local hideAt      -- GetTime() at which the bar disappears
 local bigKey, grow, landed -- what the big icon shows, and the running animation
 local nextStep, nextID -- what the press after that does
-local haul -- the catch on the bar: { id = the most valuable item, value, kinds = { [id] = true }, n = how many kinds }
 local burst, ring -- the light where the icon lands
 local DRAIN = 0.25 -- seconds the bar takes to run back when the line is cast again
 local filled, drain = 1, nil -- the fill's width, and the running back { from, t0 }
@@ -452,16 +451,10 @@ local RESULTS = { -- result of a fishing cast -> title, what to do, color
     early = { "Too early", "", "red" },
 }
 
--- the name of the catch; what it is worth and how many flies over the window (Flight.lua)
-local function HaulText()
-    local name = haul and ItemName(haul.id)
-    return name and haul.n > 1 and fm.LF("%s +%d more", name, haul.n - 1) or name
-end
-
 local function DrawFinishedCast(duration)
     local seconds = cast.seconds or 0
     local r = RESULTS[cast.result] or { "Cast interrupted", "", "grey" }
-    local text = cast.result == "catch" and HaulText() or r[2] ~= "" and r[2] or StepText()
+    local text = r[2] ~= "" and r[2] or StepText()
     Draw(r[1], odds, r[3], math.min(1, seconds / duration), text)
 end
 
@@ -621,7 +614,7 @@ end)
 --------------------------------------------------------------------
 
 fm.Listen("LINE_OUT", function(record)
-    cast, act, haul = record, nil, nil -- fishing takes over the bar
+    cast, act = record, nil -- fishing takes over the bar
     -- cast again over a full bar: it runs back instead of jumping
     if frame and frame:IsShown() then drain = { from = filled, t0 = GetTime() } end
     Open()
@@ -630,17 +623,6 @@ end)
 fm.Listen("CAST_RESULT", function(_, _, _, record)
     if record == cast and frame and frame:IsShown() then hideAt = GetTime() + KEEP.cast end
 end)
-
-local function Hauled(items)
-    haul = haul or { value = -1, kinds = {}, n = 0 }
-    for _, item in ipairs(items or {}) do
-        local value = fm.worth.Of(item.id) * (item.qty or 1)
-        if not haul.kinds[item.id] then haul.kinds[item.id], haul.n = true, haul.n + 1 end
-        if value > haul.value then haul.id, haul.value = item.id, value end
-    end
-end
-fm.Listen("CATCH", Hauled)
-fm.Listen("CATCH_MORE", Hauled)
 
 -- The lure's own cast, about 5 s; the spell tells its end apart from that of other casts.
 fm.On("UNIT_SPELLCAST_START", function(caster, _, spell)

@@ -70,7 +70,8 @@ local function Run(seconds) for _ = 1, math.ceil(seconds / 0.05) do now = now + 
 
 -- catch: one card per kind above the cast bar (top at 100 + 26), with a total under them
 local function Card(tex) for _, fr in ipairs(made) do if fr.icon and fr.icon.tex == tex and fr.shown then return fr end end end
-local function Sum() for _, fr in ipairs(made) do if fr.text then return fr end end end
+local function Sum() for _, fr in ipairs(made) do if fr.big then return fr end end end
+local function Total() local s = Sum(); return s and s.shown and s.value.text or nil end
 listeners.CATCH({ { id = 1, qty = 1 }, { id = 2, qty = 3 }, { id = 2, qty = 2 } }, nil, { items = { [1] = 4, [2] = 5 } })
 assert(held[2] == true and held[1] == nil, "a kind new to the list is held, a known one is not")
 assert(refreshed == 1, "list redrawn once with the new row hidden")
@@ -79,19 +80,20 @@ assert(stage.shown, "stage shown")
 Run(1.0)
 local a, b, total = Card("icon1"), Card("icon2"), Sum()
 local function Left(fr) return fr.x - fr.w / 2 end
-assert(a.w ~= b.w and Left(a) == Left(b) and Left(a) == 500 - math.max(a.w, b.w, Card("icon2").w) / 2 and a.y > b.y and b.y > total.y and total.y > 126, "stacked above the cast bar, total at the bottom")
-assert(b.count.text == "x5" and b.worth.text == "1000c" and b.detail.text == "5 x 200c", "two slots of one kind count together")
-assert(a.detail.text == "no price" and a.worth.text == "", "nothing for a worthless one")
-assert(total.shown and total.text.text == "Total  1000c", total.text.text)
+assert(a.w == b.w and Left(a) == Left(b) and Left(a) == 500 - a.w / 2 and b.y > a.y and a.y > total.y and total.y > 126, "stacked above the cast bar, the most valuable on top, the total at the bottom")
+assert(b.name.text == "5x item2" and b.worth.text == "1000c", "two slots of one kind count together")
+assert(a.name.text == "item1" and a.worth.text == "no price", "a worthless one")
+assert(Total() == "1000c" and total.text.text == "Total", Total())
+local PLACE = { total.x, total.y, total.w }
 meter.GetCenter = function() return 300, 100 end
-Frame(); assert(Left(a) == 300 - math.max(a.w, b.w) / 2, "follows the cast bar when it moves")
+Frame(); assert(Left(a) == 300 - a.w / 2 and total.x == 300, "follows the cast bar when it moves")
 meter.GetCenter = function() return 500, 100 end
 
 -- more from the same window: added to the cards on screen
 listeners.CATCH_MORE({ { id = 2, qty = 1 }, { id = 4, qty = 1 } }, nil, { items = { [2] = 6, [4] = 1 } })
 Run(1.0)
-assert(b.count.text == "x6" and b.worth.text == "1200c" and Card("icon4"), "the same kind goes up, a new one gets a card")
-assert(total.text.text == "Total  1600c", total.text.text)
+assert(b.name.text == "6x item2" and b.worth.text == "1200c" and Card("icon4"), "the same kind goes up, a new one gets a card")
+assert(Total() == "1600c", Total())
 
 Run(2.2) -- past the hold: the icons fly, the cards fade
 assert(not total.shown and b.body.alpha == 0, "cards and total gone")
@@ -103,8 +105,8 @@ Run(FADE_AND_SPARKS); assert(not stage.shown, "everything landed: stage hidden")
 -- a second catch while the first still shows: the first stays and slides up above the new one; a container has no value
 listeners.CATCH({ { id = 1, qty = 1 } })
 Run(0.5); listeners.CATCH({ { id = 3, qty = 1 } }); Run(0.5)
-assert(Card("icon3").detail.text == "open it" and Card("icon3").worth.text == "")
-assert(not Sum().shown, "one kind: no total line")
+assert(Card("icon3").name.text == "item3" and Card("icon3").worth.text == "open it")
+assert(Total() == "-" and Sum().x == PLACE[1] and Sum().y == PLACE[2], "a single kind: the total all the same, in the same place")
 Run(5); assert(not stage.shown)
 listeners.CATCH({ { id = 21, qty = 1 } })
 Run(0.5); listeners.CATCH({ { id = 22, qty = 1 } }); Run(0.8)
@@ -130,7 +132,7 @@ local many = {}
 for id = 10, 16 do many[#many + 1] = { id = id, qty = 1 } end
 listeners.CATCH(many)
 Run(1.5)
-assert(Sum().text.text == "Total  9100c   +2 more", Sum().text.text)
+assert(Total() == "9100c" and Sum().text.text:find("+2 more", 1, true) and not Card("icon10") and not Card("icon11"), "the cheapest have no line")
 Run(5); assert(not stage.shown)
 
 -- the value decides how loud a line is, and how long it stays
@@ -155,9 +157,9 @@ listeners.CONTAINER_OPENED(5000, { { id = 4, qty = 1 }, { id = 5, qty = 2 } })
 Run(0.3); assert(not stage.shown, "not in fishing mode: no animation")
 ns.mode.on = true
 listeners.CONTAINER_OPENED(5000, { { id = 4, qty = 1 }, { id = 5, qty = 2 } })
-Run(0.3)
+Run(0.25)
 assert(Box().shown and Box().art.tex == "icon5000" and Card("icon4").alpha == 0, "shaking, nothing out yet")
-Run(0.35); assert(Box().art.alpha < 1, "it goes off")
+Run(0.25); assert(Box().art.alpha < 1, "it goes off")
 Run(0.8); assert(not Box().shown and Card("icon4").alpha == 1, "box gone, content there")
 Run(6); assert(not stage.shown)
 -- a second container opened right after the first: both shake and burst, the second does not cut the first off
@@ -179,7 +181,7 @@ listeners.CONTAINER_OPENED(5003, { { id = 4, qty = 1 } }); Run(1.6)
 assert(math.abs(Card("icon4").y - catchY) < 0.01, "opened: the same height as a catch: " .. Card("icon4").y - catchY)
 -- the total line stands at the same height for a catch and for an opened container
 listeners.CATCH({ { id = 1, qty = 1 }, { id = 2, qty = 2 } }); Run(1.0)
-local function ShownSum() for _, fr in ipairs(made) do if fr.text and fr.text.text and fr.shown and fr.y then return fr end end end
+local function ShownSum() return Total() and Sum() end
 local catchSum = ShownSum().y
 Run(8)
 listeners.CONTAINER_OPENED(5004, { { id = 4, qty = 1 }, { id = 5, qty = 2 } }); Run(1.6)
@@ -187,11 +189,11 @@ assert(ShownSum() and math.abs(ShownSum().y - catchSum) < 0.01, "total: the same
 Run(8); assert(not stage.shown)
 
 -- layout simulation: whatever follows what, all lines stand in ONE column (same left edge), none on top of another,
--- the total lines in the middle of it; set FLIGHT_DUMP=1 to see the positions
+-- the total in its place; set FLIGHT_DUMP=1 to see the positions
 local function Standing()
     local list = {}
     for _, fr in ipairs(made) do
-        if fr.icon and fr.count and fr.shown and fr.x and fr.body.alpha == 1 and fr.alpha > 0.4 then list[#list + 1] = fr end
+        if fr.icon and fr.worth and fr.shown and fr.x and fr.body.alpha == 1 and fr.alpha > 0.4 then list[#list + 1] = fr end
     end
     table.sort(list, function(p, q) return p.y > q.y end)
     return list
@@ -212,9 +214,7 @@ local function CheckColumn(what, want, barX)
         assert(math.abs(fr.x - fr.w / 2 - left) < 0.5, what .. ": line " .. i .. " is off the common left edge")
         if i > 1 then assert(list[i - 1].y - fr.y >= 24 - 0.01, what .. ": lines " .. (i - 1) .. " and " .. i .. " overlap") end
     end
-    for _, fr in ipairs(made) do
-        if fr.text and fr.text.text and fr.shown and fr.x and fr.y then assert(math.abs(fr.x - (barX or 500)) < 0.5, what .. ": a total line is off the middle") end
-    end
+    assert(Total() and Sum().x == (barX or 500), what .. ": the total is off its place")
     return list
 end
 ns.mode.on = true
@@ -230,11 +230,11 @@ Run(0.3); listeners.CONTAINER_OPENED(5012, { { id = 5, qty = 1 }, { id = 2, qty 
 Run(0.3); listeners.CATCH({ { id = 600, qty = 1 } })
 Run(1.4); CheckColumn("container, container, catch", 4)
 Run(8); assert(not stage.shown)
--- a wide line (a treasure) and a narrow one: the column is as wide as the widest, everything sits on its edge
+-- a treasure and a cheap one
 listeners.CATCH({ { id = 600, qty = 1 } })
 Run(0.5); listeners.CATCH({ { id = 1, qty = 1 } })
-Run(1.0); CheckColumn("wide, then narrow", 2)
-Run(2.5); CheckColumn("the wide one gone, the narrow one stays in a column of its own", 1)
+Run(1.0); CheckColumn("treasure, then cheap", 2); assert(Total() == "-", "the total is that of the newest")
+Run(2.0); CheckColumn("the cheap one gone, the treasure stays", 1); assert(Total() == "60000c", "its total again")
 Run(8); assert(not stage.shown)
 -- more catches than room: the oldest goes, the rest stay lined up
 for id = 41, 46 do listeners.CATCH({ { id = id, qty = 1 } }); Run(0.1) end
@@ -246,8 +246,8 @@ local line = Card("icon1")
 local from, prev, jump = line.y, line.y, 0
 listeners.CATCH({ { id = 21, qty = 1 } })
 for _ = 1, 24 do Run(0.05); jump = math.max(jump, math.abs(line.y - prev)); prev = line.y end
-assert(line.y > from + 40, "the older catch made room: " .. (line.y - from))
-assert(jump < 0.45 * (line.y - from), "it slid, it did not jump: " .. jump)
+assert(line.y > from + 30, "the older catch made room: " .. (line.y - from))
+assert(jump < 0.75 * (line.y - from), "it slid, it did not jump: " .. jump)
 Run(8); assert(not stage.shown)
 -- the cast bar moves while it all stands: the column follows
 listeners.CATCH({ { id = 1, qty = 1 }, { id = 2, qty = 2 } }); Run(0.5)
@@ -256,7 +256,39 @@ meter.GetCenter = function() return 300, 140 end
 Run(0.5); CheckColumn("cast bar moved", 3, 300)
 meter.GetCenter = function() return 500, 100 end
 Run(8); assert(not stage.shown)
-ns.mode.on = nil
+-- frame by frame: the total never leaves its place, counts up without going back and is there after 0.3 s
+do
+    local FrameStep = 1 / 60
+    local function Go(seconds, each) for _ = 1, math.floor(seconds / FrameStep + 0.5) do now = now + FrameStep; Frame(); each() end end
+    for _, case in ipairs({ { { id = 5, qty = 1 } }, { { id = 5, qty = 1 }, { id = 600, qty = 2 }, { id = 1, qty = 1 } }, { { id = 7, qty = 9 } } }) do
+        local last, t, want = -1, 0, 0
+        for _, item in ipairs(case) do want = want + ns.worth.Of(item.id) * item.qty end
+        listeners.CATCH(case)
+        Go(2.7, function()
+            t = t + FrameStep
+            local s, v = Sum(), tonumber((Total():gsub("c", "")))
+            assert(s.x == PLACE[1] and s.y == PLACE[2] and s.alpha == 1, "in its place from the first frame")
+            assert(v >= last, "counts up"); last = v
+            if t > 0.32 then assert(v == want, "all of it after 0.3 s: " .. v .. " of " .. want) end
+            assert((s.big.scale or 1) >= 1 and (t < 0.5 or s.big.scale == 1), "one jump")
+        end)
+        Run(6); assert(not stage.shown and not Total(), "gone with the last line")
+    end
+end
+-- a caught container: a copy of its icon flies to the big icon of the cast bar, the line stays to be read
+do
+    local keep, target = ns.castBar.Target, nil
+    ns.castBar.Target = function() return target and 400, 90, 36 end
+    listeners.CATCH({ { id = 3, qty = 1 } }); Run(0.4)
+    local line = Card("icon3")
+    assert(ns.flying[3] and not line.copy.shown, "waits until opening is next")
+    target = true; Run(0.2); assert(line.copy.shown and line.copy.x < 500, "the copy flies")
+    Run(0.4); assert(not ns.flying[3] and not line.copy.shown and line.alpha == 1 and line.body.alpha == 1, "landed, the line stands")
+    Run(2.6); assert(not stage.shown or line.pic.x == nil or math.abs(line.pic.x - (500 - 130 + 12)) < 1, "and fades where it is")
+    Run(6); assert(not stage.shown)
+    target = nil; listeners.CATCH({ { id = 3, qty = 1 } }); Run(1.2); assert(not ns.flying[3], "not opened next: the cast bar does not wait for it")
+    Run(8); assert(not stage.shown); ns.castBar.Target = keep
+end
 ns.mode.on = nil
 
 -- no window to land in: the icon fades, no error
