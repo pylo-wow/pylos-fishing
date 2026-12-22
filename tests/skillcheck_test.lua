@@ -24,7 +24,8 @@ local skip, autoLure, autoFood, askedPlace, askedExtra = true, nil, nil, nil, ni
 fm.supply.SkipLure = function(place, extra) askedPlace, askedExtra = place, extra; return skip end
 fm.supply.Lure = function() return autoLure end; fm.supply.Food = function() return autoFood end
 local gain, pole, items = 0, { id = 6256 }, {}
-fm.rod = { Plan = function() return gain, pole end, FishingItems = function() return items end }
+local favourite
+fm.rod = { Favourite = function() return favourite end, Plan = function() return gain, pole end, FishingItems = function() return items end }
 UnitFactionGroup = function() return "Alliance" end
 assert(loadfile(dir .. "/SkillCheck.lua"))("PylosFishing", fm)
 local check = fm.check
@@ -36,6 +37,7 @@ items = { { id = 6256, slot = fm.MAIN_HAND, total = 0, bonus = 0, worn = true, k
 total = nil; eq(State(), "unlearned nil", "no fishing"); total = 300
 base = nil; eq(State(), "unknown nil", "water not in the table"); base = 205
 eq(State(), "plain 100", "300 of 300: enough without anything"); eq(Hint(), "No lure and no food needed.", "so it says")
+skip, autoLure, autoFood = false, 6532, 8957; local _, words = check.Words(check.Look()); eq(words:find("Skill 300, needed 300", 1, true) ~= nil, true, "the skill without the lure and food it would still take"); skip, autoLure, autoFood = true, nil, nil
 luremaster = true; eq(Hint(), "No lure and no food needed. Use the cheapest lure anyway for Luremaster.", "with the talent a lure is still worth it"); luremaster = false
 fm.supply.lureID, fm.supply.lureSeconds, total = 6532, 500, 375
 eq(State(), "plain 100", "a lure is on that is not needed")
@@ -46,7 +48,7 @@ total = 375; fm.supply.lureID, foodOn, foodPoints = nil, false, nil; base = 205;
 fm.supply.lureSeconds = nil
 
 -- what the cast key would take, and the hint
-total, base, skip = 300, 330, false; eq(State(), "part 0", "125 missing"); eq(Hint(), "Your items give no more than that. 125 missing.", "nothing there")
+total, base, skip = 300, 330, false; eq(State(), "part 0", "125 missing"); bank = { [6532] = 1 }; eq(Hint(), "With Item6532 (+75, bank): 50%", "25 below the 5 % at the base: that counts too"); bank = {}; eq(Hint(), "Your items give no more than that. 125 missing.", "nothing there")
 counts = { [6532] = 3, [6529] = 9, [8957] = 2 }; autoLure = 6532; gain = 35
 info = check.Look(); eq(info.gear .. " " .. info.lure .. " " .. info.food, "35 75 0", "gear and lure"); eq(info.percent, 85, "80 over the base"); eq(info.missing, 15, "of 425")
 eq(Hint(), "With Item8957 (+18, bags): 100%", "the meal is not in the choice, but there")
@@ -63,7 +65,11 @@ bank = { [6365] = 1 }; eq(check.Look().tip.gain, 5, "a better pole"); items[1].t
 -- the gear in the bags when it is not put on by itself
 items[1].total = 0; bank = {}; counts[19972] = 1; items[2] = { id = 19972, slot = 1, total = 5, bonus = 5, kind = "gear" }; eq(check.Look().tip, nil, "planned with")
 fm.db.autoGear = false; info = check.Look(); eq(info.gear, 0, "switched off"); eq(info.tip.id, 19972, "the hint names it"); fm.db.autoGear = nil
-items = { items[2] }; bank = { [6533] = 7 }; eq(check.Look().tip, nil, "no pole: no lure")
+-- no pole in the hand and the gear switched off
+items = { { id = 6367, slot = 16, total = 20, bonus = 20, kind = "pole" } }; fm.db.autoGear, autoLure = false, 6532
+info = check.Look(); eq(info.gear .. " " .. info.lure, "0 0", "no pole chosen: no lure either")
+favourite = 6367; info = check.Look(); eq(info.gear .. " " .. info.lure, "20 75", "the key puts the chosen pole on"); fm.db.autoGear, favourite = nil, nil
+items = { { id = 19972, slot = 1, total = 5, bonus = 5, kind = "gear" } }; bank = { [6533] = 7 }; eq(check.Look().tip, nil, "no pole: no lure")
 counts, bank, items, gain, autoLure, skip = {}, {}, {}, 0, nil, true
 
 -- the list: worn or working, in the bags, missing only when better

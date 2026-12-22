@@ -81,8 +81,15 @@ function check.Look(place)
         local slot = item.slot
         if slot and (item.worn or fm.db.autoGear ~= false) and (not best[slot] or item.total > best[slot].total) then best[slot] = item end
     end
-    if fm.db.autoGear ~= false then gear = gear + fm.rod.Plan() end
+    if fm.db.autoGear ~= false then gear = gear + fm.rod.Plan()
+    elseif not best[fm.MAIN_HAND] and fm.db.keyPrepares ~= false then -- the key still puts the chosen pole into the hand
+        local id = fm.rod.Favourite()
+        for _, item in ipairs(fm.rod.FishingItems()) do
+            if item.id == id then best[item.slot], gear = item, gear + item.total end
+        end
+    end
     local autoLure, autoFood = check.Auto(place)
+    if not best[fm.MAIN_HAND] then autoLure.id = nil end
     local function Taken(auto, on, onID, bonusOf, set)
         if not on or on > 0 and (not place or auto.off) then return on or 0, onID end
         if auto.off or not auto.id then return 0 end
@@ -121,12 +128,12 @@ function check.Words(info)
             or "No lure and no food needed.") .. "|r"
     elseif info.tip then
         hint = GOLD .. LF("With %s (+%d, %s): %d%%", fm.ItemName(info.tip.id) or "?", info.tip.gain, L(info.tip.bank and "bank" or "bags"),
-            math.max(0, math.min(100, info.percent + info.tip.gain))) .. "|r"
+            math.max(0, math.min(100, 100 - info.missing + info.tip.gain))) .. "|r"
     elseif s == "part" then
         hint = GOLD .. LF("Your items give no more than that. %d missing.", info.missing) .. "|r"
     end
     return color .. info.percent .. "%|r", L(s == "part" and "of the fish on the hook are yours." or "No fish gets away.") .. "\n"
-        .. GREY .. LF("Skill %d, needed %d", info.skill, info.need) .. "|r", hint
+        .. GREY .. LF("Skill %d, needed %d", s == "plain" and info.rank + info.gear or info.skill, info.need) .. "|r", hint
 end
 
 -- What the cast key would take there, for lure and food { id = item id, off = true when the option is off (it says what the
