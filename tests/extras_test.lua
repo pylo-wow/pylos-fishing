@@ -103,9 +103,9 @@ for i = 1, 2 do buttons[i].SetPoint = function(_, p, _, _, _, y) at[i] = { p, y 
 local function near(a, b, m) assert(math.abs(a - b) < 0.01, m .. ": " .. a) end
 panel.GetHeight = function() return 400 end
 fm.db.extrasPage = "b"; fm.extras.Refresh()
-eq(at[1][1], "BOTTOMLEFT", "from the lower edge"); near(at[2][2], 10, "the last one lowest"); near(at[1][2], 47.5, "the first above it")
+eq(at[1][1], "BOTTOMLEFT", "from the lower edge"); near(at[2][2], 10, "the last one lowest"); near(at[1][2], 53.5, "the first above it")
 panel.GetHeight = function() return 60 end
-fm.extras.Refresh(); eq(at[1][1], "TOPLEFT", "folded: from the upper edge"); near(at[1][2], -10, "first"); near(at[2][2], -47.5, "second")
+fm.extras.Refresh(); eq(at[1][1], "TOPLEFT", "folded: from the upper edge"); near(at[1][2], -10, "first"); near(at[2][2], -53.5, "second")
 
 -- the journal at the right keeps clear of the tabs
 assert(fm.extras.room > 0, "room for the tabs")

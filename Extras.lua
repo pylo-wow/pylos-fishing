@@ -17,6 +17,7 @@ local extras = {}
 fm.extras = extras
 
 local TAB_SCALE = 0.75 -- of the side tabs of the journal
+local TAB_GAP = 6 -- between two tabs
 local TAB_LOW, TAB_IN = 10, 2 -- the last tab over the lower edge of the fish window; how far they reach under its metal
 local ART_W, ART_H = 43, 50 -- the side tab art when the game does not say (it sets the size of the template)
 local TITLE_H = 20 -- the name of the module and the X
@@ -143,6 +144,7 @@ end
 local function Place(panel)
     local gap = fm.flyout.GAP
     local _, tabH = TabSize(mods[1].button)
+    tabH = tabH + TAB_GAP
     local tall = panel:GetHeight()
     local fits = not tall or tall >= #order * tabH + 2 * TAB_LOW -- else (folded) from its upper edge down
     local keys = { tostring(fits), tostring(below), open and open.key or "-", pageHeight }
