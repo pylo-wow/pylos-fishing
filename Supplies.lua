@@ -120,7 +120,7 @@ end
 -- returns how much trouble one is to get (the least comes first), nil when it is not to be had; none = the same for
 -- no lure or no meal (0 when not given).
 -- Returns { lure, food = the ids that are to be on (nil: none, or not known), lureBonus, foodBonus, newLure, newFood = the
--- ids the key has to use for that, noLure, noFood = why there is none, enough = no fish gets away }.
+-- ids the key has to use for that, noLure, noFood = why there is none, enough = no fish gets away, hopeless = every fish does, whatever you use }.
 function supply.Plan(how)
     how = how or {}
     local db, place = fm.db, how.place
@@ -148,8 +148,15 @@ function supply.Plan(how)
             if not best or better(pair, best) then best = pair end
         end
     end
-    local l, f, needless, empty = best.l, best.f, "none needed here", "nothing usable in the bag"
-    return { lure = l.id, lureBonus = l.bonus, newLure = l.new, food = f.id, foodBonus = f.bonus, newFood = f.new, enough = best.enough,
+    local needless, empty = "none needed here", "nothing usable in the bag"
+    -- even the strongest pair lands no fish (0 % is 100 under the safe skill): keep it
+    local hopeless = need and total and not how.from and base + best.bonus <= need - 100
+    if hopeless then
+        best = { l = { id = lure and lure.id, bonus = lure and lure.bonus or 0 }, f = { id = food and food.id, bonus = food and food.bonus or 0 } }
+        empty = "every fish gets away anyway"
+    end
+    local l, f = best.l, best.f
+    return { lure = l.id, lureBonus = l.bonus, newLure = l.new, food = f.id, foodBonus = f.bonus, newFood = f.new, enough = best.enough, hopeless = hopeless,
         noLure = not lure and not l.new and (best.enough and not master and needless or empty) or nil,
         noFood = not food and not f.new and (best.enough and needless or empty) or nil }
 end

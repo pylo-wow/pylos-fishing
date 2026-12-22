@@ -26,7 +26,9 @@ local BUY = 3 -- more trouble than two things from the bank; to go without weigh
 local function InShop(id) return InBank(id) or id ~= SECRET_BAIT and not fm.data.FREE[id] and BUY or nil end
 
 -- What it takes for 100 % when the bags are not enough: { bank = { ids to get there }, lure, food = bonus of the one to buy },
--- { line = true } (the line from the bags is enough), { gear = true } (only with better gear), or {} (not at all). `best`: the piece planned for each slot, `gain`: see rod.Plan.
+-- { line = true } (the line from the bags is enough), {} (only with better gear or more skill). check.Look adds: level = skill points to
+-- gain until it is enough, when your character level allows that many; cap = the next rank has to be learned for them; hard =
+-- most fish get away until then. `best`: the piece planned for each slot, `gain`: see rod.Plan.
 local function Way(place, best, gain, rank)
     local data, pole = fm.data, best[fm.MAIN_HAND]
     local line = pole and rank >= data.LINE.skill and data.LINE.bonus or 0
@@ -43,39 +45,32 @@ local function Way(place, best, gain, rank)
     end
     local plan = PlanWith(place, gain, pole, InBank)
     if plan.enough then return Found(plan) end
-    -- one piece of gear from the bank, the smallest that is enough; and what the best of all pieces would add
-    local piece, least, most, side = nil, nil, {}, UnitFactionGroup("player")
+    -- one piece of gear from the bank, the smallest that is enough
+    local piece, least
     local function Try(id, more)
-        if more > 0 and (not least or more < least) and fm.BankCount(id) > 0 then
+        if more > 0 and fm.rod.Usable(id) and (not least or more < least) and fm.BankCount(id) > 0 then
             local with = PlanWith(place, gain + more, pole, InBank)
             if with.enough then piece, least, plan = id, more, with end
         end
     end
     for _, entry in ipairs(data.FISHING_GEAR) do
-        local id, slot = entry[1], entry[3]
-        local more = entry[2] - (best[slot] and best[slot].total or 0)
-        Try(id, more)
-        if slot == fm.MAIN_HAND then more = more + line end
-        if not entry.side or entry.side == side then most[slot] = math.max(most[slot] or 0, more) end
+        local slot = entry[3]
+        Try(entry[1], entry[2] - (best[slot] and best[slot].total or 0))
     end
-    if pole and not pole.line and line > 0 then
-        Try(data.LINE.id, line)
-        most[fm.MAIN_HAND] = math.max(most[fm.MAIN_HAND], line)
-    end
+    if pole and not pole.line and line > 0 then Try(data.LINE.id, line) end
     if piece then return Found(plan, piece) end
     plan = PlanWith(place, gain, pole, InShop, BUY)
     if plan.enough then return Found(plan) end
-    for _, more in pairs(most) do gain = gain + more end
-    return { gear = PlanWith(place, gain, pole, InShop, BUY).enough }
+    return {}
 end
 
 -- Fishing there with the best gear, lure and food from the bags (check.Auto). What is on right now does not count: this is
--- to plan with. { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that are caught, poleID,
+-- to plan with. { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that are caught, poleID, lureID, foodID,
 -- way = see Way, measured = { away, hooked } when your own catches say less than the table (skill.Measured) }. `place`: { map, sub } of a chosen zone, nil = where you stand:
 --   "unlearned", "unknown" (no numbers for this water), "plain" (enough without lure and food), "full" (enough with them),
 --   "part" (some get away)
 function check.Look(place)
-    local now, rank = fm.skill.Total()
+    local now, rank, maxRank = fm.skill.Total()
     if not now then return { state = "unlearned" } end
     local lureIn, foodIn = fm.supply.Working()
     local best = {}
@@ -91,18 +86,21 @@ function check.Look(place)
     if place then base, need = fm.skill.NeedsOf(place.map, place.sub)
     else base, need = fm.skill.ZoneNeeds((fm.Whereabouts())) end
     local pole = best[fm.MAIN_HAND]
-    local info = { rank = rank, gear = gear, lure = lure, food = food, skill = rank + gear + lure + food, need = need, poleID = pole and pole.id }
+    local info = { rank = rank, gear = gear, lure = lure, food = food, skill = rank + gear + lure + food, need = need, maxRank = maxRank, poleID = pole and pole.id,
+        lureID = autoLure.id, foodID = autoFood.id }
     if not base then info.state = "unknown" return info end
-    info.percent = math.max(0, math.min(100, 5 + info.skill - base)) -- 5 % are caught at the base, 1 % more per point
-    if info.percent == 100 then
-        local percent, away, hooked = fm.skill.Measured(place and place.map or fm.Whereabouts(), need, info.skill)
-        if percent then info.percent, info.measured = percent, { away = away, hooked = hooked } end
-    end
+    local percent, away, hooked = fm.skill.Percent(place and place.map or fm.Whereabouts(), need, info.skill)
+    info.percent = percent
+    if away then info.measured = { away = away, hooked = hooked } end
     if rank + gear >= need then info.state = "plain"
     elseif info.skill >= need then info.state = "full"
     else
         info.state = "part"
-        if pole then info.way = Way(place, best, gain, rank) end
+        if pole then
+            local way, points = Way(place, best, gain, rank), need - info.skill
+            if rank + points <= fm.skill.Reach(maxRank) then way.level, way.cap, way.hard = points, rank == maxRank, percent < 50 end
+            info.way = way
+        end
     end
     return info
 end
@@ -112,6 +110,11 @@ function check.Hint(info)
     local s, lure, food, way = info.state, info.lure, info.food, info.way
     if s == "unlearned" then return L("A fishing trainer teaches you.") end
     if info.measured then return LF("%d of %d fish got away at this skill.", info.measured.away, info.measured.hooked) end
+    if not info.poleID then
+        for _, entry in ipairs(fm.data.FISHING_GEAR) do
+            if entry[3] == fm.MAIN_HAND and fm.BankCount(entry[1]) > 0 and fm.rod.Usable(entry[1]) then return L("Get your fishing pole from the bank.") end
+        end
+    end
     if not info.poleID then return L("You need a fishing pole first."), L("See Gear below.") end
     if s == "unknown" then return L("Use the strongest lure and food you have.") end
     if s == "plain" then
@@ -124,8 +127,19 @@ function check.Hint(info)
         return LF("You need a lure (+%d) and food (+%d) here.", lure, food)
     end
     if way.line then return L("Put the fishing line on your pole for 100%.") end
-    if way.gear then return L("Lure and food are not enough. You need better gear."), L("See Gear below.") end
-    if not way.bank then return L("Too hard for now. Raise your fishing skill first.") end
+    if way.level and (way.lure or way.food or not way.bank) then -- skill comes by itself: buying is only the shortcut
+        local text = (way.cap and fm.skill.NextRank(info.rank, info.maxRank) or L(way.hard and "Level in an easier zone first." or "Just keep fishing."))
+            .. " " .. LF("With %d more points nothing gets away.", way.level)
+        if not way.bank or #way.bank > 0 then return text end
+        if way.lure and way.food then return text .. " " .. LF("Or buy a lure (+%d) and food (+%d).", way.lure, way.food), L("See the lists below.") end
+        if way.lure then return text .. " " .. LF("Or buy a lure (+%d).", way.lure), L("See Lure below.") end
+        return text .. " " .. LF("Or buy food (+%d).", way.food), L("See Food below.")
+    end
+    if not way.bank then
+        if info.rank == info.maxRank and info.rank < 300 then return fm.skill.NextRank(info.rank, info.maxRank) end
+        if info.rank < 300 then return L("Too hard for now. Raise your fishing skill first.") end
+        return L("Lure and food are not enough. You need better gear."), L("See Gear below.")
+    end
     if #way.bank == 0 then
         if way.lure and way.food then return LF("Buy a lure (+%d) and food (+%d) for 100%%.", way.lure, way.food), L("See the lists below.") end
         if way.lure then return LF("Buy a lure (+%d) for 100%%.", way.lure), L("See Lure below.") end

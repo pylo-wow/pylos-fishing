@@ -97,19 +97,26 @@ data.SUBZONE_BASE = {
 }
 
 -- What gives fishing skill besides lures and food (Forever client data, build 1.60.1.71346), the strongest first:
--- { item id, bonus, slot, side = only for this faction }. The hat 259846 is not here: it puts a +25 lure on the pole.
+-- { item id, bonus, slot, side = only for this faction, skill, level = what it asks for (ItemSparse) }. The hat 259846 is not here: it puts a +25 lure on the pole.
 data.FISHING_GEAR = {
-    { 19970, 35, 16 },                    -- Arcanite Fishing Pole
-    { 19022, 25, 16, side = "Horde" },    -- Nat Pagle's Extreme Angler FC-5000
-    { 6367, 20, 16 },                     -- Big Iron Fishing Pole
-    { 6365, 5, 16 },                      -- Strong Fishing Pole
+    { 19970, 35, 16, skill = 300 },       -- Arcanite Fishing Pole
+    { 19022, 25, 16, side = "Horde", skill = 100 }, -- Nat Pagle's Extreme Angler FC-5000
+    { 6367, 20, 16, skill = 100, level = 25 }, -- Big Iron Fishing Pole
+    { 6365, 5, 16, skill = 10, level = 5 }, -- Strong Fishing Pole
     { 12225, 3, 16, side = "Alliance" },  -- Blump Family Fishing Pole
     { 6256, 0, 16 },                      -- Fishing Pole
     { 19972, 5, 1 },                      -- Lucky Fishing Hat
-    { 7996, 5, 1 },                       -- Worn Fishing Hat
+    { 7996, 5, 1, level = 15 },           -- Worn Fishing Hat
     { 19969, 5, 8 },                      -- Nat Pagle's Extreme Anglin' Boots
     { 273495, 2, 10 },                    -- Enchant Gloves - Fishing (enchant 846)
 }
+-- The next rank at the cap of one: the fishing skill and character level it asks for. 75: any fishing trainer, 150: the book
+-- (ItemSparse), 225: Nat Pagle's quest. The trainer and the quest come from fishing guides for Classic and Forever, not checked in game.
+data.NEXT_RANK = { [75] = { skill = 50, level = 10 }, [150] = { skill = 125, level = 20 }, [225] = { skill = 225, level = 35 } }
+data.EXPERT_BOOK = 16083 -- Expert Fishing - The Bass and You
+data.ARTISAN_FISH = { 16967, 16968, 16969, 16970 } -- Feralas Ahi, Sar'theris Striker, Savage Coast Blue Sailfin, Misty Reed Mahi Mahi
+data.GEAR_NEEDS = {}
+for _, entry in ipairs(data.FISHING_GEAR) do data.GEAR_NEEDS[entry[1]] = entry end
 data.LINE = { id = 19971, bonus = 5, skill = 150, enchant = 2603 } -- High Test Eternium Fishing Line, stays on the pole
 data.GLOVE_ENCHANT = { bonus = 2, enchant = 846 }
 

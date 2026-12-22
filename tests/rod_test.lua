@@ -5,6 +5,8 @@ local POLE_A, POLE_B, SWORD, SHIELD = 6256, 6365, 25, 1
 local classes = { [POLE_A] = { 2, 20 }, [POLE_B] = { 2, 20 }, [SWORD] = { 2, 7 }, [SHIELD] = { 4, 6 } }
 local worn, bags, stats = {}, {}, {}
 local combat, ignore, throws = false, 0, false -- ignore: how many equip orders the "game" drops
+local rank, level = 300, 60
+UnitLevel = function() return level end
 local orders, timers, printed, handlers, scans = {}, {}, {}, {}, 0
 
 local function count(id)
@@ -15,7 +17,8 @@ end
 local tip
 tip = { SetOwner = function() end, SetHyperlink = function(_, l) tip.link = l end, Show = function() end }
 local fm = {
-    data = { POLE_CLASS = 2, POLE_SUBCLASS = 20, LINE = { bonus = 5, enchant = 2603 }, GLOVE_ENCHANT = { bonus = 2, enchant = 846 } }, MAIN_HAND = 16, OFF_HAND = 17, char = {},
+    skill = { Rank = function() return rank end },
+    data = { GEAR_NEEDS = {}, POLE_CLASS = 2, POLE_SUBCLASS = 20, LINE = { bonus = 5, enchant = 2603 }, GLOVE_ENCHANT = { bonus = 2, enchant = 846 } }, MAIN_HAND = 16, OFF_HAND = 17, char = {},
     ItemClass = function(id) if classes[id] then return classes[id][1], classes[id][2] end end,
     ItemCount = count, ItemLink = function(id) return "[" .. id .. "]" end, ItemIcon = function(id) return id end,
     EachBagItem = function(fn) scans = scans + 1; for i, id in ipairs(bags) do fn(id, 0, i) end end,
@@ -74,6 +77,10 @@ fm.char.poleID = POLE_B; is(rod.Favourite(), POLE_B, "chosen pole")
 fm.char.poleID = 999; is(rod.Favourite(), nil, "chosen but not owned, two owned")
 bags = { POLE_A }; handlers.BAG_UPDATE_DELAYED()
 local f3, l3 = rod.Favourite(); is(f3, POLE_A, "only pole"); is(#l3, 1, "list with one")
+fm.data.GEAR_NEEDS[POLE_A] = { skill = 100, level = 25 }; rank = 99
+is(rod.Favourite(), nil, "it asks for more skill"); rank = 100; is(rod.Favourite(), POLE_A, "enough skill")
+level = 24; is(rod.Favourite(), nil, "it asks for a higher level"); worn[16] = POLE_A; handlers.BAG_UPDATE_DELAYED(); is(rod.Favourite(), POLE_A, "worn already")
+worn[16], level, fm.data.GEAR_NEEDS[POLE_A] = nil, 60, nil
 bags = {}; handlers.BAG_UPDATE_DELAYED(); is(rod.Favourite(), nil, "none")
 
 -- KeepWeapons

@@ -9,19 +9,20 @@ local BAUBLE, BRIGHT, ATTRACTOR, CAMPER, SECRET, DELIGHT, COD, REDGILL, LINE = 6
 local NAMES = { [BAUBLE] = "Bauble", [BRIGHT] = "Bright", [ATTRACTOR] = "Attractor", [REDGILL] = "Redgill", [COD] = "Cod", [6365] = "Strong", [19970] = "Arcanite", [LINE] = "Line" }
 local bags, bank, skill, rank, need, talent, level = {}, {}, 300, 300, 425, 0, 60
 local lureOn, mealOn = nil, nil
+local cap = 300
 fm.ItemCount = function(id) return bags[id] or 0 end
 fm.BankCount = function(id) return bank[id] or 0 end
 fm.ItemName = function(id) return NAMES[id] or "Item" .. id end
 fm.LegacyRank = function() return talent end
 fm.Whereabouts = function() return 1430 end
 fm.worth = { Cost = function() return 0 end }
-fm.skill = { Measured = function() end, Rank = function() return rank end, Total = function() if skill then return skill, rank end end,
+fm.skill = { Percent = function(_, need, total) return math.max(0, math.min(100, 5 + total - need + 95)) end, Rank = function() return rank end, Total = function() if skill then return skill, rank, cap end end,
     ZoneNeeds = function() if need then return need - 95, need end end, NeedsOf = function() return 330, 425 end }
 fm.WhenMode, fm.OnTick, fm.OnInit = function() end, function() end, function() end
 local POLE = { id = 6256, slot = 16, total = 0, bonus = 0, worn = true, kind = "pole" }
 local items = { POLE }
 fm.rod = { Held = function() return true end, FishingItems = function() return items end,
-    Plan = function() return 0, items[1] end }
+    Plan = function() return 0, items[1] end, Usable = function(id) local n = fm.data.GEAR_NEEDS[id]; return not (n and n.skill) or rank >= n.skill end }
 UnitLevel = function() return level end
 UnitFactionGroup = function() return "Alliance" end
 C_Item = { GetItemInfo = function() return "n", "l", 1, 1, 1 end }
@@ -29,6 +30,8 @@ C_UnitAuras = { GetPlayerAuraBySpellID = function(id)
     if id == fm.data.FOOD_BUFF then return mealOn and { expirationTime = H.now + 500, points = { mealOn } } end
 end }
 GetWeaponEnchantInfo = function() if lureOn then return true, 500000, 0, lureOn end return false end
+fm.ItemLink = fm.ItemName
+for _, name in ipairs({ "Reach", "NextRank" }) do local own = fm.skill; assert(loadfile(dir .. "/Skill.lua"))("PylosFishing", fm); own[name] = fm.skill[name]; fm.skill = own end
 for _, file in ipairs({ "Supplies", "SkillCheck" }) do assert(loadfile(dir .. "/" .. file .. ".lua"))("PylosFishing", fm) end
 
 local function Plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
@@ -60,7 +63,7 @@ skill = 332; bank = { [BRIGHT] = 1, [REDGILL] = 1, [6365] = 1 }; Says("7" .. PAR
 bags = { [BRIGHT] = 1 }; Says("82" .. PART .. "Get Redgill from the bank for 100%.", "only what is not in the bags")
 bank = { [6365] = 1, [19970] = 1 }; skill = 345; Says("95" .. PART .. "Get Strong from the bank for 100%.", "gear: the smallest that is enough")
 bank = { [LINE] = 1 }; Says("95" .. PART .. "Get Line from the bank for 100%.", "the line")
-rank = 149; Says("95" .. PART .. "Buy food (+5) for 100%. See Food below.", "no line below 150"); rank = 300
+rank = 149; Says("95" .. PART .. "Just keep fishing. With 5 more points nothing gets away. Or buy food (+5). See Food below.", "no line below 150"); rank = 300
 bank, bags, skill = { [REDGILL] = 1 }, { [BRIGHT] = 1, [LINE] = 1 }, 345; Says("95" .. PART .. "Put the fishing line on your pole for 100%.", "the line from the bags: before the bank")
 skill = 344; Says("94" .. PART .. "Get Redgill from the bank for 100%.", "the line is not enough"); skill = 345
 POLE.line = true; Says("95" .. PART .. "Get Redgill from the bank for 100%.", "a line is on the pole"); POLE.line = nil
@@ -77,7 +80,22 @@ bank = { [REDGILL] = 1 }; Says("0%/Every fish gets away here./Get Redgill from t
 bank = {}; skill = 365; Says("40" .. PART .. "Buy a lure (+50) and food (+12) for 100%. See the lists below.", "60 short: Camper's Lure is not for sale")
 bags = { [CAMPER] = 1 }; Says(FULL .. "You need a lure (+60) here, no food.", "but good when it is there"); bags = {}
 -- more than lure and food
-skill = 300; Says("0%/Every fish gets away here./Lure and food are not enough. You need better gear. See Gear below.", "125 short")
-skill = 200; Says("0%/Every fish gets away here./Too hard for now. Raise your fishing skill first.", "225 short")
+skill = 300; Says("0%/Every fish gets away here./Lure and food are not enough. You need better gear. See Gear below.", "125 short, no more skill to gain")
+-- below 300 the skill comes by itself: buying is only the shortcut
+rank, cap, need, skill = 241, 300, 300, 286
+Says("86" .. PART .. "Just keep fishing. With 14 more points nothing gets away. Or buy food (+18). See Food below.", "14 short")
+bank = { [BAUBLE] = 1 }; Says("86" .. PART .. "Get Bauble from the bank for 100%.", "the bank costs nothing"); bank = {}
+skill = 241; Says("41" .. PART .. "Level in an easier zone first. With 59 more points nothing gets away. Or buy a lure (+50) and food (+12). See the lists below.", "most get away")
+bags = { [BAUBLE] = 1 }; Says("66" .. PART .. "Just keep fishing. With 34 more points nothing gets away. Or buy a lure (+50) and food (+12). See the lists below.", "with the lure from the bags"); bags = {}
+rank, cap, skill = 225, 225, 270; Says("70" .. PART .. "Nat Pagle in Dustwallow Marsh teaches you the next rank, you have 0 of his 4 fish. With 30 more points nothing gets away. Or buy a lure (+25) and food (+5). See the lists below.", "the rank is full")
+rank, cap, need, skill = 200, 225, 425, 200; Says("0%/Every fish gets away here./Too hard for now. Raise your fishing skill first.", "300 would not be enough")
+rank = 225; Says("0%/Every fish gets away here./Nat Pagle in Dustwallow Marsh teaches you the next rank, you have 0 of his 4 fish.", "the rank is full, 300 would not be enough")
+level, need, skill = 34, 300, 225; Says("25" .. PART .. "Buy a lure (+75) for 100%. See Lure below.", "full, and too low a level for the next one: no more skill for now"); level = 60
+rank, cap, need, skill = 140, 150, 225, 140; level = 19; Says("15" .. PART .. "Buy a lure (+75) and food (+12) for 100%. See the lists below.", "85 short, but 150 is the end below level 20"); level = 60
+Says("15" .. PART .. "Level in an easier zone first. With 85 more points nothing gets away. Or buy a lure (+75) and food (+12). See the lists below.", "level 20 may go on with the book")
+cap = 300; bank = { [19970] = 1 }; rank, skill, need = 290, 390, 425; Says("65" .. PART .. "Buy a lure (+25) and food (+12) for 100%. See the lists below.", "a pole that asks for 300 does not help yet")
+bank, cap, rank, need, skill = {}, 300, 300, 425, 200
+bank = { [19970] = 1 }; rank = 200; items = {}; Says("0%/Every fish gets away here./You need a fishing pole first. See Gear below.", "the pole in the bank asks for more skill")
+rank = 300; Says("0%/Every fish gets away here./Get your fishing pole from the bank.", "the pole is in the bank"); bank = {}
 items = {}; Says("0%/Every fish gets away here./You need a fishing pole first. See Gear below.", "no pole")
 print("checktext_test ok")

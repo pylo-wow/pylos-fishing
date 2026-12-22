@@ -49,7 +49,9 @@ skill = 425; eq(New(), Pair(), "enough: nothing"); eq(Why(), "none needed here, 
 talent = 1; eq(New(), Pair(BAUBLE), "with Luremaster the weakest lure, no meal"); eq(Why(), "nil, none needed here", "only the meal is not needed")
 bags = {}; eq(Why(), "nothing usable in the bag, none needed here", "Luremaster without a lure"); talent = 0
 skill = 340; eq(Why(), "nothing usable in the bag, nothing usable in the bag", "empty bags")
-bags = all(); skill = 200; eq(New(), Pair(ATTRACTOR, REDGILL), "never enough: the strongest")
+bags = all(); skill = 250; eq(New(), Pair(ATTRACTOR, REDGILL), "not enough: the strongest")
+skill = 200; eq(New(), Pair(), "not one fish even with the strongest: nothing is wasted"); eq(Why(), "every fish gets away anyway, every fish gets away anyway", "and why")
+skill = 207; eq(New(), Pair(), "exactly 0 %"); skill = 208; eq(New(), Pair(ATTRACTOR, REDGILL), "1 %: it helps")
 need = nil; skill = 400; eq(New(), Pair(ATTRACTOR, REDGILL), "need not known: the same"); need = 425
 skill = nil; eq(New(), Pair(ATTRACTOR, REDGILL), "skill not known: the same")
 -- the price is only shown: of a minute, known or not
@@ -57,7 +59,7 @@ eq(asked, 0, "the plan asks for no price"); price = { [BAUBLE] = 15, [ATTRACTOR]
 local function Cost(id) local c, unknown = supply.PerMinute(id); return c .. " " .. unknown end
 eq(Cost(BAUBLE), "1.5 0", "10 minutes"); eq(Cost(ATTRACTOR), "140 0", "5 minutes"); eq(Cost(REDGILL), "2 0", "a meal 15"); eq(Cost(CAMPER), "0 0", "free"); eq(Cost(COD), "0 1", "not known")
 -- what skill and level allow
-bags = all(); skill, rank = 200, 60; eq(New(), Pair(CRAWLER, REDGILL), "skill 60: no +75"); rank = 300
+bags = all(); skill, rank = 270, 60; eq(New(), Pair(CRAWLER, REDGILL), "skill 60: no +75"); rank = 300
 level = 40; bags[REDGILL] = nil; eq(New(), Pair(ATTRACTOR, COD), "level 40: no Spinefin"); level = 60; eq(New(), Pair(ATTRACTOR, SPINEFIN), "level 60: it, when it is the only one")
 bags = all(); skill = 340
 

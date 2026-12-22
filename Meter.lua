@@ -667,7 +667,7 @@ function castBar.Supplies()
     local plan = on and supply.Plan() or {}
     local needless = "none needed here"
     local left = supply.lureSeconds
-    if left or on and fm.rod.Held() and plan.noLure ~= needless then
+    if left or on and fm.rod.Held() and plan.noLure ~= needless and not plan.hopeless then
         Add("lure", "Lure", left and supply.lureID or plan.lure or supply.lureID, "Interface/Icons/INV_Misc_Orb_03", left ~= nil, left, function(count)
             if left then return "|cff33ff33" .. LF("Still works for %s", fm.Duration(left)) .. "|r" end
             return count > 0 and "|cffffcc00" .. L("No lure on the pole") .. "|r" or "|cff999999" .. L("No lure in the bags") .. "|r"
@@ -675,7 +675,7 @@ function castBar.Supplies()
     end
     local fed = supply.FoodOn()
     local foodLeft, bonus = supply.FoodTimer()
-    if fed or on and fed == false and plan.noFood ~= needless then
+    if fed or on and fed == false and plan.noFood ~= needless and not plan.hopeless then
         Add("food", "Fishing food", fed and supply.foodID or plan.food or supply.foodID, "Interface/Icons/INV_Misc_Food_14", fed, foodLeft, function(count)
             if fed then
                 local parts = { bonus and "+" .. bonus, foodLeft and fm.Duration(foodLeft) }

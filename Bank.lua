@@ -7,12 +7,13 @@ local TABS = 9 -- the tabs of the bank are bags of their own (Enum.BagIndex.Char
 local WAIT = 2 -- seconds until the data of Baganator is read again
 local isOpen = false
 
--- the things the skill check lists: only they are remembered
+-- the things the skill check lists or advises: only they are remembered
 local wanted
 local function Wanted(id)
     if not wanted then
         local data = fm.data
-        wanted = { [data.LINE.id] = true }
+        wanted = { [data.LINE.id] = true, [data.EXPERT_BOOK] = true }
+        for _, id in ipairs(data.ARTISAN_FISH) do wanted[id] = true end
         for _, entry in ipairs(data.FISHING_GEAR) do wanted[entry[1]] = true end
         for _, set in ipairs({ data.LURES, data.FOODS }) do
             for item in pairs(set) do wanted[item] = true end

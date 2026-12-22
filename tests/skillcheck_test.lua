@@ -13,7 +13,10 @@ fm.ItemName = function(id) return "Item" .. id end
 fm.ItemIcon = function(id) return "icon" .. id end
 fm.Whereabouts = function() return 1430, "Deadwind Pass" end
 local measured = nil
-fm.skill = { Measured = function(map, need, total) if measured then assert(map == 1430 and need and total >= need, "asked for this water"); return unpack(measured) end end, Total = function() if total then return total, rank end end,
+fm.skill = { Reach = function() return 300 end, Percent = function(map, need, total)
+        if measured then assert(map == 1430 and need and total >= need, "asked for this water"); return unpack(measured) end
+        return math.max(0, math.min(100, 5 + total - need + 95))
+    end, Total = function() if total then return total, rank end end,
     NeedsOf = function(map, sub) local b = sub and fm.data.SUBZONE_BASE[map][sub] or fm.data.ZONE_BASE[map]; if b then return b, b + 95 end end,
     ZoneNeeds = function() if base then return base, base + 95 end end }
 local function has(id) return (counts[id] or 0) > 0 end
@@ -30,7 +33,7 @@ fm.supply.Plan = function(how) -- what is on, else what the test wants; the real
         noLure = lure == nil and (skip and "none needed here" or "nothing usable in the bag") or nil, noFood = not food and "nothing usable in the bag" or nil }
 end
 local gain, pole, items = 0, { id = 6256 }, {}
-fm.rod = { Plan = function() return gain, pole end, FishingItems = function() return items end }
+fm.rod = { Usable = function() return true end, Plan = function() return gain, pole end, FishingItems = function() return items end }
 UnitFactionGroup = function() return "Alliance" end
 local MINUTE = { [6532] = 205, [6530] = 2.5, [13930] = 0.67, [8957] = 560, [291005] = 0 }
 fm.supply.Rank = function(id) return id == 8957 and 1e7 or id end

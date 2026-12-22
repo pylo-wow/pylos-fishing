@@ -831,7 +831,7 @@ function fm.Redraw()
 
     local info = fm.ZoneInfo()
     parts.zoneTitle:SetText(info.title)
-    parts.zonePercent:SetText(fm.ZonePercent(info))
+    parts.zonePercent:SetText(fm.db.zoneCollapsed and fm.ZonePercent(info) or "") -- unfolded it stands big below
     if not InCombatLockdown() then
         parts.zone.Fill(info, parts.zone:IsVisible())
         Layout(s)

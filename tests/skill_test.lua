@@ -2,7 +2,7 @@ local dir = arg[1]
 local SECRET = {}
 local handlers, listeners, fired, inits = {}, {}, {}, {}
 
-local fm = {
+local fm = { L = function(s) return s end, LF = string.format,
     data = { LURES = { [6529] = 25, [6530] = 50 }, ZONE_BASE = { [10] = 100 }, SUBZONE_BASE = { [10] = { Pond = 150 } } },
     db = {}, rod = { bonus = nil }, skillName = "Fishing", lastLureID = nil,
     IsHidden = function(v) return v == SECRET end,
@@ -61,6 +61,7 @@ local percent, away, hooked = skill.Measured(10, 195, 200); is(percent, 77, "47 
 is(skill.Measured(10, 195, 230), nil, "further up nothing got away"); is(skill.Measured(99, 195, 200), nil, "nothing fished there")
 fm.db.outcomes[11] = { [""] = { [185] = { 50, 6 }, [200] = { 40, 0 } } }; fm.data.ZONE_BASE[11] = 100
 is(skill.Measured(11, 195, 195), nil, "getaways below the safe skill are what the table says")
+is(skill.Percent(10, 195, 120), 25, "20 over the base"); is(select(2, skill.Percent(10, 195, 200)), 14, "with the getaways it comes from"); is(select("#", skill.Percent(10, 195, 230)), 1, "the table holds")
 prof.rank = 200; is(skill.Odds(10), 0.77, "the chance follows"); prof.rank = 230; is(skill.Odds(10), 1, "and is full again further up")
 fm.db.outcomes[10][""] = { [200] = { 90, 2 } }; is(skill.Measured(10, 195, 200), nil, "two getaways are no proof")
 fm.db.outcomes[10][""] = { [200] = { 10, 5 } }; is(skill.Measured(10, 195, 200), nil, "15 fish are too few")
@@ -96,5 +97,21 @@ c, measured = skill.CatchesFor(25); is(c, 3.5, "band start"); c = skill.CatchesF
 is(skill.CatchesFor(74), 1, "below 75 a catch per point"); c, measured = skill.CatchesFor(75); is(c, 1, "at 75: 2500/25 = 100%")
 close(skill.CatchesFor(150), 4, "2500/100 = 25% per catch"); is(select(2, skill.CatchesFor(150)), false, "rule is not measured")
 is(skill.CatchesFor(100), 15, "measured at 100")
+
+-- Reach, NextRank: what your character level allows, and what the next rank takes
+local level, bags, bank = 60, {}, {}
+UnitLevel = function() return level end
+fm.data.NEXT_RANK = { [75] = { skill = 50, level = 10 }, [150] = { skill = 125, level = 20 }, [225] = { skill = 225, level = 35 } }
+fm.data.EXPERT_BOOK, fm.data.ARTISAN_FISH = 1, { 2, 3, 4, 5 }
+fm.ItemCount, fm.BankCount, fm.ItemLink = function(id) return bags[id] or 0 end, function(id) return bank[id] or 0 end, function() return "[Book]" end
+for l, top in pairs({ [9] = 75, [10] = 150, [20] = 225, [34] = 225, [35] = 300, [60] = 300 }) do level = l; is(skill.Reach(75), top, "level " .. l) end
+is(skill.Reach(300), 300, "nothing above 300"); level = 60
+is(skill.NextRank(49, 75), nil, "too early"); is(skill.NextRank(50, 75), "A fishing trainer teaches you the next rank.", "from 50 on")
+level = 9; is(skill.NextRank(74, 75), nil, "too low a level: said at the cap only"); is(skill.NextRank(75, 75), "The next rank of Fishing needs character level 10.", "at the cap"); level = 60
+is(skill.NextRank(124, 150), nil, "too early for the book"); is(skill.NextRank(125, 150), "Buy [Book] in Booty Bay for the next rank.", "the book")
+bank = { [1] = 1, [3] = 1 }; is(skill.NextRank(150, 150), "Get [Book] from the bank for the next rank.", "in the bank")
+bags = { [1] = 1, [2] = 1 }; is(skill.NextRank(150, 150), "Read [Book] for the next rank.", "in the bags")
+is(skill.NextRank(224, 225), nil, "the quest asks for 225"); is(skill.NextRank(225, 225), "Nat Pagle in Dustwallow Marsh teaches you the next rank, you have 2 of his 4 fish.", "his fish from the bags and the bank")
+is(skill.NextRank(300, 300), nil, "the end")
 
 print("skill tests ok")

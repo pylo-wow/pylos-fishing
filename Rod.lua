@@ -60,8 +60,19 @@ function rod.Owned()
     return owned
 end
 
+-- Whether your fishing skill and level are enough to wear it.
+function rod.Usable(id)
+    local needs = fm.data.GEAR_NEEDS[id]
+    if not needs then return true end
+    local rank = fm.skill.Rank()
+    return (not rank or rank >= (needs.skill or 0)) and UnitLevel("player") >= (needs.level or 0)
+end
+
 function rod.Favourite()
-    local list = rod.Owned()
+    local list = {}
+    for _, id in ipairs(rod.Owned()) do
+        if id == worn(MAIN) or rod.Usable(id) then list[#list + 1] = id end
+    end
     if fm.db and fm.db.autoGear and #list > 0 then -- the pole with the most fishing skill
         local best, top
         for _, id in ipairs(list) do
@@ -175,7 +186,7 @@ function rod.GearWants(keepPole)
         if not slot then return end
         if slot == 10 and enchantOf(bagLink(bag, bagSlot)) == FISHING_ENCHANT then return offer(10, id, math.huge, true) end
         local bonus = statOf(fm.ItemLink(id))
-        if bonus > 0 then offer(slot, id, bonus) end
+        if bonus > 0 and rod.Usable(id) then offer(slot, id, bonus) end
     end)
     fm.char.usualArmor = fm.char.usualArmor or {}
     for slot, pick in pairs(best) do
@@ -209,7 +220,7 @@ function rod.FishingItems()
     itemsAt = now
     local list, seen = {}, {}
     local function add(id, isWorn, link)
-        if not id or seen[id] then return end
+        if not id or seen[id] or not (isWorn or rod.Usable(id)) then return end
         local bonus = statOf(fm.ItemLink(id)) -- of the plain item, without what is on it
         local pole = isPole(id)
         local on = enchantOf(link)
@@ -228,7 +239,6 @@ function rod.FishingItems()
 end
 
 -- With the best piece for every slot from the bags: the skill that adds, and the pole of that choice (nil without one).
--- shortcut: what a piece asks for (skill, level) is not checked
 function rod.Plan()
     local now, best = {}, {}
     for _, item in ipairs(rod.FishingItems()) do

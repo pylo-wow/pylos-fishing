@@ -1,5 +1,6 @@
 -- Skill.lua: reads the fishing skill, estimates catch odds and measures how many catches a skill point costs.
 local _, fm = ...
+local L, LF = fm.L, fm.LF
 local skill = {}
 fm.skill = skill
 
@@ -57,13 +58,49 @@ function skill.Measured(mapID, need, total)
     return math.min(99, math.floor(caught / (caught + away) * 100 + 0.5)), away, caught + away
 end
 
+-- Percent of the hooked fish landed with `total` skill where nothing gets away from `need` on; where your own catches say
+-- less than that (skill.Measured) theirs, then also getaways and fish hooked.
+function skill.Percent(mapID, need, total)
+    local percent = math.max(0, math.min(100, 5 + total - (need - SAFE_ABOVE_BASE))) -- 5 % at the base, 1 % more per point
+    if percent == 100 then
+        local own, away, hooked = skill.Measured(mapID, need, total)
+        if own then return own, away, hooked end
+    end
+    return percent
+end
+
 function skill.Odds(mapID)
     local base, need = skill.ZoneNeeds(mapID)
     local total = skill.Total()
-    if not (base and total) then return end
-    local percent = math.max(0, math.min(100, 5 + total - base))
-    if percent == 100 then percent = skill.Measured(mapID, need, total) or 100 end
-    return percent / 100
+    if base and total then return skill.Percent(mapID, need, total) / 100 end
+end
+
+-- The highest fishing skill your character level allows, from the cap of your rank on.
+function skill.Reach(maxRank)
+    local top = maxRank
+    while fm.data.NEXT_RANK[top] and UnitLevel("player") >= fm.data.NEXT_RANK[top].level do top = top + 75 end
+    return top
+end
+
+-- What it takes to learn the next rank: said at the cap, and before it as soon as you can learn it. nil else and at 300.
+function skill.NextRank(rank, maxRank)
+    local data = fm.data
+    local needs = data.NEXT_RANK[maxRank]
+    if not needs then return nil end
+    if UnitLevel("player") < needs.level then
+        return rank >= maxRank and LF("The next rank of Fishing needs character level %d.", needs.level) or nil
+    end
+    if rank < needs.skill then return nil end
+    if maxRank == 75 then return L("A fishing trainer teaches you the next rank.") end
+    if maxRank == 150 then
+        local book = fm.ItemLink(data.EXPERT_BOOK)
+        if fm.ItemCount(data.EXPERT_BOOK) > 0 then return LF("Read %s for the next rank.", book) end
+        if fm.BankCount(data.EXPERT_BOOK) > 0 then return LF("Get %s from the bank for the next rank.", book) end
+        return LF("Buy %s in Booty Bay for the next rank.", book)
+    end
+    local have = 0
+    for _, id in ipairs(data.ARTISAN_FISH) do if fm.ItemCount(id) + fm.BankCount(id) > 0 then have = have + 1 end end
+    return LF("Nat Pagle in Dustwallow Marsh teaches you the next rank, you have %d of his 4 fish.", have)
 end
 
 -- Pace of learning: fm.db.pace[band] = { gained = points, catches = n }, band = first rank of its 25 ranks.
