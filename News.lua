@@ -12,7 +12,7 @@ news.points = { -- { icon, title, one sentence }
     { "INV_Crate_01", "Containers open by themselves",
         "Chests, crates and clams open at the start of a cast and in pauses, without a key press. Needs auto loot and 5 free bag slots." },
     { "INV_Misc_Map_01", "Map of your catches",
-        "Click a fish in the collection of the journal: a map shows every place you caught it, in a pool or in open water." },
+        "Click a fish in the collection of the journal: a map shows where you caught it, in a pool or in open water. It fills from this version on." },
     { "INV_Misc_Book_09", "Skill check in the journal",
         "Pick a zone: your chance to land a fish there, and which pole, gear, lure and food would raise it." },
     { "Trade_Fishing", "New cast timer",

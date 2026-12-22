@@ -636,7 +636,7 @@ de["Read it again: /pf news"] = "Nochmal lesen: /pf news"
 de["Got it"] = "Alles klar"
 -- the points of News.lua, exchanged with them at a release
 de["Map of your catches"] = "Karte deiner Fänge"
-de["Click a fish in the collection of the journal: a map shows every place you caught it, in a pool or in open water."] = "Klick im Journal in der Sammlung auf einen Fisch: Eine Karte zeigt jede Stelle, an der du ihn gefangen hast, im Fischgrund oder im offenen Wasser."
+de["Click a fish in the collection of the journal: a map shows where you caught it, in a pool or in open water. It fills from this version on."] = "Klick im Journal in der Sammlung auf einen Fisch: Eine Karte zeigt, wo du ihn gefangen hast, im Fischgrund oder im offenen Wasser. Sie füllt sich ab dieser Version."
 de["See-through windows"] = "Durchsichtige Fenster"
 de["Choose the theme Blizzard Glass in the settings under Display: a dark background you can slightly see through."] = "Wähle in den Einstellungen unter Anzeige das Theme Blizzard Glas: ein dunkler, leicht durchsichtiger Hintergrund."
 de["Containers open by themselves"] = "Behälter öffnen sich von selbst"
