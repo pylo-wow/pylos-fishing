@@ -43,6 +43,8 @@ local function settle(cast)
         local later = line.cast
         if later ~= cast and later.start - cast.stopped < 1 then
             result = "recast"
+        elseif cast.ends and cast.stopped < cast.ends - 0.5 then
+            result = "cut" -- the line had time left: moved, jumped or cancelled; counts as nothing
         else
             result = "missed"
             for _, counts in pairs({ zone = fm.tally.Zone(), session = fm.RunningSession() or nil }) do

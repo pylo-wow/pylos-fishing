@@ -440,7 +440,7 @@ end
 fm.OnLogin(fm.FixGearSkill)
 
 fm.Listen("CAST_RESULT", function(result, seconds, ctx)
-    if not ctx or result == "recast" or not (fm.db.castLog and fm.db.outcomes) then return end
+    if not ctx or result == "recast" or result == "cut" or not (fm.db.castLog and fm.db.outcomes) then return end
     ctx.result, ctx.seconds, ctx.endedAt = result, Number(seconds), GetTime()
     Outcome(ctx)
     waiting[#waiting + 1] = ctx

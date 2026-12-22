@@ -168,6 +168,7 @@ handlers["bus:CAST_RESULT"]("catch", 12.34, ctx)
 local at = ns.db.outcomes[1]["Jaguero Isle"][ctx.skill]
 assert(at and at[1] == 1 and at[2] == 0, "outcome counted at the skill of the cast start")
 handlers["bus:CAST_RESULT"]("recast", 3, ns.CastContext())
+handlers["bus:CAST_RESULT"]("cut", 3, ns.CastContext())
 local ctx2 = ns.CastContext(); handlers["bus:CAST_RESULT"]("escape", 15, ctx2)
 assert(ns.db.outcomes[1]["Jaguero Isle"][ctx2.skill][2] >= 1, "escape counted")
 assert(#ns.db.castLog == 0, "log lines are written after a moment")
@@ -178,7 +179,7 @@ now = now + 0.1; timers[#timers]()
 assert(#ns.db.castLog == 2 and #late.items == 0, "a cast that just ended waits for its own time")
 now = now + 4.9; lateTimer()
 assert(#ns.db.castLog == 3, "then it is written too"); ns.db.castLog[3] = nil
-assert(#ns.db.castLog == 2, "a recast is no result: two lines")
+assert(#ns.db.castLog == 2, "a recast and a cast cut off are no result: two lines")
 assert(#ns.db.catchLog == 2 and ns.db.catchLogFormat, "catch log: one line per item of the catch")
 local cf = {}; for part in (ns.db.catchLog[1] .. "|"):gmatch("([^|]*)|") do cf[#cf + 1] = part end
 assert(cf[8] == "1" and cf[10] == "Jaguero Isle" and cf[14] == "457" and cf[17] == "5" and cf[18] == "2" and cf[20] == "100" and cf[21] == "AH" and cf[#cf] == "71346", "catch log fields: map, sub-zone, player x, item, amount, price: " .. ns.db.catchLog[1])

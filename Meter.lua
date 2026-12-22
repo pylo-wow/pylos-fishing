@@ -459,9 +459,7 @@ end
 
 local function DrawFinishedCast(duration)
     local seconds = cast.seconds or 0
-    -- no loot and no message although the line had time left: moved, jumped or cancelled
-    local cut = cast.result == "missed" and cast.duration and seconds < cast.duration - 0.5
-    local r = not cut and RESULTS[cast.result] or { "Cast interrupted", "", "grey" }
+    local r = RESULTS[cast.result] or { "Cast interrupted", "", "grey" }
     local text = cast.result == "catch" and HaulText() or r[2] ~= "" and r[2] or StepText()
     Draw(r[1], odds, r[3], math.min(1, seconds / duration), text)
 end

@@ -61,6 +61,8 @@ H.eq(count, 1, "one result"); H.eq(last[1], "catch", "caught"); H.eq(#fm.db.bite
 H.advance(2); H.eq(session.missed, nil, "a catch is no miss")
 
 cast(); H.advance(5); reelIn(); H.advance(2)
+H.eq(session.missed, nil, "cut off: no miss"); H.eq(select(2, H.fired(fm, "CAST_RESULT"))[1], "cut", "cut off")
+cast(); H.advance(30); reelIn(); H.advance(2)
 H.eq(session.missed, 1, "no loot: missed"); H.eq(select(2, H.fired(fm, "CAST_RESULT"))[1], "missed", "result")
 
 fm.mode.Toggle()
