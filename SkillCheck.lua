@@ -31,7 +31,7 @@ end
 local function FoodBonus(value) return value[1] end
 local function LureBonus(value) return value end
 
--- The one thing not planned with (in the bags, but switched off or no part of it; or in the bank) that helps most:
+-- The one thing not planned with (in the bags or the bank) that helps most:
 -- { id, gain, bank = true when it is only there }. The bags come first, then the smallest that is enough.
 -- `best`: the piece planned for each slot.
 local function Tip(best, lure, food, missing, rank)
@@ -50,9 +50,6 @@ local function Tip(best, lure, food, missing, rank)
         tip = new
     end
     local function Total(slot) return best[slot] and best[slot].total or 0 end
-    for _, item in ipairs(fm.rod.FishingItems()) do
-        if item.slot and not item.worn then Try(item.id, item.total - Total(item.slot)) end
-    end
     for _, entry in ipairs(data.FISHING_GEAR) do Try(entry[1], entry[2] - Total(entry[3])) end
     local pole = best[fm.MAIN_HAND]
     if pole then -- line and lure go on a pole
@@ -67,7 +64,7 @@ local function Tip(best, lure, food, missing, rank)
     return tip
 end
 
--- Fishing there as the options are set: { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that
+-- Fishing there with the best gear and what the cast key would take, also while those options are off: { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that
 -- are caught, poleID, lureID, foodID, missing, tip = see Tip }. `place`: { map, sub } of a chosen zone, nil = where you stand:
 -- there a lure or meal that is on counts as it is, the cast key does not replace it.
 --   "unlearned", "unknown" (no numbers for this water), "plain" (enough without lure and food), "full" (enough with them),
@@ -79,20 +76,13 @@ function check.Look(place)
     local gear, best = now - rank - (lureOn or 0) - foodOn, {} -- an unknown lure stays in it
     for _, item in ipairs(fm.rod.FishingItems()) do
         local slot = item.slot
-        if slot and (item.worn or fm.db.autoGear ~= false) and (not best[slot] or item.total > best[slot].total) then best[slot] = item end
+        if slot and (not best[slot] or item.total > best[slot].total) then best[slot] = item end
     end
-    if fm.db.autoGear ~= false then gear = gear + fm.rod.Plan()
-    elseif not best[fm.MAIN_HAND] and fm.db.keyPrepares ~= false then -- the key still puts the chosen pole into the hand
-        local id = fm.rod.Favourite()
-        for _, item in ipairs(fm.rod.FishingItems()) do
-            if item.id == id then best[item.slot], gear = item, gear + item.total end
-        end
-    end
+    gear = gear + fm.rod.Plan()
     local autoLure, autoFood = check.Auto(place)
-    if not best[fm.MAIN_HAND] then autoLure.id = nil end
     local function Taken(auto, on, onID, bonusOf, set)
-        if not on or on > 0 and (not place or auto.off) then return on or 0, onID end
-        if auto.off or not auto.id then return 0 end
+        if not on or on > 0 and not place then return on or 0, onID end
+        if not auto.id then return 0 end
         return bonusOf(set[auto.id]), auto.id
     end
     local lure, lureID = Taken(autoLure, lureOn, fm.supply.lureID, LureBonus, fm.data.LURES)
@@ -142,7 +132,6 @@ end
 function check.Auto(place)
     local db, supply = fm.db, fm.supply
     local gain, pole = fm.rod.Plan()
-    if db.autoGear == false then gain = 0 end
     local lure = { off = db.keyPrepares == false or db.autoLure == false }
     if supply.SkipLure(place, gain) then lure.none = "none needed here"
     else lure.id = pole and supply.Lure(false, place, gain) or nil end

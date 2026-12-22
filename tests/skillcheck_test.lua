@@ -24,8 +24,7 @@ local skip, autoLure, autoFood, askedPlace, askedExtra = true, nil, nil, nil, ni
 fm.supply.SkipLure = function(place, extra) askedPlace, askedExtra = place, extra; return skip end
 fm.supply.Lure = function() return autoLure end; fm.supply.Food = function() return autoFood end
 local gain, pole, items = 0, { id = 6256 }, {}
-local favourite
-fm.rod = { Favourite = function() return favourite end, Plan = function() return gain, pole end, FishingItems = function() return items end }
+fm.rod = { Plan = function() return gain, pole end, FishingItems = function() return items end }
 UnitFactionGroup = function() return "Alliance" end
 assert(loadfile(dir .. "/SkillCheck.lua"))("PylosFishing", fm)
 local check = fm.check
@@ -52,9 +51,10 @@ total, base, skip = 300, 330, false; eq(State(), "part 0", "125 missing"); bank 
 counts = { [6532] = 3, [6529] = 9, [8957] = 2 }; autoLure = 6532; gain = 35
 info = check.Look(); eq(info.gear .. " " .. info.lure .. " " .. info.food, "35 75 0", "gear and lure"); eq(info.percent, 85, "80 over the base"); eq(info.missing, 15, "of 425")
 eq(Hint(), "With Item8957 (+18, bags): 100%", "the meal is not in the choice, but there")
-fm.db.autoLure = false; info = check.Look(); eq(info.lure, 0, "switched off: not counted"); eq(info.tip.id, 6532, "but the hint")
-fm.supply.lureID, fm.supply.lureSeconds, total = 6529, 500, 325; eq(check.Look().lure, 25, "one that is on counts")
-fm.db.autoLure = nil; eq(check.Look().lure, 25, "here the key does not replace it"); eq(check.Look({ map = 2 }).lure, 75, "elsewhere it is over by then")
+fm.db.autoLure, fm.db.autoGear, fm.db.keyPrepares = false, false, false; info = check.Look(); eq(info.gear .. " " .. info.lure, "35 75", "switched off: counted all the same")
+fm.db.autoLure, fm.db.autoGear, fm.db.keyPrepares = nil, nil, nil
+fm.supply.lureID, fm.supply.lureSeconds, total = 6529, 500, 325; 
+eq(check.Look().lure, 25, "here the key does not replace it"); eq(check.Look({ map = 2 }).lure, 75, "elsewhere it is over by then")
 fm.supply.lureID, fm.supply.lureSeconds, total = nil, nil, 300
 -- the bank, and which thing it names
 counts[8957] = nil; bank = { [8957] = 2 }; eq(Hint(), "With Item8957 (+18, bank): 100%", "from the bank")
@@ -62,13 +62,7 @@ bank = { [6533] = 7, [8957] = 2 }; eq(check.Look().tip.id, 8957, "both are enoug
 base = 380; eq(check.Look().tip.id, 6533, "neither is enough: the bigger"); base = 330
 bank = { [19971] = 1 }; eq(Hint(), "With Item19971 (+5, bank): 90%", "the line"); rank = 149; eq(check.Look().tip, nil, "not below 150"); rank = 300
 bank = { [6365] = 1 }; eq(check.Look().tip.gain, 5, "a better pole"); items[1].total = 20; eq(check.Look().tip, nil, "not better than this one")
--- the gear in the bags when it is not put on by itself
-items[1].total = 0; bank = {}; counts[19972] = 1; items[2] = { id = 19972, slot = 1, total = 5, bonus = 5, kind = "gear" }; eq(check.Look().tip, nil, "planned with")
-fm.db.autoGear = false; info = check.Look(); eq(info.gear, 0, "switched off"); eq(info.tip.id, 19972, "the hint names it"); fm.db.autoGear = nil
--- no pole in the hand and the gear switched off
-items = { { id = 6367, slot = 16, total = 20, bonus = 20, kind = "pole" } }; fm.db.autoGear, autoLure = false, 6532
-info = check.Look(); eq(info.gear .. " " .. info.lure, "0 0", "no pole chosen: no lure either")
-favourite = 6367; info = check.Look(); eq(info.gear .. " " .. info.lure, "20 75", "the key puts the chosen pole on"); fm.db.autoGear, favourite = nil, nil
+items[1].total = 0; bank = {}; counts[19972] = 1; items[2] = { id = 19972, slot = 1, total = 5, bonus = 5, kind = "gear" }; eq(check.Look().tip, nil, "gear in the bags is planned with")
 items = { { id = 19972, slot = 1, total = 5, bonus = 5, kind = "gear" } }; bank = { [6533] = 7 }; eq(check.Look().tip, nil, "no pole: no lure")
 counts, bank, items, gain, autoLure, skip = {}, {}, {}, 0, nil, true
 
@@ -115,7 +109,7 @@ end
 local there = { map = 2 }; gain = 12
 eq(Marked(there), "none needed here|nothing usable in the bags", "no lure needed, no food"); eq(askedPlace, there, "asked for the chosen zone"); eq(askedExtra, 12, "with the gear from the bags on")
 skip, autoLure, autoFood = false, 6529, 8957; bank = { [6529] = 3 }; eq(Marked(there), "6529bag|8957bag", "the ones in the bags are marked, not those in the bank"); bank = {}
-fm.db.autoGear = false; Marked(there); eq(askedExtra, 0, "without the automatic gear"); fm.db.autoGear = nil
+fm.db.autoGear = false; Marked(there); eq(askedExtra, 12, "also while the automatic gear is off"); fm.db.autoGear = nil
 fm.db.autoLure = false; eq(Marked(), "off|6529bag|8957bag", "lures off: still what it would take"); fm.db.autoLure = nil
 fm.db.autoFood = false; eq(Marked(), "6529bag|off|8957bag", "food off"); fm.db.autoFood = nil
 fm.db.keyPrepares = false; eq(Marked(), "off|6529bag|off|8957bag", "all off")
