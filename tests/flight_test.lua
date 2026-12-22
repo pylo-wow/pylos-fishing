@@ -140,7 +140,7 @@ listeners.CATCH({ { id = 2, qty = 1 } }); Run(1.0)
 local cheap = Card("icon2").rays.alpha
 Run(5); listeners.CATCH({ { id = 600, qty = 1 } }); Run(1.0)
 local rich = Card("icon600")
-assert(cheap == 0 and rich.rays.alpha == 1 and rich.rays.w > 80, "cheap: no rays; treasure: big ones")
+assert(cheap == 0 and rich.rays.alpha == 1 and rich.rays.w > 60, "cheap: no rays; treasure: big ones")
 Run(2.8); assert(rich.body.alpha == 1, "a treasure stays longer")
 Run(5); assert(not stage.shown)
 ns.PlayCatch(); Run(1.0); assert(stage.shown, "sample lines"); Run(8); assert(not stage.shown)
@@ -232,7 +232,7 @@ local function CheckColumn(what, want, barX)
     local left = list[1].x - list[1].w / 2
     for i, fr in ipairs(list) do
         assert(math.abs(fr.x - fr.w / 2 - left) < 0.5, what .. ": line " .. i .. " is off the common left edge")
-        if i > 1 then assert(list[i - 1].y - fr.y >= 24 - 0.01, what .. ": lines " .. (i - 1) .. " and " .. i .. " overlap") end
+        if i > 1 then assert(list[i - 1].y - fr.y >= 20 - 0.01, what .. ": lines " .. (i - 1) .. " and " .. i .. " overlap") end
     end
     assert(Total() and Sum().x == (barX or 500), what .. ": the total is off its place")
     return list
@@ -266,7 +266,7 @@ local line = Card("icon1")
 local from, prev, jump = line.y, line.y, 0
 listeners.CATCH({ { id = 21, qty = 1 } })
 for _ = 1, 24 do Run(0.05); jump = math.max(jump, math.abs(line.y - prev)); prev = line.y end
-assert(line.y > from + 30, "the older catch made room: " .. (line.y - from))
+assert(line.y > from + 25, "the older catch made room: " .. (line.y - from))
 assert(jump < 0.75 * (line.y - from), "it slid, it did not jump: " .. jump)
 Run(8); assert(not stage.shown)
 -- the cast bar moves while it all stands: the column follows
@@ -295,6 +295,16 @@ do
         Run(6); assert(not stage.shown and not Total(), "gone with the last line")
     end
 end
+-- the display has the scale of the cast bar: smaller offsets, the same middle
+do
+    local keep = ns.WindowScale
+    ns.WindowScale = function() return 0.5 end
+    listeners.CATCH({ { id = 5, qty = 1 }, { id = 4, qty = 1 } }); Run(1.0)
+    local up, low, total = Card("icon5"), Card("icon4"), Sum()
+    assert(up.scale == 0.5 and up.x * 0.5 == 500 and total.x * 0.5 == 500, "in the middle of the cast bar")
+    assert(math.abs((up.y - low.y) * 0.5 - 10.5) < 0.01 and math.abs(total.y * 0.5 - (100 + 26 + 18 + 5)) < 0.01, "half as high")
+    ns.WindowScale = keep; Run(8); assert(not stage.shown)
+end
 -- a more valuable kind out of the same window later: it takes the top, the others slide
 do
     listeners.CATCH({ { id = 5, qty = 1 }, { id = 4, qty = 1 } }); Run(0.5)
@@ -305,7 +315,7 @@ do
         now = now + 1 / 60; Frame()
         assert(math.abs(four.y - prev) < 14, "slides: " .. four.y - prev); prev = four.y
     end
-    assert(Card("icon600").y > five.y and five.y > four.y and four.y > Card("icon2").y and four.y > y4 + 27, "in the order of their value")
+    assert(Card("icon600").y > five.y and five.y > four.y and four.y > Card("icon2").y and four.y > y4 + 20, "in the order of their value")
     Run(8); assert(not stage.shown)
 end
 -- a caught container: a copy of its icon flies to the big icon of the cast bar, the line stays to be read
@@ -317,7 +327,7 @@ do
     assert(ns.flying[3] and not line.copy.shown, "waits until opening is next")
     target = true; Run(0.2); assert(line.copy.shown and line.copy.x < 500, "the copy flies")
     Run(0.4); assert(not ns.flying[3] and not line.copy.shown and line.alpha == 1 and line.body.alpha == 1, "landed, the line stands")
-    Run(2.6); assert(not stage.shown or line.pic.x == nil or math.abs(line.pic.x - (500 - 155 + 12)) < 1, "and fades where it is")
+    Run(2.6); assert(not stage.shown or line.pic.x == nil or math.abs(line.pic.x - (500 - 118 + 9)) < 1, "and fades where it is")
     Run(6); assert(not stage.shown)
     target = nil; listeners.CATCH({ { id = 3, qty = 1 } }); Run(1.2); assert(not ns.flying[3], "not opened next: the cast bar does not wait for it")
     Run(8); assert(not stage.shown); ns.castBar.Target = keep

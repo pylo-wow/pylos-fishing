@@ -6,11 +6,13 @@
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
-local WIDTH = 310                -- of a line and the total: fixed, so names, values and total keep their places
-local ICON_SIZE = 24
-local CARD_H, CARD_GAP = 26, 2   -- one line per kind
-local SUM_H = 24                 -- the total under them
-local NAME_X = ICON_SIZE + 8     -- where the names start
+-- Sizes of the catch display in units of the cast bar: it has the same scale (Scale) and is as wide as its frame.
+local WIDTH = 236                -- of a line and the total: fixed, so names, values and total keep their places
+local ICON_SIZE = 18
+local CARD_H, CARD_GAP = 20, 1   -- one line per kind
+local SUM_H = 20                 -- the total under them
+local NAME_X = ICON_SIZE + 6     -- where the names start
+local FONT, SUM_FONT = 11, 14
 local LANDED_SIZE = 14           -- the icon size in the list
 -- How cards behave: at most `max` of them, one appearing `appear` seconds after the other, `hold` seconds above the
 -- bar, then each icon flies for `fly` seconds, the next one `stagger` seconds after the one before.
@@ -91,9 +93,13 @@ local function CenterOf(frame)
     return x * k, y * k
 end
 
+local function Scale() return fm.WindowScale() end
+
+-- `region.k`: the scale of a part of the catch display, its offsets count in it.
 local function PlaceAt(region, x, y)
+    local k = region.k or 1
     region:ClearAllPoints()
-    region:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+    region:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / k, y / k)
 end
 
 local function ScreenFallback(dx, dy)
@@ -226,7 +232,7 @@ end
 -- Middle of card `c`: the first one on top (c.at = its height over the total, eased in Stack).
 local function Home(c)
     local x, y = Origin(c.batch)
-    return x, y + SUM_H + c.at + CARD_H / 2
+    return x, y + (SUM_H + c.at + CARD_H / 2) * Scale()
 end
 
 -- Outlined: it stands on the world, without a background.
@@ -264,10 +270,10 @@ local function NewCard()
     f.icon = pic:CreateTexture(nil, "ARTWORK")
     f.icon:SetAllPoints()
     f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    f.worth = Text(body, "GameFontHighlight", 14)
+    f.worth = Text(body, "GameFontHighlight", FONT)
     f.worth:SetPoint("RIGHT", body, "RIGHT", 0, 0)
     f.worth:SetJustifyH("RIGHT")
-    f.name = Text(body, "GameFontHighlight", 14)
+    f.name = Text(body, "GameFontHighlight", FONT)
     f.name:SetPoint("LEFT", body, "LEFT", NAME_X, 0)
     f.name:SetPoint("RIGHT", f.worth, "LEFT", -8, 0) -- a long one ends in dots, the value is always whole
     f.name:SetJustifyH("LEFT")
@@ -321,12 +327,12 @@ local function NewSum()
     s.rule:SetColorTexture(1, 0.82, 0.3, 0.6)
     s.rule:SetPoint("TOPLEFT", 0, 0)
     s.rule:SetSize(WIDTH, 1)
-    s.text = Text(s, "GameFontNormal", 14)
+    s.text = Text(s, "GameFontNormal", FONT)
     s.text:SetPoint("LEFT", s, "LEFT", NAME_X, -1)
     s.big = CreateFrame("Frame", nil, s) -- grows from its right edge, which stays where it is
     s.big:SetSize(1, SUM_H)
     s.big:SetPoint("RIGHT", s, "RIGHT", 0, 0)
-    s.value = Text(s.big, "GameFontNormalLarge", 18)
+    s.value = Text(s.big, "GameFontNormalLarge", SUM_FONT)
     s.value:SetPoint("RIGHT", s.big, "RIGHT", 0, -1)
     s.value:SetJustifyH("RIGHT")
     return s
@@ -384,6 +390,9 @@ local function NewEntry(b, item, now, appear)
     local color = COLORS[quality] or COLORS[1]
     f.rim:SetVertexColor(color[1], color[2], color[3])
     local text = quality == 1 and WHITE or color
+    f.k = Scale()
+    f.pic.k = f.k
+    f:SetScale(f.k)
     f.name:SetTextColor(text[1], text[2], text[3])
     f.icon:SetTexture(IconOf(item.id))
     f.copy.tex:SetTexture(IconOf(item.id))
@@ -405,7 +414,7 @@ end
 -- Where the container shakes: the middle of the lines it will leave.
 local function BoxHome(b)
     local x, y = Origin(b)
-    return x, y + SUM_H + #b.cards * (CARD_H + CARD_GAP) / 2
+    return x, y + (SUM_H + #b.cards * (CARD_H + CARD_GAP) / 2) * Scale()
 end
 
 -- The container of the batch: grows and rattles harder and harder, then goes off in a flash and sparks.
@@ -463,7 +472,9 @@ local function StepSum(now)
     end
     sum = sum or NewSum()
     local x, y = Base()
-    PlaceAt(sum, x, y + ABOVE_BAR + SUM_H / 2)
+    sum.k = Scale()
+    sum:SetScale(sum.k)
+    PlaceAt(sum, x, y + ABOVE_BAR + SUM_H / 2 * sum.k)
     local e = Clamp((now - b.countAt) / COUNT)
     b.shown = b.countFrom + (b.total - b.countFrom) * (1 - (1 - e) * (1 - e)) -- fast, then slower
     sum.text:SetText(L("Total") .. (b.more > 0 and " |cff999999" .. LF("+%d more", b.more) .. "|r" or ""))
@@ -491,7 +502,8 @@ local function StepCopy(c, now, y)
     if e >= 1 or not tx then Release(c) return end
     local s = Smooth(e)
     PlaceAt(copy, Lerp(c.copyX, tx, s), Lerp(c.copyY, ty, s) + math.sin(math.pi * e) * ARC / 2)
-    copy:SetSize(Lerp(ICON_SIZE, size, s), Lerp(ICON_SIZE, size, s))
+    size = Lerp(ICON_SIZE * c.f.k, size, s)
+    copy:SetSize(size, size)
     copy:Show()
 end
 
@@ -503,9 +515,9 @@ local function StepCard(c, now)
         local age = now - c.born
         local e = Clamp(age / POP)
         local x, y = Home(c)
-        c.iconX = x - WIDTH / 2 + ICON_SIZE / 2
+        c.iconX = x - (WIDTH - ICON_SIZE) / 2 * f.k
         if not c.named then Describe(c) end
-        local px, py = x, y - 10 * (1 - e) * (1 - e)
+        local px, py = x, y - 8 * (1 - e) * (1 - e)
         if c.batch.box then -- out of the container, a bit past its place and back
             local bx, by = BoxHome(c.batch)
             local s = BackOut(e)
@@ -1150,7 +1162,7 @@ local function Stack(dt)
             c.at = c.at + ((#b.cards - k) * (CARD_H + CARD_GAP) - c.at) * math.min(1, dt * LIFT_SPEED)
         end
         local n = Standing(b)
-        if n > 0 then up = up + n * (CARD_H + CARD_GAP) + BATCH_GAP end
+        if n > 0 then up = up + (n * (CARD_H + CARD_GAP) + BATCH_GAP) * Scale() end
         rank = rank + 1
     end
 end
