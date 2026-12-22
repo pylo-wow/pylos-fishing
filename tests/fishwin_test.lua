@@ -37,7 +37,7 @@ ns.db = {}
 ns.ItemIcon = nil -- CatchList.lua defines it
 local function Lit() local t = {}; function t:SetShown(v) self.shown = v end; return t end
 local quick = { SetShown = function(self, v) self.on = v end, IsShown = function(self) return self.on end }
-for _, key in ipairs({ "lure", "food", "walk", "mount" }) do
+for _, key in ipairs({ "lure", "food", "auto", "walk", "mount" }) do
     local b = UseRow(); b.low, b.auto, b.active = Sub(), Lit(), Lit(); quick[key] = b
 end
 quick.walk.itemID, quick.walk.fallback = 8827, "fw"
@@ -60,6 +60,7 @@ barShown = false; update(); assert(quick.on == false and quick.lure.icon.vals.te
 update()
 assert(quick.on and quick.lure.icon.vals.tex == "icon6529" and quick.lure.icon.vals.desat == false, "on: icon in colour")
 assert(not quick.lure.none.shown, "lure still in the bags: not crossed out")
+assert(low("auto") == "Auto" and quick.auto.active.shown and quick.auto.icon.vals.desat == false, "the one switch is on")
 assert(low("lure") == "" and quick.lure.count.vals.text == 3 and quick.lure.info:find("No lure on the pole"), "no lure up: no time, count 3")
 assert(quick.walk.icon.vals.desat == true and quick.walk.count.vals.text == "" and quick.walk.none.shown, "no draught: grey, no count, crossed out")
 -- the gold rim: the key uses it next / the mount is on
@@ -103,7 +104,7 @@ db.autoSupplies = false
 update()
 assert(quick.lure.icon.vals.desat == true and quick.food.icon.vals.desat == true, "auto off: icons grey")
 assert(quick.lure.icon.vals.tex == "icon6529", "grey icon keeps the item")
-assert(low("lure") == "200s", "what is on still runs"); ns.supply.lureSeconds = nil; update(); assert(low("lure") == "off", "else it says so"); db.autoSupplies = nil
+assert(low("lure") == "200s", "what is on still runs"); ns.supply.lureSeconds = nil; update(); assert(low("lure") == "" and low("auto") == "off" and quick.auto.icon.vals.desat and not quick.auto.active.shown, "the button says so"); db.autoSupplies = nil
 bag[4594] = 0; foodLeft = nil
 update()
 assert(quick.food.none.shown, "no food in the bags: crossed out")

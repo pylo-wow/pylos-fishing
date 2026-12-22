@@ -1,4 +1,4 @@
--- The row of buttons in the cast bar: lure and food (a click switches both on or off for the cast key), the water walking
+-- The row in the cast bar: lure and food as they are, one button that switches both for the cast key, the water walking
 -- draught (left click drinks, right click: the cast key does it) and the mount (left click mounts, right click picks from
 -- the mount collection).
 
@@ -296,25 +296,44 @@ local function MountButton(parent)
     return b
 end
 
--- The lure or the food: item picture, count in the corner, time left at the bottom. A click switches both.
+-- The lure or the food, only to look at: item picture, count in the corner, time left at the bottom.
 -- `info` is a line the tooltip shows, set by UpdateSupplies.
-local function SupplyIcon(parent, title, tip)
+local function SupplyIcon(parent, title)
+    local b = CreateFrame("Frame", nil, parent)
+    b:SetSize(SIZE, SIZE)
+    b:EnableMouse(true)
+    if b.SetMouseClickEnabled then b:SetMouseClickEnabled(false) end -- a drag moves the bar
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.count = CountText(b)
+    b:SetScript("OnEnter", function(self)
+        local GameTooltip = fm.Tooltip()
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L(title), 1, 1, 1)
+        if self.info then GameTooltip:AddLine(self.info, 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() fm.HideTooltip() end)
+    return b
+end
+
+-- The one switch for both.
+local function AutoButton(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(SIZE, SIZE)
     b:RegisterForClicks("LeftButtonUp")
     b:SetHighlightTexture("Interface/Buttons/ButtonHilight-Square", "ADD")
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
-    b.count = CountText(b)
+    b.count = CountText(b) -- stays empty
     b:SetScript("OnClick", function() Switch("autoSupplies", fm.db.autoSupplies == false) end)
     b:SetScript("OnEnter", function(self)
         local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(L(title), 1, 1, 1)
-        if self.info then GameTooltip:AddLine(self.info, 1, 1, 1, true) end
+        GameTooltip:SetText(L("Use lure and food"), 1, 1, 1)
         GameTooltip:AddLine(L(fm.db.autoSupplies == false and "Auto-apply off" or "Auto-apply on"), 1, 0.82, 0)
-        GameTooltip:AddLine(L(tip), 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine(L("Left click: switch lure and food on / off"), 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L("Lure and food when they are needed: the weakest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure."), 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L("Left click: switch on / off"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
@@ -325,9 +344,9 @@ end
 -- some could not be hidden in a fight. It comes and goes with the bar, every button keeps its place.
 local ROW_Y, ROW_H = 52, 48 -- as in Meter.lua
 local BUTTON_Y = -7
-local ORDER = { "lure", "food", "walk", "mount" }
-local BUTTON_X = { lure = 8, food = 50, walk = 103, mount = 145 }
-local SPLIT_X = 94 -- the line between what the key does and what you press
+local ORDER = { "lure", "food", "auto", "walk", "mount" }
+local BUTTON_X = { lure = 8, food = 49, auto = 90, walk = 137, mount = 178 }
+local SPLIT_X = 131 -- the line between what the key does and what you press
 local quick
 function fm.PlaceQuickBar()
     local bar = fm.castBar and fm.castBar.Frame()
@@ -403,7 +422,7 @@ local function AnimateQuick(strip)
     end
 end
 
--- Gold rim: the cast key uses it now or next, or the mount / the form is on. Light: runs at once on the game's events,
+-- Gold rim: the cast key uses it now or next, or the automatic, the mount or the form is on. Light: runs at once on the game's events,
 -- not only with the tick.
 function fm.UpdateQuickRims(strip)
     strip = strip or quick
@@ -415,6 +434,7 @@ function fm.UpdateQuickRims(strip)
         b.active:SetShown(on)
     end
     for _, step in ipairs({ "lure", "food", "walk" }) do Rim(strip[step], fm.castBar.Due(step)) end
+    Rim(strip.auto, fm.db.keyPrepares ~= false and fm.db.autoSupplies ~= false)
     local choice = fm.db.mountChoice
     Rim(strip.mount, type(choice) == "string" and fm.FormActive(choice) or (type(choice) ~= "string" and IsMounted and IsMounted()))
 end
@@ -438,9 +458,10 @@ local function UpdateSupplies(strip)
     local function Set(b, id, fallback, left, needless, info)
         local count = id and fm.ItemCount(id) or 0
         Dress(b, id and fm.ItemIcon(id) or fallback, not on or needless and not left, count, count == 0 and not left and not needless,
-            left and fm.castBar.ShortTime(left) or not on and L("off") or nil)
+            left and fm.castBar.ShortTime(left))
         b.info = info(count)
     end
+    Dress(strip.auto, "Interface/Icons/INV_Misc_Gear_01", not on, 0, false, L(on and "Auto" or "off"))
     local left = supply.lureSeconds
     local needless = plan.noLure == "none needed here"
     strip.lure.ending = left and left < 30
@@ -498,8 +519,9 @@ fm.OnLogin(function()
     end
     Line(8, 0, quick:GetWidth() - 18, 1)
     Line(SPLIT_X, BUTTON_Y, 1, SIZE)
-    quick.lure = SupplyIcon(quick, "Lure", "The cast key puts on a lure when one is needed: with the food the weakest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure.")
-    quick.food = SupplyIcon(quick, "Fishing food", "The cast key eats when it is needed: with the lure the weakest pair from your bags with which no fish gets away, else the strongest.")
+    quick.lure = SupplyIcon(quick, "Lure")
+    quick.food = SupplyIcon(quick, "Fishing food")
+    quick.auto = AutoButton(quick)
     quick.walk = UseIcon(quick, fm.steps.WALK_POTION, "Interface/Icons/INV_Potion_08", "Draught of Water Walking", "Lets you walk on water.",
         "autoWalk", "The cast key drinks the draught when the effect has less than a minute left or is missing. Off by default: it costs a draught each time.")
     quick.walk.auto = quick.walk:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
@@ -509,6 +531,7 @@ fm.OnLogin(function()
     quick.mount.count = CountText(quick.mount) -- stays empty
     for i, key in ipairs(ORDER) do -- like the big icon of the bar: cut rim, black edge all round
         local b = quick[key]
+        local button = key ~= "lure" and key ~= "food"
         b:SetPoint("TOPLEFT", quick, "TOPLEFT", BUTTON_X[key], BUTTON_Y) -- explicit frame: a protected frame refuses an implicit anchor
         b.low = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
         b.low:SetPoint("BOTTOM", 0, 2)
@@ -520,13 +543,14 @@ fm.OnLogin(function()
         b.none = NoneMark(b)
         b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
         b.cooldown:SetAllPoints()
-        -- it looks like a button: the action bar's slot around the icon, a pressed look, a rim on hover and in effect
-        local slot = b:CreateTexture(nil, "OVERLAY")
-        slot:SetTexture("Interface/Buttons/UI-Quickslot2")
-        slot:SetPoint("TOPLEFT", -15, 15)
-        slot:SetPoint("BOTTOMRIGHT", 15, -15)
-        slot:SetAlpha(0.9)
-        b:SetPushedTexture("Interface/Buttons/UI-Quickslot-Depress")
+        if button then -- it looks like one: the action bar's slot around the icon, a pressed look
+            local slot = b:CreateTexture(nil, "OVERLAY")
+            slot:SetTexture("Interface/Buttons/UI-Quickslot2")
+            slot:SetPoint("TOPLEFT", -15, 15)
+            slot:SetPoint("BOTTOMRIGHT", 15, -15)
+            slot:SetAlpha(0.9)
+            b:SetPushedTexture("Interface/Buttons/UI-Quickslot-Depress")
+        end
         local function Rim(r, g, bl, alpha)
             local t = b:CreateTexture(nil, "OVERLAY", nil, 2)
             t:SetTexture("Interface/Buttons/UI-ActionButton-Border")
@@ -552,16 +576,18 @@ fm.OnLogin(function()
         b:HookScript("OnShow", function(self) -- they pop up one after the other when the window opens
             self.popAt = GetTime() + (i - 1) * 0.04
         end)
-        local hover = Rim(1, 1, 1, 0.7)
-        b:HookScript("OnEnter", function() hover:Show() end)
-        b:HookScript("OnLeave", function() hover:Hide() end)
-        b:HookScript("OnHide", function() hover:Hide() end) -- no OnLeave comes when it goes away under the mouse
-        b:HookScript("OnMouseDown", function()
-            b.icon:ClearAllPoints(); b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", 1, -1)
-        end)
-        b:HookScript("OnMouseUp", function()
-            b.icon:ClearAllPoints(); b.icon:SetAllPoints()
-        end)
+        if button then
+            local hover = Rim(1, 1, 1, 0.7)
+            b:HookScript("OnEnter", function() hover:Show() end)
+            b:HookScript("OnLeave", function() hover:Hide() end)
+            b:HookScript("OnHide", function() hover:Hide() end) -- no OnLeave comes when it goes away under the mouse
+            b:HookScript("OnMouseDown", function()
+                b.icon:ClearAllPoints(); b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", 1, -1)
+            end)
+            b:HookScript("OnMouseUp", function()
+                b.icon:ClearAllPoints(); b.icon:SetAllPoints()
+            end)
+        end
     end
     quick:SetScript("OnUpdate", AnimateQuick)
     fm.PlaceQuickBar()
