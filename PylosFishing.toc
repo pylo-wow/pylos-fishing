@@ -31,6 +31,7 @@ Skill.lua
 Worth.lua
 Tally.lua
 Stats.lua
+CatchMap.lua
 Cards.lua
 Extravaganza.lua
 Pools.lua

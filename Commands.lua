@@ -97,6 +97,7 @@ local function Wipe(rest)
     fm.db.openLog = {}
     fm.db.catchHours = {}
     fm.db.zoneBites = {}
+    fm.db.catchSpots = {}
     fm.db.catchPrices = {}
     fm.db.catchLog = {}
     fm.db.castLog, fm.db.outcomes, fm.db.skillLog, fm.db.auraCatches, fm.db.campFishing = {}, {}, {}, {}, {}

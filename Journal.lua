@@ -899,6 +899,7 @@ local function CardDetail(c)
     table.sort(zones, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
     local price = AveragePrice(c.id)
     if price then rows[#rows + 1] = { note = ("Worth %s on average when caught"):format(Money(price)) } end
+    for _, row in ipairs(fm.spots.Rows(c.id)) do rows[#rows + 1] = row end -- where it bites, with a map
     if zones[1] then rows[#rows + 1] = { head = { "Zone", "Caught" } } end
     for _, z in ipairs(zones) do rows[#rows + 1] = { name = z.name, text = tostring(z.n), fill = z.n / zones[1].n } end
     local times = fm.CatchTimes(c.id) or {}
@@ -978,6 +979,10 @@ local open, selected = {}, {} -- per view and entry key; not saved
 local function Add(lines, row, indent)
     if row.chart then
         lines[#lines + 1] = { kind = "chart", cols = row.chart, indent = indent }
+    elseif row.map then
+        lines[#lines + 1] = { kind = "map", map = row.map, indent = indent }
+    elseif row.zones then
+        lines[#lines + 1] = { kind = "zones", zones = row.zones, zone = row.zone, indent = indent }
     elseif row.tiles then
         local tiles = {}
         for i, tile in ipairs(row.tiles) do tiles[i] = { tile[1], L(tile[2]), tile[3] } end -- [3]: colour of the value
@@ -1068,7 +1073,8 @@ end
 local TEMPLATES = { head = "SkillsHeaderTemplate", sub = "SkillsSubHeaderTemplate", entry = "SkillsEntryTemplate" }
 local CARD_W, CARD_H, CARD_GAP = 76, 108, 6
 local PRIZE_H = 84 -- an icon of 44 and its name under it
-local HEIGHTS = { head = 28, sub = 30, entry = 30, text = 20, sep = 10, chart = 92, cards = CARD_H, prizes = PRIZE_H }
+local HEIGHTS = { head = 28, sub = 30, entry = 30, text = 20, sep = 10, chart = 92, cards = CARD_H, prizes = PRIZE_H,
+    zones = 32, map = 0 } -- map: by the width of the window (Refresh)
 
 local Refresh
 
@@ -1323,6 +1329,21 @@ local function MakeLine(pane, class)
         row.prizes = {}
         return row
     end
+    if class == "map" then
+        fm.spots.MakeMap(row)
+        return row
+    end
+    if class == "zones" then -- the zone of the map, in the game's dropdown
+        row.zones = {}
+        row.drop = CreateFrame("DropdownButton", nil, row, "WowStyle1DropdownTemplate")
+        row.drop:SetPoint("LEFT")
+        row.drop:SetupMenu(function(_, root)
+            for _, z in ipairs(row.zones) do
+                root:CreateRadio(z.text, function() return z == row.zone end, function() z.pick(); Refresh() end, z.map)
+            end
+        end)
+        return row
+    end
     if class == "chart" then
         row.columns = {}
         row.top = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1381,7 +1402,8 @@ end
 -- Which kind of row a line needs.
 local function Class(line)
     if line.kind == "head" then return "head" end
-    if line.kind == "sep" or line.kind == "chart" or line.kind == "cards" or line.kind == "prizes" then return line.kind end
+    if line.kind == "sep" or line.kind == "chart" or line.kind == "cards" or line.kind == "prizes"
+        or line.kind == "map" or line.kind == "zones" then return line.kind end
     if line.kind == "entry" or line.kind == "item" then return line.open ~= nil and "sub" or "entry" end
     return "text"
 end
@@ -1413,12 +1435,23 @@ local function DrawText(row, line, w)
     end
 end
 
+local function DrawZones(row, line, w)
+    row.zones, row.zone = line.zones, line.zone
+    row.drop:SetWidth(w)
+    local shown = { tostring(line.zone.map) }
+    for i, z in ipairs(line.zones) do shown[i + 1] = z.text end
+    shown = table.concat(shown, "|")
+    if shown ~= row.menu then row.menu = shown; row.drop:GenerateMenu() end -- not every second: it may be open
+end
+
 local function DrawLine(row, line, width)
     local w = width - line.indent
     row.marked, row.click, row.tip, row.open = line.marked, line.click, line.tip, line.open
     if row.class == "text" then return DrawText(row, line, w) end
     if row.class == "sep" then row.line:SetWidth(w) return end
     if row.class == "chart" then return DrawChart(row, line.cols, w) end
+    if row.class == "map" then return fm.spots.DrawMap(row, line.map, w) end
+    if row.class == "zones" then return DrawZones(row, line, w) end
     if row.class == "cards" then return DrawCards(row, line) end
     if row.class == "prizes" then return DrawPrizes(row, line, w) end
     if row.class == "head" then
@@ -1538,6 +1571,7 @@ Refresh = function()
     local model = VIEWS[view]()
     local width = frame.width - 2 * PAD - SCROLL_W
     local perRow = math.max(1, math.floor((width + CARD_GAP) / (CARD_W + CARD_GAP)))
+    HEIGHTS.map = fm.spots.Height(width - 20) -- 20: the indent of a card's detail
     local lines = TableLines(view, model, perRow)
     local top = HEAD_TOP + (view == "collection" and SEARCH_H or 0)
     local avail = height - top - PAD
@@ -1557,7 +1591,7 @@ local function MakePane(x)
     local pane = CreateFrame("Frame", nil, frame)
     pane:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -HEAD_TOP)
     pane.rows, pane.offset = {}, 0
-    pane.pool = { head = {}, sub = {}, entry = {}, text = {}, sep = {}, chart = {}, cards = {}, prizes = {} }
+    pane.pool = { head = {}, sub = {}, entry = {}, text = {}, sep = {}, chart = {}, cards = {}, prizes = {}, map = {}, zones = {} }
     if pane.SetClipsChildren then pane:SetClipsChildren(true) end
     local bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar") -- not in the pane: it would be cut with the lines
     bar:SetPoint("TOPLEFT", pane, "TOPRIGHT", 5, -2)

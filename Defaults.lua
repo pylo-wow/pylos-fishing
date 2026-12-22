@@ -84,6 +84,8 @@ fm.DEFAULTS.account = {
     zoneBitesFromLog = false,  -- the cast log was counted into zoneBites once (Stats.lua)
     zoneBitesClams = false,
     chartData = true,          -- journal charts: a grey column behind each says how much was measured (/pf chart)    -- the clams of the cast log were counted into zoneBites once (Stats.lua)
+    catchSpots = {},           -- [mapID][field] = { n = casts, sub = sub-zone, items = { [id] = casts with it } }: the map in the collection (CatchMap.lua)
+    catchSpotsFromLog = false, -- the cast log was counted into catchSpots once
     zoneStats = {},              -- [zone] = statistics
     journal = {},              -- finished sessions, oldest first (Journal.lua)
     campFishing = {},          -- [buff spell id][map id] = { casts, catches, items }: what was caught under camp buffs (Journal.lua)
