@@ -143,6 +143,7 @@ local function Busy()
     if UnitCastingInfo("player") or fm.supply.Eating() then return true end
     local line = fm.line
     if line.IsOut() then return not line.outSince or GetTime() - line.outSince > line.FIRST - NEEDS end
+    if line.cast and not line.cast.result then return true end -- just reeled in: the catch's own loot window comes first
     return UnitChannelInfo("player") ~= nil -- something else is being channeled
 end
 
