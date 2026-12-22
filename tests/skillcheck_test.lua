@@ -133,7 +133,7 @@ do
     counts, bank, skip, autoLure = { [6532] = 3, [6530] = 20, [19970] = 1, [19972] = 1 }, { [6533] = 7, [6530] = 8, [19969] = 1 }, false, 6532
     check.Draw()
     eq(Tabs(), "Gear +48|<Lure +75>|Food +18", "the lure open")
-    eq(Rows(), "() 6533/-/7 6532/3/-* 6530/20/8 (You do not have) 7307//* 291005// 6811// 6529//", "those there are, then the missing; as strong as the choice: marked")
+    eq(Rows(), "() 6533/-/7 6532/3/-* 7307//* 291005// 6530/20/8 6811// 6529//", "all by their bonus; as strong as the choice: marked")
     Click("Gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "() 19970/1/- 6256 (in use)/-/- 19971/1/- 19969/-/1 19972/1/- 1 (in use)/-/- (You do not have) 273495//", "pole, line, gear; no marks: the best is always worn")
     fm.db.checkSlot = "Pole and line"; check.Draw(); eq(Tabs():match("<(%a+)"), "Lure", "a tab that is no more: the lure")
     -- a low page scrolls
@@ -142,7 +142,7 @@ do
     for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, -1) end; eq(all:sub(-#Rows()), Rows(), "to the end")
     for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, 1) end; eq(Rows(), first, "and back"); tall = 900
     counts, bank, items, autoLure = {}, {}, {}, nil; check.Draw()
-    eq(Rows():sub(1, 59), "(Auto: nothing usable in the bags) (You do not have) 6533//", "nothing there, and why the key takes none")
+    eq(Rows():sub(1, 44), "(Auto: nothing usable in the bags) () 6533//", "nothing there, and why the key takes none")
     fm.supply.lureID, fm.supply.lureSeconds = nil, 500; check.Draw(); eq(Tabs(), "Gear +0|<Lure ?>|Food +18", "an unknown lure is on"); fm.supply.lureSeconds = nil
     luremaster, base = true, 205; check.Draw(); assert(Rows():find("(Use the cheapest lure anyway for Luremaster.)", 1, true), "with the talent a lure is still worth it")
     base = 330; check.Draw(); assert(not Rows():find("Luremaster", 1, true), "only where none is needed"); luremaster = false

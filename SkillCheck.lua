@@ -531,7 +531,7 @@ local function DrawRow(row, line)
     row.bonus:SetText("+" .. item.bonus)
 end
 
--- the open group: notes, what is there, what is missing
+-- the open group: notes, then lures and food all by their bonus; of the gear what is there, then what is missing
 local function Lines(groups, info)
     local lines = {}
     for _, group in ipairs(groups) do
@@ -544,7 +544,7 @@ local function Lines(groups, info)
                 lines[#lines + 1] = { note = L("Use the cheapest lure anyway for Luremaster.") }
             end
             for _, item in ipairs(group.items) do
-                local into = item.state == "missing" and missing or there
+                local into = not group.auto and item.state == "missing" and missing or there
                 into[#into + 1] = { item = item }
             end
             if #there > 0 then lines[#lines + 1] = { cols = true } end
