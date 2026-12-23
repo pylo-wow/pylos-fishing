@@ -75,6 +75,31 @@ function tuning.Quests()
     end
 end
 
+-- What the addon HealKit shows (its frames, all under one anchor, and its buff button) moves under a parent of ours that is
+-- hidden while fishing mode is on. In a fight the game itself shows that parent, even where an addon may not: they heal with it.
+local healkit
+function tuning.HealKit()
+    if InCombatLockdown() then tuning.waiting = true return end
+    if not (fm.mode.on and fm.db.hideHealKit) then
+        if healkit then UnregisterStateDriver(healkit, "visibility"); healkit:Show() end
+        return
+    end
+    if not healkit then
+        healkit = CreateFrame("Frame", nil, UIParent)
+        healkit:SetAllPoints()
+    end
+    for _, name in ipairs({ "HealKitAnchor", "HealKitBuffButton" }) do
+        local frame = _G[name]
+        if frame and frame:GetParent() ~= healkit then
+            local strata, level = frame:GetFrameStrata(), frame:GetFrameLevel()
+            frame:SetParent(healkit)
+            frame:SetFrameStrata(strata)
+            frame:SetFrameLevel(level)
+        end
+    end
+    RegisterStateDriver(healkit, "visibility", "[combat] show; hide")
+end
+
 -- The volumes of fishing mode: the option (0 to 100), or while it was never moved the standard, made from the player's own
 -- volume. The channels that can be switched off in the game are switched on for a volume the player picked.
 local VOLUMES = {
@@ -146,6 +171,7 @@ end
 function tuning.Apply()
     local db = fm.db
     tuning.Quests()
+    tuning.HealKit()
     if db.rightClickCast and set("autoInteract", 0) and not told then
         told = true
         fm.Print("Right clicks on the ground do not move you for now: a quick double click would end in the water. After fishing your setting returns.")
@@ -181,6 +207,7 @@ function tuning.Restore(atLogout)
     end
     tuning.waiting = false
     tuning.Quests()
+    tuning.HealKit()
     local musicBack = false
     for name, note in pairs(tuned) do
         if putBack(name, note) and name == "Sound_MusicVolume" and tonumber(note.ours) == 0

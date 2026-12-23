@@ -307,4 +307,21 @@ fm.db.hideQuests = true; tuning.Apply(); H.combat = true; fm.mode.on = false; tu
 eq(shown, false, "not touched in a fight"); H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(shown, true, "back after the fight")
 ObjectiveTrackerFrame = nil
 
+-- ---- HealKit: its frames go under a parent that a driver hides, but not in a fight
+do
+    local home, rule, visible = nil, nil, true
+    UIParent = {}
+    CreateFrame = function(_, _, parent) home = { parent = parent, SetAllPoints = function() end, Show = function() visible = true end }; return home end
+    RegisterStateDriver = function(f, state, values) assert(f == home and state == "visibility"); rule, visible = values, false end
+    UnregisterStateDriver = function(f) assert(f == home); rule = nil end
+    fm.db = { hideHealKit = true }; fm.mode.on = true; tuning.Apply(); fm.mode.on = false; tuning.Restore(); eq(visible, true, "without HealKit nothing breaks")
+    local anchor = { parent = UIParent, strata = "HIGH", level = 7, GetParent = function(f) return f.parent end, SetParent = function(f, p) f.parent, f.strata, f.level = p, "MEDIUM", 1 end,
+        GetFrameStrata = function(f) return f.strata end, SetFrameStrata = function(f, s) f.strata = s end, GetFrameLevel = function(f) return f.level end, SetFrameLevel = function(f, l) f.level = l end }
+    HealKitAnchor = anchor
+    fm.mode.on = true; tuning.Apply(); eq(anchor.parent, home, "under our parent"); eq(anchor.strata .. anchor.level, "HIGH7", "in its layer"); eq(rule, "[combat] show; hide", "hidden, but not in a fight")
+    H.combat = true; fm.mode.on = false; tuning.Restore(); assert(rule, "not touched in a fight"); H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(rule, nil, "after it"); eq(visible, true, "back")
+    fm.db.hideHealKit = false; fm.mode.on = true; tuning.Apply(); eq(visible, true, "option off")
+    HealKitAnchor = nil
+end
+
 print("tuning tests ok")

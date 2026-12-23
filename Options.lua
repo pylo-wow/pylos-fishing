@@ -82,6 +82,7 @@ local function noAutoLoot()
     return fm.db.autoOpen and not fm.db.quickLoot and fm.GetCVar("autoLootDefault") ~= "1" and "needs auto loot" or nil
 end
 
+local function haveHealKit() return HealKitAnchor ~= nil end
 local function haveTSM() return TSM_API ~= nil end
 local function havePrices() return haveTSM() or fm.worth.Auctionator() end
 
@@ -114,6 +115,8 @@ local function fishing()
               tip = "Attacked: your weapon goes back on, the pole after the fight." },
             { kind = "check", field = "hideQuests", label = "Hide the quest tracker", changed = retune,
               tip = "The quest tracker (the game's and Questie's) is hidden while fishing mode is on. Back afterwards." },
+            { kind = "check", field = "hideHealKit", label = "Hide HealKit", visible = haveHealKit, changed = retune,
+              tip = "HealKit's frames and its buff button are hidden while fishing mode is on. In a fight and afterwards they are back." },
             { kind = "check", field = "hideCooldowns", label = "Hide the cooldown manager", changed = retune,
               tip = "The game's cooldown manager is switched off while fishing mode is on. Back afterwards." },
             { kind = "check", field = "quickLoot", label = "Loot without asking", changed = retune,

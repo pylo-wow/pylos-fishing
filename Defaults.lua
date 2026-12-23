@@ -18,6 +18,7 @@ fm.DEFAULTS.account = {
     zenOwnPos = false,         -- the windows have their own positions in immersion mode (moved there, they stay there)
     zenFade = true,            -- the fish window and the cast timer are see-through in immersion mode until the mouse is over it
     hideQuests = false,        -- the quest tracker is hidden while fishing mode is on
+    hideHealKit = false,       -- the frames of the addon HealKit are hidden while fishing mode is on, but not in a fight
     hideCooldowns = false,     -- the game's cooldown manager is off while fishing mode is on
     noSoftEnemy = true,        -- no controller soft targeting of mobs and players while fishing mode is on
     quickLoot = true,           -- loot catches without the window while fishing
