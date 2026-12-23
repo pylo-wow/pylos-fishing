@@ -123,11 +123,12 @@ end
 
 -- the game's own slider of its options window (with the steppers). option.deferred: `changed` runs when the mouse is let
 -- go, not while dragging (the window size would change under the mouse). option.value: what counts while nothing was
--- picked. option.play: a button for examples of the sound (SoundTest.lua).
+-- picked. option.play: a button for examples of the sound (SoundTest.lua). option.narrow: for the small box on a map
+-- (PoolMap.lua).
 function builders.slider(option, row)
     local slider = CreateFrame("Frame", nil, row, "MinimalSliderWithSteppersTemplate")
-    slider:SetSize(190, 34)
-    slider:SetPoint("RIGHT", -100, 0) -- the value stands right of the slider, outside its frame, then the play button
+    slider:SetSize(option.narrow and 150 or 190, option.narrow and 24 or 34)
+    slider:SetPoint("RIGHT", option.narrow and -52 or -100, 0) -- the value stands right of the slider, outside its frame, then the play button
     makeLabel(row, slider):SetText(L(option.label))
     local play
     if option.play then
@@ -173,6 +174,8 @@ function builders.slider(option, row)
         refreshing = false
     end
 end
+
+settings.Slider = builders.slider
 
 -- one of option.options = { { value, name }, ... }
 function builders.choice(option, row)

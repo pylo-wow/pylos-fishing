@@ -83,7 +83,7 @@ local FRAMES = {
     hideUnits = { "PlayerFrame", "TargetFrame" },
     hideBars = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight", "MultiBar5",
         "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar", "MultiCastActionBarFrame", "GamepadMainActionBarFrame" },
-    hideHealKit = { "HealKitAnchor", "HealKitBuffButton" }, -- all its frames are under the anchor
+    hideHealKit = { "HealKitAnchor", "HealKitBuffButton", "HealKitFocusAnchor", "HealKitFocusTotAnchor", "HealKitSpotAnchor" },
 }
 local tagged = {} -- [frame] = true: by us
 local fighting = false

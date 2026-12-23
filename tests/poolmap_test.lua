@@ -74,7 +74,10 @@ ns.db.poolMinimap = false; ns.poolMap.Refresh(); assert(mini.shown == false, "op
 ns.db.poolMinimap = true; ns.poolMap.Refresh(); assert(mini.shown == true, "and on")
 
 -- the map of the waters: the same icons on the canvas of a row, not made again while nothing changed, gone on another map
-local row = { canvas = plain("Frame") }
+local row = { canvas = plain("Frame"), box = plain("Frame") }
+local options, refreshed, redrawn = {}, 0, 0
+ns.settings = { Slider = function(option) options[option.field] = option; return function() refreshed = refreshed + 1 end end }
+ns.book = { Refresh = function() redrawn = redrawn + 1; ns.DrawPoolPins(row, 7, 900, 600) end }
 ns.DrawPoolPins(row, 7, 900, 600)
 assert(#row.poolPins == 2 and row.poolPins[1].shown and row.poolPins[1].cluster.names[1] == "Oily Blackmouth School", "one icon per place")
 assert(math.abs(at[row.poolPins[1]][1] - 450) < 1e-6 and math.abs(at[row.poolPins[1]][2] + 120) < 1e-6, "at its place")
@@ -85,5 +88,12 @@ ns.DrawPoolPins(row, 7, 1800, 1200); assert(#row.poolPins == 2 and at[row.poolPi
 local tip = {}
 ns.Tooltip = function() return { SetOwner = function() end, SetText = function() end, AddLine = function(_, s) tip[#tip + 1] = s end, Show = function() end } end
 row.poolPins[1].scripts.OnEnter(row.poolPins[1]); assert(#tip == 2 and tip[1]:find("Oily Blackmouth School"), "what was caught there")
-ns.DrawPoolPins(row, nil, 900, 600); assert(not row.poolPins[1].shown and not row.poolPins[2].shown, "another map: none")
+ns.DrawPoolPins(row, nil, 900, 600); assert(not row.poolPins[1].shown and not row.poolPins[2].shown and not row.poolSliders.shown, "another map: none, no sliders")
+-- its sliders: the values of the settings, the icons follow at once
+ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolSliders.shown and options.poolMapSize and options.poolMapOpacity, "sliders where pools are")
+local wide, solid, pin = nil, nil, row.poolPins[1]
+pin.SetSize = function(_, w) wide = w end; pin.SetAlpha = function(_, a) solid = a end
+refreshed = 0; ns.db.poolMapSize, ns.db.poolMapOpacity = 40, 50; options.poolMapSize.changed(40)
+assert(redrawn == 1 and wide == 40 and solid == 0.5 and refreshed == 2, "moved: the icons and both sliders follow")
+ns.db.poolMapSize, ns.db.poolMapOpacity = 24, 100
 print("poolmap tests ok")

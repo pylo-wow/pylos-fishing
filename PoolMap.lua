@@ -2,7 +2,7 @@
 -- One icon (a fishing pool) per place with known pool spots on the shown map, own frames on the map canvas (no map
 -- data provider: Blizzard's pin classes taint in Forever). Schools share their places, so the tooltip lists every pool
 -- seen there with its catches and visits. The minimap shows the places of the zone you are in that lie inside its circle.
--- Size and opacity: Options.lua.
+-- Size and opacity: Options.lua, those of the world map and the journal also on the map of the journal.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -102,6 +102,32 @@ local function Update()
     for i = used + 1, #pins do pins[i]:Hide() end
 end
 
+-- Two sliders in the lower left corner of the journal's map, while it has pools: the same values as in the settings.
+local function Sliders(row)
+    local box = CreateFrame("Frame", nil, row.box)
+    box:SetSize(310, 56)
+    box:SetPoint("BOTTOMLEFT", 4, 4)
+    box:SetFrameLevel(row.box:GetFrameLevel() + 10) -- over the icons
+    box:EnableMouse(true) -- the map under it is not dragged
+    local ground = box:CreateTexture(nil, "BACKGROUND")
+    ground:SetAllPoints()
+    ground:SetColorTexture(0, 0, 0, 0.7)
+    local refresh = {}
+    local function changed() fm.poolMap.Refresh(); fm.book.Refresh() end
+    for i, option in ipairs({
+        { field = "poolMapSize", label = "Icon size", min = 12, max = 48, unit = " px", tip = "Size of the pool icons on the world map and on the maps of the journal." },
+        { field = "poolMapOpacity", label = "Opacity", min = 10, max = 100, unit = "%", tip = "How solid the pool icons on the world map and on the maps of the journal are." },
+    }) do
+        local line = CreateFrame("Frame", nil, box)
+        line:SetSize(310, 26)
+        line:SetPoint("TOPLEFT", 0, -2 - (i - 1) * 26)
+        option.narrow, option.changed = true, changed
+        refresh[i] = fm.settings.Slider(option, line)
+    end
+    function box.Refresh() for _, fn in ipairs(refresh) do fn() end end
+    return box
+end
+
 -- The pools of a map on a row of CatchMap.lua (nil: none), its canvas is `width` x `height`; the pins move with it.
 function fm.DrawPoolPins(row, mapID, width, height)
     local spots = mapID and fm.db.poolSpots and fm.db.poolSpots[mapID] or {}
@@ -129,6 +155,11 @@ function fm.DrawPoolPins(row, mapID, width, height)
         pin:Show()
     end
     for i = #clusters + 1, #row.poolPins do row.poolPins[i]:Hide() end
+    if clusters[1] and not row.poolSliders then row.poolSliders = Sliders(row) end
+    if row.poolSliders then
+        row.poolSliders:SetShown(clusters[1] ~= nil)
+        row.poolSliders.Refresh()
+    end
 end
 
 --------------------------------------------------------------------
