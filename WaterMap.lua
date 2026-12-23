@@ -21,17 +21,23 @@ for byte = 35, 126 do
     if byte ~= 92 then SIGN[byte] = byte - (byte > 92 and 36 or 35) end
 end
 
--- the pieces of a shape as { x, y, width, height, x, ... } in cells of the grid
-local function Pieces(text)
-    local out, at, y = {}, 1, 0
-    local function Next()
+-- reads one number after the other, and whether there are more
+local function Reader(text)
+    local at = 1
+    return function()
         local v = SIGN[text:byte(at)]
         at = at + 1
         if v < 78 then return v end
         at = at + 1
         return 78 + (v - 78) * 91 + SIGN[text:byte(at - 1)]
-    end
-    while at <= #text do
+    end, function() return at <= #text end
+end
+
+-- the pieces of a shape as { x, y, width, height, x, ... } in cells of the grid
+local function Pieces(text)
+    local Next, More = Reader(text)
+    local out, y = {}, 0
+    while More() do
         y = y + Next()
         local n = #out
         out[n + 1], out[n + 2], out[n + 3], out[n + 4] = Next(), y, Next(), Next()
@@ -39,20 +45,38 @@ local function Pieces(text)
     return out
 end
 
-local read = {} -- [map id] = its waters: { { map, key, name, pieces }, ... } with cols, rows, wide, tall and byKey
+-- The picture of a zone (Media/waters<map>.blp) holds all its waters, each in three layers (fill, rim, glow) cut into square tiles. A
+-- layer: { side of a tile on the map, number of its first tile in the picture, column, row, column, ... }.
+local MAP, INNER = 1002, 62 -- pixels: the width of a zone map; what a tile shows (1 more on each side is the neighbour's)
+local LAYERS = 3
+
+local function Tiles(text, first)
+    local Next = Reader(text)
+    local out = {}
+    for n = 1, LAYERS do
+        local layer = { INNER / (Next() / 2), first }
+        for k = 1, 2 * Next() do layer[k + 2] = Next() end
+        out[n], first = layer, first + (#layer - 2) / 2
+    end
+    return out, first
+end
+
+local read = {} -- [map id] = its waters: { { map, key, name, pieces, layers }, ... } with cols, rows, wide, tall and byKey
 
 -- The waters of a zone map, or nil when the addon has none for it.
 function water.Of(mapID)
     local raw = mapID and fm.waters[mapID]
     if not raw or read[mapID] then return raw and read[mapID] end
-    local zone = { cols = raw.cols, rows = raw.rows, wide = raw.wide, tall = raw.tall, byKey = {} }
-    for i = 1, #raw, 2 do
+    local zone = { cols = raw.cols, rows = raw.rows, wide = raw.wide, tall = raw.tall, height = raw.height, byKey = {} }
+    local tile = 0
+    for i = 1, #raw, 3 do
         local area = math.abs(raw[i])
         local name = C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(area) or "?"
         if area == raw.zone then name = LF(raw[i] < 0 and "%s (sea)" or "%s (inland)", name) end -- no sub-zone of its own
         local pieces = Pieces(raw[i + 1])
         -- the key in the save is its first cell, so it is found again when the shapes were made anew
         local one = { map = mapID, key = pieces[2] * raw.cols + pieces[1], name = name, pieces = pieces }
+        one.layers, tile = Tiles(raw[i + 2], tile)
         zone[#zone + 1], zone.byKey[one.key] = one, one
     end
     read[mapID] = zone
@@ -148,7 +172,10 @@ end
 -- The map (drawn on the one of CatchMap.lua) and the water under the mouse
 --------------------------------------------------------------------
 
-local FISHED, POINTED = { 0.27, 0.6, 1, 0.45 }, { 1, 0.84, 0.24, 0.6 }
+-- the colours of fill, rim and glow
+local FISHED = { { 0.27, 0.6, 1, 0.4 }, { 0.65, 0.84, 1, 0.65 } }
+local POINTED = { { 1, 0.8, 0.24, 0.5 }, { 1, 0.94, 0.67, 0.95 }, { 1, 0.8, 0.24, 0.9 } }
+local TILE, SHEET = 64, 1024 -- pixels: a tile in the picture, the width of the picture
 local EDGE = 3 -- pixels beside a water that still count, a pond is small
 
 local pointed -- the water under the mouse, on the map or in the list under it
@@ -156,34 +183,59 @@ local maps = {} -- [row of CatchMap.lua] = true: the maps that show waters
 
 function water.IsPointed(one) return one ~= nil and one == pointed end
 
--- colours the pieces of a water; without catches it shows only under the mouse
-local function Paint(row, one)
-    local at = row.waterAt[one]
-    if not at then
-        if one ~= pointed and not row.waterFished[one] then return end
-        at = { from = row.waterUsed + 1 }
-        row.waterAt[one] = at
-        local p, w, h = one.pieces, row.waterCell[1], row.waterCell[2]
-        for i = 1, #p, 4 do
-            row.waterUsed = row.waterUsed + 1
-            local t = row.waterPieces[row.waterUsed]
-            if not t then
-                t = row.canvas:CreateTexture(nil, "ARTWORK")
-                t:SetSnapToPixelGrid(false) -- no gaps between the pieces
-                t:SetTexelSnappingBias(0)
-                row.waterPieces[row.waterUsed] = t
-            end
-            t:ClearAllPoints()
-            t:SetPoint("TOPLEFT", p[i] * w, -p[i + 1] * h)
-            t:SetSize(p[i + 2] * w, p[i + 3] * h)
+-- the tiles of one layer of a water, put on the map: { from, to } in row.waterTiles
+local function Lay(row, one, n)
+    local layer, k = one.layers[n], row.waterWidth / MAP
+    local side, tall = layer[1] * k, water.Of(one.map).height
+    local from = row.waterUsed + 1
+    for i = 3, #layer, 2 do
+        row.waterUsed = row.waterUsed + 1
+        local t = row.waterTiles[row.waterUsed]
+        if not t then
+            t = row.canvas:CreateTexture(nil, "ARTWORK")
+            t:SetSnapToPixelGrid(false) -- no seams between the tiles
+            t:SetTexelSnappingBias(0)
+            row.waterTiles[row.waterUsed] = t
         end
-        at.to = row.waterUsed
+        local tile = layer[2] + (i - 3) / 2
+        local x, y = tile % (SHEET / TILE) * TILE, math.floor(tile / (SHEET / TILE)) * TILE
+        t:SetTexture("Interface/AddOns/PylosFishing/Media/waters" .. one.map .. ".blp")
+        t:SetTexCoord((x + 1) / SHEET, (x + 1 + INNER) / SHEET, (y + 1) / tall, (y + 1 + INNER) / tall)
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", layer[i] * side, -layer[i + 1] * side)
+        t:SetSize(side, side)
     end
-    local color = one == pointed and POINTED or row.waterFished[one] and FISHED
-    for i = at.from, at.to do
-        if color then row.waterPieces[i]:SetColorTexture(unpack(color)) end
-        row.waterPieces[i]:SetShown(color and true or false)
+    return { from, row.waterUsed }
+end
+
+-- colours a water; without catches it shows only under the mouse
+local function Paint(row, one)
+    local colors = one == pointed and POINTED or row.waterFished[one] and FISHED or {}
+    local at = row.waterAt[one] or {}
+    row.waterAt[one] = at
+    for n = 1, LAYERS do
+        local color = colors[n]
+        if color and not at[n] then at[n] = Lay(row, one, n) end
+        local part = at[n] or { 1, 0 } -- not laid: none
+        for i = part[1], part[2] do
+            local t = row.waterTiles[i]
+            if color then
+                t:SetVertexColor(unpack(color))
+                t:SetDrawLayer(one == pointed and "OVERLAY" or "ARTWORK", n % LAYERS) -- the glow lies lowest, the rim on top
+            end
+            t:SetShown(color and true or false)
+        end
     end
+end
+
+-- Whether a water is drawn near this place: far out the sea fades away (the picture has no tiles there).
+local function Drawn(one, x, y)
+    local layer = one.layers[1]
+    local column, line = math.floor(x * MAP / layer[1]), math.floor(y * MAP * 2 / 3 / layer[1])
+    for i = 3, #layer, 2 do
+        if layer[i] == column and layer[i + 1] == line then return true end
+    end
+    return false
 end
 
 -- Marks a water on the map and in the list (nil: none).
@@ -228,6 +280,7 @@ local function Follow(row)
     row.mouseX, row.mouseY = x, y
     local zone = water.Of(row.map.id)
     local one = water.Near(zone, x, y, EDGE / row.waterWidth * zone.wide)
+    if one and not Drawn(one, x, y) then one = nil end
     if one == pointed then return end
     water.Point(one)
     if one then water.Tip(row.box, "ANCHOR_CURSOR_RIGHT", one, row.map.id) else fm.HideTooltip() end
@@ -235,9 +288,9 @@ end
 
 -- Draws the waters of the map into its canvas, `width` wide; fished: water.Fished, nil takes them off the row.
 function water.Draw(row, fished, width)
-    if not row.waterPieces then
+    if not row.waterTiles then
         if not fished then return end
-        row.waterPieces = {}
+        row.waterTiles = {}
         row.watch = CreateFrame("Frame", nil, row.box)
         row.watch:SetScript("OnUpdate", function() Follow(row) end)
         row.box:SetScript("OnEnter", function() row.mouseX = nil; row.watch:SetShown(row.waterShows ~= nil) end)
@@ -255,11 +308,9 @@ function water.Draw(row, fished, width)
     end
     if shows == row.waterShows then return end
     row.waterShows, row.waterUsed, row.waterAt, row.waterFished, row.waterWidth = shows, 0, {}, {}, width
-    for _, t in ipairs(row.waterPieces) do t:Hide() end
+    for _, t in ipairs(row.waterTiles) do t:Hide() end
     maps[row] = fished and true or nil
     if not fished then row.watch:Hide() return end
-    local zone = water.Of(row.map.id)
-    row.waterCell = { width / zone.cols, fm.spots.Height(width) / zone.rows }
     for _, c in ipairs(fished) do row.waterFished[c.one] = true end
     for _, c in ipairs(fished) do Paint(row, c.one) end
 end

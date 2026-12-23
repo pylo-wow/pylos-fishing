@@ -361,7 +361,7 @@ function spots.MakeMap(row, large)
     row.box:SetScript("OnMouseUp", Drop)
     row:SetScript("OnHide", function() -- what was explored meanwhile is there the next time
         Drop()
-        row.art, row.view, row.shows = nil, nil, nil
+        row.art, row.view, row.shows, row.poolShows = nil, nil, nil, nil
         fm.water.Point(nil)
     end)
 end
@@ -382,7 +382,7 @@ function spots.DrawMap(row, map, width)
     row.closer:SetEnabled(size > NEAREST)
     row.wider:SetEnabled(size < 1)
     local dots = map.waters and {} or map.fields
-    for _, b in ipairs({ row.zoom, row.closer, row.wider, row.enlarge }) do b:SetFrameLevel(row.box:GetFrameLevel() + #dots + 2) end
+    for _, b in ipairs({ row.zoom, row.closer, row.wider, row.enlarge }) do b:SetFrameLevel(row.box:GetFrameLevel() + #dots + 10) end -- over the pool icons too
     local mapW, mapH = width / size, height / size
     row.box:SetSize(width, height)
     row.canvas:SetSize(mapW, mapH)
@@ -390,6 +390,7 @@ function spots.DrawMap(row, map, width)
     row.canvas:SetPoint("TOPLEFT", -left * mapW, top * mapH)
     DrawArt(row, map.id, mapW)
     fm.water.Draw(row, map.waters, mapW)
+    fm.DrawPoolPins(row, map.waters and map.id, mapW, mapH)
     for i, field in ipairs(dots) do
         local dot = row.dots[i] or MakeDot(row, i)
         local color = field.pool > field.open and POOL or field.open > 0 and OPEN or UNKNOWN -- where most of them came from

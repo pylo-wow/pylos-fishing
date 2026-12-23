@@ -9,6 +9,7 @@ local ns = { L = function(s) return s end, LF = function(s, ...) return s:format
 assert(loadfile(dir .. "/CatchMap.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Waters.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/WaterMap.lua"))("PylosFishing", ns)
+ns.DrawPoolPins = function() end -- PoolMap.lua
 local spots, db = ns.spots, ns.db
 local function Cast(map, x, y, sub, ...)
     local items = {}

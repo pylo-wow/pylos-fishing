@@ -1,4 +1,4 @@
--- Saved pool spots on the world map and the minimap.
+-- Saved pool spots on the world map, the minimap and the map of the waters (the large map of the Journal, CatchMap.lua).
 -- One icon (a fishing pool) per place with known pool spots on the shown map, own frames on the map canvas (no map
 -- data provider: Blizzard's pin classes taint in Forever). Schools share their places, so the tooltip lists every pool
 -- seen there with its catches and visits. The minimap shows the places of the zone you are in that lie inside its circle.
@@ -56,6 +56,7 @@ local function Pin(parent)
         self.glow:Show()
         local c = self.cluster
         if not c then return end
+        local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(L("Fishing pool"), 1, 0.82, 0)
         for _, name in ipairs(c.names) do
@@ -64,7 +65,7 @@ local function Pin(parent)
         end
         GameTooltip:Show()
     end)
-    pin:SetScript("OnLeave", function(self) self.glow:Hide(); GameTooltip:Hide() end)
+    pin:SetScript("OnLeave", function(self) self.glow:Hide(); fm.HideTooltip() end)
     pin:SetScript("OnHide", function(self) self.glow:Hide() end)
     return pin
 end
@@ -99,6 +100,30 @@ local function Update()
         pin:Show()
     end
     for i = used + 1, #pins do pins[i]:Hide() end
+end
+
+-- The pools of a map on a row of CatchMap.lua (nil: none), its canvas is `width` x `height`; the pins move with it.
+function fm.DrawPoolPins(row, mapID, width, height)
+    local count = #(mapID and fm.db.poolSpots and fm.db.poolSpots[mapID] or {})
+    local shows = table.concat({ mapID or 0, width, count, fm.db.poolMapSize, fm.db.poolMapOpacity }, ":")
+    if row.poolShows == shows then return end
+    row.poolShows, row.poolPins = shows, row.poolPins or {}
+    local clusters = count > 0 and Clusters(mapID) or {}
+    for i, c in ipairs(clusters) do
+        local pin = row.poolPins[i]
+        if not pin then
+            pin = Pin(row.canvas)
+            pin:SetMouseClickEnabled(false) -- a click goes to the map under it, to drag it
+            row.poolPins[i] = pin
+        end
+        pin.cluster = c
+        pin:SetSize(fm.db.poolMapSize, fm.db.poolMapSize)
+        pin:SetAlpha(fm.db.poolMapOpacity / 100)
+        pin:ClearAllPoints()
+        pin:SetPoint("CENTER", row.canvas, "TOPLEFT", c.x * width, -c.y * height)
+        pin:Show()
+    end
+    for i = #clusters + 1, #row.poolPins do row.poolPins[i]:Hide() end
 end
 
 --------------------------------------------------------------------

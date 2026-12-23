@@ -33,6 +33,7 @@ ns.OnLogin = ns.OnLogin or function() end
 assert(loadfile(dir .. "/CatchMap.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Waters.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/WaterMap.lua"))("PylosFishing", ns)
+ns.DrawPoolPins = function() end -- PoolMap.lua
 assert(loadfile(dir .. "/Journal.lua"))("PylosFishing", ns)
 local db = ns.db
 

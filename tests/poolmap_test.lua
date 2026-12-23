@@ -72,4 +72,17 @@ px = 0.43; radius = 80; assert(#Draw() == 0, "in the corner of a square"); GetMi
 assert(#Draw() == 1, "a square minimap has corners"); GetMinimapShape = nil
 ns.db.poolMinimap = false; ns.poolMap.Refresh(); assert(mini.shown == false, "option off")
 ns.db.poolMinimap = true; ns.poolMap.Refresh(); assert(mini.shown == true, "and on")
+
+-- the map of the waters: the same icons on the canvas of a row, not made again while nothing changed, gone on another map
+local row = { canvas = plain("Frame") }
+ns.DrawPoolPins(row, 7, 900, 600)
+assert(#row.poolPins == 2 and row.poolPins[1].shown and row.poolPins[1].cluster.names[1] == "Oily Blackmouth School", "one icon per place")
+assert(math.abs(at[row.poolPins[1]][1] - 450) < 1e-6 and math.abs(at[row.poolPins[1]][2] + 120) < 1e-6, "at its place")
+local first = row.poolPins[1].cluster
+ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolPins[1].cluster == first, "not again")
+ns.DrawPoolPins(row, 7, 1800, 1200); assert(#row.poolPins == 2 and at[row.poolPins[1]][1] == 900, "zoomed: moved, not more")
+local tip = {}
+ns.Tooltip = function() return { SetOwner = function() end, SetText = function() end, AddLine = function(_, s) tip[#tip + 1] = s end, Show = function() end } end
+row.poolPins[1].scripts.OnEnter(row.poolPins[1]); assert(#tip == 2 and tip[1]:find("Oily Blackmouth School"), "what was caught there")
+ns.DrawPoolPins(row, nil, 900, 600); assert(not row.poolPins[1].shown and not row.poolPins[2].shown, "another map: none")
 print("poolmap tests ok")
