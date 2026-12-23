@@ -665,9 +665,7 @@ local function SubEntry(mapID, name, s)
         end }
 end
 
--- The sections of an opened zone, each a line that opens, only with data: the items caught most, all items, the time
--- of day, the camp buffs, the pools and the sub-zones. A section line has no bar (it would fill nothing): what it
--- holds stands in grey behind its name. Inside, a head names the columns of the lines under it.
+-- the map of the zone's waters and what was caught in each (WaterMap.lua); nil without shapes for this zone
 local function WaterSection(key, mapID)
     if not fm.water.Of(mapID) then return nil end
     local fished = fm.water.Fished(mapID)
@@ -680,6 +678,9 @@ local function WaterSection(key, mapID)
     end }
 end
 
+-- The sections of an opened zone, each a line that opens, only with data: the items caught most, the waters, all
+-- items, the time of day, the camp buffs, the pools and the sub-zones. A section line has no bar (it would fill nothing): what it
+-- holds stands in grey behind its name. Inside, a head names the columns of the lines under it.
 local function ZoneSections(z)
     local key, mapID = tostring(z.mapID), tonumber(z.mapID)
     local out, count = { TopSection(key .. "#top", z.items) }, 0 -- the items caught

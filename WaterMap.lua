@@ -38,7 +38,7 @@ local function Pieces(text)
     return out
 end
 
-local read = {} -- [map id] = its waters: { { key, name, pieces }, ... } with cols, rows, wide, tall and byKey
+local read = {} -- [map id] = its waters: { { map, key, name, pieces }, ... } with cols, rows, wide, tall and byKey
 
 -- The waters of a zone map, or nil when the addon has none for it.
 function water.Of(mapID)
@@ -51,7 +51,7 @@ function water.Of(mapID)
         if area == raw.zone then name = LF(raw[i] < 0 and "%s (sea)" or "%s (inland)", name) end -- no sub-zone of its own
         local pieces = Pieces(raw[i + 1])
         -- the key in the save is its first cell, so it is found again when the shapes were made anew
-        local one = { key = pieces[2] * raw.cols + pieces[1], name = name, pieces = pieces }
+        local one = { map = mapID, key = pieces[2] * raw.cols + pieces[1], name = name, pieces = pieces }
         zone[#zone + 1], zone.byKey[one.key] = one, one
     end
     read[mapID] = zone
@@ -151,7 +151,7 @@ local FISHED, POINTED = { 0.27, 0.6, 1, 0.45 }, { 1, 0.84, 0.24, 0.6 }
 local EDGE = 3 -- pixels beside a water that still count, a pond is small
 
 local pointed -- the water under the mouse, on the map or in the list under it
-local drawn -- the map that shows waters: a row of the Journal
+local maps = {} -- [row of the Journal] = true: the maps that show waters, one per opened zone
 
 function water.IsPointed(one) return one ~= nil and one == pointed end
 
@@ -190,9 +190,9 @@ function water.Point(one)
     if one == pointed then return end
     local before = pointed
     pointed = one
-    if drawn then
-        if before and drawn.waterAt[before] then Paint(drawn, before) end
-        if one then Paint(drawn, one) end
+    for row in pairs(maps) do
+        if before and before.map == row.map.id then Paint(row, before) end
+        if one and one.map == row.map.id then Paint(row, one) end
     end
     if water.onPoint then water.onPoint() end -- Journal.lua: the line in the list
 end
@@ -255,7 +255,7 @@ function water.Draw(row, fished, width)
     if shows == row.waterShows then return end
     row.waterShows, row.waterUsed, row.waterAt, row.waterFished, row.waterWidth = shows, 0, {}, {}, width
     for _, t in ipairs(row.waterPieces) do t:Hide() end
-    drawn = fished and row or drawn ~= row and drawn or nil
+    maps[row] = fished and true or nil
     if not fished then row.watch:Hide() return end
     local zone = water.Of(row.map.id)
     row.waterCell = { width / zone.cols, fm.spots.Height(width) / zone.rows }

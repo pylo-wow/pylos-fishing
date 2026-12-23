@@ -103,6 +103,17 @@ assert(pond.red == 0.27 and shown.title == "area1 (sea)" and shown[1] == "no dat
 mx = 200; row.watch.scripts.OnUpdate(); assert(not row.waterPieces[4].shown and hidden == 1 and not water.IsPointed(zone[2]), "beside it: nothing")
 water.Point(zone[1]); assert(pond.red == 1, "from the list"); row.box.scripts.OnLeave(); assert(pond.red == 0.27 and not row.watch.shown, "gone")
 row.closer.scripts.OnClick(); assert(math.abs(pond.w - 22.5) < 1e-6, "zoomed with the map")
+-- two zones opened, two maps: a water lights up only on its own
+ns.waters[10] = { zone = 1, cols = 100, rows = 60, wide = 100, tall = 60, 2, Shape(10, 10, 5, 5) }
+db.waterCatches[10] = { [1010] = { items = { [5] = 1 }, pool = {}, open = {} } }
+local other = Frame()
+spots.MakeMap(other)
+other.canvas.CreateTexture = row.canvas.CreateTexture
+spots.DrawMap(other, { id = 10, waters = water.Fished(10), fields = {} }, 300)
+local before, second, twin = laid, other.waterPieces[1], water.Of(10)[1]
+water.Point(zone[1]); assert(pond.red == 1 and second.red == 0.27 and laid == before, "the first map only")
+water.Point(twin); assert(pond.red == 0.27 and second.red == 1 and laid == before, "the second map only")
+water.Point(nil); assert(second.red == 0.27, "and off")
 -- the same row shows a fish next
 spots.DrawMap(row, { id = 9, item = 5, fields = spots.Fields(5, 9) }, 300)
 assert(not pond.shown and row.dots[1].shown and dry, "the waters are off, the dots are back")
