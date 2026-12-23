@@ -670,7 +670,7 @@ local function WaterSection(key, mapID)
     if not fm.water.Of(mapID) then return nil end
     local fished = fm.water.Fished(mapID)
     return { key = key, name = Counted(L("Waters"), LF("%d fished", #fished)), detail = function()
-        local rows = { { map = { id = mapID, waters = fished, fields = fm.spots.Places(mapID) } } }
+        local rows = { { map = fm.spots.MapOf(mapID) } }
         for _, c in ipairs(fished) do
             rows[#rows + 1] = { name = c.one.name, text = tostring(c.n), fill = c.n / fished[1].n, water = { c.one, mapID } }
         end

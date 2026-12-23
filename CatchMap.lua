@@ -294,10 +294,10 @@ local function Look(row, left, top, size)
     spots.DrawMap(row, row.map, row.width)
 end
 
-local function Zoom(row, by) -- the middle stays
+local function Zoom(row, by, x, y) -- this point of the window (0 to 1) stays where it is, without one the middle
     local size = math.max(NEAREST, math.min(1, row.size * by))
-    local move = (row.size - size) / 2
-    Look(row, row.left + move, row.top + move, size)
+    local less = row.size - size
+    Look(row, row.left + less * (x or 0.5), row.top + less * (y or 0.5), size)
 end
 
 local function Cursor(row)
@@ -313,7 +313,8 @@ function spots.Cursor(row)
         row.top + (row.box:GetTop() - y) / spots.Height(row.width) * row.size
 end
 
-function spots.MakeMap(row)
+-- large: the map of the large window, there the wheel zooms (in the Journal it scrolls the list)
+function spots.MakeMap(row, large)
     row.pieces, row.dots = {}, {}
     row.box = CreateFrame("Frame", nil, row) -- the window on the map
     row.box:SetPoint("TOPLEFT")
@@ -335,6 +336,15 @@ function spots.MakeMap(row)
     end)
     row.closer = Button(24, "BOTTOMRIGHT", -4, 26, "+", function() Zoom(row, 1 / STEP) end)
     row.wider = Button(24, "BOTTOMRIGHT", -4, 4, "-", function() Zoom(row, STEP) end)
+    if large then
+        row.box:EnableMouseWheel(true)
+        row.box:SetScript("OnMouseWheel", function(_, delta)
+            local x, y = spots.Cursor(row)
+            Zoom(row, delta > 0 and 1 / STEP or STEP, (x - row.left) / row.size, (y - row.top) / row.size)
+        end)
+    else
+        row.enlarge = Button(110, "TOPLEFT", 4, -4, L("Large map"), function() spots.SwitchLarge(row.map) end)
+    end
     -- dragging moves the part shown
     row.box:EnableMouse(true)
     row.box:SetScript("OnMouseDown", function(box, button)
@@ -372,7 +382,7 @@ function spots.DrawMap(row, map, width)
     row.closer:SetEnabled(size > NEAREST)
     row.wider:SetEnabled(size < 1)
     local dots = map.waters and {} or map.fields
-    for _, b in ipairs({ row.zoom, row.closer, row.wider }) do b:SetFrameLevel(row.box:GetFrameLevel() + #dots + 2) end
+    for _, b in ipairs({ row.zoom, row.closer, row.wider, row.enlarge }) do b:SetFrameLevel(row.box:GetFrameLevel() + #dots + 2) end
     local mapW, mapH = width / size, height / size
     row.box:SetSize(width, height)
     row.canvas:SetSize(mapW, mapH)
@@ -390,4 +400,63 @@ function spots.DrawMap(row, map, width)
         dot:SetShown(field.x >= left and field.x <= left + size and field.y >= top and field.y <= top + size)
     end
     for i = #dots + 1, #row.dots do row.dots[i]:Hide() end
+end
+
+--------------------------------------------------------------------
+-- The large window
+--------------------------------------------------------------------
+
+local SHARE, WIDEST = 0.8, 1002 -- of the screen's width and height; the art of the zone maps is not wider than that
+local EDGE, HEAD = 8, 28 -- room for the frame around the map and for its title
+local window
+
+-- The map of a zone with its fished waters, or with the places of one fish.
+function spots.MapOf(mapID, item)
+    if item then return { id = mapID, item = item, fields = (spots.Fields(item, mapID)) } end
+    return { id = mapID, waters = fm.water.Fished(mapID), fields = spots.Places(mapID) }
+end
+
+local function DrawLarge()
+    local map, root = window.shows, fm.Root()
+    local width = math.floor(math.min(WIDEST, root:GetWidth() * SHARE, root:GetHeight() * SHARE * 1.5))
+    window:SetSize(width + 2 * EDGE, spots.Height(width) + HEAD + EDGE)
+    window.map:SetSize(width, spots.Height(width))
+    local info = C_Map.GetMapInfo and C_Map.GetMapInfo(map.id)
+    local zone = info and info.name or "?"
+    window:SetTitle(map.item and (fm.ItemName(map.item) or "?") .. " - " .. zone or zone)
+    spots.DrawMap(window.map, spots.MapOf(map.id, map.item), width)
+end
+
+local function BuildLarge()
+    window = CreateFrame("Frame", "PylosFishingLargeMap", fm.Root(), "PortraitFrameTemplate")
+    if window.SetBorder then window:SetBorder("ButtonFrameTemplateNoPortrait") end
+    if window.SetPortraitShown then window:SetPortraitShown(false) end
+    fm.SkillsBackground(window)
+    window:SetFrameStrata("HIGH") -- over the Journal
+    window:SetToplevel(true)
+    window:SetClampedToScreen(true)
+    window:EnableMouse(true)
+    fm.MakeDraggable(window)
+    window:SetPoint("CENTER")
+    window:Hide()
+    window.CloseButton:SetScript("OnClick", function() window:Hide() end)
+    if UISpecialFrames then table.insert(UISpecialFrames, "PylosFishingLargeMap") end -- Esc
+    window.map = CreateFrame("Frame", nil, window)
+    window.map:SetPoint("TOPLEFT", EDGE, -HEAD)
+    spots.MakeMap(window.map, true)
+    local since = 0
+    window:SetScript("OnUpdate", function(_, elapsed) -- a catch shows up while it is open
+        since = since + elapsed
+        if since >= 1 then since = 0; DrawLarge() end
+    end)
+end
+
+-- Opens a map of the Journal in the large window; the same one a second time closes it.
+function spots.SwitchLarge(map)
+    if not window then BuildLarge() end
+    local same = window.shows and window.shows.id == map.id and window.shows.item == map.item
+    if same and window:IsShown() then window:Hide() return end
+    window.shows = map
+    DrawLarge()
+    window:Show()
 end
