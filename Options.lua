@@ -205,6 +205,8 @@ local function display()
               tip = "The game's own damage meter is gone while fishing mode is on. In a fight and afterwards it is back." },
             { kind = "check", field = "hideChat", label = "Hide the chat", changed = retune,
               tip = "The chat windows are gone while fishing mode is on, whispers and messages of this addon too. Writing still works. In a fight and afterwards they are back." },
+            { kind = "check", field = "hideNames", label = "Hide names in the world", changed = retune,
+              tip = "The names and nameplates over players, enemies, animals and all others are gone while fishing mode is on. In a fight and afterwards they are back." },
             { kind = "check", field = "hideHealKit", label = "Hide HealKit", visible = haveHealKit, changed = retune,
               tip = "HealKit's frames and its buff button are hidden while fishing mode is on. In a fight and afterwards they are back." },
             { kind = "check", field = "hideCooldowns", label = "Hide the cooldown manager", changed = retune,

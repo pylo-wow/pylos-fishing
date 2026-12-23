@@ -11,7 +11,7 @@ local NAME_SETTINGS = {
     "UnitNameFriendlySpecialNPCName", "UnitNameInteractiveNPC", "UnitNameHostleNPC", "UnitNameFriendlyPetName",
     "UnitNameEnemyPetName", "UnitNameFriendlyMinionName", "UnitNameEnemyMinionName", "UnitNameFriendlyGuardianName",
     "UnitNameEnemyGuardianName", "UnitNameFriendlyTotemName", "UnitNameEnemyTotemName", "nameplateShowEnemies",
-    "nameplateShowFriends", "nameplateShowFriendlyNPCs",
+    "nameplateShowFriends", "nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs", "UnitNameOwn",
 }
 
 -- numbers compare as numbers ("0.30" = 0.3), everything else as text
@@ -224,8 +224,18 @@ function tuning.Preview(on)
     elseif not fm.db.loudSplash then tuning.Reapply() end
 end
 
+-- The names and nameplates in the world: gone in fishing mode with the option hideNames, but not in a fight.
+local function Names()
+    if fm.zenActive or fm.mode.on and fm.db.hideNames and not fighting then return setAll(NAME_SETTINGS, 0) end
+    for _, name in ipairs(NAME_SETTINGS) do
+        local note = fm.char.tuned[name]
+        if note then putBack(name, note); fm.char.tuned[name] = nil end
+    end
+end
+
 function tuning.Apply()
     local db = fm.db
+    Names()
     tuning.Quests()
     tuning.Frames()
     if db.rightClickCast and set("autoInteract", 0) and not told then
@@ -302,10 +312,11 @@ fm.OnLogin(function()
     EventRegistry:RegisterCallback("EditMode.Enter", function() editing = true; tuning.Frames() end, tuning)
     EventRegistry:RegisterCallback("EditMode.Exit", function() editing = false; tuning.Frames() end, tuning)
 end)
-fm.On("PLAYER_REGEN_DISABLED", function() fighting = true; tuning.Frames() end) -- comes just before the frames are locked
+fm.On("PLAYER_REGEN_DISABLED", function() fighting = true; tuning.Frames(); Names() end) -- comes just before all that is locked
 fm.On("PLAYER_REGEN_ENABLED", function()
     fighting = false
     tuning.Frames()
+    Names()
     if not tuning.waiting then return end
     tuning.waiting = false
     if fm.mode.on then tuning.Reapply() else tuning.Restore() end

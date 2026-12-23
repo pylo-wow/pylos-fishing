@@ -29,6 +29,7 @@ fm.DEFAULTS.account = {
     hideBuffs = false,         -- the buffs and debuffs at the edge of the screen too
     hideMeter = false,         -- the game's damage meter too
     hideChat = false,          -- the chat windows too
+    hideNames = false,         -- the names and nameplates in the world too
     hideHealKit = false,       -- the frames of the addon HealKit too
     hideCooldowns = false,     -- the game's cooldown manager is off while fishing mode is on
     noSoftEnemy = true,        -- no controller soft targeting of mobs and players while fishing mode is on

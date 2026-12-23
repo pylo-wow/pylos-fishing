@@ -262,11 +262,16 @@ local names = { "UnitNameFriendlyPlayerName", "UnitNameEnemyPlayerName", "UnitNa
     "UnitNameFriendlySpecialNPCName", "UnitNameInteractiveNPC", "UnitNameHostleNPC", "UnitNameFriendlyPetName",
     "UnitNameEnemyPetName", "UnitNameFriendlyMinionName", "UnitNameEnemyMinionName", "UnitNameFriendlyGuardianName",
     "UnitNameEnemyGuardianName", "UnitNameFriendlyTotemName", "UnitNameEnemyTotemName", "nameplateShowEnemies",
-    "nameplateShowFriends", "nameplateShowFriendlyNPCs" }
+    "nameplateShowFriends", "nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs", "UnitNameOwn" }
 for _, name in ipairs(names) do cv[name] = "1" end
 tuning.HideNames(true)
 for _, name in ipairs(names) do eq(cv[name], "0", name) end
 tuning.Restore()
+-- the option: gone in fishing mode, back in a fight, the player's own setting comes back
+cv.UnitNameOwn = "0"; fm.db = { hideNames = true }; fm.mode.on = true; tuning.Apply(); eq(cv.UnitNameNPC .. cv.nameplateShowEnemies, "00", "option: gone")
+H.emit(fm, "PLAYER_REGEN_DISABLED"); eq(cv.UnitNameNPC .. cv.nameplateShowEnemies .. cv.UnitNameOwn, "110", "back in a fight, what was off stays off")
+tuning.HideNames(false); eq(cv.UnitNameNPC, "1", "immersion ends with the fight: still there")
+H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(cv.UnitNameNPC, "0", "gone after it"); fm.mode.on = false; tuning.Restore(); eq(cv.UnitNameNPC, "1", "mode off: back")
 
 -- ---- login and logout
 reset()
