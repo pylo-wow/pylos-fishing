@@ -307,21 +307,23 @@ fm.db.hideQuests = true; tuning.Apply(); H.combat = true; fm.mode.on = false; tu
 eq(shown, false, "not touched in a fight"); H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(shown, true, "back after the fight")
 ObjectiveTrackerFrame = nil
 
--- ---- HealKit: its frames go under a parent that a driver hides, but not in a fight
+-- ---- frames that are gone in fishing mode, but not in a fight
 do
-    local home, rule, visible = nil, nil, true
-    UIParent = {}
-    CreateFrame = function(_, _, parent) home = { parent = parent, SetAllPoints = function() end, Show = function() visible = true end }; return home end
-    RegisterStateDriver = function(f, state, values) assert(f == home and state == "visibility"); rule, visible = values, false end
-    UnregisterStateDriver = function(f) assert(f == home); rule = nil end
-    fm.db = { hideHealKit = true }; fm.mode.on = true; tuning.Apply(); fm.mode.on = false; tuning.Restore(); eq(visible, true, "without HealKit nothing breaks")
-    local anchor = { parent = UIParent, strata = "HIGH", level = 7, GetParent = function(f) return f.parent end, SetParent = function(f, p) f.parent, f.strata, f.level = p, "MEDIUM", 1 end,
-        GetFrameStrata = function(f) return f.strata end, SetFrameStrata = function(f, s) f.strata = s end, GetFrameLevel = function(f) return f.level end, SetFrameLevel = function(f, l) f.level = l end }
-    HealKitAnchor = anchor
-    fm.mode.on = true; tuning.Apply(); eq(anchor.parent, home, "under our parent"); eq(anchor.strata .. anchor.level, "HIGH7", "in its layer"); eq(rule, "[combat] show; hide", "hidden, but not in a fight")
-    H.combat = true; fm.mode.on = false; tuning.Restore(); assert(rule, "not touched in a fight"); H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(rule, nil, "after it"); eq(visible, true, "back")
-    fm.db.hideHealKit = false; fm.mode.on = true; tuning.Apply(); eq(visible, true, "option off")
-    HealKitAnchor = nil
+    local function Named(...)
+        local names = { ... }
+        return { GetRolesetNames = function() return names end, AddRoleset = function(_, n) assert(not H.combat, "locked"); names[#names + 1] = n end,
+            RemoveRoleset = function(_, n) assert(not H.combat, "locked"); for i, have in ipairs(names) do if have == n then table.remove(names, i) end end end,
+            Is = function() return table.concat(names, " ") end }
+    end
+    local function Fight(on) if on then H.emit(fm, "PLAYER_REGEN_DISABLED"); H.combat = true else H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED") end end
+    PlayerFrame, TargetFrame, MainActionBar = Named("unitFrames"), Named("unitFrames", "alwaysBlocked"), Named("actionBars")
+    fm.db = { hideUnits = true, hideBars = true, hideHealKit = true }
+    fm.mode.on = true; tuning.Apply(); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "gone"); eq(MainActionBar.Is(), "actionBars alwaysBlocked", "the bar too"); eq(TargetFrame.Is(), "unitFrames alwaysBlocked", "hidden by another addon: once")
+    Fight(true); eq(PlayerFrame.Is(), "unitFrames", "back in a fight"); Fight(false); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "gone after it")
+    fm.db.hideBars = false; tuning.Reapply(); eq(MainActionBar.Is(), "actionBars", "option off"); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "the other stays")
+    fm.mode.on = false; tuning.Restore(); eq(PlayerFrame.Is(), "unitFrames", "mode off: back"); eq(TargetFrame.Is(), "unitFrames alwaysBlocked", "theirs stays")
+    H.combat = true; fm.mode.on = true; tuning.Apply(); eq(PlayerFrame.Is(), "unitFrames", "begun in a fight: not yet"); Fight(false); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "after it")
+    fm.mode.on = false; tuning.Restore(); PlayerFrame, TargetFrame, MainActionBar = nil, nil, nil
 end
 
 print("tuning tests ok")

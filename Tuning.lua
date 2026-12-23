@@ -75,29 +75,37 @@ function tuning.Quests()
     end
 end
 
--- What the addon HealKit shows (its frames, all under one anchor, and its buff button) moves under a parent of ours that is
--- hidden while fishing mode is on. In a fight the game itself shows that parent, even where an addon may not: they heal with it.
-local healkit
-function tuning.HealKit()
+-- Frames that are gone while fishing mode is on, by option. The game has a tag for it (a "roleset"): a frame that carries it is
+-- not drawn and takes no mouse, yet to all other code it is shown as before, and the keys of the action bars go on working.
+-- In a fight they are back. The tag cannot be changed then.
+local TAG = "alwaysBlocked"
+local FRAMES = {
+    hideUnits = { "PlayerFrame", "TargetFrame" },
+    hideBars = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight", "MultiBar5",
+        "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar", "MultiCastActionBarFrame", "GamepadMainActionBarFrame" },
+    hideHealKit = { "HealKitAnchor", "HealKitBuffButton" }, -- all its frames are under the anchor
+}
+local tagged = {} -- [frame] = true: by us
+local fighting = false
+
+local function Tagged(frame) -- by another addon (HealKit does it to the target frame): that one stays theirs
+    for _, name in ipairs(frame:GetRolesetNames()) do if name == TAG then return true end end
+    return false
+end
+
+function tuning.Frames()
     if InCombatLockdown() then tuning.waiting = true return end
-    if not (fm.mode.on and fm.db.hideHealKit) then
-        if healkit then UnregisterStateDriver(healkit, "visibility"); healkit:Show() end
-        return
-    end
-    if not healkit then
-        healkit = CreateFrame("Frame", nil, UIParent)
-        healkit:SetAllPoints()
-    end
-    for _, name in ipairs({ "HealKitAnchor", "HealKitBuffButton" }) do
-        local frame = _G[name]
-        if frame and frame:GetParent() ~= healkit then
-            local strata, level = frame:GetFrameStrata(), frame:GetFrameLevel()
-            frame:SetParent(healkit)
-            frame:SetFrameStrata(strata)
-            frame:SetFrameLevel(level)
+    for field, names in pairs(FRAMES) do
+        local want = fm.mode.on and fm.db[field] and not fighting
+        for _, name in ipairs(names) do
+            local frame = _G[name]
+            if frame and want and not tagged[frame] and not Tagged(frame) then -- pcall: a refusal must not stop the fishing
+                tagged[frame] = pcall(frame.AddRoleset, frame, TAG) or nil
+            elseif frame and not want and tagged[frame] and pcall(frame.RemoveRoleset, frame, TAG) then
+                tagged[frame] = nil
+            end
         end
     end
-    RegisterStateDriver(healkit, "visibility", "[combat] show; hide")
 end
 
 -- The volumes of fishing mode: the option (0 to 100), or while it was never moved the standard, made from the player's own
@@ -171,7 +179,7 @@ end
 function tuning.Apply()
     local db = fm.db
     tuning.Quests()
-    tuning.HealKit()
+    tuning.Frames()
     if db.rightClickCast and set("autoInteract", 0) and not told then
         told = true
         fm.Print("Right clicks on the ground do not move you for now: a quick double click would end in the water. After fishing your setting returns.")
@@ -207,7 +215,7 @@ function tuning.Restore(atLogout)
     end
     tuning.waiting = false
     tuning.Quests()
-    tuning.HealKit()
+    tuning.Frames()
     local musicBack = false
     for name, note in pairs(tuned) do
         if putBack(name, note) and name == "Sound_MusicVolume" and tonumber(note.ours) == 0
@@ -241,7 +249,10 @@ function tuning.HideNames(on)
     end
 end
 
+fm.On("PLAYER_REGEN_DISABLED", function() fighting = true; tuning.Frames() end) -- comes just before the frames are locked
 fm.On("PLAYER_REGEN_ENABLED", function()
+    fighting = false
+    tuning.Frames()
     if not tuning.waiting then return end
     tuning.waiting = false
     if fm.mode.on then tuning.Reapply() else tuning.Restore() end
