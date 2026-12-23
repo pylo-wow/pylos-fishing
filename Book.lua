@@ -216,8 +216,7 @@ local function Build()
 
     local back = CreateFrame("Button", nil, frame)
     back:SetSize(24, 20)
-    back:SetPoint("TOPLEFT", 6, -2)
-    back:SetFrameLevel(510) -- the level of the title bar, else its art covers the button
+    back:SetPoint("TOPLEFT", PAD + LIST_W + LIST_GAP, -TOOL_Y - 4) -- beside the search line, over the page
     back:SetNormalAtlas("common-icon-backarrow")
     back:SetHighlightAtlas("common-icon-backarrow", "ADD")
     back:SetScript("OnClick", book.Back)
