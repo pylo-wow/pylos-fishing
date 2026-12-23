@@ -5,8 +5,10 @@ local logins, shown = {}, {}
 local tip = { SetOwner = function() end, SetText = function(_, s) shown.title = s end, AddLine = function(_, s) shown[#shown + 1] = s end, Show = function() end }
 local ns = { L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function(fn) logins[#logins + 1] = fn end,
     data = { IS_FISH = { [5] = true, [9] = true } }, boxes = { Is = function(id) return id == 7 end },
-    Tooltip = function() return tip end, HideTooltip = function() end, db = { catchSpots = {} } }
+    Tooltip = function() return tip end, HideTooltip = function() end, db = { catchSpots = {}, waterCatches = {} } }
 assert(loadfile(dir .. "/CatchMap.lua"))("PylosFishing", ns)
+assert(loadfile(dir .. "/Waters.lua"))("PylosFishing", ns)
+assert(loadfile(dir .. "/WaterMap.lua"))("PylosFishing", ns)
 local spots, db = ns.spots, ns.db
 local function Cast(map, x, y, sub, ...)
     local items = {}

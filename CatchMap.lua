@@ -25,7 +25,7 @@ local function Count(mapID, sub, x, y, items, into)
     local key = Field(y) * SIDE + Field(x)
     local field
     for _, item in ipairs(items) do
-        if fm.data.IS_FISH[item.id] or fm.boxes.Is(item.id) then
+        if spots.HasCard(item.id) then
             all[mapID] = all[mapID] or {}
             field = all[mapID][key] or { items = {} }
             all[mapID][key], field.sub = field, sub or ""
@@ -42,11 +42,19 @@ local function Count(mapID, sub, x, y, items, into)
     end
 end
 
+function spots.HasCard(id) return fm.data.IS_FISH[id] or fm.boxes.Is(id) end
+
 -- a finished cast with all its items (Stats.lua)
-function spots.Count(ctx) Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items, "items") end
+function spots.Count(ctx)
+    fm.water.Count(ctx, "items") -- first: it may begin with what is counted here already
+    Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items, "items")
+end
 
 -- the same catch once it is decided whether it came from a pool, by the addon or your answer (Pools.lua)
-function spots.Water(ctx, pool) Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items or {}, pool and "pool" or "open") end
+function spots.Water(ctx, pool)
+    fm.water.Count(ctx, pool and "pool" or "open")
+    Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items or {}, pool and "pool" or "open")
+end
 
 -- Once: the catches of the cast log, so the map has something from the start (fields of a line: Stats.lua FillFromLog).
 -- The places came later: a save that has the catches already gets only those.
@@ -108,14 +116,29 @@ function spots.Zones(id)
     return out
 end
 
+-- Where in the map a field is: the average place of its casts, without one its middle.
+local function PlaceOf(key, field)
+    if field.at then return field.at[2] / field.at[1] / 10000, field.at[3] / field.at[1] / 10000 end
+    return (key % SIDE + 0.5) / SIDE, (math.floor(key / SIDE) + 0.5) / SIDE
+end
+
+-- Every field of a map: { { x, y, field }, ... } (WaterMap.lua).
+function spots.Places(mapID)
+    local out = {}
+    for key, field in pairs((fm.db.catchSpots or {})[mapID] or {}) do
+        local x, y = PlaceOf(key, field)
+        out[#out + 1] = { x = x, y = y, field = field }
+    end
+    return out
+end
+
 -- The fields of a map this item was caught in and their sub-zones, the most first.
 function spots.Fields(id, mapID)
     local fields, subs, byName = {}, {}, {}
     for key, field in pairs(fm.db.catchSpots[mapID] or {}) do
         local n = field.items[id]
         if n then
-            local x, y = (key % SIDE + 0.5) / SIDE, (math.floor(key / SIDE) + 0.5) / SIDE -- the middle, without a place
-            if field.at then x, y = field.at[2] / field.at[1] / 10000, field.at[3] / field.at[1] / 10000 end
+            local x, y = PlaceOf(key, field)
             fields[#fields + 1] = { key = key, x = x, y = y, n = n, sub = field.sub,
                 pool = field.pool and field.pool[id] or 0, open = field.open and field.open[id] or 0 }
             local s = byName[field.sub]
@@ -216,13 +239,18 @@ local function DrawArt(row, mapID, width)
     for i = row.used + 1, #row.pieces do row.pieces[i]:Hide() end
 end
 
+-- the lines of a tooltip: how many came from a pool and from open water
+function spots.TipWater(tip, pool, open)
+    if pool > 0 then tip:AddLine(LF("%d from a pool", pool), unpack(POOL)) end
+    if open > 0 then tip:AddLine(LF("%d from open water", open), unpack(OPEN)) end
+end
+
 local function DotTip(dot)
     local GameTooltip = fm.Tooltip()
     GameTooltip:SetOwner(dot, "ANCHOR_TOP")
     GameTooltip:SetText(Place(dot.field.sub), 1, 1, 1)
     GameTooltip:AddLine(LF("%d caught", dot.field.n), 0.8, 0.8, 0.8)
-    if dot.field.pool > 0 then GameTooltip:AddLine(LF("%d from a pool", dot.field.pool), unpack(POOL)) end
-    if dot.field.open > 0 then GameTooltip:AddLine(LF("%d from open water", dot.field.open), unpack(OPEN)) end
+    spots.TipWater(GameTooltip, dot.field.pool, dot.field.open)
     GameTooltip:Show()
 end
 
@@ -247,6 +275,7 @@ end
 
 -- The part of the zone that holds all the dots: its left and upper edge and its size, as shares of the map.
 local function Part(fields)
+    if not fields[1] then return 0, 0, 1 end
     local left, right, top, bottom = 1, 0, 1, 0
     for _, field in ipairs(fields) do
         left, right = math.min(left, field.x), math.max(right, field.x)
@@ -275,6 +304,13 @@ local function Cursor(row)
     local x, y = GetCursorPosition()
     local scale = row.box:GetEffectiveScale()
     return x / scale, y / scale
+end
+
+-- the place of the map under the mouse, 0 to 1
+function spots.Cursor(row)
+    local x, y = Cursor(row)
+    return row.left + (x - row.box:GetLeft()) / row.width * row.size,
+        row.top + (row.box:GetTop() - y) / spots.Height(row.width) * row.size
 end
 
 function spots.MakeMap(row)
@@ -315,14 +351,17 @@ function spots.MakeMap(row)
     row.box:SetScript("OnMouseUp", Drop)
     row:SetScript("OnHide", function() -- what was explored meanwhile is there the next time
         Drop()
-        row.art, row.view = nil, nil
+        row.art, row.view, row.shows = nil, nil, nil
+        fm.water.Point(nil)
     end)
 end
 
+-- map: { id, fields = the places } with item = the fish whose dots are drawn, or waters = the fished waters (WaterMap.lua)
 function spots.DrawMap(row, map, width)
     local height = spots.Height(width)
-    local shows = map.item .. ":" .. map.id
-    if row.shows ~= shows then row.view = nil end -- another fish or zone begins with its places
+    local shows = (map.item or "waters") .. ":" .. map.id
+    -- another fish or zone begins with its places, the waters with the whole zone
+    if row.shows ~= shows then row.view = map.waters and { 0, 0, 1 } or nil end
     row.map, row.width, row.shows = map, width, shows
     local left, top, size = Part(map.fields)
     local close = size < 1
@@ -332,14 +371,16 @@ function spots.DrawMap(row, map, width)
     row.zoom:SetText(size < 1 and L("Whole zone") or L("Only the places"))
     row.closer:SetEnabled(size > NEAREST)
     row.wider:SetEnabled(size < 1)
-    for _, b in ipairs({ row.zoom, row.closer, row.wider }) do b:SetFrameLevel(row.box:GetFrameLevel() + #map.fields + 2) end
+    local dots = map.waters and {} or map.fields
+    for _, b in ipairs({ row.zoom, row.closer, row.wider }) do b:SetFrameLevel(row.box:GetFrameLevel() + #dots + 2) end
     local mapW, mapH = width / size, height / size
     row.box:SetSize(width, height)
     row.canvas:SetSize(mapW, mapH)
     row.canvas:ClearAllPoints()
     row.canvas:SetPoint("TOPLEFT", -left * mapW, top * mapH)
     DrawArt(row, map.id, mapW)
-    for i, field in ipairs(map.fields) do
+    fm.water.Draw(row, map.waters, mapW)
+    for i, field in ipairs(dots) do
         local dot = row.dots[i] or MakeDot(row, i)
         local color = field.pool > field.open and POOL or field.open > 0 and OPEN or UNKNOWN -- where most of them came from
         dot.disc:SetVertexColor(unpack(color))
@@ -348,5 +389,5 @@ function spots.DrawMap(row, map, width)
         dot:SetPoint("CENTER", row.box, "TOPLEFT", (field.x - left) * mapW, -(field.y - top) * mapH)
         dot:SetShown(field.x >= left and field.x <= left + size and field.y >= top and field.y <= top + size)
     end
-    for i = #map.fields + 1, #row.dots do row.dots[i]:Hide() end
+    for i = #dots + 1, #row.dots do row.dots[i]:Hide() end
 end

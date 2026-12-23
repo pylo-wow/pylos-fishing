@@ -31,6 +31,8 @@ local skillDrawn = 0
 ns.check = { Build = function() end, Draw = function() skillDrawn = skillDrawn + 1 end }
 ns.OnLogin = ns.OnLogin or function() end
 assert(loadfile(dir .. "/CatchMap.lua"))("PylosFishing", ns)
+assert(loadfile(dir .. "/Waters.lua"))("PylosFishing", ns)
+assert(loadfile(dir .. "/WaterMap.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Journal.lua"))("PylosFishing", ns)
 local db = ns.db
 
@@ -666,6 +668,32 @@ do
     assert(item == "10", "a menu belongs to one fish")
     card.scripts.OnClick(card)
     db.catchSpots, C_Map = nil, keep
+end
+-- the waters of a zone: a section of the zone page with the map, the line under it and its water light up together
+do
+    local stats, keep, tip, noTip = db.zoneStats, C_Map, ns.Tooltip, ns.HideTooltip
+    ns.Tooltip, ns.HideTooltip = function() return Frame() end, function() end
+    C_Map = setmetatable({ GetAreaInfo = function(id) return "area" .. id end }, { __index = keep })
+    db.zoneStats = { ["1413"] = { name = "Barrens", mapID = 1413, casts = 20, catches = 10, items = { [10] = 8 } },
+        ["1"] = { name = "Tanaris", mapID = 1, casts = 20, catches = 10, items = { [10] = 8 } } }
+    db.catchSpots, db.waterCatches = { [1413] = { [1077] = { sub = "Oasis", items = { [10] = 5 }, at = { 1, 5598, 4245 } }, [931] = { sub = "Coast", items = { [10] = 3 }, at = { 1, 6341, 3672 } } } }, {}
+    Tab("zones").scripts.OnClick()
+    Click("^Tanaris$"); assert(not Shown("^Waters"), "no shapes for this zone: no section"); Click("^Tanaris$")
+    Click("^Barrens$"); assert(Shown("^Waters %(2 fished%)$"), "how many were fished")
+    Click("^Waters")
+    list.scripts.OnMouseWheel(list, -1); assert(list.offset == 40, "with a map in the list the wheel goes by pixels")
+    for _ = 1, 9 do list.scripts.OnMouseWheel(list, -1) end
+    local pond, coast = Shown("^area388$"), Shown("^area392$")
+    assert(pond and coast and pond.water and not pond.marked, "the waters under the map")
+    pond.scripts.OnEnter(pond)
+    assert(ns.water.IsPointed(pond.water[1]) and pond.marked and not coast.marked, "the line under the mouse marks its water")
+    pond.scripts.OnLeave(pond); assert(not pond.marked, "and lets go")
+    ns.water.Point(coast.water[1]); assert(coast.marked, "pointed at on the map: its line lights up"); ns.water.Point(nil)
+    for _ = 1, 20 do list.scripts.OnMouseWheel(list, 1) end
+    Click("^Waters"); Click("^Barrens$")
+    db.zoneStats, db.catchSpots, db.waterCatches, C_Map = stats, nil, nil, keep
+    ns.Tooltip, ns.HideTooltip = tip, noTip
+    Tab("collection").scripts.OnClick()
 end
 -- sorted by what was caught: a fish with more catches moves to the front
 ns.db.zoneStats["1"].items[99] = 50

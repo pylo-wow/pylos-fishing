@@ -668,9 +668,22 @@ end
 -- The sections of an opened zone, each a line that opens, only with data: the items caught most, all items, the time
 -- of day, the camp buffs, the pools and the sub-zones. A section line has no bar (it would fill nothing): what it
 -- holds stands in grey behind its name. Inside, a head names the columns of the lines under it.
+local function WaterSection(key, mapID)
+    if not fm.water.Of(mapID) then return nil end
+    local fished = fm.water.Fished(mapID)
+    return { key = key, name = Counted(L("Waters"), LF("%d fished", #fished)), detail = function()
+        local rows = { { map = { id = mapID, waters = fished, fields = fm.spots.Places(mapID) } } }
+        for _, c in ipairs(fished) do
+            rows[#rows + 1] = { name = c.one.name, text = tostring(c.n), fill = c.n / fished[1].n, water = { c.one, mapID } }
+        end
+        return rows
+    end }
+end
+
 local function ZoneSections(z)
     local key, mapID = tostring(z.mapID), tonumber(z.mapID)
     local out, count = { TopSection(key .. "#top", z.items) }, 0 -- the items caught
+    out[#out + 1] = WaterSection(key .. "#waters", mapID)
     for _, n in pairs(z.items) do count = count + n end
     if count > 0 then
         out[#out + 1] = { key = key .. "#items", name = Counted(L("All items"), tostring(count)),
@@ -951,7 +964,7 @@ local function Add(lines, row, indent)
     if row.chart then
         lines[#lines + 1] = { kind = "chart", cols = row.chart, indent = indent }
     elseif row.map then
-        lines[#lines + 1] = { kind = "map", map = row.map, indent = indent }
+        lines[#lines + 1] = { kind = "map", map = row.map, indent = 20 } -- the width its height is made for (Refresh)
     elseif row.zones then
         lines[#lines + 1] = { kind = "zones", zones = row.zones, zone = row.zone, item = row.item, indent = indent }
     elseif row.tiles then
@@ -965,7 +978,7 @@ local function Add(lines, row, indent)
         lines[#lines + 1] = { kind = "head", name = L(row.head[1]), text = L(row.head[2]), indent = indent }
     else
         lines[#lines + 1] = { kind = "item", name = row.name, icon = row.icon, text = row.text, fill = row.fill, tip = row.tip,
-            indent = indent }
+            water = row.water, indent = indent }
     end
 end
 
@@ -1061,6 +1074,10 @@ local function CutTexts(row)
 end
 
 local function LineTip(row)
+    if row.water then
+        fm.water.Point(row.water[1])
+        return fm.water.Tip(row, "ANCHOR_LEFT", unpack(row.water))
+    end
     local tip, cut = row.tip, CutTexts(row)
     if not tip and #cut == 0 then return end
     local GameTooltip = fm.Tooltip()
@@ -1358,7 +1375,10 @@ local function MakeLine(pane, class)
         if class == "sub" then row.ToggleCollapseButton:SetScript("OnClick", function() Click(row) end) end
     end
     row:HookScript("OnEnter", LineTip)
-    row:HookScript("OnLeave", function() fm.HideTooltip() end)
+    row:HookScript("OnLeave", function()
+        if row.water then fm.water.Point(nil) end
+        fm.HideTooltip()
+    end)
     return row
 end
 
@@ -1418,7 +1438,8 @@ end
 
 local function DrawLine(row, line, width)
     local w = width - line.indent
-    row.marked, row.click, row.tip, row.open = line.marked, line.click, line.tip, line.open
+    row.click, row.tip, row.open, row.water = line.click, line.tip, line.open, line.water
+    row.marked = line.water and fm.water.IsPointed(line.water[1])
     if row.class == "text" then return DrawText(row, line, w) end
     if row.class == "sep" then row.line:SetWidth(w) return end
     if row.class == "chart" then return DrawChart(row, line.cols, w) end
@@ -1476,8 +1497,8 @@ local function Gap(line)
     return Class(line) == "text" and 0 or 3
 end
 
--- pane.offset: how far the list is scrolled, in pixels. It moves line by line; `fine`: by FINE pixels (under an open card
--- lies the tall map, a step of whole lines would jump over it).
+-- pane.offset: how far the list is scrolled, in pixels. It moves line by line; `fine`: by FINE pixels (with
+-- the tall map in the list: a step of whole lines would jump over it).
 local FINE, LINES = 40, 3 -- per turn of the wheel
 
 local function DrawPane(pane, lines, width, height, fine)
@@ -1578,10 +1599,22 @@ Refresh = function()
     frame.search:SetShown(view == "collection")
     frame.empty:ClearAllPoints()
     frame.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -top)
-    DrawPane(pane, lines, width, avail, view == "collection" and selected[view] ~= nil)
+    local map = view == "collection" and selected[view] ~= nil
+    for _, line in ipairs(lines) do map = map or line.kind == "map" end
+    DrawPane(pane, lines, width, avail, map)
     frame.empty:SetText(GREY .. L(model.empty) .. "|r")
     frame.empty:SetShown(#model.entries == 0)
     frame.PlaceTabs()
+end
+
+-- the water under the mouse on the map: its line in the list lights up
+fm.water.onPoint = function()
+    for _, row in ipairs(frame and frame.panes[1].rows or {}) do
+        if row.water then
+            row.marked = fm.water.IsPointed(row.water[1])
+            row:RefreshHighlightVisuals()
+        end
+    end
 end
 
 local function MakePane(x)

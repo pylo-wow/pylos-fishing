@@ -1,0 +1,264 @@
+-- The waters of a zone: what was caught in which of them (db.waterCatches), and their shapes on the map of the Journal's
+-- zone page. A water is a pond, a lake, or a part of a river or the sea with its own sub-zone (Waters.lua has the shapes).
+
+local _, fm = ...
+local L, LF = fm.L, fm.LF
+
+local water = {}
+fm.water = water
+
+local AHEAD = 15 -- yards: the bobber lands about this far in front of you
+local REACH = 60 -- yards: the water of a catch is not further away than this
+local FIELD = 120 -- the same for old catches that have only their field of the map, not their place
+
+--------------------------------------------------------------------
+-- The shapes
+--------------------------------------------------------------------
+
+local SIGN = {} -- [byte] = 0 to 90; the signs from # to ~ without the backslash
+for byte = 35, 126 do
+    if byte ~= 92 then SIGN[byte] = byte - (byte > 92 and 36 or 35) end
+end
+
+-- the pieces of a shape as { x, y, width, height, x, ... } in cells of the grid
+local function Pieces(text)
+    local out, at, y = {}, 1, 0
+    local function Next()
+        local v = SIGN[text:byte(at)]
+        at = at + 1
+        if v < 78 then return v end
+        at = at + 1
+        return 78 + (v - 78) * 91 + SIGN[text:byte(at - 1)]
+    end
+    while at <= #text do
+        y = y + Next()
+        local n = #out
+        out[n + 1], out[n + 2], out[n + 3], out[n + 4] = Next(), y, Next(), Next()
+    end
+    return out
+end
+
+local read = {} -- [map id] = its waters: { { key, name, pieces }, ... } with cols, rows, wide, tall and byKey
+
+-- The waters of a zone map, or nil when the addon has none for it.
+function water.Of(mapID)
+    local raw = mapID and fm.waters[mapID]
+    if not raw or read[mapID] then return raw and read[mapID] end
+    local zone = { cols = raw.cols, rows = raw.rows, wide = raw.wide, tall = raw.tall, byKey = {} }
+    for i = 1, #raw, 2 do
+        local area = math.abs(raw[i])
+        local name = C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(area) or "?"
+        if area == raw.zone then name = LF(raw[i] < 0 and "%s (sea)" or "%s (inland)", name) end -- no sub-zone of its own
+        local pieces = Pieces(raw[i + 1])
+        -- the key in the save is its first cell, so it is found again when the shapes were made anew
+        local one = { key = pieces[2] * raw.cols + pieces[1], name = name, pieces = pieces }
+        zone[#zone + 1], zone.byKey[one.key] = one, one
+    end
+    read[mapID] = zone
+    return zone
+end
+
+-- The water nearest to a place of the map (0 to 1), at most `reach` yards away, or nil.
+function water.Near(zone, x, y, reach)
+    local wide, tall = zone.wide / zone.cols, zone.tall / zone.rows
+    x, y = x * zone.cols, y * zone.rows
+    local best, found = reach * reach, nil
+    for _, one in ipairs(zone) do
+        local p = one.pieces
+        for i = 1, #p, 4 do
+            local dx = math.max(p[i] - x, x - p[i] - p[i + 2], 0) * wide
+            local dy = math.max(p[i + 1] - y, y - p[i + 1] - p[i + 3], 0) * tall
+            local far = dx * dx + dy * dy
+            if far <= best and (far < best or not found) then best, found = far, one end
+        end
+    end
+    return found
+end
+
+--------------------------------------------------------------------
+-- Counting
+--------------------------------------------------------------------
+
+-- db.waterCatches[mapID][water key] = { items = { [id] = how many were caught }, pool, open = { [id] = of these } }
+local function Add(all, key, into, id, qty)
+    local c = all[key]
+    if not c then c = { items = {}, pool = {}, open = {} }; all[key] = c end
+    c[into][id] = (c[into][id] or 0) + qty
+end
+
+-- What was caught on a map, begun with the catches the collection has already: each belongs to the water next to its place.
+local function Saved(mapID, zone)
+    local all = fm.db.waterCatches[mapID]
+    if all then return all end
+    all = {}
+    fm.db.waterCatches[mapID] = all
+    for _, place in ipairs(fm.spots.Places(mapID)) do
+        local one = water.Near(zone, place.x, place.y, place.field.at and REACH or FIELD)
+        for _, into in ipairs(one and { "items", "pool", "open" } or {}) do
+            for id, qty in pairs(place.field[into] or {}) do Add(all, one.key, into, id, qty) end
+        end
+    end
+    return all
+end
+
+-- A catch (Stats.lua, Pools.lua through CatchMap.lua, before it counts there). into: "items", then "pool" or "open".
+function water.Count(ctx, into)
+    local zone = water.Of(ctx.map)
+    if not (zone and ctx.x and ctx.y) or (ctx.x == 0 and ctx.y == 0) then return end
+    local all = Saved(ctx.map, zone)
+    local x, y = ctx.x, ctx.y
+    if ctx.facing then -- 0 is north, a quarter turn is west
+        x, y = x - math.sin(ctx.facing) * AHEAD / zone.wide, y - math.cos(ctx.facing) * AHEAD / zone.tall
+    end
+    local one = water.Near(zone, x, y, REACH)
+    for _, item in ipairs(one and ctx.items or {}) do
+        if fm.spots.HasCard(item.id) then Add(all, one.key, into, item.id, item.qty) end
+    end
+end
+
+local function Sum(items)
+    local n = 0
+    for _, qty in pairs(items) do n = n + qty end
+    return n
+end
+
+-- The waters of a map with catches, the most first: { { one = the water, n, items, pool, open }, ... }.
+function water.Fished(mapID)
+    local zone, by, out = water.Of(mapID), {}, {}
+    if not zone then return out end
+    for key, c in pairs(Saved(mapID, zone)) do
+        local one = zone.byKey[key]
+            or water.Near(zone, (key % zone.cols + 0.5) / zone.cols, (math.floor(key / zone.cols) + 0.5) / zone.rows, REACH)
+        if one then
+            for _, into in ipairs({ "items", "pool", "open" }) do
+                for id, qty in pairs(c[into]) do Add(by, one, into, id, qty) end
+            end
+        end
+    end
+    for one, c in pairs(by) do
+        c.one, c.n = one, Sum(c.items)
+        if c.n > 0 then out[#out + 1] = c end
+    end
+    table.sort(out, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.one.key < b.one.key end)
+    return out
+end
+
+--------------------------------------------------------------------
+-- The map (drawn on the one of CatchMap.lua) and the water under the mouse
+--------------------------------------------------------------------
+
+local FISHED, POINTED = { 0.27, 0.6, 1, 0.45 }, { 1, 0.84, 0.24, 0.6 }
+local EDGE = 3 -- pixels beside a water that still count, a pond is small
+
+local pointed -- the water under the mouse, on the map or in the list under it
+local drawn -- the map that shows waters: a row of the Journal
+
+function water.IsPointed(one) return one ~= nil and one == pointed end
+
+-- colours the pieces of a water; without catches it shows only under the mouse
+local function Paint(row, one)
+    local at = row.waterAt[one]
+    if not at then
+        if one ~= pointed and not row.waterFished[one] then return end
+        at = { from = row.waterUsed + 1 }
+        row.waterAt[one] = at
+        local p, w, h = one.pieces, row.waterCell[1], row.waterCell[2]
+        for i = 1, #p, 4 do
+            row.waterUsed = row.waterUsed + 1
+            local t = row.waterPieces[row.waterUsed]
+            if not t then
+                t = row.canvas:CreateTexture(nil, "ARTWORK")
+                t:SetSnapToPixelGrid(false) -- no gaps between the pieces
+                t:SetTexelSnappingBias(0)
+                row.waterPieces[row.waterUsed] = t
+            end
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", p[i] * w, -p[i + 1] * h)
+            t:SetSize(p[i + 2] * w, p[i + 3] * h)
+        end
+        at.to = row.waterUsed
+    end
+    local color = one == pointed and POINTED or row.waterFished[one] and FISHED
+    for i = at.from, at.to do
+        if color then row.waterPieces[i]:SetColorTexture(unpack(color)) end
+        row.waterPieces[i]:SetShown(color and true or false)
+    end
+end
+
+-- Marks a water on the map and in the list (nil: none).
+function water.Point(one)
+    if one == pointed then return end
+    local before = pointed
+    pointed = one
+    if drawn then
+        if before and drawn.waterAt[before] then Paint(drawn, before) end
+        if one then Paint(drawn, one) end
+    end
+    if water.onPoint then water.onPoint() end -- Journal.lua: the line in the list
+end
+
+function water.Tip(owner, anchor, one, mapID)
+    local GameTooltip = fm.Tooltip()
+    GameTooltip:SetOwner(owner, anchor)
+    GameTooltip:SetText(one.name, 1, 1, 1)
+    local c
+    for _, f in ipairs(water.Fished(mapID)) do if f.one == one then c = f end end
+    if not c then
+        GameTooltip:AddLine(L("no data"), 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+        return
+    end
+    GameTooltip:AddLine(LF("%d caught", c.n), 0.8, 0.8, 0.8)
+    local list = {}
+    for id, n in pairs(c.items) do list[#list + 1] = { id = id, n = n } end
+    table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
+    for _, item in ipairs(list) do
+        GameTooltip:AddDoubleLine(("|T%s:16:16|t %s"):format(fm.ItemIcon(item.id) or "Interface/Icons/INV_Misc_QuestionMark",
+            fm.ItemName(item.id) or "?"), ("%.0f%%"):format(math.max(1, item.n / c.n * 100)), 1, 1, 1, 1, 0.82, 0)
+    end
+    fm.spots.TipWater(GameTooltip, Sum(c.pool), Sum(c.open))
+    GameTooltip:Show()
+end
+
+-- the water under the mouse; runs only while the mouse is on the map
+local function Follow(row)
+    local x, y = fm.spots.Cursor(row)
+    if x == row.mouseX and y == row.mouseY then return end
+    row.mouseX, row.mouseY = x, y
+    local zone = water.Of(row.map.id)
+    local one = water.Near(zone, x, y, EDGE / row.waterWidth * zone.wide)
+    if one == pointed then return end
+    water.Point(one)
+    if one then water.Tip(row.box, "ANCHOR_CURSOR_RIGHT", one, row.map.id) else fm.HideTooltip() end
+end
+
+-- Draws the waters of the map into its canvas, `width` wide; fished: water.Fished, nil takes them off the row.
+function water.Draw(row, fished, width)
+    if not row.waterPieces then
+        if not fished then return end
+        row.waterPieces = {}
+        row.watch = CreateFrame("Frame", nil, row.box)
+        row.watch:SetScript("OnUpdate", function() Follow(row) end)
+        row.box:SetScript("OnEnter", function() row.mouseX = nil; row.watch:SetShown(row.waterShows ~= nil) end)
+        row.box:SetScript("OnLeave", function()
+            row.watch:Hide()
+            if row.waterShows then water.Point(nil); fm.HideTooltip() end
+        end)
+        row.watch:Hide()
+    end
+    local shows
+    if fished then
+        shows = { row.map.id, width }
+        for _, c in ipairs(fished) do shows[#shows + 1] = c.one.key end
+        shows = table.concat(shows, ":")
+    end
+    if shows == row.waterShows then return end
+    row.waterShows, row.waterUsed, row.waterAt, row.waterFished, row.waterWidth = shows, 0, {}, {}, width
+    for _, t in ipairs(row.waterPieces) do t:Hide() end
+    drawn = fished and row or drawn ~= row and drawn or nil
+    if not fished then row.watch:Hide() return end
+    local zone = water.Of(row.map.id)
+    row.waterCell = { width / zone.cols, fm.spots.Height(width) / zone.rows }
+    for _, c in ipairs(fished) do row.waterFished[c.one] = true end
+    for _, c in ipairs(fished) do Paint(row, c.one) end
+end
