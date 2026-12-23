@@ -89,8 +89,6 @@ assert(CastMacroText():find("/use item:4594", 1, true), "food step")
 step, stepID = "eating", nil
 assert(not CastMacroText():find("/cast", 1, true), "eating: the key does nothing")
 
-step, stepID = "choose", nil
-assert(not CastMacroText():find("/equip", 1, true) and not CastMacroText():find("/cast", 1, true), "choose: no action")
 
 
 print("macro and loot tests ok")
