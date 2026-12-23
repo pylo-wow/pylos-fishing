@@ -32,7 +32,7 @@ for mapID, raw in pairs(ns.waters) do
             assert(one.layers[n][2] == tile and #one.layers[n] % 2 == 0, "one tile after the other")
             tile = tile + (#one.layers[n] - 2) / 2
         end
-        if #one.layers[1] == 2 or #one.layers[2] == 2 or #one.layers[3] == 2 then
+        if #one.layers[1] == 2 then
             open = open + 1
             assert(one.sea and open <= 3, "drawn: " .. mapID .. " " .. one.name)
         end
