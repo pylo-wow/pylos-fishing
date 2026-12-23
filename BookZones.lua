@@ -177,10 +177,6 @@ local function ZoneList(fished, new, entry, view, query)
     end
     local function Name(z) return z.name end
     fished, new = fm.Found(fished, query, Name), fm.Found(new, query, Name)
-    local _, zone, sub = Here()
-    if query == "" then
-        lines[1] = { name = LF("Here: %s", sub or zone), color = list.GREEN, on = entry == HERE, click = function() Go(HERE, view) end }
-    end
     if #fished > 0 then
         lines[#lines + 1] = { head = L("Fished"), cells = { { text = L("Gold/h"), width = 70 } } }
         Rows(fished, function(z) return { text = z.journal and Money(z.journal.goldPerHour) or "-", width = 76 } end)
@@ -403,7 +399,7 @@ local function Page(route, query)
         end }
         return page
     end
-    page.list = ZoneList(fished, new, route.entry, route.view, query)
+    page.list = ZoneList(fished, new, route.entry == HERE and z.id or route.entry, route.view, query)
     if view == "loot" then page.detail = Catches(z)
     elseif view == "places" then page.detail = Places(z)
     elseif view == "gear" then page.detail = fm.check.Lines(place, showAll, Toggle)

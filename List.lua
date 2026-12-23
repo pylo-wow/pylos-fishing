@@ -167,7 +167,7 @@ end
 
 local function MakeRow(pane)
     local row = CreateFrame("Button", nil, pane.canvas)
-    row.back = Solid(row, "BACKGROUND", 0, 1, 1, 1, 1)
+    row.back = Solid(row, "BACKGROUND", 0, 0.40, 0.29, 0.08, 0.75) -- the chosen one
     row.back:SetAllPoints()
     row.under = Solid(row, "BACKGROUND", 1, 1, 1, 1, 0.06)
     row.under:SetPoint("BOTTOMLEFT")
@@ -175,7 +175,7 @@ local function MakeRow(pane)
     row.under:SetHeight(1)
     row:SetHighlightTexture("Interface/Buttons/WHITE8x8", "ADD")
     row.light = row:GetHighlightTexture()
-    if row.light then row.light:SetVertexColor(1, 1, 1, 0.07) end
+    row.strength = 0.07 -- of the light, set with SetAlpha: that replaces the alpha of a vertex color
     row.fold = row:CreateTexture(nil, "ARTWORK")
     row.fold:SetSize(14, 14)
     row.icon = row:CreateTexture(nil, "ARTWORK")
@@ -189,19 +189,20 @@ local function MakeRow(pane)
     return row
 end
 
-local function Paint(tex, line)
-    if tex.SetGradient and CreateColor then
-        if line.head then tex:SetGradient("HORIZONTAL", CreateColor(0.42, 0.32, 0.15, 0.75), CreateColor(0.20, 0.16, 0.10, 0.55)) return end
-        local a = line.on and 0.75 or 0
-        tex:SetGradient("HORIZONTAL", CreateColor(0.40, 0.29, 0.08, a), CreateColor(0.40, 0.29, 0.08, a))
-    end
+-- the bar of the game's lists (SkillsHeaderTemplate), as in the fish window; the art keeps its edges at any width
+local function MakeHead(pane)
+    local row = MakeRow(pane)
+    row.back:SetAtlas("common-button-list-collapseExpand")
+    row:SetHighlightAtlas("common-button-list-collapseExpand", "ADD")
+    row.light, row.strength = row:GetHighlightTexture(), 0.3
+    row.under:Hide()
+    return row
 end
 
 local function DrawRow(row, line, w)
     row.line = line
-    Paint(row.back, line)
     row.back:SetShown((line.head or line.on) and true or false)
-    if row.light then row.light:SetAlpha(line.click and 1 or 0) end
+    if row.light then row.light:SetAlpha(line.click and row.strength or 0) end
     local x = PAD + (line.indent or 0)
     row.fold:SetShown(line.arrow ~= nil)
     if line.arrow then
@@ -269,7 +270,7 @@ end
 -- The other lines
 --------------------------------------------------------------------
 
-local MAKE, DRAW = { row = MakeRow, head = MakeRow }, { row = DrawRow, head = DrawRow }
+local MAKE, DRAW = { row = MakeRow, head = MakeHead }, { row = DrawRow, head = DrawRow }
 
 function MAKE.tiles(pane)
     local f = CreateFrame("Frame", nil, pane.canvas)

@@ -141,7 +141,7 @@ eq(title, "Journal - Tanaris", "title"); eq(j.back.shown, true, "back"); eq(View
 Has("Tanaris/Rank 2 of 2 by gold per hour"); Has("3600c gold per hour | 3600s fished | 30 catches per hour | 3600c value of the catches")
 Has("From all 100 casts"); Has("60 catches | 5 (8%) got away | 130 / 225 skill: catch / safe | 75% chance now")
 Has("Get a lure."); Has("item10 | 40 | 67%"); HasNot("item12", "no junk among the most caught"); Has("Port | 60 | 67%"); Has("(no sub-zone) | 40 | 50%"); Has("180 (1), 200 (2)", "where they got away")
-Has("Here: Bay of Storms"); Has("Fished | Gold/h"); Has("Not fished yet (2)")
+eq(RowText(j.list.shownLines[1]):sub(1, 6), "Fished", "the list begins with its head"); Has("Fished | Gold/h"); Has("Not fished yet (2)")
 Click("Feralas", j.list); eq(title, "Journal - Feralas", "the next one of the list"); eq(j.detail.offset, 0, "from its top")
 j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back to the table, not through the list")
 Click("Drowned"); eq(Views(), "<Overview> Catches Places", "a zone without a map: neither map nor gear"); j.back.scripts.OnClick()
@@ -167,7 +167,7 @@ Click("Not fished yet", j.list); Click("Bay of Storms | Skill 425", j.list); eq(
 j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back")
 fm.ToggleJournal(); eq(j.shown, false, "closed")
 fm.OpenSkillCheck(); eq(fm.asked, "here", "the zone block: where you stand"); eq(title, "Journal - Azshara: Bay of Storms", "title"); eq(Views():match("<(.-)>"), "Gear", "gear")
-whereID, whereName, subText = 1, "Tanaris", ""; book.Refresh(); eq(title, "Journal - Tanaris", "it goes with you"); Has("Here: Tanaris")
+whereID, whereName, subText = 1, "Tanaris", ""; book.Refresh(); eq(title, "Journal - Tanaris", "it goes with you"); eq(Row("Tanaris", j.list).line.on, true, "marked in the list")
 View("Overview"); Has("Rank 2 of 2", "and has the numbers of the zone"); View("Gear")
 fm.OpenSkillCheck(); eq(j.shown, false, "a second click closes"); fm.OpenSkillCheck(); j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back leads to the table")
 
