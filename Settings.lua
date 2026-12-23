@@ -158,7 +158,16 @@ function builders.slider(option, row)
     -- the value stands right of the slider, outside its frame (25 px away, about 45 px wide): room for it, or the
     -- window clips it
     slider:SetPoint("RIGHT", row, "RIGHT", -80, 0)
-    makeLabel(row, 0, slider):SetText(L(option.label))
+    makeLabel(row, option.play and 24 or 0, slider):SetText(L(option.label))
+    local play
+    if option.play then -- examples of the sound until the next click (SoundTest.lua)
+        play = CreateFrame("Button", nil, row)
+        play:SetSize(18, 18)
+        play:SetPoint("LEFT", row, "LEFT", 0, 0)
+        play:SetHighlightTexture("Interface/Buttons/UI-Common-MouseHilight", "ADD")
+        play:SetScript("OnClick", function() fm.soundTest.Toggle(option.field); allRefresh() end)
+        attachTip(play, "Example sounds", "Plays examples at the volumes of fishing mode until you click again.")
+    end
     local unit = option.unit or ""
     local Label = MinimalSliderWithSteppersMixin.Label
     local formatters = { [Label.Right] = CreateMinimalSliderFormatter(Label.Right, function(value) return math.floor(value + 0.5) .. unit end) }
@@ -185,7 +194,8 @@ function builders.slider(option, row)
     end, settings)
     attachTip(slider.Slider, option.label, option.tip)
     return 40, function()
-        local value = fm.db[option.field] or option.min
+        if play then play:SetNormalAtlas(fm.soundTest.Playing() == option.field and "creditsscreen-assets-buttons-pause" or "creditsscreen-assets-buttons-play") end
+        local value = fm.db[option.field] or option.value and option.value() or option.min -- value: while nothing was picked
         if slider.shownValue == value then return end -- not while it is dragged: Init would start over
         slider.shownValue = value
         refreshing = true
@@ -516,10 +526,12 @@ local function searchChanged()
     if new == query then return end -- also reported when nothing changed: the page stays where it is
     query = new
     offset = 0
+    fm.soundTest.Stop()
     render()
 end
 
 local function selectPage(index)
+    fm.soundTest.Stop() -- its button is gone
     pageIndex = index
     query = ""
     box:SetText("")
@@ -619,6 +631,7 @@ local function build()
     win:Hide()
     win:SetScript("OnHide", function()
         stopBinding()
+        fm.soundTest.Stop()
         if fm.Redraw then fm.Redraw() end
     end)
     pageIndex = 1

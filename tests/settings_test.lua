@@ -19,6 +19,7 @@ CreateFrame = function(ftype, name, parent, template)
         f.SetHeight = function(self, h) self.h = h end
         f.SetWidth = function(self, w) self.w = w end
     end
+    f.SetNormalAtlas = function(self, atlas) self.atlas = atlas end
     made[#made + 1] = f
     return f
 end
@@ -61,6 +62,9 @@ local padCleared
 fm.pad = { Clear = function(field) padCleared = field end, Catch = function(cb, field) catchArgs = { cb, field }; return catchResult end }
 
 local deferredRuns = 0
+local sounds = { stops = 0 }
+fm.soundTest = { Playing = function() return sounds.on end, Toggle = function(field) sounds.on = sounds.on ~= field and field or nil end,
+    Stop = function() sounds.on = nil; sounds.stops = sounds.stops + 1 end }
 local deny, changes, wiped, pagesCalls = false, {}, 0, 0
 fm.settings = { Pages = function()
     pagesCalls = pagesCalls + 1
@@ -78,6 +82,7 @@ fm.settings = { Pages = function()
                 { kind = "step", field = "volume", label = "Volume", min = 0, max = 3, step = 1, unit = "%" },
                 { kind = "slider", field = "size", label = "Bar size", min = 1, max = 10 },
                 { kind = "slider", field = "scale", label = "Scale", min = 1, max = 10, deferred = true, changed = function() deferredRuns = deferredRuns + 1 end },
+                { kind = "slider", field = "loud", label = "Loudness", min = 0, max = 100, play = true, value = function() return 30 end },
                 { kind = "choice", field = "style", label = "Style", options = { { "a", "Alpha" }, { "b", "Beta" } } },
             } },
             { name = "Keys", options = {
@@ -182,7 +187,7 @@ H.eq(fm.db.size, 6, "whole steps")
 H.eq(slider.value, 6, "the game's slider shows it")
 -- deferred: while the mouse is down only the value moves, the change comes when it is let go
 local scaleSlider
-for _, f in ipairs(made) do if f.template == "MinimalSliderWithSteppersTemplate" and f ~= slider then scaleSlider = f end end
+for _, f in ipairs(made) do if f.template == "MinimalSliderWithSteppersTemplate" and f ~= slider and not scaleSlider then scaleSlider = f end end
 scaleSlider.callbacks.OnInteractStart()
 scaleSlider.callbacks.OnValueChanged(4); scaleSlider.callbacks.OnValueChanged(5)
 H.eq(fm.db.scale, 5, "dragging sets the value")
@@ -191,6 +196,14 @@ scaleSlider.callbacks.OnInteractEnd()
 H.eq(deferredRuns, 1, "let go: once")
 scaleSlider.callbacks.OnValueChanged(7)
 H.eq(deferredRuns, 2, "a stepper click is not a drag: at once")
+
+-- a volume: nothing picked shows the standard; its button plays and stops the examples
+local loudSlider, playButton
+for _, f in ipairs(made) do if f.template == "MinimalSliderWithSteppersTemplate" then loudSlider = f end end
+H.eq(loudSlider.value, 30, "the standard")
+for _, f in ipairs(made) do if f.atlas and tostring(f.atlas):find("buttons-play", 1, true) then playButton = f end end
+click(playButton); H.eq(sounds.on, "loud", "plays"); H.eq(playButton.atlas:find("pause", 1, true) ~= nil, true, "now a pause button")
+click(playButton); H.eq(sounds.on, nil, "stopped"); H.eq(playButton.atlas:find("play", 1, true) ~= nil, true, "a play button again")
 
 -- choice: a dropdown; an unknown value counts as the first, picking an entry sets it
 local dd
@@ -290,7 +303,7 @@ H.eq(visible("General > Basics"), true, "page and group named")
 search("wipe")
 H.eq(visible("1 found") and visible("Data > Danger"), true, "button text")
 search("general")
-H.eq(visible("9 found"), true, "page name: the hidden options do not count")
+H.eq(visible("10 found"), true, "page name: the hidden options do not count")
 search("zzz")
 H.eq(visible("Nothing found."), true, "nothing")
 box.scripts.OnEscapePressed(box)

@@ -14,6 +14,11 @@ local function remacro()
     if fm.Redraw then fm.Redraw() end
 end
 local function retune() fm.tuning.Reapply() end
+local function revolume() if fm.tuning.Volumes() then fm.soundTest.MusicAgain() end end
+local function volume(field, label, tip)
+    return { kind = "slider", field = field, label = label, tip = tip, min = 0, max = 100, unit = "%", dep = "loudSplash", play = true,
+        value = function() return fm.tuning.Volume(field) end, changed = revolume }
+end
 local function replace() fm.PlaceWindows() end
 local function repin() fm.poolMap.Refresh() end
 local function reprice() fm.worth.Reset(); redraw() end
@@ -106,14 +111,21 @@ local function fishing()
               tip = "Which pole the key puts on when you carry several; the one you pick goes on at once. With \"Wear fishing gear\" on it is always the one with the most skill." },
             { kind = "check", field = "fightSwap", label = "Weapon back in a fight", changed = remacro,
               tip = "Attacked: your weapon goes back on, the pole after the fight." },
-            { kind = "check", field = "loudSplash", label = "Louder splash", changed = retune,
-              tip = "Music 30%, ambience, voices and pet sounds off; sound effects forced on at full volume. Back afterwards." },
             { kind = "check", field = "hideQuests", label = "Hide the quest tracker", changed = retune,
               tip = "The quest tracker (the game's and Questie's) is hidden while fishing mode is on. Back afterwards." },
             { kind = "check", field = "hideCooldowns", label = "Hide the cooldown manager", changed = retune,
               tip = "The game's cooldown manager is switched off while fishing mode is on. Back afterwards." },
             { kind = "check", field = "quickLoot", label = "Loot without asking", changed = retune,
               tip = "No loot window while fishing; catches go straight to the bags." },
+        } },
+        { name = "Sound", options = {
+            { kind = "check", field = "loudSplash", label = "Own volumes while fishing", changed = retune,
+              tip = "The volumes below count while fishing mode is on. Pet sounds are off, sound in the background is on. Back afterwards." },
+            volume("volumeMaster", "Master volume", "For everything together. Your own volume until you move it."),
+            volume("volumeSFX", "Sound effects", "The splash is one of them."),
+            volume("volumeMusic", "Music", "30% of your own music volume until you move it."),
+            volume("volumeAmbience", "Ambience", "Wind, water and birds."),
+            volume("volumeDialog", "Dialog", "Voices of the people around you."),
         } },
         { name = "Pools", options = {
             { kind = "check", field = "poolAsk", label = "Ask about pools",

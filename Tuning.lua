@@ -75,6 +75,74 @@ function tuning.Quests()
     end
 end
 
+-- The volumes of fishing mode: the option (0 to 100), or while it was never moved the standard, made from the player's own
+-- volume. The channels that can be switched off in the game are switched on for a volume the player picked.
+local VOLUMES = {
+    volumeMaster = { cvar = "Sound_MasterVolume", standard = function(own) return own end },
+    volumeSFX = { cvar = "Sound_SFXVolume", standard = function() return 100 end }, -- the splash
+    volumeMusic = { cvar = "Sound_MusicVolume", switch = "Sound_EnableMusic", standard = function(own) return own * 0.3 end },
+    volumeAmbience = { cvar = "Sound_AmbienceVolume", switch = "Sound_EnableAmbience", standard = function() return 0 end },
+    volumeDialog = { cvar = "Sound_DialogVolume", switch = "Sound_EnableDialog", standard = function() return 0 end },
+}
+local previewing = false -- the settings play examples (SoundTest.lua)
+local waking = false     -- wakeMusic has the music off for a moment: that is not the player's choice
+
+-- the player's own value of a setting, also while ours is on
+local function own(name)
+    local note = fm.char.tuned[name]
+    if note then return note.before end
+    if waking and name == "Sound_EnableMusic" then return "1" end
+    return fm.GetCVar(name)
+end
+
+function tuning.Volume(field)
+    local picked, channel = fm.db[field], VOLUMES[field]
+    if picked then return picked end
+    if channel.switch and own(channel.switch) == "0" then return 0 end
+    return math.floor(channel.standard((tonumber(own(channel.cvar)) or 1) * 100) + 0.5)
+end
+
+local function applySound()
+    for field, channel in pairs(VOLUMES) do
+        local volume = tuning.Volume(field)
+        if fm.db[field] or field ~= "volumeMaster" then set(channel.cvar, volume / 100)
+        elseif fm.char.tuned[channel.cvar] then set(channel.cvar, own(channel.cvar)) end -- the standard again
+        if channel.switch and fm.db[field] then
+            if volume > 0 then if own(channel.switch) ~= "1" then set(channel.switch, 1) end
+            elseif fm.char.tuned[channel.switch] then set(channel.switch, own(channel.switch)) end
+        end
+    end
+    set("Sound_EnablePetSounds", 0)
+    setAll({ "Sound_EnableSoundWhenGameIsInBG", "Sound_EnableSFX", "Sound_EnableAllSound" }, 1)
+end
+
+-- The game does not resume music that was muted by volume on its own. Not when we switched it on ourselves: then it
+-- started with that.
+local function wakeMusic()
+    if waking or fm.char.tuned.Sound_EnableMusic or tonumber(fm.GetCVar("Sound_EnableMusic")) ~= 1 then return end
+    waking = true
+    fm.SetCVar("Sound_EnableMusic", 0)
+    C_Timer.After(0.2, function() waking = false; fm.SetCVar("Sound_EnableMusic", 1) end)
+end
+
+-- A volume was moved. True when the music can be heard again.
+function tuning.Volumes()
+    if not (previewing or fm.mode.on and fm.db.loudSplash) then return false end
+    local silent = tonumber(fm.GetCVar("Sound_MusicVolume")) == 0
+    applySound()
+    if not silent or tonumber(fm.GetCVar("Sound_MusicVolume")) == 0 then return false end
+    wakeMusic()
+    return true
+end
+
+-- The volumes of fishing mode for as long as the examples play.
+function tuning.Preview(on)
+    previewing = on
+    if on then applySound()
+    elseif not fm.mode.on then tuning.Restore()
+    elseif not fm.db.loudSplash then tuning.Reapply() end
+end
+
 function tuning.Apply()
     local db = fm.db
     tuning.Quests()
@@ -82,13 +150,7 @@ function tuning.Apply()
         told = true
         fm.Print("Right clicks on the ground do not move you for now: a quick double click would end in the water. After fishing your setting returns.")
     end
-    if db.loudSplash then
-        setAll({ "Sound_DialogVolume", "Sound_EnablePetSounds", "Sound_AmbienceVolume" }, 0)
-        local music = tonumber(fm.GetCVar("Sound_MusicVolume"))
-        if music then set("Sound_MusicVolume", string.format("%.2f", music * 0.3)) end
-        setAll({ "Sound_EnableSoundWhenGameIsInBG", "Sound_EnableSFX", "Sound_EnableAllSound" }, 1)
-        atLeast("Sound_SFXVolume", 1)
-    end
+    if db.loudSplash then applySound() end
     set("SoftTargetInteract", 3) -- the key and the right click reel in with the game's interact action
     atLeast("SoftTargetInteractArc", 2)
     atLeast("SoftTargetInteractRange", 30)
@@ -127,12 +189,9 @@ function tuning.Restore(atLogout)
         end
         tuned[name] = nil
     end
-    -- the game does not resume music that was muted by volume on its own
-    if musicBack and tonumber(fm.GetCVar("Sound_EnableMusic")) == 1 then
-        fm.SetCVar("Sound_EnableMusic", 0)
-        C_Timer.After(0.2, function() fm.SetCVar("Sound_EnableMusic", 1) end)
-    end
+    if musicBack then wakeMusic() end
     if fm.zenActive and not atLogout then tuning.HideNames(true) end
+    if previewing and not atLogout then applySound() end
 end
 
 function tuning.Reapply()

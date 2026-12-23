@@ -9,7 +9,7 @@ fm.worth = { SOURCES = { { "chain", "x" } }, Auctionator = function() return fal
 local calls = { place = 0, redraw = 0, retune = 0 }
 fm.Redraw = function() calls.redraw = calls.redraw + 1 end
 fm.PlaceWindows = function() calls.place = calls.place + 1 end
-fm.tuning = { Reapply = function() calls.retune = calls.retune + 1 end }
+fm.tuning = { Reapply = function() calls.retune = calls.retune + 1 end, Volumes = function() end }
 fm.keys = { Bind = function() end, Refresh = function() end }
 fm.castBar = { Apply = function() end }
 fm.poolMap = { Refresh = function() calls.pins = (calls.pins or 0) + 1 end }
@@ -40,7 +40,7 @@ for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o 
     if not tip and o.buttons then tip = true; for _, spec in ipairs(o.buttons) do tip = tip and spec.tip end end -- tips on the buttons
     assert(tip, "tip: " .. tostring(o.label or o.title))
     if o.field then fields[o.field] = (fields[o.field] or 0) + 1 end
-    if o.field and VALUE[o.kind] then assert(fm.DEFAULTS.account[o.field] ~= nil, "a default for " .. o.field) end
+    if o.field and VALUE[o.kind] then assert(fm.DEFAULTS.account[o.field] ~= nil or o.value, "a default for " .. o.field) end
     if o.dep then assert(option(o.dep), "the option it depends on is there: " .. o.dep) end
 end end end
 for field, n in pairs(fields) do assert(n == 1, "one option per field: " .. field) end
@@ -77,13 +77,14 @@ local runs = 0
 fm.keys.Refresh = function() runs = runs + 1 end -- several options share this follow-up
 fm.db.castTimer = false
 -- reset: options back to the standard, keys and records stay, changed runs
-fm.db.chartData, fm.db.poolMapSize = false, 40
+fm.db.chartData, fm.db.poolMapSize, fm.db.volumeMusic = false, 40, 80
 fm.db.cardReveal, fm.db.windowScale, fm.db.castKey, fm.db.zoneStats = false, 130, "F", { a = 1 }
 local reset = option(nil, "Options").buttons[1]
 reset[3]()
 assert(fm.db.cardReveal == true and fm.db.windowScale == 100, "options back to the standard")
 assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
 assert(fm.db.castTimer == true, "the cast timer is back on")
+assert(fm.db.volumeMusic == nil, "the volume follows the player's own again")
 assert(fm.db.chartData == true and fm.db.poolMapSize == 24 and calls.pins == 1, "charts and pool icons too, the pins once")
 assert(runs == 1, "the shared follow-up runs once: " .. runs)
 assert(calls.place >= 1 and calls.redraw >= 1, "the changed functions ran")

@@ -103,7 +103,37 @@ reset(); cv.maxFPSBk, cv.useMaxFPSBk = "20", "1"; tuning.Apply(); eq(cv.maxFPSBk
 reset(); cv.maxFPSBk = "20"; refused.maxFPSBk = true; tuning.Apply()
 eq(note("maxFPSBk"), nil, "refused change is not noted")
 reset(); fm.db = { loudSplash = true }; cv.Sound_MusicVolume = "0.01"; tuning.Apply()
-eq(cv.Sound_MusicVolume, "0.00", "tiny music volume goes to 0")
+eq(cv.Sound_MusicVolume, "0", "tiny music volume goes to 0")
+
+-- ---- the volume sliders
+reset()
+cv.Sound_MasterVolume, cv.Sound_SFXVolume, cv.Sound_MusicVolume, cv.Sound_EnableMusic = "0.4", "0.5", "0.5", "0"
+cv.Sound_AmbienceVolume, cv.Sound_EnableAmbience, cv.Sound_DialogVolume = "1", "1", "1"
+fm.db = { loudSplash = true }; fm.mode.on = true
+tuning.Apply()
+eq(cv.Sound_MasterVolume, "0.4", "master: the player's own until it is moved")
+eq(tuning.Volume("volumeMaster"), 40, "and the slider shows it")
+eq(tuning.Volume("volumeMusic"), 0, "music switched off in the game: 0"); eq(cv.Sound_EnableMusic, "0", "and it stays off")
+fm.db.volumeMaster, fm.db.volumeMusic, fm.db.volumeAmbience = 70, 40, 25
+eq(tuning.Volumes(), true, "the music can be heard again")
+eq(cv.Sound_MasterVolume .. cv.Sound_MusicVolume .. cv.Sound_AmbienceVolume, "0.70.40.25", "moved: at once")
+eq(cv.Sound_EnableMusic, "1", "a volume the player picked switches the music on")
+fm.db.volumeMusic = 0; tuning.Volumes(); eq(cv.Sound_EnableMusic, "0", "at 0 as before")
+fm.db.volumeMusic, fm.db.volumeMaster = 40, nil; tuning.Volumes()
+eq(cv.Sound_MasterVolume, "0.4", "back to the standard: the player's own")
+fm.mode.on = false; tuning.Restore()
+eq(cv.Sound_MasterVolume .. cv.Sound_SFXVolume .. cv.Sound_MusicVolume .. cv.Sound_AmbienceVolume .. cv.Sound_EnableMusic, "0.40.50.510", "everything back")
+-- the examples: the volumes only while they play, also with the option off
+fm.db = { volumeSFX = 80 }
+eq(tuning.Volumes(), false, "not fishing: nothing changes"); eq(cv.Sound_SFXVolume, "0.5", "nothing")
+tuning.Preview(true); eq(cv.Sound_SFXVolume, "0.8", "examples: the volume of fishing mode")
+tuning.Preview(false); eq(cv.Sound_SFXVolume, "0.5", "examples over: back")
+-- moved up from 0 step by step: the short off and on of the game's music is not taken for the player's choice
+cv.Sound_EnableMusic = "1"; fm.db = { loudSplash = true, volumeMusic = 0 }; fm.mode.on = true; tuning.Apply()
+fm.db.volumeMusic = 1; tuning.Volumes(); eq(cv.Sound_EnableMusic, "0", "off for a moment")
+fm.db.volumeMusic = 2; tuning.Volumes(); eq(note("Sound_EnableMusic"), nil, "not noted")
+H.advance(1); fm.mode.on = false; tuning.Restore(); H.advance(1)
+eq(cv.Sound_EnableMusic, "1", "the player's music is still on")
 
 -- ---- Restore
 reset()
