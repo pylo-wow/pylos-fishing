@@ -96,10 +96,19 @@ local FRAMES = {
     hideXP = { "StatusTrackingBarManager" }, -- experience and reputation
     hideMenu = { "MicroMenuContainer" },
     hideBags = { "BagsBar" },
+    hideMinimap = { "MinimapCluster" },
+    hideBuffs = { "BuffFrame", "DebuffFrame" },
+    hideMeter = { "DamageMeter" }, -- its windows hang under it
+    hideChat = { "GeneralDockManager", "QuickJoinToastButton", "TextToSpeechButtonFrame", "ChatFrameToggleVoiceDeafenButton",
+        "ChatFrameToggleVoiceMuteButton" }, -- the line to type in is not under a chat window: it still opens
     hideHealKit = { "HealKitAnchor", "HealKitBuffButton", "HealKitFocusAnchor", "HealKitFocusTotAnchor", "HealKitSpotAnchor" },
 }
+for i = 1, 10 do
+    table.insert(FRAMES.hideChat, "ChatFrame" .. i)
+    table.insert(FRAMES.hideChat, "ChatFrame" .. i .. "Tab")
+end
 local tagged = {} -- [frame] = true: by us
-local fighting = false
+local fighting, editing = false, false -- the game's Edit Mode is open: all frames are there to be moved
 
 local function Tagged(frame) -- by another addon (HealKit does it to the target frame): that one stays theirs
     for _, name in ipairs(frame:GetRolesetNames()) do if name == TAG then return true end end
@@ -109,7 +118,7 @@ end
 function tuning.Frames()
     if InCombatLockdown() then tuning.waiting = true return end
     for field, names in pairs(FRAMES) do
-        local want = fm.mode.on and fm.db[field] and (fm.db.hideBars or not field:find("^hideBar")) and not fighting
+        local want = fm.mode.on and fm.db[field] and (fm.db.hideBars or not field:find("^hideBar")) and not fighting and not editing
         for _, name in ipairs(names) do
             local frame = _G[name]
             if frame and want and not tagged[frame] and not Tagged(frame) then -- pcall: a refusal must not stop the fishing
@@ -262,6 +271,11 @@ function tuning.HideNames(on)
     end
 end
 
+fm.OnLogin(function()
+    if not EventRegistry then return end
+    EventRegistry:RegisterCallback("EditMode.Enter", function() editing = true; tuning.Frames() end, tuning)
+    EventRegistry:RegisterCallback("EditMode.Exit", function() editing = false; tuning.Frames() end, tuning)
+end)
 fm.On("PLAYER_REGEN_DISABLED", function() fighting = true; tuning.Frames() end) -- comes just before the frames are locked
 fm.On("PLAYER_REGEN_ENABLED", function()
     fighting = false
