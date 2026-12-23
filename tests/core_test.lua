@@ -161,6 +161,7 @@ ns.HideTooltip(); assert(own.shown == false, "hiding closes the own one too")
 local root, parent = {}, nil
 ns.Root = function() return root end
 ns.ApplyWindowStyle = function() end
-CreateFrame = function(_, _, p) parent = p; return { SetFrameStrata = function() end, SetClampedToScreen = function() end, EnableMouse = function() end } end
+CreateFrame = function(_, _, p) parent = p; return { SetFrameStrata = function() end, SetClampedToScreen = function() end, EnableMouse = function() end, Hide = function() end } end
+ns.AddWindow = function() end
 ns.NewDialog("x"); assert(parent == root, "a dialog stays visible in immersion mode")
 print("core tests ok")

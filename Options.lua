@@ -32,12 +32,12 @@ end
 -- where the windows were dragged to is forgotten: they are back in their places
 local function resetPlaces()
     local char = fm.char
-    char.windowPos, char.zenWindowPos, char.timerPos, char.zenTimerPos = nil, nil, nil, nil
+    char.windowPos, char.zenWindowPos, char.timerPos, char.zenTimerPos, char.journalPos, char.zenJournalPos = nil, nil, nil, nil, nil, nil
     fm.PlaceWindows()
     if InCombatLockdown() then
-        fm.Print("The fish window and the cast timer go back to their places after the fight.")
+        fm.Print("All windows go back to their places after the fight.")
     else
-        fm.Print("The fish window and the cast timer are back in their places.")
+        fm.Print("All windows are back in their places.")
     end
 end
 
@@ -149,7 +149,7 @@ local function fishing()
             { kind = "check", field = "chartData", label = "Measured amount in the charts",
               tip = "In the journal's column charts a grey column behind each one shows how much was measured." },
             { kind = "check", field = "useBaganator", label = "Use the bank data of Baganator", visible = fm.HasBaganator,
-              tip = "The skill check in the journal takes what is in your bank from Baganator. Off, or when Baganator has not seen this bank: what this addon found at your last visit." },
+              tip = "The view Gear in the journal takes what is in your bank from Baganator. Off, or when Baganator has not seen this bank: what this addon found at your last visit." },
         } },
     } }
 end
@@ -172,6 +172,8 @@ local function display()
               tip = "Rows shown at once; the mouse wheel scrolls the rest." },
             { kind = "slider", field = "windowScale", label = "Window size", min = 60, max = 150, unit = "%", changed = replace, deferred = true,
               tip = "Scales the fish window and the cast timer. Waits in a fight." },
+            { kind = "slider", field = "journalScale", label = "Journal size", min = 80, max = 130, unit = "%", deferred = true,
+              changed = function() fm.book.Place(); fm.book.Refresh() end, tip = "Scales the journal, as far as the screen has room." },
             { kind = "check", field = "minimapButton", label = "Minimap button", changed = function() fm.mapButton.Refresh() end,
               tip = "Left: fish window. Middle: fishing mode. Right: settings." },
         } },
@@ -207,7 +209,7 @@ local function display()
         } },
         { name = "Reset", options = {
             { kind = "buttons", label = "Windows", buttons = { { "Reset window places", 170, resetPlaces } },
-              tip = "Fish window and cast timer back to their standard places, also in immersion mode." },
+              tip = "Fish window, cast timer and journal back to their standard places, also in immersion mode." },
             { kind = "buttons", label = "Options", buttons = { { "Reset all options", 150, resetOptions, confirm = true } },
               tip = "All options back to standard. Keys, controller buttons, picked pole and mount, the order of the caught list and records stay." },
             { kind = "buttons", label = "Everything", buttons = { { "Erase all records", 150, function() SlashCmdList.PYLOSFISHING("wipe yes") end, confirm = true } },

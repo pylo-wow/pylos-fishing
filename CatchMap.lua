@@ -1,5 +1,5 @@
--- Where a fish was caught and how often: the catches per field of the zone map (db.catchSpots), and the map of them that the
--- collection of the Journal shows under a card. Kept on this computer only, like everything here.
+-- Where a fish was caught and how often: the catches per field of the zone map (db.catchSpots), and the map that the
+-- journal shows of a fish or a zone (Book.lua). Kept on this computer only, like everything here.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -153,28 +153,6 @@ end
 
 local function Place(sub) return sub ~= "" and sub or L("(no sub-zone)") end
 
-local picked = {} -- [item id] = the map picked for it; not saved
-
--- The rows of the Journal under a card: heading, choice of the zone (from two on), map, sub-zones. Empty without data.
-function spots.Rows(id)
-    local zones = spots.Zones(id)
-    if not zones[1] then return {} end
-    local zone = zones[1]
-    for _, z in ipairs(zones) do
-        if z.key == picked[id] then zone = z end
-        z.text = z.name .. "  " .. z.n
-        z.pick = function() picked[id] = z.key end
-    end
-    local fields, subs = spots.Fields(id, zone.key)
-    local rows = { { head = { "Where caught", zones[2] and "" or zone.name } } }
-    if zones[2] then rows[2] = { zones = zones, zone = zone, item = id } end
-    rows[#rows + 1] = { map = { id = zone.key, item = id, fields = fields } }
-    for _, s in ipairs(subs) do
-        rows[#rows + 1] = { name = Place(s.key), text = tostring(s.n), fill = s.n / subs[1].n }
-    end
-    return rows
-end
-
 --------------------------------------------------------------------
 -- The map
 --------------------------------------------------------------------
@@ -313,8 +291,7 @@ function spots.Cursor(row)
         row.top + (row.box:GetTop() - y) / spots.Height(row.width) * row.size
 end
 
--- large: the map of the large window, there the wheel zooms (in the Journal it scrolls the list)
-function spots.MakeMap(row, large)
+function spots.MakeMap(row)
     row.pieces, row.dots = {}, {}
     row.box = CreateFrame("Frame", nil, row) -- the window on the map
     row.box:SetPoint("TOPLEFT")
@@ -336,15 +313,11 @@ function spots.MakeMap(row, large)
     end)
     row.closer = Button(24, "BOTTOMRIGHT", -4, 26, "+", function() Zoom(row, 1 / STEP) end)
     row.wider = Button(24, "BOTTOMRIGHT", -4, 4, "-", function() Zoom(row, STEP) end)
-    if large then
-        row.box:EnableMouseWheel(true)
-        row.box:SetScript("OnMouseWheel", function(_, delta)
-            local x, y = spots.Cursor(row)
-            Zoom(row, delta > 0 and 1 / STEP or STEP, (x - row.left) / row.size, (y - row.top) / row.size)
-        end)
-    else
-        row.enlarge = Button(110, "TOPLEFT", 4, -4, L("Large map"), function() spots.OpenLarge(row.map) end)
-    end
+    row.box:EnableMouseWheel(true)
+    row.box:SetScript("OnMouseWheel", function(_, delta)
+        local x, y = spots.Cursor(row)
+        Zoom(row, delta > 0 and 1 / STEP or STEP, (x - row.left) / row.size, (y - row.top) / row.size)
+    end)
     -- dragging moves the part shown
     row.box:EnableMouse(true)
     row.box:SetScript("OnMouseDown", function(box, button)
@@ -366,12 +339,12 @@ function spots.MakeMap(row, large)
     end)
 end
 
--- map: { id, fields = the places } with item = the fish whose dots are drawn, or waters = the fished waters (WaterMap.lua)
+-- map: see spots.MapOf; the dots are those of the fish
 function spots.DrawMap(row, map, width)
     local height = spots.Height(width)
     local shows = (map.item or "waters") .. ":" .. map.id
     -- another fish or zone begins with its places, the waters with the whole zone
-    if row.shows ~= shows then row.view = map.waters and { 0, 0, 1 } or nil end
+    if row.shows ~= shows then row.view = not map.item and { 0, 0, 1 } or nil end
     row.map, row.width, row.shows = map, width, shows
     local left, top, size = Part(map.fields)
     local close = size < 1
@@ -381,8 +354,8 @@ function spots.DrawMap(row, map, width)
     row.zoom:SetText(size < 1 and L("Whole zone") or L("Only the places"))
     row.closer:SetEnabled(size > NEAREST)
     row.wider:SetEnabled(size < 1)
-    local dots = map.waters and {} or map.fields
-    for _, b in ipairs({ row.zoom, row.closer, row.wider, row.enlarge }) do b:SetFrameLevel(row.box:GetFrameLevel() + #dots + 10) end -- over the pool icons too
+    local dots = map.item and map.fields or {}
+    for _, b in ipairs({ row.zoom, row.closer, row.wider }) do b:SetFrameLevel(row.box:GetFrameLevel() + #dots + 10) end -- over the pool icons too
     local mapW, mapH = width / size, height / size
     row.box:SetSize(width, height)
     row.canvas:SetSize(mapW, mapH)
@@ -390,7 +363,7 @@ function spots.DrawMap(row, map, width)
     row.canvas:SetPoint("TOPLEFT", -left * mapW, top * mapH)
     DrawArt(row, map.id, mapW)
     fm.water.Draw(row, map.waters, mapW)
-    fm.DrawPoolPins(row, map.waters and map.id, mapW, mapH)
+    fm.DrawPoolPins(row, not map.item and map.id, mapW, mapH)
     for i, field in ipairs(dots) do
         local dot = row.dots[i] or MakeDot(row, i)
         local color = field.pool > field.open and POOL or field.open > 0 and OPEN or UNKNOWN -- where most of them came from
@@ -403,75 +376,8 @@ function spots.DrawMap(row, map, width)
     for i = #dots + 1, #row.dots do row.dots[i]:Hide() end
 end
 
---------------------------------------------------------------------
--- The large window
---------------------------------------------------------------------
-
-local SHARE, WIDEST = 0.8, 1002 -- of the screen's width and height; the art of the zone maps is not wider than that
-local EDGE, HEAD = 8, 28 -- room for the frame around the map and for its title
-local window
-
--- The map of a zone with its fished waters, or with the places of one fish.
+-- The map of a zone with its waters (nil: the addon has no shapes for it) and pools, or with the places of one fish.
 function spots.MapOf(mapID, item)
     if item then return { id = mapID, item = item, fields = (spots.Fields(item, mapID)) } end
-    return { id = mapID, waters = fm.water.Fished(mapID), fields = spots.Places(mapID) }
+    return { id = mapID, waters = fm.water.Of(mapID) and fm.water.Fished(mapID) or nil, fields = spots.Places(mapID) }
 end
-
-local function DrawLarge()
-    local map, root = window.shows, fm.Root()
-    local width = math.floor(math.min(WIDEST, root:GetWidth() * SHARE, root:GetHeight() * SHARE * 1.5))
-    window:SetSize(width + 2 * EDGE, spots.Height(width) + HEAD + EDGE)
-    window.map:SetSize(width, spots.Height(width))
-    local info = C_Map.GetMapInfo and C_Map.GetMapInfo(map.id)
-    local zone = info and info.name or "?"
-    window:SetTitle(map.item and (fm.ItemName(map.item) or "?") .. " - " .. zone or zone)
-    spots.DrawMap(window.map, spots.MapOf(map.id, map.item), width)
-end
-
-local function BuildLarge()
-    window = CreateFrame("Frame", "PylosFishingLargeMap", fm.Root(), "PortraitFrameTemplate")
-    if window.SetBorder then window:SetBorder("ButtonFrameTemplateNoPortrait") end
-    if window.SetPortraitShown then window:SetPortraitShown(false) end
-    fm.SkillsBackground(window)
-    window:SetFrameStrata("HIGH") -- over the Journal
-    window:SetToplevel(true)
-    window:SetClampedToScreen(true)
-    window:EnableMouse(true)
-    fm.MakeDraggable(window)
-    window:SetPoint("CENTER")
-    window:Hide()
-    window.CloseButton:SetScript("OnClick", function() window:Hide() end)
-    window:HookScript("OnHide", function()
-        if window:IsShown() then return end -- only the whole interface is hidden
-        local journal = window.journal
-        window.journal = nil
-        if journal and not fm.flyout.AnyOpen() then journal:Show() end -- where it was
-    end)
-    if UISpecialFrames then table.insert(UISpecialFrames, "PylosFishingLargeMap") end -- Esc
-    window.map = CreateFrame("Frame", nil, window)
-    window.map:SetPoint("TOPLEFT", EDGE, -HEAD)
-    spots.MakeMap(window.map, true)
-    local since = 0
-    window:SetScript("OnUpdate", function(_, elapsed) -- a catch shows up while it is open
-        since = since + elapsed
-        if since >= 1 then since = 0; DrawLarge() end
-    end)
-end
-
--- Opens a map of the Journal in the large window. The Journal makes room and comes back when the map is closed.
-function spots.OpenLarge(map)
-    if not window then BuildLarge() end
-    window.shows = map
-    local journal = fm.JournalFrame()
-    if journal and journal:IsShown() then
-        window.journal = journal
-        journal:Hide()
-    end
-    DrawLarge()
-    window:Show()
-end
-
-function spots.CloseLarge() if window then window:Hide() end end
-
--- Whether the Journal waits for the large map to close (it counts as open at a reload).
-function spots.JournalWaits() return window ~= nil and window.journal ~= nil end

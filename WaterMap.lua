@@ -1,5 +1,5 @@
--- The waters of a zone: what was caught in which of them (db.waterCatches), and their shapes on the large map that
--- the zone page of the Journal opens (CatchMap.lua). A water is a pond, a lake, or a part of a
+-- The waters of a zone: what was caught in which of them (db.waterCatches), and their shapes on the map of
+-- the journal (CatchMap.lua). A water is a pond, a lake, or a part of a
 -- river or the sea with its own sub-zone (Waters.lua has the shapes).
 
 local _, fm = ...

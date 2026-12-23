@@ -51,6 +51,9 @@ function H.newFm()
     function fm.Print(text) table.insert(fm.texts, text) end
     function fm.Alert(text) table.insert(fm.alerts, text) end
     function fm.Ping() fm.pings = fm.pings + 1 end
+    fm.windows = {}
+    function fm.AddWindow(frame, rank, close) fm.windows[#fm.windows + 1] = { frame = frame, rank = rank, close = close } end -- Window.lua
+    function fm.FadeTogether() end -- Zen.lua
     function fm.IsHidden(value) return value == H.SECRET end
     return fm
 end

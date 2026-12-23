@@ -68,8 +68,8 @@ local function CreateMenu()
     end)
     menu:SetScript("OnShow", function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
     menu:SetScript("OnHide", function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN"); self.owner = nil end)
-    if UISpecialFrames then table.insert(UISpecialFrames, "PylosFishingBuffFlyout") end
     menu:Hide()
+    fm.AddWindow(menu, fm.RANK_PICK)
 end
 
 -- ids() lists the mounts to offer; the choice is saved in db.mountChoice.

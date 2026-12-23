@@ -16,6 +16,9 @@ Locales/deDE.lua
 Core.lua
 Look.lua
 Zen.lua
+Window.lua
+List.lua
+Pick.lua
 Data.lua
 Tuning.lua
 SoundTest.lua
@@ -54,7 +57,12 @@ Extras.lua
 ExtraWindow.lua
 Camping.lua
 SkillCheck.lua
+Book.lua
+BookParts.lua
 Journal.lua
+BookZones.lua
+BookCollection.lua
+BookHistory.lua
 Flight.lua
 Cooking.lua
 Commands.lua

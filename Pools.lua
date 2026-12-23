@@ -504,7 +504,7 @@ local function PadBind(specs, vertical)
 end
 
 local function BuildPopup()
-    popup = fm.NewDialog("PylosFishingPoolAsk")
+    popup = fm.NewDialog("PylosFishingPoolAsk", fm.RANK_ASK)
     popup:SetPoint("TOP", UIParent, "TOP", 0, -140)
     local text = popup:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     text:SetPoint("TOP", 0, -12)

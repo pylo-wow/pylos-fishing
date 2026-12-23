@@ -1,6 +1,30 @@
 -- Permissive frame objects for offline tests: every method exists and does nothing, except the few that
 -- tests want to look at (SetAttribute/GetAttribute, SetScript, Show/Hide/IsShown, SetText).
 -- Usage: dofile(dir .. "/frame_stub.lua")() installs CreateFrame, UIParent and WorldFrame as globals.
+-- LIVE_FRAMES = LiveFrames() before the first frame: hooks add to the script, Show and Hide run OnShow and OnHide when
+-- they change something, sizes, scales and texts are kept.
+function LiveFrames()
+    local function Set(self, shown)
+        shown = shown and true or false
+        if self.shown == shown then return end
+        self.shown = shown
+        local script = self.scripts[shown and "OnShow" or "OnHide"]
+        if script then script(self) end
+    end
+    return {
+        HookScript = function(self, event, fn)
+            local before = self.scripts[event]
+            self.scripts[event] = before and function(...) before(...); fn(...) end or fn
+        end,
+        Show = function(self) Set(self, true) end, Hide = function(self) Set(self, false) end, SetShown = Set,
+        SetSize = function(self, w, h) self.w, self.h = w, h end,
+        SetWidth = function(self, w) self.w = w end, SetHeight = function(self, h) self.h = h end,
+        GetWidth = function(self) return self.w or 0 end, GetHeight = function(self) return self.h or 0 end,
+        SetScale = function(self, k) self.scale = k end, GetScale = function(self) return self.scale or 1 end,
+        GetEffectiveScale = function(self) return self.scale or 1 end, GetText = function(self) return self.text end,
+    }
+end
+
 local function Frame(name)
     local f = { attrs = {}, scripts = {}, shown = false, name = name }
     ALL_FRAMES = ALL_FRAMES or {}
@@ -9,6 +33,7 @@ local function Frame(name)
         if type(k) ~= "string" or not k:match("^%u") then return nil end -- fields (anim, info...) are nil, methods are capitalised
         if k == "SetAttribute" then return function(self, a, v) self.attrs[a] = v end end
         if k == "GetAttribute" then return function(self, a) return self.attrs[a] end end
+        if LIVE_FRAMES then local live = LIVE_FRAMES[k]; if live then return live end end
         if k == "SetScript" or k == "HookScript" then return function(self, ev, fn) self.scripts[ev] = fn end end
         if k == "Show" then return function(self) self.shown = true end end
         if k == "Hide" then return function(self) self.shown = false end end

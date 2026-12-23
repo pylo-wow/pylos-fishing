@@ -89,5 +89,5 @@ end)
 fm.OnTick(function()
     if fm.db.newsSeen == news.version or InCombatLockdown() or fm.line.IsOut() then return end
     local panel = fm.PanelFrame()
-    if panel and panel:IsShown() and not fm.flyout.AnyOpen() then Open(panel) end
+    if panel and panel:IsShown() and not fm.flyout.AnyOpen() and not fm.book.IsShown() then Open(panel) end
 end)

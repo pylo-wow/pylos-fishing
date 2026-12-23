@@ -1,4 +1,4 @@
--- Saved pool spots on the world map, the minimap and the map of the waters (the large map of the Journal, CatchMap.lua).
+-- Saved pool spots on the world map, the minimap and the map of a zone in the journal (CatchMap.lua).
 -- One icon (a fishing pool) per place with known pool spots on the shown map, own frames on the map canvas (no map
 -- data provider: Blizzard's pin classes taint in Forever). Schools share their places, so the tooltip lists every pool
 -- seen there with its catches and visits. The minimap shows the places of the zone you are in that lie inside its circle.

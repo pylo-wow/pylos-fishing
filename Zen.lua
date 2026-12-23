@@ -87,6 +87,7 @@ function fm.PlaceWindows()
     if InCombatLockdown() then placePending = true; return end
     placePending = false
     if fm.PlacePanel then fm.PlacePanel() end
+    if fm.book then fm.book.Place() end
     if fm.castBar then fm.castBar.Place() end
 end
 
@@ -114,6 +115,11 @@ end)
 -- Fading the fish window and the cast timer
 --------------------------------------------------------------------
 
+-- The fish window and what belongs to it (the journal, the small windows under it): one to the eye, so they fade together
+-- and the mouse over one keeps all clear. frame(): the window or nil; over(): without it the frame's own rectangle counts.
+local together = { { frame = function() return fm.PanelFrame and fm.PanelFrame() end } }
+function fm.FadeTogether(frame, over) together[#together + 1] = { frame = frame, over = over } end
+
 local fader
 local FADE_TIME = 0.15 -- seconds from clear to faint and back
 local goal = {} -- frame -> the alpha it is heading for
@@ -121,17 +127,15 @@ local goal = {} -- frame -> the alpha it is heading for
 -- Looks where the mouse is (ten times a second) and says what every window should be heading for.
 local function Aim()
     local fading = fm.db.zenFade ~= false
-    -- the frame method: this client has no global MouseIsOver
-    local panel = fm.PanelFrame and fm.PanelFrame()
-    -- the Extravaganza window under it fades with it: the mouse over either keeps both clear
-    local extra = fm.extras and fm.extras.Frame()
-    local onExtra = extra and fm.extras.MouseOver()
-    if panel then
-        local journal = fm.JournalFrame and fm.JournalFrame()
-        local over = panel:IsMouseOver() or onExtra or (journal and journal:IsShown() and journal:IsMouseOver())
-        goal[panel] = (fading and not over) and FADE_ALPHA or 1
+    local onOne = false
+    for _, w in ipairs(together) do -- the frame method: this client has no global MouseIsOver
+        local frame = w.frame()
+        if frame and frame:IsShown() then onOne = onOne or (w.over or frame.IsMouseOver)(frame) end
     end
-    if extra then goal[extra] = (fading and not (onExtra or (panel and panel:IsMouseOver()))) and FADE_ALPHA or 1 end
+    for _, w in ipairs(together) do
+        local frame = w.frame()
+        if frame then goal[frame] = (fading and not onOne) and FADE_ALPHA or 1 end
+    end
     local meter = fm.castBar and fm.castBar.Frame() -- the cast timer fades the same way
     local quick = fm.QuickFrame and fm.QuickFrame() -- and the quick buttons beside it: one window to the eye
     local over = (meter and meter:IsMouseOver()) or (quick and quick:IsMouseOver())
@@ -170,11 +174,11 @@ end
 local function StopFade()
     if fader then fader:SetScript("OnUpdate", nil) end
     goal = {}
-    local panel = fm.PanelFrame and fm.PanelFrame()
-    if panel then panel:SetAlpha(1) end
+    for _, w in ipairs(together) do
+        local frame = w.frame()
+        if frame then frame:SetAlpha(1) end
+    end
     if fm.castBar then fm.castBar.veil:SetAlpha(1) end
-    local extra = fm.extras and fm.extras.Frame()
-    if extra then extra:SetAlpha(1) end
     local catches = fm.FlightStage and fm.FlightStage()
     if catches then catches:SetAlpha(1) end
 end
@@ -191,18 +195,24 @@ end
 -- next key (in game, dev doc), and the first key after the start was swallowed (the cast key, W).
 -- Esc is taken by an override binding on a button of our own while immersion runs. Should this client not let ESCAPE
 -- be bound, the key frame ends immersion a moment later (then the game sees Esc too). Bindings change only out of
--- combat: one left in a fight is cleared after it.
+-- combat: one left in a fight is cleared after it. An open window of ours closes first (Window.lua), one for each press:
+-- so the key frame stays quiet while the binding works.
+local function EscBound()
+    local action = GetBindingAction and GetBindingAction("ESCAPE", true)
+    return type(action) == "string" and action:find("PylosFishingZenEsc", 1, true) ~= nil
+end
+
 local function ListenForEsc(on)
     if on and not keys then
         keys = CreateFrame("Frame", "PylosFishingZenKeys", WorldFrame)
         pcall(keys.SetPropagateKeyboardInput, keys, true)
         keys:SetScript("OnKeyDown", function(_, key)
-            if key == "ESCAPE" and not InCombatLockdown() then
+            if key == "ESCAPE" and not InCombatLockdown() and not EscBound() then
                 C_Timer.After(0, function() if fm.zenActive then fm.Immerse(false) end end)
             end
         end)
         local esc = CreateFrame("Button", "PylosFishingZenEsc", keys)
-        esc:SetScript("OnClick", function() fm.Immerse(false) end)
+        esc:SetScript("OnClick", function() if not fm.CloseTopWindow() then fm.Immerse(false) end end)
     end
     if not keys then return end
     keys:EnableKeyboard(on)
@@ -248,9 +258,11 @@ function fm.Immerse(on, byMode)
     root:Show()
     if fm.tuning then fm.tuning.HideNames(true) end
     if fm.db.zenOwnPos then fm.PlaceWindows() end
-    -- what the Alt+Z key does: close menus and windows first, then hide
+    -- what the Alt+Z key does: close menus and windows first (not ours), then hide
+    fm.keepWindows = true
     securecall("CloseMenus")
     securecall("CloseAllWindows")
+    fm.keepWindows = false
     pcall(SetUIVisibility, false)
     StartFade()
     C_Timer.After(0.3, function() -- the game refused (the only way to know)

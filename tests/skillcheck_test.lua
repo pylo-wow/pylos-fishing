@@ -97,86 +97,55 @@ fm.db.autoGear = false; Marked(there); eq(askedExtra, 12, "also while the automa
 fm.db.autoSupplies = false; eq(Marked(), "off|6529bag|off|13930bag|8957bag", "switched off: still what it would take"); fm.db.autoSupplies = nil
 gain = 0
 
--- the page: rows, more than fit scroll
-fm.db.checkSlot = "Lure"
-local content = Frame(); content.GetWidth = function() return 300 end
-PanelTemplates_SelectTab, PanelTemplates_DeselectTab = function() end, function() end -- the game's
-local tall = 340; content.GetHeight = function() return tall end
-check.Build(content); check.Draw()
-local function Plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
--- all frames of the page that carry this field and are shown
-local function With(key) local s = {} for _, f in ipairs(ALL_FRAMES) do if rawget(f, key) and (f.shown or key == "group") then s[#s + 1] = f end end return s end
--- the tabs "name +worth" (the open one in < >), the lines "id/bags/bank" (* = taken), notes in brackets
-local function Tabs() local s = {} for i, f in ipairs(With("group")) do s[i] = Plain(f.text.text); if f.open then s[i] = "<" .. s[i] .. ">" end end return table.concat(s, "|") end
-local function Rows() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.icon.shown and f.name.text:gsub("Item(%d)", "%1") .. "/" .. f.bags.text .. "/" .. f.bank.text .. (f.mark.shown and "*" or "") or "(" .. f.name.text .. ")" end return table.concat(s, " ") end
-local function Click(name) for _, f in ipairs(ALL_FRAMES) do if rawget(f, "group") == name then f.scripts.OnClick() end end end
-do
-    local keep = { items, counts, skip, autoLure, content.GetWidth }
-    content.GetWidth = function() return 440 end; tall = 900
-    items = { { id = 6256, slot = 16, bonus = 0, total = 0, worn = true, kind = "pole" }, { id = 19970, slot = 16, bonus = 35, total = 40, line = true, kind = "pole" },
-        { id = 19972, slot = 1, bonus = 5, total = 5, kind = "gear" }, { id = 1, bonus = 3, total = 3, worn = true, kind = "gear" } }
-    counts, bank, skip, autoLure = { [6532] = 3, [6530] = 20, [19970] = 1, [19972] = 1 }, { [6533] = 7, [6530] = 8, [19969] = 1 }, false, 6532
-    check.Draw()
-    eq(Tabs(), "Gear +48|<Lure +75>|Food +18", "the lure open")
-    eq(Rows(), "(Item) 6533/-/7 6532/3/-* 7307// 291005// 6530/20/8 6811// 6529//", "all by their bonus; one mark over the choice and what is as strong")
-    local function Prices() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.price.text end return table.concat(s, " ") end
-    local function Bonuses() local s = {} for i, f in ipairs(With("bags")) do s[i] = f.bonus.text .. (f.line.shown and "_" or "") end return table.concat(s, " ") end
-    eq(Bonuses(), " +100_ +75  +60_ +50 _ +25_", "each bonus once, a line under its last item unless it is marked")
-    local marked; for _, f in ipairs(With("bags")) do if f.mark.shown then marked = f end end
-    local depth, middle; marked.mark.SetPoint = function(_, p, _, _, y) if p == "BOTTOMRIGHT" then depth = y end end; marked.bonus.SetPoint = function(_, _, _, _, _, y) middle = y end
-    local at = {}; for _, key in ipairs({ "bags", "price" }) do marked[key].SetPoint = function(_, p, a, _, x) at[key] = p .. (x or a) end end
-    local head = With("bags")[1]; head.price.SetPoint = function(_, p, a, _, x) at.title = p .. (x or a) end
-    check.Draw(); eq(at.bags, "CENTER-163", "how many: in the middle of its column"); eq(at.price, "RIGHT-8", "prices at the right"); eq(at.title, "CENTER-33", "their title over the middle of them")
-    eq(depth, -29, "the mark covers both rows"); eq(middle, -15, "the bonus in their middle")
-    eq(Prices(), "price/min  2s 05c  0c 2.5c  ", "what a minute costs: two digits after the first coin, 0c for the free one, a tenth of a copper")
-    Click("Gear"); assert(not Prices():find("%S"), "no price for gear"); eq(fm.db.checkSlot, "Gear", "kept"); eq(Tabs():match("<(%a+)"), "Gear", "open"); eq(Rows(), "(Owned) 19970/bag/ 6256 (in use)// 19971/bag/ 19969/bank/ 19972/bag/ 1 (in use)// (Not owned) 273495//", "pole, line, gear; no marks: the best is always worn")
-    eq(table.concat({ Bonuses():match((("(+%d+)[ _]+"):rep(6))) }, " "), "+35 +0 +5 +5 +5 +3", "gear: each its own bonus")
-    fm.db.checkSlot = "Pole and line"; check.Draw(); eq(Tabs():match("<(%a+)"), "Lure", "a tab that is no more: the lure")
-    -- a low page scrolls
-    local all = Rows(); tall = 230; check.Draw(); local first = Rows(); assert(#first < #all and all:sub(1, #first) == first, "not all fit")
-    local wheel; for _, f in ipairs(ALL_FRAMES) do wheel = f.scripts.OnMouseWheel and f or wheel end
-    for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, -1) end; eq(all:sub(-#Rows()), Rows(), "to the end")
-    for _ = 1, 9 do wheel.scripts.OnMouseWheel(wheel, 1) end; eq(Rows(), first, "and back"); tall = 900
-    counts, bank, items, autoLure = {}, {}, {}, nil; check.Draw()
-    eq(Rows():sub(1, 47), "(Auto: nothing usable in the bag) (Item) 6533//", "nothing there, and why the key takes none")
-    total = nil; check.Draw(); eq(Rows(), "", "not learned: no list"); total = 300
-    items, counts, skip, autoLure, content.GetWidth = unpack(keep, 1, 5); tall = 340; check.Draw()
+-- the page: the chance, the hint, a block for each group; lures and food the best four, the rest on demand
+fm.list = { GOLD = {}, GREY = {} }
+local all, toggled = {}, nil
+local function Plain(s) return (tostring(s):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local function Page(place)
+    local s = {}
+    for _, line in ipairs(check.Lines(place, all, function(name) toggled = name end)) do
+        local t = { line.check and "=" .. Plain(line.check) or line.advice and "!" or line.note or line.head and "#" .. Plain(line.head) or line.name }
+        for _, cell in ipairs(line.cells or {}) do t[#t + 1] = cell.text end
+        if not line.gap then s[#s + 1] = (table.concat(t, "/"):gsub("Item(%d)", "%1")) .. (line.on and "*" or "") .. (line.dim and "?" or "") end
+    end
+    return table.concat(s, "\n")
 end
+items = { { id = 6256, slot = 16, bonus = 0, total = 0, worn = true, kind = "pole" }, { id = 19970, slot = 16, bonus = 35, total = 40, line = true, kind = "pole" },
+    { id = 19972, slot = 1, bonus = 5, total = 5, kind = "gear" }, { id = 1, bonus = 3, total = 3, worn = true, kind = "gear" } }
+counts, bank, skip, autoLure, autoFood = { [6532] = 3, [6530] = 20, [19970] = 1, [19972] = 1 }, { [6533] = 7, [6530] = 8, [19969] = 1 }, false, 6532, nil
+base = 330
+eq(Page(), [[=50%
+!
+#Gear  +48
+19970/+35/bag
+6256 (in use)/+0/
+19971/+5/bag
+19969/+5/bank
+19972/+5/bag
+1 (in use)/+3/
+Show all 7
+#Lure  +75/bag/bank/price/min
+6533/+100/-/7/
+6532/+75/3/-/2s 05c*
+7307/+75///?
+291005/+60///0c?
+Show all 7
+#Food  +0/bag/bank/price/min
+Auto: nothing usable in the bag
+13930/+18///0.7c?
+8957/+18///5s 60c?
+4594/+12///?
+4593/+8///?
+Show all 6]], "the page")
+autoLure, counts[6529] = 6529, 1; assert(Page():find("291005[^\n]*\n6529/%+25/1/%-/[^\n]*%*"), "what the plan takes is there, however weak: " .. Page()); counts[6529] = nil; autoLure = 6532
+all.Gear = true; assert(Page():find("273495/+2/Not owned?\nShow less", 1, true), "all of the gear: also what is missing"); all.Gear = nil
+for _, line in ipairs(check.Lines(nil, all, function(name) toggled = name end)) do if line.name == "Show all 6" then line.click() end end
+eq(toggled, "Food", "the line asks for its group")
+skip = true; fm.db.autoSupplies = false; assert(Page():find("Auto: off, none needed here", 1, true), "switched off, and why it takes none"); skip, fm.db.autoSupplies = false, nil
+total = nil; eq(#check.Lines(nil, all), 2, "not learned: no lists"); total = 300
 
--- the heading: switched off, and why it takes none
-skip = true; fm.db.autoSupplies = false; tall = 900; check.Draw()
-eq(Rows():match("^%b()"), "(Auto: off, none needed here)", "both in the heading"); skip, tall, fm.db.autoSupplies = false, 340, nil; check.Draw()
-
--- another zone: the list with its search, a pick, back to where you stand
-fm.data.ZONE_BASE = { [1] = -20, [2] = 205, [3] = -70, [4] = -70, [5] = 55 }
-fm.data.SUBZONE_BASE = { [2] = { [1227] = 330 } }
-local names = { "Westfall", "Azshara", "Zephras Isle", "Zephras Isle" } -- 5: a map the game does not know
-C_Map = { GetAreaInfo = function(id) return id == 1227 and "Bay of Storms" or nil end, GetMapInfo = function(id) return names[id] and { name = names[id] } end }
-local function Names(q) local s = {} for i, p in ipairs(check.Places(q)) do s[i] = p.name end return table.concat(s, "|") end
-eq(Names(), "Azshara|Azshara: Bay of Storms|Westfall|Zephras Isle", "all by name, each once")
-eq(Names(" STORM "), "Azshara: Bay of Storms", "any part, upper or lower case"); eq(Names("xyz"), "", "nothing found")
-eq(Names("a.s"), "", "no patterns"); names[1] = "\195\150stliche Pestl\195\164nder"; eq(Names("\195\182st"), names[1], "umlauts")
-names[1] = "Westfall"
-total, base = 300, 330
+-- another zone, and a sub-zone that asks for more
+fm.data.ZONE_BASE = { [2] = 205 }
 eq(check.Look().need, 425, "where you stand"); eq(check.Look({ map = 2 }).state, "plain", "300 is enough in Azshara")
 eq(check.Look({ map = 2, sub = "Bay of Storms" }).need, 425, "its sub-zone asks for more")
-
-local field
-for _, f in ipairs(ALL_FRAMES) do if rawget(f, "SetMenuOpen") then field = f end end
-field.GetEffectiveScale = function() return 1 end; fm.Root = function() return field end
-field.GetWidth = function() return 270 end; field.GetBottom = function() return 500 end
-local shownText; field.OverrideText = function(_, t) shownText = t end
-check.Draw(); eq(shownText, "Here: Deadwind Pass", "the dropdown names the place")
-local plain = CreateFrame -- the list needs real texts and sizes
-CreateFrame = function(...) local f = plain(...); f.GetText = function(self) return self.text end; f.GetHeight = function() return 250 end; return f end
-field:SetMenuOpen(true)
-local list = _G.frame_PylosFishingPlaceList
-eq(list.shown, true, "open"); eq(#list.places, 5, "where I am and four places"); eq(list.places[1], false, "where I am first")
-list.search:SetText("west"); list.search.scripts.OnTextChanged(list.search)
-eq(list.rows[1].text.text, "Westfall", "found"); eq(list.rows[2].shown, false, "nothing else")
-list.search.scripts.OnEnterPressed(list.search)
-eq(list.shown, false, "picked: closed"); eq(check.place.map, 1, "Enter takes the first"); eq(shownText, "Westfall", "drawn at once: its name on the dropdown")
-field:SetMenuOpen(true); eq(#list.places, 5, "the search starts empty")
-list.rows[1].scripts.OnClick(list.rows[1]); eq(check.place, nil, "back to where you stand")
-field:SetMenuOpen(true); field:SetMenuOpen(true); eq(list.shown, false, "a second click closes")
 print("skill check tests ok")

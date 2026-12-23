@@ -1,0 +1,271 @@
+-- Offline check of the journal window: Window.lua (Escape), List.lua, Pick.lua, Book.lua and its pages, with the real
+-- numbers behind them (Journal.lua, Skill.lua, WaterMap.lua).
+local dir = arg[1]
+local Frame = dofile(dir .. "/tests/frame_stub.lua")()
+LIVE_FRAMES = LiveFrames()
+local H = dofile(dir .. "/tests/harness.lua")
+local eq = H.eq
+CreateFrame = (function(make) return function(...) local f = make(...); f.shown = true; return f end end)(CreateFrame) -- as in the game
+local root = CreateFrame("Frame"); root.w, root.h = 1820, 1024
+root.GetCenter = function() return 910, 512 end
+local fm = H.newFm()
+fm.AddWindow, fm.FadeTogether = nil, nil
+fm.Root = function() return root end
+UISpecialFrames = {}
+GameTooltip = CreateFrame("Frame")
+local tip = {}
+GameTooltip.SetText = function(_, text) tip = { text } end
+GameTooltip.AddLine = function(_, text) tip[#tip + 1] = text end
+fm.Tooltip, fm.HideTooltip = function() return GameTooltip end, function() end
+fm.ShowTip = function() end
+fm.SkillsBackground, fm.ApplyWindowStyle = function() end, function() end
+fm.ShortMoney = function(c) return c .. "c" end
+fm.Duration = function(s) return math.floor(s) .. "s" end
+fm.ItemName, fm.ItemIcon = function(id) return "item" .. id end, function(id) return "icon" .. id end
+fm.ItemQuality = function(id) return id == 12 and 0 or 1 end
+fm.IsPoolName = function(name) return name ~= "Fishing Bobber" end
+fm.PosField = function(field) return field end
+fm.boxes = { Is = function(id) return id == 50 end }
+fm.DrawPoolPins = function() end
+fm.InCombat = false
+local maps = { [1] = "Tanaris", [2] = "Feralas", [3] = "Azshara", [4] = "Winterspring", [1413] = "The Barrens" }
+local areas = { [1227] = "Bay of Storms" }
+C_Map = { GetMapInfo = function(id) return maps[id] and { name = maps[id] } end, GetAreaInfo = function(id) return areas[id] or "area" .. id end }
+local whereID, whereName, subText = 3, "Azshara", "Bay of Storms"
+fm.Whereabouts = function() return whereID, whereName end
+GetSubZoneText = function() return subText end
+date = function() return "20.12." end
+time = function() return 5000 end
+fm.data = { FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, TIME_FISH = { [10] = true }, CLAMS = {},
+    ZONE_BASE = { [1] = 130, [2] = 205, [3] = 205, [4] = 330, [1413] = -20 }, SUBZONE_BASE = { [3] = { [1227] = 330 } }, NEXT_RANK = {} }
+fm.worth = { Spent = function() return 0 end, Session = function(s) return s.value or 0 end, Of = function() return 7 end }
+fm.rod = { bonus = 0 }
+fm.FishingTime, fm.RealSeconds = function(s) return s.elapsed or 0 end, function(s) return s.real or 0 end
+fm.db = { reopen = true, zoneStats = {
+        ["1"] = { name = "Tanaris", mapID = 1, casts = 100, catches = 60, escapes = 5, items = { [10] = 40, [12] = 15, [50] = 5 } },
+        ["2"] = { name = "Feralas", mapID = "2", casts = 10, catches = 9, items = { [10] = 9 } },
+        Drowned = { name = "The Drowned City", casts = 2, catches = 1, items = {} },
+        ["1413"] = { name = "The Barrens", mapID = 1413, casts = 8, catches = 8, items = { [10] = 8 } } },
+    journal = {
+        { id = 1, date = "01.12 10:00", zone = "Tanaris", mapID = 1, seconds = 3600, casts = 50, catches = 30, escapes = 2, value = 3600, items = { [10] = 30 }, costs = {} },
+        { id = 2, date = "02.12 10:00", zone = "Feralas", mapID = 2, seconds = 1800, casts = 10, catches = 9, escapes = 0, value = 3600, items = { [10] = 9 }, cost = 500, costs = { [70] = { n = 2, spent = 500 } } },
+        { id = 2, date = "02.12 11:00", zone = "Feralas", mapID = 2, seconds = 600, casts = 5, catches = 4, escapes = 0, value = 10, items = {}, costs = {} } },
+    subFishing = { [1] = { Port = { casts = 60, catches = 40, escapes = 3, items = { [10] = 40 } }, [""] = { casts = 40, catches = 20, escapes = 2, items = {} } } },
+    campFishing = { [1280341] = { [1] = { casts = 4, catches = 2, items = { [99] = 2 } } } },
+    outcomes = { [1] = { [""] = { [200] = { 5, 2, 0, 0 }, [180] = { 5, 1, 0, 0 } } } },
+    poolSpots = { [1] = { { name = "Big Wreckage", n = 5, visits = 1 }, { name = "Big Wreckage", n = 2, visits = 1 }, { name = "Fishing Bobber", n = 9 } } },
+    poolLoot = { ["Big Wreckage"] = { [10] = 6, [12] = 2 } }, poolStats = { ["Big Wreckage"] = { n = 7, secs = 3600, value = 900 }, ["~open"] = { n = 60, secs = 3600, value = 300 } },
+    catchSpots = { [1] = { [5] = { sub = "Port", items = { [10] = 30 } }, [9] = { sub = "", items = { [10] = 10 } } }, [2] = { [5] = { sub = "Coast", items = { [10] = 9 } } } },
+    waterCatches = {}, catchHours = { [0] = { server = { [2] = 20 }, months = { [12] = 20 } }, [10] = { server = { [2] = 15 }, months = { [12] = 15 } } },
+    zoneBites = { [1] = { casts = { [2] = 40 }, fish = { [10] = { [2] = 8 } } } }, containerHits = { [50] = { opens = 4, [500] = 3 } } }
+local rank = 200
+GetProfessions = function() return nil, nil, nil, 1 end
+GetProfessionInfo = function() return "Fishing", nil, rank, 300, nil, nil, nil, 0 end
+UnitLevel = function() return 60 end
+fm.check = { Hint = function() return "Get a lure." end, Look = function(place) return place end, Lines = function(place, all, toggle)
+    fm.asked = place or "here"; return { { note = "gear" }, { name = "Show all 9", click = function() toggle("Lure") end }, { note = all.Lure and "every lure" or "four" } }
+end }
+for _, name in ipairs({ "Window", "List", "Pick", "Skill", "Cards", "Flyout", "CatchMap", "Waters", "WaterMap", "Book", "BookParts", "Journal", "BookZones", "BookCollection", "BookHistory" }) do
+    if name == "Window" then fm.FadeTogether = function() end; fm.NewDialog = function(n, r) local f = CreateFrame("Frame", n); f:Hide(); fm.AddWindow(f, r); return f end end
+    assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm)
+end
+local weeks = { { day = "2026-12-20", time = 1, fish = 52, won = true, rares = { [88] = 2 }, mace = 1, bought = { [60] = 1 } }, { day = "2026-12-13", time = 1, fish = 12, rares = {} }, { day = "2026-12-06", fish = 0, rares = {} } }
+fm.extra = { NEEDED = 40, TASTY = 90, MACE = 91, RARE = { { fish = 88 } }, Weeks = function() return weeks end, Spans = function(w) if w.won then return 1400, 1700 end end,
+    Rares = function() return { { fish = 88, reward = 60, caught = 2, bag = 0 } } end }
+fm.settings = { State = function() return nil end, Reopen = function() end }
+local book, db = fm.book, fm.db
+
+-- what is seen: the texts of all lines on screen, a click on one
+local function Plain(text) return (tostring(text or ""):gsub("|T.-|t ", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local j
+local function Panes() return { j.full, j.list, j.detail } end
+local function RowText(f)
+    local out = {}
+    if f.name and f.name.text then out[1] = Plain(f.name.text) end
+    for _, c in ipairs(f.cells or {}) do if c.shown and c.text.shown then out[#out + 1] = Plain(c.text.text) end end
+    for _, t in ipairs(f.tiles or {}) do if t.shown then out[#out + 1] = Plain(t.value.text) .. " " .. Plain(t.label.text) end end
+    if f.title then out[#out + 1] = Plain(f.title.text) .. "/" .. Plain(f.sub.text) end
+    if f.text and not f.cells then out[#out + 1] = Plain(f.text.text) end
+    for _, b in ipairs(f.buttons or {}) do if b.shown then out[#out + 1] = (b.on and "<" or "[") .. b.label.text .. (b.on and ">" or "]") end end
+    for _, card in ipairs(f.cards or {}) do if card.shown then out[#out + 1] = Plain(card.name.text) .. "=" .. Plain(card.count.text) end end
+    return table.concat(out, " | ")
+end
+local function Page()
+    local out = {}
+    for _, pane in ipairs(Panes()) do
+        if pane.shown then for _, f in ipairs(pane.shownLines) do assert(f.shown, "a drawn line is seen"); out[#out + 1] = RowText(f) end end
+    end
+    return "\n" .. table.concat(out, "\n") .. "\n"
+end
+local function Has(text, what) assert(Page():find(text, 1, true), (what or "") .. ": no '" .. text .. "' in" .. Page()) end
+local function HasNot(text, what) assert(not Page():find(text, 1, true), (what or "") .. ": '" .. text .. "' in" .. Page()) end
+local function Row(text, pane)
+    for _, p in ipairs(pane and { pane } or Panes()) do
+        if p.shown then for _, f in ipairs(p.shownLines) do if RowText(f):find(text, 1, true) then return f end end end
+    end
+    error("no line '" .. text .. "' in" .. Page())
+end
+local function Click(text, pane) local f = Row(text, pane); f.scripts.OnClick(f) end
+local function Cell(line, text) for _, c in ipairs(Row(line).cells) do if c.shown and Plain(c.text.text) == text then return c.scripts.OnClick(c) end end error("no cell " .. text) end
+local function View(name) for _, b in ipairs(j.views) do if b.shown and b.label.text:find(name, 1, true) == 1 then return b.scripts.OnClick(b) end end error("no view " .. name) end
+local function Views() local out = {} for _, b in ipairs(j.views) do if b.shown then out[#out + 1] = b.on and "<" .. b.label.text .. ">" or b.label.text end end return table.concat(out, " ") end
+local function Tab(key) for _, t in ipairs(j.tabs) do if t.key == key then return t.scripts.OnClick() end end end
+local function Search(text) j.search:SetText(text); j.search.scripts.OnTextChanged(j.search) end
+local title
+
+-- opening: without the fish window, in a fight, in the middle of the screen
+H.combat = true
+fm.ToggleJournal()
+j = fm.JournalFrame(); j.SetTitle = function(_, text) title = text end; book.Refresh()
+eq(j.shown, true, "opens in a fight, without the fish window"); H.combat = false
+eq(j.w .. "x" .. j.h, "840x600", "size"); eq(title, "Journal - Zones", "the first tab, the title says it")
+eq(#j.tabs, 3, "tabs")
+
+-- the table of the zones: gold per hour first, one line each, the others folded; heads sort
+local function Order(...) local at, page = 0, Page(); for _, name in ipairs({ ... }) do local i = page:find("\n" .. name, 1, true); assert(i and i > at, name .. " out of order in" .. page); at = i end end
+Order("Feralas", "Tanaris", "The", "All zones", "Not fished yet")
+Has("Tanaris | 3600c | 3600s | 30 | 1 | 225 | 75%", "gold, time, catches per hour, sessions, safe skill, chance: 5 + 200 - 130"); Has("Feralas | 5415c | 2400s | 20 | 2 | 300 | 0%", "two sessions")
+Has("Not fished yet (2)"); HasNot("Azshara", "folded")
+Click("Not fished yet"); Has("Azshara | - | - | - | - | 300 | 0%"); Has("Winterspring"); Click("Not fished yet"); HasNot("Azshara", "folded again")
+Row("Zone | Gold/h").scripts.OnClick(Row("Zone | Gold/h")); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City")
+Cell("Zone | Gold/h", "Chance now"); Order("The Barrens", "Tanaris", "Feralas", "The Drowned City") -- no number: last
+Cell("Zone | Gold/h", "Chance now"); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City") -- the other way round, still last
+Cell("Zone | Gold/h", "Gold/h"); Order("Feralas", "Tanaris")
+rank = nil; book.Refresh(); Has("Tanaris | 3600c | 3600s | 30 | 1 | 225 | -", "fishing not learned"); rank = 200; book.Refresh()
+Search("  TAN "); Has("Tanaris"); HasNot("Feralas", "the search"); HasNot("All zones", "nor the sum"); Search("azsh"); Has("Azshara", "found among the ones not fished"); Search("")
+
+-- a zone
+eq(j.back.shown, false, "no way back from the table")
+Click("Tanaris")
+eq(title, "Journal - Tanaris", "title"); eq(j.back.shown, true, "back"); eq(Views(), "<Overview> Catches Places Map Gear", "views")
+Has("Tanaris/Rank 2 of 2 by gold per hour"); Has("3600c gold per hour | 3600s fished | 30 catches per hour | 3600c value of the catches")
+Has("From all 100 casts"); Has("60 catches | 5 (8%) got away | 130 / 225 skill: catch / safe | 75% chance now")
+Has("Get a lure."); Has("item10 | 40 | 67%"); HasNot("item12", "no junk among the most caught"); Has("Port | 60 | 67%"); Has("(no sub-zone) | 40 | 50%"); Has("180 (1), 200 (2)", "where they got away")
+Has("Here: Bay of Storms"); Has("Fished | Gold/h"); Has("Not fished yet (2)")
+Click("Feralas", j.list); eq(title, "Journal - Feralas", "the next one of the list"); eq(j.detail.offset, 0, "from its top")
+j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back to the table, not through the list")
+Click("Drowned"); eq(Views(), "<Overview> Catches Places", "a zone without a map: neither map nor gear"); j.back.scripts.OnClick()
+
+-- catches: groups with sums, folded by a click; the camp buff
+Click("Tanaris"); View("Catches")
+Has("Fish (1) | 40 | 67% |  | 280c"); Has("Junk (1) | 15 | 25%"); Has("Containers (1)"); Has("item10 | 40 | 67% | 7c | 280c")
+Click("Junk"); HasNot("item12", "folded"); Click("Junk"); Has("item12")
+Has("<All catches> | [Uncommon Fishing]")
+Row("All catches").buttons[2].scripts.OnClick(Row("All catches").buttons[2]); Has("4 casts, 50% caught"); Has("item99 | 2"); HasNot("item10")
+Row("All catches").buttons[1].scripts.OnClick(Row("All catches").buttons[1]); Has("item10")
+eq(tip[1], nil, "no tooltip yet"); local r = Row("item10"); r.scripts.OnEnter(r); eq(tip[1], "item10", "tooltip")
+
+-- places: three counters, one at a time, a line opens
+View("Places"); Has("[Waters 0] | <Sub-zones 2> | [Pools 1]", "the first with something in it")
+Has("Port | 60 | 67% | 225"); Click("Port"); Has("3 got away (7% of the fish hooked)"); Has("item10 | 40 | 100%"); Click("Port"); HasNot("got away")
+Row("Waters 0").buttons[3].scripts.OnClick(Row("Waters 0").buttons[3]); Has("Big Wreckage | 7 | 100%"); HasNot("Bobber")
+Click("The Barrens", j.list); eq(Views():match("<(.-)>"), "Places", "the view stays in the list")
+
+-- gear: a zone, a sub-zone of its own, here
+View("Gear"); eq(fm.asked.map, 1413, "asked for that zone"); Has("four"); Click("Show all 9"); Has("every lure"); Click("Show all 9")
+Click("Not fished yet", j.list); Click("Bay of Storms | Skill 425", j.list); eq(fm.asked.sub, "Bay of Storms", "the sub-zone"); eq(title, "Journal - Azshara: Bay of Storms", "title")
+j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back")
+fm.ToggleJournal(); eq(j.shown, false, "closed")
+fm.OpenSkillCheck(); eq(fm.asked, "here", "the zone block: where you stand"); eq(title, "Journal - Azshara: Bay of Storms", "title"); eq(Views():match("<(.-)>"), "Gear", "gear")
+whereID, whereName, subText = 1, "Tanaris", ""; book.Refresh(); eq(title, "Journal - Tanaris", "it goes with you"); Has("Here: Tanaris")
+View("Overview"); Has("Rank 2 of 2", "and has the numbers of the zone"); View("Gear")
+fm.OpenSkillCheck(); eq(j.shown, false, "a second click closes"); fm.OpenSkillCheck(); j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back leads to the table")
+
+-- the map: the window grows, a choice of zones in place of the search
+Click("The Barrens"); View("Map")
+eq(j.map.shown, true, "map"); eq(j.map.width, 1002, "as wide as its art"); eq(j.w .. "x" .. j.h, "1026x746", "the window grows"); eq(j.search.shown, false, "no search"); eq(j.list.shown or j.detail.shown or j.full.shown, false, "no lists")
+eq(j.choose.label.text, "The Barrens", "the choice"); assert(j.map.map.waters, "its waters")
+j.choose.GetBottom = function() return 700 end; j.choose.IsVisible = function() return true end
+j.choose.scripts.OnClick(j.choose)
+local pick = frame_PylosFishingPick
+eq(pick.shown, true, "list of the zones"); eq(pick.search.shown, false, "five: no search")
+local function PickRow(text) for _, f in ipairs(pick.list.shownLines) do if RowText(f):find(text, 1, true) then return f end end end
+local w = PickRow("Winterspring"); w.scripts.OnClick(w)
+eq(pick.shown, false, "picked"); eq(title, "Journal - Winterspring", "another zone"); eq(j.map.map.waters ~= nil, fm.water.Of(4) ~= nil, "a zone without shapes has a map too")
+View("Overview"); eq(j.w .. "x" .. j.h, "840x600", "small again"); Has("Winterspring/You have not fished here yet")
+View("Map"); j.back.scripts.OnClick(); eq(Views():match("<(.-)>"), "Overview", "back from the map: where it was opened")
+root.w, root.h = 1024, 768; View("Map"); eq(j.map.width, 819, "a small screen"); View("Overview"); root.w, root.h = 1820, 1024
+
+-- the collection
+Tab("collection"); eq(title, "Journal - Collection", "another tab"); eq(j.back.shown, false, "a tab begins anew")
+eq(Views(), "<Fish 3> Containers 1 Pools 1", "views"); Has("1/3 collected | 1 Bronze | 0 Silver | 0 Gold | 0 Diamond"); Has("item10=57/100 | ???= | ???=")
+Search("item10"); HasNot("???", "one not caught has no name to find"); Search("zzz"); Has("Nothing found."); Search("")
+local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
+Has("item10/Bronze, 43 to Silver"); Has("57 caught | 7c average price | 399c total worth | 3 zones"); Has("Tanaris | 40 | Map"); Has("The Barrens | 8")
+eq(Views(), "<Overview> Map Time of day", "views of a fish")
+Click("Tanaris | 40"); Has("Port | 30"); Has("(no sub-zone) | 10"); Click("Tanaris | 40"); HasNot("Port")
+Cell("Feralas | 9", "Map"); eq(j.map.map.item, 10, "the map of the fish"); eq(j.map.map.id, 2, "in that zone"); eq(#j.map.map.fields, 1, "its place")
+j.back.scripts.OnClick(); Has("Where caught", nil); View("Time of day"); Has("Tanaris: chance per cast | 40 casts counted")
+local charts = 0; for _, f in ipairs(j.detail.shownLines) do if f.columns then charts = charts + 1; eq(#f.columns, 24, "hours") end end; eq(charts, 2, "all zones and Tanaris")
+Click("???", j.list); Has("Catch this fish once to unlock its card."); eq(Views(), "<Overview>", "nothing else to see")
+j.back.scripts.OnClick(); View("Containers"); Has("item50=5/100"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75%")
+j.back.scripts.OnClick(); eq(Views(), "Fish 3 <Containers 1> Pools 1", "back to the containers")
+View("Pools"); Has("Big Wreckage | 7 | 900c | 7 | 3.5"); Has("Open water, to compare |  | 300c | 60"); Click("Big Wreckage"); Has("Big Wreckage/Open water brings 300c per hour"); Has("item10 | 6 | 75%")
+
+-- the history: every session, its page; the tournaments
+Tab("history"); eq(Views(), "<Sessions 3> Tournaments 2", "views"); Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
+Has("Feralas | 02.12 10:00 | 1800s | 3600c | 7200c | 10 | 9 | 500c"); Has("Tanaris | 01.12 10:00 | 3600s | 3600c | 3600c | 50 | 30 | -")
+Cell("Zone | Date", "Used up"); Order("Feralas | 02.12 10:00", "Feralas | 02.12 11:00", "Tanaris"); Cell("Zone | Date", "Date"); Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
+Click("Feralas | 02.12 10:00"); Has("Used up | 500c"); Has("item70 | 2 | 500c"); Has("Left over | 3100c"); View("Catches"); Has("item10 | 9 | 100%")
+fm.session = { id = 3, date = "03.12", zone = "Tanaris", mapID = 1, casts = 1, catches = 0, items = {}, elapsed = 10, real = 10 }
+book.Refresh(); eq(title, "Journal - Feralas, 02.12 10:00", "a new session does not move the page"); fm.session = nil
+j.back.scripts.OnClick(); View("Tournaments"); Has("2 attended | 1 won | 1700s fastest win"); Has("Won in 1700s | 52 | 1400s | 1700s"); Has("No win | 12"); eq(#j.full.shownLines[2].prizes, 1, "the rare fish")
+Click("Won in"); Has("item88 | 2"); Has("item60 | 1"); Has("item91 | 1"); j.back.scripts.OnClick(); eq(Views(), "Sessions 3 <Tournaments 2>", "back to them")
+
+-- a tab comes back to its page; a click on the open one leads to its table
+Tab("collection"); eq(title, "Journal - Big Wreckage", "where it was left"); eq(j.back.shown, true, "with a way back"); Tab("collection"); eq(title, "Journal - Collection", "its table")
+-- the last page of all is there at the next opening
+Tab("zones"); Tab("zones"); Click("Tanaris"); fm.ToggleJournal(); fm.ToggleJournal(); eq(title, "Journal - Tanaris", "the last page")
+
+-- the wheel goes by pixels, the place stays while the page is drawn again, the bar only where it is needed
+for i = 1, 40 do db.zoneStats["x" .. i] = { name = "X" .. i, casts = 1, catches = 0, items = {} } end
+Tab("zones"); eq(j.full.bar.shown, true, "more than fit"); j.full.scripts.OnMouseWheel(j.full, -1); eq(j.full.offset, 52, "two lines"); book.Refresh(); eq(j.full.offset, 52, "stays")
+assert(#j.full.shownLines <= math.ceil(book.HEIGHT / 24) + 1, "only what is seen has frames: " .. #j.full.shownLines)
+j.full:ScrollBy(1e6); eq(j.full.offset, j.full.total - j.full.high, "to the end"); Click("X9"); j.back.scripts.OnClick(); eq(j.full.offset, j.full.total - j.full.high, "back: where it was")
+j.full:ScrollBy(-1e6); for i = 1, 40 do db.zoneStats["x" .. i] = nil end; book.Refresh(); eq(j.full.bar.shown, false, "no bar")
+
+-- Escape: one window for one press, the topmost first
+eq(#UISpecialFrames, 1, "one frame for the game to hide")
+local standIn = _G["frame_" .. UISpecialFrames[1]]
+local function Escape() standIn:Hide(); H.advance(0) end
+local ask = fm.NewDialog("AskTest", fm.RANK_ASK); ask:Show()
+fm.Pick({ title = "T", items = { { key = 1, name = "one" } }, pick = function() end })
+eq(standIn.shown, true, "listening")
+Escape(); eq(pick.shown, false, "the choice first"); eq(ask.shown and j.shown, true, "nothing else")
+Escape(); eq(ask.shown, false, "then the question"); eq(j.shown, true, "not the journal")
+Escape(); eq(j.shown, false, "then the journal"); eq(standIn.shown, false, "nothing left: Escape is the game's again")
+-- hidden and shown again within the same press: no second window goes
+fm.ToggleJournal(); ask:Show(); standIn:Hide(); eq(standIn.shown, false, "not back in the same press"); H.advance(0); eq(standIn.shown, true, "but after it"); eq(j.shown, true, "journal open")
+-- the start of immersion mode closes the game's windows, not ours
+fm.keepWindows = true; standIn:Hide(); fm.keepWindows = false; H.advance(0); eq(j.shown and standIn.shown, true, "still open, still listening")
+eq(fm.CloseTopWindow(), true, "in immersion mode the button asks here"); eq(fm.CloseTopWindow(), false, "nothing open: it ends")
+
+-- the choice: a search from twelve on, Enter takes the first; a confirmation runs only on yes
+local many, got = {}, nil
+for i = 1, 14 do many[i] = { key = i, name = "Mount " .. i } end
+fm.Pick({ title = "Mount", items = many, chosen = 3, pick = function(item) got = item.key end })
+eq(pick.search.shown, true, "search"); eq(PickRow("Mount 3").line.on, true, "the chosen one"); pick.search:SetText("t 14"); pick.search.scripts.OnTextChanged(pick.search); pick.search.scripts.OnEnterPressed(); eq(got, 14, "Enter"); eq(pick.shown, false, "closed")
+local runs = 0
+fm.Ask({ title = "Erase", text = "All?", yes = "Erase", run = function() runs = runs + 1 end }); eq(pick.text.shown and not pick.list.shown, true, "a question"); pick.no.scripts.OnClick(pick.no); eq(runs, 0, "no")
+fm.Ask({ title = "Erase", text = "All?", yes = "Erase", run = function() runs = runs + 1 end }); pick.yes.scripts.OnClick(pick.yes); eq(runs .. tostring(pick.shown), "1false", "yes")
+
+-- size and place: the middle stays, never larger than the screen
+local point; j.SetPoint = function(_, p, _, _, x, y) point = p .. " " .. x .. " " .. y end
+db.journalScale = 130; book.Place(); eq(j.scale, 1.3, "the option"); root.w, root.h = 1024, 768; book.Place(); assert(j.scale < 1.16, "a small screen: " .. j.scale); root.w, root.h, db.journalScale = 1820, 1024, 80
+book.Place(); j.GetCenter = function() return 1000, 500 end; j.scripts.OnDragStop(); eq(fm.char.journalPos[1] .. " " .. fm.char.journalPos[2], "-110 -112", "saved: the middle, in units of the screen"); eq(point, "CENTER -137.5 -140", "in its own units")
+fm.char.journalPos = nil; book.Place(); eq(point, "CENTER 0 0", "forgotten: the middle"); db.journalScale = nil; book.Place()
+
+-- open again after a reload: also in a fight, also without the fish window
+local panel, shows = CreateFrame("Frame"), 0
+panel.shown = false; fm.PanelFrame = function() return panel end; fm.ShowWindow = function() shows = shows + 1; panel.shown = true; return true end
+local function Reload(isReload) j:Hide(); H.emit(fm, "PLAYER_ENTERING_WORLD", not isReload, isReload) end
+book.Open({ tab = "zones", entry = 1, view = "places" }); H.emit(fm, "PLAYER_LOGOUT"); book.Open({ tab = "history" })
+H.combat = true; Reload(true); eq(j.shown, true, "in a fight"); eq(title, "Journal - Tanaris", "the page"); eq(j.back.shown, true, "with its way back"); eq(shows, 0, "the fish window was closed"); eq(fm.char.reopen, nil, "once"); H.combat = false
+panel.shown = true; H.emit(fm, "PLAYER_LOGOUT"); panel.shown = false; H.combat = true; Reload(true); eq(shows, 0, "the fish window waits for the end of the fight"); H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(shows, 1, "then it comes")
+H.emit(fm, "PLAYER_LOGOUT"); Reload(false); eq(j.shown, false, "not after a login")
+fm.char.reopen = { journal = { view = "zones", offset = 3 } }; Reload(true); eq(j.shown, false, "a page saved by an older version is dropped")
+db.reopen = false; book.Open(); H.emit(fm, "PLAYER_LOGOUT"); eq(fm.char.reopen, nil, "switched off")
+-- a saved page of an older version, or one that is gone
+db.journalView = "collection"; book.Open("extravaganza"); eq(title, "Journal - Zones", "unknown: the zones")
+book.Open({ tab = "zones", entry = 777 }); eq(Views(), "", "a zone that is not known: the table")
+print("book tests ok")

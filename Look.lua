@@ -204,13 +204,14 @@ function fm.StretchArt(header, keep)
     end
 end
 
--- A dialog frame in the common look: named, clamped to the screen, closes with Esc.
-function fm.NewDialog(name, strata)
+-- A dialog frame in the common look: named, clamped to the screen, closes with Esc (rank: Window.lua).
+function fm.NewDialog(name, rank)
     local dialog = CreateFrame("Frame", name, fm.Root(), -- stays visible in immersion mode
          BackdropTemplateMixin and "BackdropTemplate" or nil)
-    dialog:SetFrameStrata(strata or "FULLSCREEN_DIALOG"); dialog:SetClampedToScreen(true); dialog:EnableMouse(true)
+    dialog:SetFrameStrata("FULLSCREEN_DIALOG"); dialog:SetClampedToScreen(true); dialog:EnableMouse(true)
     fm.ApplyWindowStyle(dialog)
-    if UISpecialFrames then table.insert(UISpecialFrames, name) end
+    dialog:Hide()
+    fm.AddWindow(dialog, rank)
     return dialog
 end
 

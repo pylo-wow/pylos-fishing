@@ -571,7 +571,7 @@ local function build()
             render()
         end,
     })
-    if UISpecialFrames then table.insert(UISpecialFrames, "PylosFishingSettings") end
+    fm.AddWindow(win, fm.RANK_ASK)
     if panel then
         panel:HookScript("OnSizeChanged", function() settings.Dock() end)
     else

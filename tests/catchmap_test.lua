@@ -67,18 +67,10 @@ db.catchSpots = {
 C_Map = { GetMapInfo = function(id) return { name = "zone" .. id } end }
 local zones = spots.Zones(5)
 assert(#zones == 2 and zones[1].key == 1 and zones[1].n == 21 and zones[2].key == 2, "zones, the most first")
-assert(#spots.Zones(9) == 0 and #spots.Rows(9) == 0, "never caught: nothing to show")
+assert(#spots.Zones(9) == 0, "never caught: nothing to show")
 local fields, subs = spots.Fields(5, 1)
 assert(#fields == 3 and fields[1].sub == "A" and fields[3].n == 1 and fields[2].x == 0.03 and fields[2].y == 0.03, "the most first, in the middle of its field")
 assert(#subs == 2 and subs[2].key == "B" and subs[2].n == 5, "sub-zones")
-local rows = spots.Rows(5)
-assert(rows[1].head[1] == "Where caught" and rows[2].zone == rows[2].zones[1] and rows[2].zone.text == "zone1  21" and rows[3].map.id == 1
-    and rows[4].name == "A" and rows[4].fill == 1 and rows[5].text == "5", "heading, zones, map, sub-zones")
-rows[2].zones[2].pick()
-rows = spots.Rows(5)
-assert(rows[3].map.id == 2 and rows[4].text == "1", "the picked zone")
-rows[2].zones[1].pick()
-
 -- the art: tiles cut at the edge, explored parts from files of 16, 32, 64 ...; not again while nothing changed
 local reads = 0
 C_Map.GetMapArtLayers = function() reads = reads + 1; return { { layerWidth = 1000, layerHeight = 600, tileWidth = 256, tileHeight = 256 } } end
@@ -96,22 +88,22 @@ row.canvas.CreateTexture = function()
     t.SetSize = function(self, w, h) self.w, self.h = w, h end
     return t
 end
-rows = spots.Rows(5)
+local rows3 = spots.MapOf(1, 5)
 local at = {}
 row.canvas.SetPoint = function(_, _, x, y) at.x, at.y = x, y end
 row.canvas.SetSize = function(_, w) at.w = w end
-spots.DrawMap(row, rows[3].map, 500)
+spots.DrawMap(row, rows3, 500)
 -- first the part with the dots: here the upper left corner, 30 % of the zone; the button shows the whole zone
 assert(row.zoom.shown and row.zoom.text == "Whole zone" and math.abs(at.w - 500 / 0.3) < 1e-6 and at.x == 0 and at.y == 0, "close to the places, not over the edge")
 row.dots[1].SetPoint = function(_, _, _, _, x, y) at.dotX, at.dotY = x, y end
-spots.DrawMap(row, rows[3].map, 500); assert(reads == 1 and math.abs(at.dotX - 50 / 3) < 1e-6, "the dot goes with it")
+spots.DrawMap(row, rows3, 500); assert(reads == 1 and math.abs(at.dotX - 50 / 3) < 1e-6, "the dot goes with it")
 row.zoom.scripts.OnClick()
 assert(row.zoom.text == "Only the places" and at.w == 500 and math.abs(at.dotX - 5) < 1e-6, "the whole zone")
 assert(row.used == 14, "12 tiles and 2 explored pieces, none for the mouse-over part")
 local last, part = row.pieces[12], row.pieces[14]
 assert(last.file == 112 and last.x == 384 and last.y == -256 and last.w == 116 and last.right == 232 / 256 and last.bottom == 88 / 256, "the last tile is cut")
 assert(part.file == 202 and part.x == 133 and part.y == -10 and part.w == 22 and part.right == 44 / 64 and part.bottom == 100 / 128, "the rest of an explored part")
-spots.DrawMap(row, rows[3].map, 500); assert(reads == 2, "the art is set once per zoom")
+spots.DrawMap(row, rows3, 500); assert(reads == 2, "the art is set once per zoom")
 assert(#row.dots == 3, "a dot per place, however close")
 row.dots[2].scripts.OnEnter(row.dots[2])
 assert(shown.title == "B" and shown[1] == "4 caught" and shown[2] == "1 from a pool" and shown[3] == "2 from open water" and #shown == 3, "tooltip")
@@ -139,5 +131,5 @@ for _ = 1, 20 do row.wider.scripts.OnClick() end; assert(row.size == 1 and row.l
 spots.DrawMap(row, { id = 1, item = 9, fields = {} }, 500)
 assert(not row.dots[1].shown, "no dots left")
 C_Map.GetMapArtLayers = function() end
-spots.DrawMap(row, rows[3].map, 400); assert(row.used == 0 and not row.pieces[1].shown and row.dots[1].shown, "no art: only the dots")
+spots.DrawMap(row, rows3, 400); assert(row.used == 0 and not row.pieces[1].shown and row.dots[1].shown, "no art: only the dots")
 print("ok")

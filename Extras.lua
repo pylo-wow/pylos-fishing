@@ -237,6 +237,7 @@ function extras.Step(_, elapsed)
     end
 end
 
+fm.FadeTogether(extras.Frame, extras.MouseOver)
 fm.OnTick(extras.Refresh)
 fm.On("BAG_UPDATE_DELAYED", extras.Refresh)
 fm.On("PLAYER_REGEN_DISABLED", function() -- comes just before the buttons are locked: to the end of the slide at once

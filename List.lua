@@ -1,0 +1,637 @@
+-- List.lua: the one list everything in the journal is made of. A pane shows lines under each other and scrolls by pixels;
+-- only the lines in sight have frames, taken from a pool. A page (Book.lua) hands over plain tables, one per line:
+--   row:      { name, icon, cells, indent, arrow = "open" | "closed", on = chosen, dim, click, tip, water, bonus }
+--   head:     { head = text, count = grey behind it, cells, arrow, click, sorted = "up" | "down" }
+--   tiles:    { tiles = { { value, label, color }, ... } }
+--   title:    { title, sub, icon }          cap:  { cap = small grey line }
+--   note:     { note = grey text, wraps }   advice: { advice = gold text with a bar at its left, wraps }
+--   progress: { progress = 0..1, color }    chart: { chart = columns }      gap: { gap = height }
+--   switch:   { switch = { { name, on, click }, ... } }: buttons in a row
+--   prizes:   { prizes = { { id, reward, name, icon, got }, ... } }: icons, each with its name
+--   pair:     { pair = { lines, lines } }: two columns
+-- cells stand at the right end of a row, the last one outermost: { text, width, color, bar = 0..1 (a bar instead of a
+-- text), click, sorted, arrow = true (an arrow behind it) }; `left = true` puts one before the name. `cells` may be a
+-- function: it is asked only for rows in sight. Colors are { r, g, b }.
+local _, fm = ...
+local L, LF = fm.L, fm.LF
+local list = {}
+fm.list = list
+
+local ROW, HEAD, ICON = 26, 24, 20
+local TILE, TILE_GAP = 46, 8
+local PAD, GAP = 6, 6     -- at both ends of a row; between two cells
+local PAIR_GAP = 12
+local BAR_ROOM = 14       -- right of the lines, for the scroll bar; always kept free, so nothing moves
+local WHEEL = 52          -- pixels per turn of the wheel
+list.ROW, list.BAR_ROOM = ROW, BAR_ROOM
+
+local GOLD, GREY, WHITE = { 1, 0.82, 0 }, { 0.6, 0.6, 0.6 }, { 1, 1, 1 }
+list.GOLD, list.GREY, list.WHITE = GOLD, GREY, WHITE
+list.GREEN, list.ORANGE, list.RED = { 0.25, 1, 0.25 }, { 1, 0.6, 0.2 }, { 1, 0.25, 0.25 }
+
+local HEIGHTS = { row = ROW, head = HEAD, tiles = TILE + 8, title = 52, cap = 20, progress = 26, chart = 92, switch = 32, prizes = 84, cards = 123, check = 54 }
+
+--------------------------------------------------------------------
+-- Drawing helpers
+--------------------------------------------------------------------
+
+local function Solid(frame, layer, sub, r, g, b, a)
+    local t = frame:CreateTexture(nil, layer, nil, sub or 0)
+    t:SetColorTexture(r, g, b, a or 1)
+    return t
+end
+list.Solid = Solid
+
+local function Text(frame, font, justify)
+    local fs = frame:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+    fs:SetWordWrap(false)
+    fs:SetJustifyH(justify or "LEFT")
+    return fs
+end
+
+local function Tint(fs, color) fs:SetTextColor(color[1], color[2], color[3]) end
+
+-- a flat dark box with a thin edge
+local function Box(frame)
+    local edge = Solid(frame, "BACKGROUND", -2, 0.33, 0.31, 0.28)
+    edge:SetAllPoints()
+    local fill = Solid(frame, "BACKGROUND", -1, 0.07, 0.07, 0.08)
+    fill:SetPoint("TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    return edge, fill
+end
+list.Box = Box
+
+-- A flat button in gold, `b.Mark(true)` = the chosen one. As wide as its text.
+function list.Button(parent, text, click, height)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetHeight(height or 24)
+    b.edge, b.fill = Box(b)
+    b.label = Text(b, "GameFontNormal", "CENTER")
+    b.label:SetPoint("CENTER")
+    b:SetHighlightTexture("Interface/Buttons/WHITE8x8", "ADD")
+    local light = b:GetHighlightTexture()
+    if light then light:SetVertexColor(1, 1, 1, 0.08) end
+    function b.Mark(on)
+        b.on = on and true or false
+        b.edge:SetColorTexture(on and 0.88 or 0.36, on and 0.69 or 0.30, on and 0.25 or 0.18, 1)
+        b.fill:SetColorTexture(on and 0.42 or 0.15, on and 0.31 or 0.13, on and 0.08 or 0.11, 1)
+        Tint(b.label, on and WHITE or GOLD)
+    end
+    function b.Write(what)
+        b.label:SetText(what)
+        b.wide = math.ceil(b.label:GetStringWidth() or 60) + 24
+        b:SetWidth(b.wide)
+    end
+    b:SetScript("OnClick", function(self) if self.click then self.click(self) end end)
+    b.click = click
+    b.Mark(false)
+    b.Write(text or "")
+    return b
+end
+
+--------------------------------------------------------------------
+-- Rows and heads
+--------------------------------------------------------------------
+
+local function CutTexts(row)
+    local out = {}
+    local function Check(fs)
+        if fs and fs:IsShown() and fs.IsTruncated and fs:IsTruncated() then out[#out + 1] = fs:GetText() end
+    end
+    Check(row.name)
+    for _, cell in ipairs(row.cells or {}) do Check(cell.text) end
+    return out
+end
+
+-- the tooltip of a row: the game's own of an item (tip.item), a water (row.water), a title with lines, or the texts that
+-- are cut off
+local function RowTip(row)
+    local line = row.line
+    if not line then return end
+    if line.water then return fm.water.Tip(row, "ANCHOR_LEFT", unpack(line.water)) end
+    local tip, cut = line.tip, CutTexts(row)
+    if not tip and #cut == 0 then return end
+    local GameTooltip = fm.Tooltip()
+    GameTooltip:SetOwner(row, "ANCHOR_LEFT")
+    if tip and tip.item then
+        GameTooltip:SetHyperlink("item:" .. tip.item)
+        GameTooltip:Show()
+        return
+    end
+    if tip then GameTooltip:SetText(tip.title, 1, 1, 1) end
+    for _, text in ipairs(cut) do
+        if not tip or text ~= tip.title then GameTooltip:AddLine(text, 1, 1, 1, true) end
+    end
+    for _, text in ipairs(tip or {}) do GameTooltip:AddLine(text, 0.8, 0.8, 0.8, true) end
+    GameTooltip:Show()
+end
+
+local function MakeCell(row, i)
+    local cell = CreateFrame("Button", nil, row)
+    cell:SetHeight(HEAD)
+    cell.text = Text(cell, "GameFontHighlight", "RIGHT")
+    cell.back = Solid(cell, "BACKGROUND", 0, 0, 0, 0, 0.5)
+    cell.back:SetPoint("LEFT")
+    cell.back:SetPoint("RIGHT")
+    cell.back:SetHeight(9)
+    cell.fill = Solid(cell, "ARTWORK", 0, 0.16, 0.47, 0.86)
+    cell.fill:SetPoint("LEFT", 1, 0)
+    cell.fill:SetHeight(7)
+    cell.arrow = cell:CreateTexture(nil, "OVERLAY")
+    cell.arrow:SetSize(9, 9)
+    cell:SetScript("OnClick", function(self) if self.click then self.click() end end)
+    cell:SetScript("OnEnter", function() RowTip(row) end)
+    cell:SetScript("OnLeave", function() fm.HideTooltip() end)
+    row.cells[i] = cell
+    return cell
+end
+
+local function MakeRow(pane)
+    local row = CreateFrame("Button", nil, pane.canvas)
+    row.back = Solid(row, "BACKGROUND", 0, 1, 1, 1, 1)
+    row.back:SetAllPoints()
+    row.under = Solid(row, "BACKGROUND", 1, 1, 1, 1, 0.06)
+    row.under:SetPoint("BOTTOMLEFT")
+    row.under:SetPoint("BOTTOMRIGHT")
+    row.under:SetHeight(1)
+    row:SetHighlightTexture("Interface/Buttons/WHITE8x8", "ADD")
+    row.light = row:GetHighlightTexture()
+    if row.light then row.light:SetVertexColor(1, 1, 1, 0.07) end
+    row.fold = row:CreateTexture(nil, "ARTWORK")
+    row.fold:SetSize(14, 14)
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(ICON, ICON)
+    row.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+    row.name = Text(row)
+    row.cells = {}
+    row:SetScript("OnClick", function(self) if self.line and self.line.click then self.line.click(self) end end)
+    row:SetScript("OnEnter", RowTip)
+    row:SetScript("OnLeave", function() fm.HideTooltip() end)
+    return row
+end
+
+local function Paint(tex, line)
+    if tex.SetGradient and CreateColor then
+        if line.head then tex:SetGradient("HORIZONTAL", CreateColor(0.42, 0.32, 0.15, 0.75), CreateColor(0.20, 0.16, 0.10, 0.55)) return end
+        local a = line.on and 0.75 or 0
+        tex:SetGradient("HORIZONTAL", CreateColor(0.40, 0.29, 0.08, a), CreateColor(0.40, 0.29, 0.08, a))
+    end
+end
+
+local function DrawRow(row, line, w)
+    row.line = line
+    Paint(row.back, line)
+    row.back:SetShown((line.head or line.on) and true or false)
+    if row.light then row.light:SetAlpha(line.click and 1 or 0) end
+    local x = PAD + (line.indent or 0)
+    row.fold:SetShown(line.arrow ~= nil)
+    if line.arrow then
+        row.fold:SetAtlas(line.arrow == "open" and "campaign_headericon_open" or "campaign_headericon_closed")
+        row.fold:SetPoint("LEFT", x, 0)
+        x = x + 18
+    end
+    local cells = line.cells or {}
+    if type(cells) == "function" then cells = cells(line) end
+    local color = line.head and GOLD or line.dim and GREY or line.color or WHITE
+    local right, before = PAD, {}
+    for i = #cells, 1, -1 do
+        local c, cell = cells[i], row.cells[i] or MakeCell(row, i)
+        cell:ClearAllPoints()
+        cell:SetWidth(math.max(1, c.width))
+        if c.left then
+            before[#before + 1] = i
+        else
+            cell:SetPoint("RIGHT", -right, 0)
+            right = right + c.width + GAP
+        end
+        cell.click = c.click
+        cell:EnableMouse(c.click ~= nil)
+        cell.back:SetShown(c.bar ~= nil)
+        cell.fill:SetShown((c.bar or 0) > 0)
+        if (c.bar or 0) > 0 then cell.fill:SetWidth(math.max(1, math.min(1, c.bar) * (c.width - 2))) end
+        cell.text:SetShown(c.bar == nil)
+        cell.text:ClearAllPoints()
+        cell.text:SetPoint("LEFT")
+        cell.text:SetPoint("RIGHT", c.arrow and -11 or 0, 0)
+        cell.text:SetJustifyH(c.left and "LEFT" or "RIGHT")
+        cell.text:SetText(c.text or "")
+        Tint(cell.text, line.dim and GREY or c.color or color)
+        local arrow = c.arrow and "common-icon-forwardarrow" or c.sorted and "auctionhouse-ui-sortarrow"
+        cell.arrow:SetShown(arrow and true or false)
+        if arrow then
+            cell.arrow:SetAtlas(arrow)
+            cell.arrow:SetTexCoord(0, 1, c.sorted == "up" and 1 or 0, c.sorted == "up" and 0 or 1)
+            cell.arrow:ClearAllPoints()
+            if c.arrow then cell.arrow:SetPoint("RIGHT") else cell.arrow:SetPoint("BOTTOM", cell, "BOTTOMRIGHT", -5, -2) end
+        end
+        cell:Show()
+    end
+    for i = #cells + 1, #row.cells do row.cells[i]:Hide() end
+    for k = #before, 1, -1 do -- from the left, in their order
+        local i = before[k]
+        row.cells[i]:SetPoint("LEFT", x, 0)
+        x = x + cells[i].width + GAP
+    end
+    row.icon:SetShown(line.icon ~= nil)
+    if line.icon then
+        row.icon:SetTexture(line.icon)
+        row.icon:SetDesaturated(line.dim and true or false)
+        row.icon:SetPoint("LEFT", x, 0)
+        x = x + ICON + 6
+    end
+    row.name:ClearAllPoints()
+    row.name:SetPoint("LEFT", x, 0)
+    row.name:SetWidth(math.max(10, w - x - right))
+    row.name:SetText((line.head or line.name or "") .. (line.count and " |cff999999(" .. line.count .. ")|r" or ""))
+    Tint(row.name, color)
+end
+
+--------------------------------------------------------------------
+-- The other lines
+--------------------------------------------------------------------
+
+local MAKE, DRAW = { row = MakeRow, head = MakeRow }, { row = DrawRow, head = DrawRow }
+
+function MAKE.tiles(pane)
+    local f = CreateFrame("Frame", nil, pane.canvas)
+    f.tiles = {}
+    return f
+end
+
+function DRAW.tiles(f, line, w)
+    local n = #line.tiles
+    local each = (w - (n - 1) * TILE_GAP) / n
+    for i = 1, math.max(n, #f.tiles) do
+        local t, tile = f.tiles[i], line.tiles[i]
+        if tile and not t then
+            t = CreateFrame("Frame", nil, f)
+            Box(t)
+            t.value = Text(t, "GameFontNormalLarge", "CENTER")
+            t.label = Text(t, "GameFontHighlightSmall", "CENTER")
+            t.value:SetPoint("TOPLEFT", 3, -7); t.value:SetPoint("TOPRIGHT", -3, -7)
+            t.label:SetPoint("BOTTOMLEFT", 3, 6); t.label:SetPoint("BOTTOMRIGHT", -3, 6)
+            Tint(t.label, GREY)
+            f.tiles[i] = t
+        end
+        if t then t:SetShown(tile ~= nil) end
+        if tile then
+            t:SetSize(each, TILE)
+            t:SetPoint("TOPLEFT", (i - 1) * (each + TILE_GAP), 0)
+            t.value:SetText(tile[1])
+            Tint(t.value, tile[3] or GOLD)
+            t.label:SetText(L(tile[2]))
+        end
+    end
+end
+
+function MAKE.title(pane)
+    local f = CreateFrame("Frame", nil, pane.canvas)
+    f.edge = Solid(f, "BACKGROUND", 0, 0.54, 0.45, 0.25)
+    f.edge:SetSize(42, 42)
+    f.edge:SetPoint("TOPLEFT", 0, -3)
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetSize(40, 40)
+    f.icon:SetPoint("CENTER", f.edge)
+    f.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+    f.title, f.sub = Text(f, "GameFontNormalLarge"), Text(f)
+    return f
+end
+
+function DRAW.title(f, line, w)
+    local x = line.icon and 52 or 0
+    f.edge:SetShown(line.icon ~= nil)
+    f.icon:SetShown(line.icon ~= nil)
+    if line.icon then f.icon:SetTexture(line.icon) end
+    f.title:SetPoint("TOPLEFT", x, line.sub and -6 or -16)
+    f.title:SetWidth(w - x)
+    f.title:SetText(line.title)
+    f.sub:SetPoint("TOPLEFT", x, -28)
+    f.sub:SetWidth(w - x)
+    f.sub:SetText(line.sub or "")
+    Tint(f.sub, GREY)
+end
+
+local function MakeText(pane)
+    local f = CreateFrame("Frame", nil, pane.canvas)
+    f.text = Text(f, "GameFontHighlight")
+    f.text:SetWordWrap(true)
+    f.text:SetSpacing(3)
+    f.back = Solid(f, "BACKGROUND", 0, 1, 0.82, 0, 0.10)
+    f.back:SetPoint("TOPLEFT")
+    f.back:SetPoint("BOTTOMRIGHT", 0, 8)
+    f.side = Solid(f, "ARTWORK", 0, 1, 0.82, 0, 1)
+    f.side:SetPoint("TOPLEFT")
+    f.side:SetPoint("BOTTOMLEFT", 0, 8)
+    f.side:SetWidth(3)
+    return f
+end
+
+local function DrawTextLine(f, line, w)
+    f.back:SetShown(line.advice ~= nil)
+    f.side:SetShown(line.advice ~= nil)
+    local x = line.advice and 13 or 2
+    f.text:SetPoint("TOPLEFT", x, line.advice and -7 or line.cap and -3 or -4)
+    f.text:SetWidth(w - x - 6)
+    f.text:SetText(line.advice or line.note or line.cap)
+    Tint(f.text, line.advice and GOLD or GREY)
+end
+MAKE.text, DRAW.text, MAKE.cap, DRAW.cap = MakeText, DrawTextLine, MakeText, DrawTextLine
+
+function MAKE.progress(pane)
+    local f = CreateFrame("Frame", nil, pane.canvas)
+    f.back = Solid(f, "BACKGROUND", 0, 0, 0, 0, 0.6)
+    f.back:SetPoint("TOPLEFT")
+    f.back:SetPoint("TOPRIGHT")
+    f.back:SetHeight(14)
+    f.fill = Solid(f, "ARTWORK", 0, 1, 1, 1)
+    f.fill:SetPoint("TOPLEFT", 1, -1)
+    f.fill:SetHeight(12)
+    return f
+end
+
+function DRAW.progress(f, line, w)
+    local c = line.color or GOLD
+    f.fill:SetColorTexture(c[1], c[2], c[3], 0.9)
+    f.fill:SetShown(line.progress > 0)
+    f.fill:SetWidth(math.max(1, math.min(1, line.progress) * (w - 2)))
+end
+
+function MAKE.switch(pane)
+    local f = CreateFrame("Frame", nil, pane.canvas)
+    f.buttons = {}
+    return f
+end
+
+-- buttons beside each other, the first `count` used; returns them (the tool row of the journal uses it too)
+function list.Buttons(parent, pool, specs)
+    for i = 1, math.max(#pool, #specs) do
+        local spec = specs[i]
+        if spec and not pool[i] then pool[i] = list.Button(parent) end
+        pool[i]:SetShown(spec ~= nil)
+        if spec then
+            pool[i].click = spec.click
+            pool[i].key = spec.key
+            pool[i].Write(spec.name)
+            pool[i].Mark(spec.on)
+        end
+    end
+    return pool
+end
+
+function DRAW.switch(f, line)
+    local x = 0
+    for i, b in ipairs(list.Buttons(f, f.buttons, line.switch)) do
+        if line.switch[i] then
+            b:SetPoint("TOPLEFT", x, 0)
+            x = x + b.wide + 4
+        end
+    end
+end
+
+-- icons, grey until the item is had (the rare fish of the extravaganza), an equal part of the width each
+function MAKE.prizes(pane)
+    local f = CreateFrame("Frame", nil, pane.canvas)
+    f.prizes = {}
+    return f
+end
+
+local function MakePrize(f)
+    local b = CreateFrame("Button", nil, f)
+    b:SetSize(44, 44)
+    b.border = Solid(b, "BACKGROUND", 0, 0.95, 0.72, 0.12)
+    b.border:SetPoint("TOPLEFT", -2, 2); b.border:SetPoint("BOTTOMRIGHT", 2, -2)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+    b.name = Text(b, "GameFontHighlight", "CENTER")
+    b.name:SetPoint("TOP", b, "BOTTOM", 0, -6)
+    b:SetScript("OnEnter", function(self) fm.extra.ShowRareTip(self, self.id, self.reward) end)
+    b:SetScript("OnLeave", function() fm.extra.HideRareTip() end)
+    return b
+end
+
+function DRAW.prizes(f, line, w)
+    local each = w / #line.prizes
+    for i = 1, math.max(#line.prizes, #f.prizes) do
+        local b, p = f.prizes[i], line.prizes[i]
+        if p and not b then b = MakePrize(f); f.prizes[i] = b end
+        b:SetShown(p ~= nil)
+        if p then
+            b.id, b.reward = p.id, p.reward
+            b:SetPoint("TOP", f, "TOPLEFT", (i - 0.5) * each, -6)
+            b.icon:SetTexture(p.icon)
+            b.icon:SetDesaturated(not p.got)
+            b.icon:SetAlpha(p.got and 1 or 0.5)
+            b.border:SetShown(p.got and true or false)
+            b.name:SetWidth(each - 8)
+            b.name:SetText(p.name)
+            Tint(b.name, p.got and WHITE or GREY)
+        end
+    end
+end
+
+--------------------------------------------------------------------
+-- The pane
+--------------------------------------------------------------------
+
+local function Class(line)
+    if line.head then return "head" end
+    for _, key in ipairs({ "tiles", "title", "cap", "progress", "switch", "prizes", "chart", "cards", "check" }) do
+        if line[key] then return key end
+    end
+    if line.note or line.advice then return "text" end
+    return line.gap and "gap" or "row"
+end
+
+-- how high a text line is, measured with a text of its own that is never seen
+local function TextHeight(pane, line, w)
+    local x = line.advice and 13 or 2
+    pane.ruler:SetWidth(w - x - 6)
+    pane.ruler:SetText(line.advice or line.note)
+    return math.ceil(pane.ruler:GetStringHeight() or 14) + (line.advice and 22 or 8)
+end
+
+-- the place of every line: { line, class, x, y, w, h }; returns the height of all
+local function Layout(pane, lines, x, w, y, out)
+    for _, line in ipairs(lines) do
+        if line.pair then
+            local half = math.floor((w - PAIR_GAP) / 2)
+            y = math.max(Layout(pane, line.pair[1], x, half, y, out), Layout(pane, line.pair[2], x + half + PAIR_GAP, half, y, out))
+        else
+            local class = Class(line)
+            local h = line.gap or class == "text" and TextHeight(pane, line, w) or line.height or HEIGHTS[class]
+            if class ~= "gap" then out[#out + 1] = { line = line, class = class, x = x, y = y, w = w, h = h } end
+            y = y + h
+        end
+    end
+    return y
+end
+
+local Pane = {}
+
+function Pane:Paint()
+    local height = self.high
+    self.max = math.max(0, self.total - height)
+    self.offset = math.max(0, math.min(self.offset, self.max))
+    local taken = {}
+    self.shownLines = {}
+    for _, at in ipairs(self.places) do
+        local y = at.y - self.offset
+        if y < height and y + at.h > 0 then
+            local pool = self.pool[at.class]
+            if not pool then pool = {}; self.pool[at.class] = pool end
+            local n = (taken[at.class] or 0) + 1
+            taken[at.class] = n
+            local f = pool[n]
+            if not f then f = MAKE[at.class](self); pool[n] = f end
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", self.canvas, "TOPLEFT", at.x, -y)
+            f:SetSize(at.w, at.h)
+            DRAW[at.class](f, at.line, at.w)
+            f:Show()
+            self.shownLines[#self.shownLines + 1] = f
+        end
+    end
+    -- only the ones not used now are hidden: hiding the one under the mouse would blink its tooltip every second
+    for class, pool in pairs(self.pool) do
+        for i = (taken[class] or 0) + 1, #pool do pool[i]:Hide() end
+    end
+    local bar = self.bar
+    bar:SetShown(self.max > 0)
+    if self.max > 0 and bar.SetVisibleExtentPercentage then
+        self.syncing = true -- setting the bar reports a scroll of its own
+        bar:SetVisibleExtentPercentage(height / self.total)
+        bar:SetPanExtentPercentage(math.min(1, WHEEL / self.max))
+        bar:SetScrollPercentage(self.offset / self.max)
+        self.syncing = false
+    end
+end
+
+-- Shows these lines. `reveal`: scroll so far that the chosen one (line.on) can be seen.
+function Pane:Draw(lines, reveal)
+    self.places = {}
+    self.total = Layout(self, lines, 0, self.wide - BAR_ROOM, 0, self.places)
+    if reveal then
+        for _, at in ipairs(self.places) do
+            if at.line.on then
+                if at.y < self.offset then self.offset = at.y
+                elseif at.y + at.h > self.offset + self.high then self.offset = at.y + at.h - self.high end
+                break
+            end
+        end
+    end
+    self:Paint()
+end
+
+function Pane:Place(x, y, w, h)
+    self.wide, self.high = w, h
+    self:ClearAllPoints()
+    self:SetPoint("TOPLEFT", x, -y)
+    self:SetSize(w, h)
+end
+
+function Pane:ScrollBy(delta)
+    self.offset = self.offset + delta
+    self:Paint()
+end
+
+function list.New(parent)
+    local pane = CreateFrame("Frame", nil, parent)
+    for name, fn in pairs(Pane) do pane[name] = fn end
+    pane.pool, pane.places, pane.shownLines, pane.offset, pane.total, pane.wide, pane.high = {}, {}, {}, 0, 0, 100, 100
+    pane.canvas = CreateFrame("Frame", nil, pane) -- cuts the lines; the bar stands beside it
+    pane.canvas:SetPoint("TOPLEFT")
+    pane.canvas:SetPoint("BOTTOMRIGHT", -BAR_ROOM, 0)
+    pane.canvas:SetClipsChildren(true)
+    pane.ruler = Text(pane, "GameFontHighlight")
+    pane.ruler:SetWordWrap(true)
+    pane.ruler:SetSpacing(3)
+    pane.ruler:Hide()
+    pane.bar = CreateFrame("EventFrame", nil, pane, "MinimalScrollBar")
+    pane.bar:SetPoint("TOPRIGHT", -1, -2)
+    pane.bar:SetPoint("BOTTOMRIGHT", -1, 2)
+    if ScrollBarMixin then
+        pane.bar:RegisterCallback(ScrollBarMixin.Event.OnScroll, function(_, percent)
+            if pane.syncing then return end
+            pane.offset = math.floor(percent * (pane.max or 0) + 0.5)
+            pane:Paint()
+        end, pane)
+    end
+    pane:EnableMouseWheel(true)
+    pane:SetScript("OnMouseWheel", function(self, delta) self:ScrollBy(-delta * WHEEL) end)
+    return pane
+end
+
+list.MAKE, list.DRAW, list.HEIGHTS, list.Text = MAKE, DRAW, HEIGHTS, Text -- further kinds of lines: BookParts.lua
+
+--------------------------------------------------------------------
+-- Searching
+--------------------------------------------------------------------
+
+-- upper case to lower case, the umlauts and accents of UTF-8 too (string.lower leaves them)
+function fm.Fold(text)
+    return (text:lower():gsub("\195([\128-\158])", function(c) return "\195" .. string.char(c:byte() + 32) end))
+end
+
+-- The items whose name(item) holds the text.
+function fm.Found(items, query, name)
+    query = fm.Fold(query:match("^%s*(.-)%s*$"))
+    if query == "" then return items end
+    local out = {}
+    for _, item in ipairs(items) do if fm.Fold(name(item)):find(query, 1, true) then out[#out + 1] = item end end
+    return out
+end
+
+--------------------------------------------------------------------
+-- Tables
+--------------------------------------------------------------------
+
+-- A table that can be sorted by its heads. columns: { { name, width (nil: the one that takes the room left, the name of
+-- the row), left, get = function(item) -> number or text to sort by (nil: always last), text = function(item) -> text,
+-- color }, ... }; state = { by = number of the column, up }, kept by the caller; row(item) -> the line without its cells;
+-- again(): draws the page. Returns the lines: the head and one per item. `items` is not changed.
+function list.Table(spec)
+    local columns, state = spec.columns, spec.state
+    local by = columns[state.by] or columns[1]
+    local order = {}
+    for i, item in ipairs(spec.items) do order[i] = { item = item, n = i, value = by.get(item) } end
+    table.sort(order, function(a, b)
+        if a.value ~= b.value then
+            if a.value == nil or b.value == nil then return b.value == nil end
+            if state.up then return a.value < b.value end
+            return a.value > b.value
+        end
+        return a.n < b.n
+    end)
+    local head = { head = "", cells = {} }
+    for i, column in ipairs(columns) do
+        local function Sort()
+            if state.by == i then state.up = not state.up
+            else state.by, state.up = i, type(spec.items[1] and column.get(spec.items[1])) == "string" end
+            spec.again()
+        end
+        local sorted = state.by == i and (state.up and "up" or "down") or nil
+        if column.width then
+            head.cells[#head.cells + 1] = { text = L(column.name), width = column.width, left = column.left, click = Sort, sorted = sorted }
+        else
+            head.head, head.click = L(column.name), Sort
+        end
+    end
+    local lines = { head }
+    for i, at in ipairs(order) do
+        local line = spec.row(at.item)
+        line.cells = function()
+            local cells = {}
+            for _, column in ipairs(columns) do
+                if column.width then
+                    local text, color = column.text(at.item)
+                    cells[#cells + 1] = { text = text or "-", width = column.width, left = column.left, color = color or column.color }
+                end
+            end
+            return cells
+        end
+        lines[i + 1] = line
+    end
+    return lines
+end

@@ -45,8 +45,7 @@ fm.DEFAULTS.account = {
     tsmSource = "chain",      -- TSM price source for the value of catches ("chain" = sale avg, else market, else min buyout)
     windowFolded = false,      -- the fish window shows only the mode and immersion buttons
     useBaganator = true,       -- what is in the bank comes from Baganator when it is there (Bank.lua)
-    checkSlot = "Lure",        -- the open tab of the skill check
-    journalView = nil,         -- the page of the journal
+    journalView = nil,         -- the page of the journal: { tab, entry, view } (Book.lua)
     poolMapSize = 24,          -- pool pins on the world map: size in pixels, opacity in percent
     poolMapOpacity = 100,
     poolMiniSize = 16,         -- the same on the minimap
@@ -55,6 +54,7 @@ fm.DEFAULTS.account = {
     mapButtonAngle = nil,      -- where the minimap button was dragged to
     theme = "glass",           -- background of the windows (Look.lua): "blizzard" or "glass"
     windowScale = 100,         -- size of the fish window and the cast timer in percent, 60 to 150
+    journalScale = 100,        -- size of the journal in percent, 80 to 130
     extrasPage = nil,          -- the page open in the extra window under the fish window (nil = only the tab)
     sessionCollapsed = false,
     caughtCollapsed = false,

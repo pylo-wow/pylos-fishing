@@ -343,7 +343,7 @@ local function openChooser(list)
         return a.id < b.id
     end)
     if not chooser then
-        chooser = fm.NewDialog("PylosFishingRodChooser")
+        chooser = fm.NewDialog("PylosFishingRodChooser", fm.RANK_PICK)
         chooser:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
         local title = chooser:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         title:SetPoint("TOP", 0, -10)

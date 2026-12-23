@@ -78,10 +78,11 @@ ns.QuickFrame = nil
 local extraWin = CreateFrame("Frame", "x"); extraWin.shown = true
 local extraOver = false
 extraWin.IsMouseOver = function() return extraOver end
-ns.extras = { Frame = function() return extraWin end, MouseOver = function() return extraWin:IsShown() and extraWin:IsMouseOver() end }
+local extraFrame = extraWin
+ns.FadeTogether(function() return extraFrame end)
 fader.scripts.OnUpdate(nil, 1); assert(extraWin.alpha == 0.35, "the Extravaganza window fades with the fish window")
 extraOver = true; fader.scripts.OnUpdate(nil, 1); assert(extraWin.alpha == 1 and panel.alpha == 1, "the mouse on it clears both")
-extraOver = false; fader.scripts.OnUpdate(nil, 1); ns.extras = nil
+extraOver = false; fader.scripts.OnUpdate(nil, 1); extraFrame = nil
 local stage = { SetAlpha = function(self, a) self.alpha = a end }
 ns.FlightStage = function() return stage end
 fader.scripts.OnUpdate(nil, 1); assert(stage.alpha == 0.6, "the catch display is slightly faded")
@@ -106,6 +107,13 @@ keys.SetPropagateKeyboardInput = function(_, p) prop = p end
 ns.Immerse(true)
 assert(kb == true and escBind == "ESCAPE:PylosFishingZenEsc", "listening, Esc bound to our button")
 keys.scripts.OnKeyDown(keys, "W"); assert(ns.zenActive and prop == nil, "other keys go on to the game: nothing changed per key")
+-- an open window of ours closes first, one for each press; the key frame is quiet while the binding works
+local open = 2
+ns.CloseTopWindow = function() if open > 0 then open = open - 1 return true end return false end
+GetBindingAction = function(key, overrides) return key == "ESCAPE" and overrides and "CLICK PylosFishingZenEsc:LeftButton" or "" end
+local function Press() keys.scripts.OnKeyDown(keys, "ESCAPE"); frame_PylosFishingZenEsc.scripts.OnClick(); RunTimers() end
+Press(); assert(ns.zenActive and open == 1, "the first window"); Press(); assert(ns.zenActive and open == 0, "the second")
+GetBindingAction = nil
 frame_PylosFishingZenEsc.scripts.OnClick()
 assert(not ns.zenActive and UIParent.shown and escBind == nil, "Esc ends immersion mode, binding gone")
 assert(kb == false, "not listening any more")

@@ -16,6 +16,8 @@ fm.PanelFrame = function() return panel end
 fm.ShowWindow = function(shown) if refused then return false end panel.shown = shown; return true end
 fm.line = { IsOut = function() return line end }
 local win, spec
+local reading = false
+fm.book = { IsShown = function() return reading end }
 fm.flyout = { AnyOpen = function() return other or win ~= nil and win.shown end, Create = function(s)
     spec, win = s, CreateFrame("Frame", s.name, s.panel, "PortraitFrameTemplate")
     win.width = 450
@@ -39,7 +41,8 @@ H.eq(Tick(), false, "fish window closed: nothing")
 panel.shown = true
 H.combat = true; H.eq(Tick(), false, "not in a fight"); H.combat = false
 line = true; H.eq(Tick(), false, "not while the line is out"); line = false
-other = true; H.eq(Tick(), false, "not over the journal"); other = false
+other = true; H.eq(Tick(), false, "not over the settings"); other = false
+reading = true; H.eq(Tick(), false, "not while the journal is open"); reading = false
 H.eq(Tick(), true, "now it comes"); H.eq(spec.title, "Neu in " .. news.version, "title")
 assert(win.height > 150, "as high as its texts: " .. tostring(win.height))
 -- hidden by the journal or a reload: not read yet, it comes again; closed: never again

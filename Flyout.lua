@@ -202,12 +202,14 @@ function flyout.SetSpot(f, spot)
     f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", spot.left, spot.top) -- both in the scale of the window
 end
 
--- char.reopen: what was open at the reload, { journal = its state, settings = its state }; nil: not even the fish window.
--- The page of the extra window is saved for itself (Extras.lua).
+-- char.reopen: what was open at the reload, { panel = the fish window was, journal = its state (Book.lua), settings = its
+-- state }. The journal stands for itself and comes back in a fight too. The page of the extra window is saved for itself
+-- (Extras.lua).
 fm.On("PLAYER_LOGOUT", function()
     local panel = fm.PanelFrame and fm.PanelFrame()
     if not fm.char then return end
-    fm.char.reopen = fm.db.reopen and panel and panel:IsShown() and { journal = fm.JournalState(), settings = fm.settings.State() } or nil
+    local shown = panel ~= nil and panel:IsShown()
+    fm.char.reopen = fm.db.reopen and { panel = shown, journal = fm.JournalState(), settings = shown and fm.settings.State() or nil } or nil
 end)
 
 local waiting -- for the end of a fight
@@ -215,14 +217,14 @@ local function Reopen()
     local saved = waiting
     if not saved or InCombatLockdown() then return end
     waiting = nil
-    if not fm.ShowWindow(true) then return end
-    if saved.journal then fm.ReopenJournal(saved.journal) end
+    if saved.panel == false or not fm.ShowWindow(true) then return end
     if saved.settings then fm.settings.Reopen(saved.settings) end
 end
 
 fm.On("PLAYER_ENTERING_WORLD", function(_, isReload)
     if isReload then waiting = fm.char.reopen end
     fm.char.reopen = nil
+    if waiting and waiting.journal then fm.ReopenJournal(waiting.journal) end
     Reopen()
 end)
 fm.On("PLAYER_REGEN_ENABLED", Reopen)
