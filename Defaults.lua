@@ -17,8 +17,8 @@ fm.DEFAULTS.account = {
     zenAuto = false,           -- immersion mode (the interface hidden) goes with fishing mode
     zenOwnPos = false,         -- the windows have their own positions in immersion mode (moved there, they stay there)
     zenFade = true,            -- the fish window and the cast timer are see-through in immersion mode until the mouse is over it
-    hideQuests = false,        -- the quest tracker is hidden while fishing mode is on
-    hideUnits = false,         -- the frames of player, pet, target, focus and group are gone while fishing mode is on, but not in a fight
+    hideQuests = false,        -- the quest tracker is gone while fishing mode is on, but not in a fight
+    hideUnits = false,         -- the frames of player, pet, target, focus and group too
     hideBars = false,          -- the action bars too, these of them:
     hideBar1 = true, hideBar2 = true, hideBar3 = true, hideBar4 = true, hideBar5 = true, hideBar6 = true, hideBar7 = true,
     hideBar8 = true, hideBarStance = true, hideBarPet = true,
@@ -34,7 +34,7 @@ fm.DEFAULTS.account = {
     hideSmall = false,         -- swing timers, broken armor, group finder eye, extra abilities, displays at the top too
     hideNames = false,         -- the names and nameplates in the world too
     hideHealKit = false,       -- the frames of the addon HealKit too
-    hideCooldowns = false,     -- the game's cooldown manager is off while fishing mode is on
+    hideCooldowns = false,     -- the game's cooldown manager too
     noSoftEnemy = true,        -- no controller soft targeting of mobs and players while fishing mode is on
     quickLoot = true,           -- loot catches without the window while fishing
     autoSupplies = true,        -- the cast key uses lure and food (Supplies.lua takes over the two older switches)

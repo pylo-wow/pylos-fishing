@@ -50,36 +50,13 @@ local function putBack(name, note)
     return false
 end
 
--- The quest tracker (the game's and Questie's) is hidden while fishing mode is on and the option is set. The frames are no
--- settings, so they are hidden by hand; a hook hides them again when their addon shows them anew.
-local TRACKERS = { "ObjectiveTrackerFrame", "QuestWatchFrame", "WatchFrame", "Questie_BaseFrame" }
-local hiddenByUs, hooked = {}, {}
-local function questsHidden() return fm.mode.on and fm.db.hideQuests and true or false end
-function tuning.Quests()
-    if InCombatLockdown() then tuning.waiting = true return end
-    local want = questsHidden()
-    for _, name in ipairs(TRACKERS) do
-        local frame = _G[name]
-        if type(frame) == "table" and frame.Hide then
-            if want then
-                if not hooked[name] and frame.HookScript then
-                    hooked[name] = true
-                    frame:HookScript("OnShow", function(self) if questsHidden() and not InCombatLockdown() then self:Hide() end end)
-                end
-                if frame:IsShown() then hiddenByUs[name] = true; frame:Hide() end
-            elseif hiddenByUs[name] then
-                hiddenByUs[name] = nil
-                frame:Show()
-            end
-        end
-    end
-end
-
 -- Frames that are gone while fishing mode is on, by option. The game has a tag for it (a "roleset"): a frame that carries it is
 -- not drawn and takes no mouse, yet to all other code it is shown as before, and the keys of the action bars go on working.
 -- In a fight they are back. The tag cannot be changed then.
 local TAG = "alwaysBlocked"
 local FRAMES = {
+    hideQuests = { "ObjectiveTrackerFrame", "QuestWatchFrame", "WatchFrame", "Questie_BaseFrame" },
+    hideCooldowns = { "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer", "BuffBarCooldownViewer" },
     hideUnits = { "PlayerFrame", "PetFrame", "PetCastingBarFrame", "PersonalResourceDisplayFrame", "TargetFrame", "ComboFrame",
         "FocusFrame", "BossTargetFrameContainer", "PartyFrame", "CompactRaidFrameContainer", "CompactRaidFrameManager" },
     -- the bars with the numbers of the game's settings, only while hideBars is on
@@ -240,7 +217,6 @@ end
 function tuning.Apply()
     local db = fm.db
     Names()
-    tuning.Quests()
     tuning.Frames()
     if db.rightClickCast and set("autoInteract", 0) and not told then
         told = true
@@ -255,7 +231,6 @@ function tuning.Apply()
         setAll({ "SoftTargetEnemy", "SoftTargetFriend", "SoftTargetNameplateEnemy", "SoftTargetIconEnemy",
             "SoftTargetTooltipEnemy" }, 0)
     end
-    if db.hideCooldowns then set("cooldownViewerEnabled", 0) end
     if db.quickLoot then set("autoLootDefault", 1) end
     -- a minimised game with a low background rate would swallow the splash
     local limit = tonumber(fm.GetCVar("maxFPSBk"))
@@ -276,7 +251,6 @@ function tuning.Restore(atLogout)
         return
     end
     tuning.waiting = false
-    tuning.Quests()
     tuning.Frames()
     local musicBack = false
     for name, note in pairs(tuned) do

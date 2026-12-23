@@ -53,7 +53,7 @@ fm.settings = { Pages = function()
                 { kind = "slider", field = "loud", label = "Loudness", min = 0, max = 100, play = true, value = function() return 30 end },
                 { kind = "choice", field = "style", label = "Style", options = { { "a", "Alpha" }, { "b", "Beta" } } },
             } },
-            { name = "Keys", options = {
+            { name = "Keys", notes = { ["Second part"] = "Its note." }, options = {
                 { kind = "key", field = "castKey", label = "Cast key" },
                 { kind = "pad", field = "padCast", title = "Cast button" },
                 { kind = "pad", field = "padStop", title = "Stop button" },
@@ -135,7 +135,7 @@ H.eq(pick.shown, true, "the list"); H.eq(pick.list.shownLines[1].line.on, true, 
 H.eq(fm.db.style, "b", "picked"); H.eq(drop.label.text, "Beta", "shown"); H.eq(pick.shown, false, "closed")
 
 -- binding a key
-group("Keys"); H.eq(find(win.detail, "Second part") ~= nil, true, "a section has its title"); H.eq(title, "Journal - Settings: Keys", "another group"); H.eq(quick.shown, false, "the other rows are gone")
+group("Keys"); H.eq(find(win.detail, "Second part") ~= nil, true, "a section has its title"); H.eq(find(win.detail, "Its note.") ~= nil, true, "and its note"); H.eq(title, "Journal - Settings: Keys", "another group"); H.eq(quick.shown, false, "the other rows are gone")
 local key, pad, pad2 = unpack(hosts())
 local bind = button(key, "Bind")
 H.combat = true; click(bind); H.eq(bind.text, "Bind", "no binding in combat"); H.combat = false

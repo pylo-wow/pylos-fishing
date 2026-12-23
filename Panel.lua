@@ -269,7 +269,7 @@ local function BuildWindow()
         end
     end)
     parts.immersion:SetScript("OnEnter", function(self)
-        fm.ShowTip(self, "ANCHOR_TOP", { "Immersion mode", { "Hides the whole game interface like Alt+Z, except this window and the cast timer, and the names over players and creatures. Esc or Alt+Z brings it back.", 1, 0.82, 0, true },
+        fm.ShowTip(self, "ANCHOR_TOP", { "Immersion mode", { "Hides everything at once, other addons too; only this addon's windows stay. Esc, Alt+Z or a fight ends it. To hide only parts while fishing: Settings > Game UI.", 1, 0.82, 0, true },
             { "Left click: switch it on or off.", 1, 1, 1 },
             { LF("Right click: start it together with fishing mode. Now: %s.", L(fm.db.zenAuto and "on" or "off")), 1, 1, 1, true } })
     end)

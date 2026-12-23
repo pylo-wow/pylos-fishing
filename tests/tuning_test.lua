@@ -23,19 +23,6 @@ local function reset()
 end
 local function note(name) return fm.char.tuned[name] end
 
--- ---- the cooldown manager is switched off by its option only, and comes back
-reset()
-cv.cooldownViewerEnabled = "1"
-fm.db = {}; tuning.Apply()
-eq(cv.cooldownViewerEnabled, "1", "cooldown manager stays without the option")
-fm.db = { hideCooldowns = true }; tuning.Apply()
-eq(cv.cooldownViewerEnabled, "0", "cooldown manager off")
-tuning.Restore()
-eq(cv.cooldownViewerEnabled, "1", "cooldown manager back")
-reset()
-fm.db = { hideCooldowns = true }; tuning.Apply()
-eq(cv.cooldownViewerEnabled, nil, "a game without the setting is left alone")
-
 -- ---- Apply: options, notes, thresholds
 reset()
 fm.db = { rightClickCast = true, loudSplash = true, quickLoot = true }
@@ -298,20 +285,6 @@ H.runAll(fm.inits)
 eq(type(fm.char.tuned), "table", "store created")
 eq(fm.db.tunedAtLogout, nil, "no copy without old data")
 
--- ---- the quest tracker
-local shown, onShow = true, nil
-ObjectiveTrackerFrame = { Hide = function() shown = false end, Show = function() shown = true end,
-    IsShown = function() return shown end, HookScript = function(_, _, fn) onShow = fn end }
-reset(); fm.db = { hideQuests = true }
-fm.mode.on = false; tuning.Apply(); eq(shown, true, "mode off: tracker stays")
-fm.mode.on = true; tuning.Apply(); eq(shown, false, "mode on: tracker hidden")
-shown = true; onShow(ObjectiveTrackerFrame); eq(shown, false, "hidden again when the game shows it")
-tuning.Restore(); fm.mode.on = false; tuning.Restore(); eq(shown, true, "mode off: tracker back")
-fm.db.hideQuests = false; fm.mode.on = true; tuning.Apply(); eq(shown, true, "option off: tracker stays")
-fm.db.hideQuests = true; tuning.Apply(); H.combat = true; fm.mode.on = false; tuning.Restore()
-eq(shown, false, "not touched in a fight"); H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(shown, true, "back after the fight")
-ObjectiveTrackerFrame = nil
-
 -- ---- the line to type in: gone with the chat while nobody writes in it, it opens as always
 do
     local active, box = nil, { shown = true }
@@ -346,18 +319,20 @@ do
     local editMode = {}
     EventRegistry = { RegisterCallback = function(_, event, fn) editMode[event] = fn end }
     fm.logins[1]()
-    fm.db = { hideUnits = true, hideBars = true, hideBar1 = true, hideBar4 = false, hideXP = true, hideChat = true, hideCastBar = true, hideHealKit = true }
+    fm.db = { hideQuests = true, hideCooldowns = true, hideUnits = true, hideBars = true, hideBar1 = true, hideBar4 = false, hideXP = true, hideChat = true, hideCastBar = true, hideHealKit = true }
+    Questie_BaseFrame, EssentialCooldownViewer = Named(), Named()
     PlayerCastingBarFrame, DurabilityFrame = Named(), Named("statusBars")
     ChatFrame1, ChatFrame10Tab = Named("chat"), Named("chat")
     StatusTrackingBarManager, BagsBar = Named("statusBars"), Named("microMenu")
     MultiBarRight = Named("actionBars")
     fm.mode.on = true; tuning.Apply(); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "gone"); eq(FocusFrame.Is(), "unitFrames alwaysBlocked", "focus"); eq(PlayerCastingBarFrame.Is(), "alwaysBlocked", "cast bar"); eq(DurabilityFrame.Is(), "statusBars", "small displays not chosen"); eq(ChatFrame1.Is() .. ChatFrame10Tab.Is(), "chat alwaysBlockedchat alwaysBlocked", "chat windows and tabs"); eq(StatusTrackingBarManager.Is(), "statusBars alwaysBlocked", "experience"); eq(BagsBar.Is(), "microMenu", "bags not chosen"); eq(MultiBarRight.Is(), "actionBars", "bar 4 is not chosen"); fm.db.hideBar4 = true; tuning.Reapply(); eq(MultiBarRight.Is(), "actionBars alwaysBlocked", "chosen now"); eq(PartyFrame.Is(), "unitFrames alwaysBlocked", "group"); eq(MainActionBar.Is(), "actionBars alwaysBlocked", "the bar too"); eq(TargetFrame.Is(), "unitFrames alwaysBlocked", "hidden by another addon: once")
+    eq(Questie_BaseFrame.Is() .. EssentialCooldownViewer.Is(), "alwaysBlockedalwaysBlocked", "quests and cooldowns"); Fight(true); eq(Questie_BaseFrame.Is() .. EssentialCooldownViewer.Is(), "", "they come back in a fight too"); Fight(false)
     Fight(true); eq(PlayerFrame.Is(), "unitFrames", "back in a fight"); Fight(false); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "gone after it")
     editMode["EditMode.Enter"](); eq(PlayerFrame.Is(), "unitFrames", "Edit Mode: all there"); editMode["EditMode.Exit"](); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "closed: gone")
     fm.db.hideBars = false; tuning.Reapply(); eq(MainActionBar.Is(), "actionBars", "option off"); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "the other stays")
     fm.mode.on = false; tuning.Restore(); eq(PlayerFrame.Is(), "unitFrames", "mode off: back"); eq(TargetFrame.Is(), "unitFrames alwaysBlocked", "theirs stays")
     H.combat = true; fm.mode.on = true; tuning.Apply(); eq(PlayerFrame.Is(), "unitFrames", "begun in a fight: not yet"); Fight(false); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "after it")
-    fm.mode.on = false; tuning.Restore(); PlayerFrame, TargetFrame, MainActionBar, FocusFrame, PartyFrame, MultiBarRight, StatusTrackingBarManager, BagsBar, ChatFrame1, ChatFrame10Tab, PlayerCastingBarFrame, DurabilityFrame = nil
+    fm.mode.on = false; tuning.Restore(); PlayerFrame, TargetFrame, MainActionBar, FocusFrame, PartyFrame, MultiBarRight, StatusTrackingBarManager, BagsBar, ChatFrame1, ChatFrame10Tab, PlayerCastingBarFrame, DurabilityFrame, Questie_BaseFrame, EssentialCooldownViewer = nil
 end
 
 print("tuning tests ok")

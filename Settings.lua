@@ -1,6 +1,7 @@
 -- Settings.lua: the tab "Settings" of the journal (Book.lua): the groups at the left, the options of the chosen one at the
 -- right, a search over all of them. What there is stands in Options.lua:
 --   page = { name, groups = { { name, options, note = grey text under them, empty = { last section, text while none of its options is shown },
+--            notes = { [section] = the same under the title of a section },
 --            lines = function() return lines of List.lua end (in place of options) } } }
 --   option = { kind, field, label, tip, changed = function(value), visible = function (left out while it says no),
 --              dep = field it depends on (hangs under that one, dim while it is off), idle = function (says why the option
@@ -412,6 +413,10 @@ local function GroupLines(group)
             section = option.section
             out[#out + 1] = { gap = 14 }
             out[#out + 1] = { title = L(section) }
+            if group.notes and group.notes[section] then
+                out[#out + 1] = { note = L(group.notes[section]) }
+                out[#out + 1] = { gap = 6 }
+            end
         end
         if shown(option) then out[#out + 1] = Host(option, option.dep and INDENT) end
     end
