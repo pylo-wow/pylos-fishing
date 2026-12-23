@@ -164,12 +164,21 @@ end
 -- The list beside a page
 --------------------------------------------------------------------
 
+local unfolded, unfoldedFor -- the zone whose sub-zones are shown; the entry it was opened for
+
 local function ZoneList(fished, new, entry, view, query)
     local lines = {}
+    if entry ~= unfoldedFor then -- a zone opens with its page, the one before it closes
+        unfoldedFor = entry
+        unfolded = type(entry) == "string" and tonumber(entry:match("^(%d+):%d+$")) or entry
+    end
     local function Rows(zones, cell, color)
         for _, z in ipairs(zones) do
-            lines[#lines + 1] = { name = z.name, color = color, on = entry == z.id, click = function() Go(z.id, view) end, cells = cell and { cell(z) } or nil }
-            for _, sub in ipairs(z.subs) do -- asks for a skill of its own
+            local own, open = #z.subs > 0, unfolded == z.id -- sub-zones that ask for a skill of their own
+            lines[#lines + 1] = { name = z.name, color = color, on = entry == z.id, click = function() Go(z.id, view) end, cells = cell and { cell(z) } or nil,
+                arrow = own and (open and "open" or "closed") or nil,
+                fold = own and function() unfolded = not open and z.id or nil; book.Refresh() end or nil }
+            for _, sub in ipairs(open and z.subs or {}) do
                 lines[#lines + 1] = { name = sub.name, color = GREY, indent = 14, on = entry == sub.key, click = function() Go(sub.key, "gear") end,
                     cells = { { text = LF("Skill %d", Safe(z.id, sub.name) or 0), width = 70, color = GREY } } }
             end

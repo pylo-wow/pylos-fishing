@@ -163,7 +163,10 @@ Click("The Barrens", j.list); eq(Views():match("<(.-)>"), "Places", "the view st
 
 -- gear: a zone, a sub-zone of its own, here
 View("Gear"); eq(fm.asked.map, 1413, "asked for that zone"); Has("four"); Click("Show all 9"); Has("every lure"); Click("Show all 9")
-Click("Not fished yet", j.list); Click("Bay of Storms | Skill 425", j.list); eq(fm.asked.sub, "Bay of Storms", "the sub-zone"); eq(title, "Journal - Azshara: Bay of Storms", "title")
+Click("Not fished yet", j.list); HasNot("Bay of Storms | Skill", "sub-zones are folded")
+Click("Azshara", j.list); Has("Bay of Storms | Skill 425", "they open with their zone"); local plus = Row("Azshara", j.list).fold; plus.scripts.OnClick(); HasNot("Bay of Storms | Skill", "the button folds them")
+eq(title, "Journal - Azshara", "and leaves the page"); plus.scripts.OnClick(); Click("Tanaris", j.list); HasNot("Bay of Storms | Skill", "another zone closes them"); Row("Azshara", j.list).fold.scripts.OnClick()
+Click("Bay of Storms | Skill 425", j.list); eq(fm.asked.sub, "Bay of Storms", "the sub-zone"); eq(title, "Journal - Azshara: Bay of Storms", "title")
 j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back")
 fm.ToggleJournal(); eq(j.shown, false, "closed")
 fm.OpenSkillCheck(); eq(fm.asked, "here", "the zone block: where you stand"); eq(title, "Journal - Azshara: Bay of Storms", "title"); eq(Views():match("<(.-)>"), "Gear", "gear")
@@ -171,9 +174,9 @@ whereID, whereName, subText = 1, "Tanaris", ""; book.Refresh(); eq(title, "Journ
 View("Overview"); Has("Rank 2 of 2", "and has the numbers of the zone"); View("Gear")
 fm.OpenSkillCheck(); eq(j.shown, false, "a second click closes"); fm.OpenSkillCheck(); j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back leads to the table")
 
--- the map: the window grows, a choice of zones in place of the search
+-- the map: as high as the body, a choice of zones in place of the search
 Click("The Barrens"); View("Map")
-eq(j.map.shown, true, "map"); eq(j.map.width, 1002, "as wide as its art"); eq(j.w .. "x" .. j.h, "1026x746", "the window grows"); eq(j.search.shown, false, "no search"); eq(j.list.shown or j.detail.shown or j.full.shown, false, "no lists")
+eq(j.map.shown, true, "map"); eq(j.map.width .. "x" .. j.map.h, "783x522", "as high as the body"); eq(j.w .. "x" .. j.h, "840x600", "the window stays as it is"); eq(j.search.shown, false, "no search"); eq(j.list.shown or j.detail.shown or j.full.shown, false, "no lists")
 eq(j.choose.label.text, "The Barrens", "the choice"); assert(j.map.map.waters, "its waters")
 j.choose.GetBottom = function() return 700 end; j.choose.IsVisible = function() return true end
 j.choose.scripts.OnClick(j.choose)
@@ -182,9 +185,9 @@ eq(pick.shown, true, "list of the zones"); eq(pick.search.shown, false, "five: n
 local function PickRow(text) for _, f in ipairs(pick.list.shownLines) do if RowText(f):find(text, 1, true) then return f end end end
 local w = PickRow("Winterspring"); w.scripts.OnClick(w)
 eq(pick.shown, false, "picked"); eq(title, "Journal - Winterspring", "another zone"); eq(j.map.map.waters ~= nil, fm.water.Of(4) ~= nil, "a zone without shapes has a map too")
-View("Overview"); eq(j.w .. "x" .. j.h, "840x600", "small again"); Has("Winterspring/You have not fished here yet")
+View("Overview"); Has("Winterspring/You have not fished here yet")
 View("Map"); j.back.scripts.OnClick(); eq(Views():match("<(.-)>"), "Overview", "back from the map: where it was opened")
-root.w, root.h = 1024, 768; View("Map"); eq(j.map.width, 819, "a small screen"); View("Overview"); root.w, root.h = 1820, 1024
+View("Map"); View("Overview")
 
 -- the collection
 Tab("collection"); eq(title, "Journal - Collection", "another tab"); eq(j.back.shown, false, "a tab begins anew")

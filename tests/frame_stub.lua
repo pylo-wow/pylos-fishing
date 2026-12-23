@@ -43,8 +43,9 @@ local function Frame(name)
         if k == "GetFrameLevel" then return function() return 5 end end
         if k == "SetAlpha" then return function(self, a) self.alpha = a end end
         if k == "GetAlpha" then return function(self) return self.alpha end end
+        if k == "GetFontString" then return function(self) return self end end -- the text of a button is its own
         if k == "GetStringHeight" then return function() return 12 end end
-        if k == "GetStringWidth" then return function() return 50 end end
+        if k == "GetStringWidth" or k == "GetUnboundedStringWidth" then return function() return 50 end end
         if k == "CreateFontString" then return function(_, _, _, font) -- the game refuses anything but a name here
             assert(font == nil or type(font) == "string", "CreateFontString: the template is no name")
             return Frame()

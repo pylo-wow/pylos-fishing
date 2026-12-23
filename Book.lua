@@ -7,8 +7,8 @@
 -- route = { tab, entry, view }: without an entry the table over the whole width, with one its page: the list of entries at
 -- the left, the entry at the right. book.Go(route) opens it. A page is a table made anew with every draw:
 --   { title, views = { { key, name }, ... } (buttons at the upper right), view = the shown one, search = false (no search
---     line) or its hint, full = lines, or list = lines and detail = lines (List.lua), or map = a map (CatchMap.lua): the
---     window grows to it, and in place of the search line stands the button choose = { text, click(button) } }
+--     line) or its hint, full = lines, or list = lines and detail = lines (List.lua), or map = a map (CatchMap.lua): in
+--     place of the search line stands the button choose = { text, click(button) } }
 -- Back goes the way back: from a page to its table, from a jump to where it began. Nothing here is protected, so the
 -- journal opens and closes in a fight too; no use button may ever hang on it.
 local _, fm = ...
@@ -21,9 +21,9 @@ local TAB_ROOM = 47                      -- the side tabs stand out this far
 local PAD, TOOL_Y, BODY_Y, FOOT = 12, 32, 66, 12
 local LIST_W, LIST_GAP = 244, 12
 local TAB_Y, TAB_STEP = 32, 58
-local SHARE, WIDEST = 0.8, 1002        -- the map: of the screen's width and height; its art is not wider than that
 book.WIDTH, book.HEIGHT = WIDTH - 2 * PAD, HEIGHT - BODY_Y - FOOT -- of the body
 book.DETAIL = book.WIDTH - LIST_W - LIST_GAP
+local MAP_W = math.floor(book.HEIGHT * 1.5) -- a map as high as the body, in its middle
 
 local tabs, byKey = {}, {}
 local frame
@@ -139,8 +139,7 @@ local function Scale()
     return k
 end
 
--- At its saved place (its middle, from the middle of the screen, in units of the screen), else in the middle. The middle
--- stays where it is when the size changes.
+-- At its saved place (its middle, from the middle of the screen, in units of the screen), else in the middle.
 function book.Place()
     if not frame then return end
     local k = Scale()
@@ -159,12 +158,6 @@ local function Dragged()
         fm.char[fm.PosField("journalPos")] = { x * k - rootX, y * k - rootY }
     end
     book.Place()
-end
-
--- the window as large as its page: a map gets what the screen has
-local function MapWidth()
-    local root, k = fm.Root(), frame:GetScale()
-    return math.floor(math.min(WIDEST, root:GetWidth() * SHARE / k, root:GetHeight() * SHARE * 1.5 / k))
 end
 
 -- the game's side tab, made for a right edge
@@ -254,7 +247,7 @@ local function Build()
     frame.search = search
     frame.views = {}
     local choose = fm.list.Dropdown(frame, function(self) self.pick(self) end)
-    choose:SetPoint("TOPLEFT", PAD, -TOOL_Y - 2)
+    choose:SetPoint("TOPLEFT", PAD, -TOOL_Y - 1)
     frame.choose = choose
 
     frame.full, frame.list, frame.detail = fm.list.New(frame), fm.list.New(frame), fm.list.New(frame)
@@ -262,7 +255,8 @@ local function Build()
     frame.list:Place(PAD, BODY_Y, LIST_W, book.HEIGHT)
     frame.detail:Place(PAD + LIST_W + LIST_GAP, BODY_Y, book.DETAIL, book.HEIGHT)
     frame.map = CreateFrame("Frame", nil, frame)
-    frame.map:SetPoint("TOPLEFT", PAD, -BODY_Y)
+    frame.map:SetPoint("TOP", 0, -BODY_Y)
+    frame.map:SetSize(MAP_W, book.HEIGHT)
     fm.spots.MakeMap(frame.map)
     local ground = fm.list.Solid(frame.list, "BACKGROUND", 0, 1, 1, 1, 0.04)
     ground:SetAllPoints()
@@ -294,7 +288,7 @@ local function PlaceViews(page)
     for i = #specs, 1, -1 do
         local b = frame.views[i]
         b:ClearAllPoints()
-        b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -x, -TOOL_Y - 2)
+        b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -x, -TOOL_Y - 3)
         x = x + b.wide + 4
     end
 end
@@ -319,15 +313,7 @@ function book.Refresh()
         frame.choose.Write(page.choose.text)
         frame.choose.pick = page.choose.click
     end
-    if page.map then
-        local w = MapWidth()
-        local h = fm.spots.Height(w)
-        frame:SetSize(w + 2 * PAD, h + BODY_Y + FOOT)
-        frame.map:SetSize(w, h)
-        fm.spots.DrawMap(frame.map, page.map, w)
-    else
-        frame:SetSize(WIDTH, HEIGHT)
-    end
+    if page.map then fm.spots.DrawMap(frame.map, page.map, MAP_W) end
     if page.full then frame.full:Draw(page.full) end
     if page.list then frame.list:Draw(page.list, reveal) end
     if page.detail then frame.detail:Draw(page.detail) end

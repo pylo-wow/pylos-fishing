@@ -1,6 +1,7 @@
 -- List.lua: the one list everything in the journal is made of. A pane shows lines under each other and scrolls by pixels;
 -- only the lines in sight have frames, taken from a pool. A page (Book.lua) hands over plain tables, one per line:
---   row:      { name, icon, cells, indent, arrow = "open" | "closed", on = chosen, dim, click, tip, water, bonus }
+--   row:      { name, icon, cells, indent, arrow = "open" | "closed", on = chosen, dim, click, tip, water, bonus,
+--               fold = function: with it the arrow is a button of its own, behind the name }
 --   head:     { head = text, count = grey behind it, cells, arrow, click, sorted = "up" | "down" }
 --   tiles:    { tiles = { { value, label, color }, ... } }
 --   title:    { title, sub, icon }          cap:  { cap = small grey line }
@@ -18,7 +19,7 @@ local L, LF = fm.L, fm.LF
 local list = {}
 fm.list = list
 
-local ROW, HEAD, ICON = 26, 24, 20
+local ROW, HEAD, ICON, FOLD = 26, 24, 20, 14
 local TILE, TILE_GAP = 46, 8
 local PAD, GAP = 6, 6     -- at both ends of a row; between two cells
 local PAIR_GAP = 12
@@ -63,48 +64,51 @@ local function Box(frame)
 end
 list.Box = Box
 
--- A flat button in gold, `b.Mark(true)` = the chosen one. As wide as its text.
-function list.Button(parent, text, click, height)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetHeight(height or 24)
-    b.edge, b.fill = Box(b)
-    b.label = Text(b, "GameFontNormal", "CENTER")
-    b.label:SetPoint("CENTER")
-    b:SetHighlightTexture("Interface/Buttons/WHITE8x8", "ADD")
-    local light = b:GetHighlightTexture()
-    if light then light:SetVertexColor(1, 1, 1, 0.08) end
+-- The game's red button, `b.Mark(true)` = the chosen one: lit, white text. As wide as its text.
+function list.Button(parent, text, click)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetHeight(22)
+    b.label = b:GetFontString()
     function b.Mark(on)
         b.on = on and true or false
-        b.edge:SetColorTexture(on and 0.88 or 0.36, on and 0.69 or 0.30, on and 0.25 or 0.18, 1)
-        b.fill:SetColorTexture(on and 0.42 or 0.15, on and 0.31 or 0.13, on and 0.08 or 0.11, 1)
-        Tint(b.label, on and WHITE or GOLD)
+        b:SetNormalFontObject(on and "GameFontHighlight" or "GameFontNormal")
+        if on then b:LockHighlight() else b:UnlockHighlight() end
     end
     function b.Write(what)
-        b.label:SetText(what)
+        b:SetText(what)
         b.wide = math.ceil(b.label:GetStringWidth() or 60) + 24
         b:SetWidth(b.wide)
     end
     b:SetScript("OnClick", function(self) if self.click then self.click(self) end end)
     b.click = click
-    b.Mark(false)
     b.Write(text or "")
     return b
 end
 
--- A button that opens a list (fm.Pick): the text at the left, an arrow at the right.
+-- A button that opens a list (fm.Pick), with the art of the game's dropdowns (WowStyle1DropdownTemplate).
 function list.Dropdown(parent, click)
-    local b = list.Button(parent, "", click)
-    b.label:ClearAllPoints()
-    b.label:SetPoint("LEFT", 12, 0)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetHeight(25)
+    local back = b:CreateTexture(nil, "BACKGROUND")
+    back:SetAtlas("common-dropdown-textholder")
+    back:SetPoint("TOPLEFT", -8, 7)
+    back:SetPoint("BOTTOMRIGHT", 8, -9)
     b.arrow = b:CreateTexture(nil, "OVERLAY")
-    b.arrow:SetSize(12, 8)
-    b.arrow:SetPoint("RIGHT", -10, -1)
-    b.arrow:SetAtlas("auctionhouse-ui-dropdown-arrow-up") -- not pressed; it points down
-    local Write = b.Write
-    function b.Write(what)
-        Write(what)
-        b:SetWidth(b.wide + 16)
+    b.arrow:SetAtlas("common-dropdown-a-button", true)
+    b.arrow:SetPoint("RIGHT", 1, -3)
+    b:SetHighlightAtlas("common-dropdown-a-button-hover", "BLEND")
+    local light = b:GetHighlightTexture()
+    if light then
+        light:ClearAllPoints()
+        light:SetAllPoints(b.arrow)
     end
+    b.label = Text(b)
+    b.label:SetPoint("LEFT", 9, 0)
+    function b.Write(what)
+        b.label:SetText(what)
+        b:SetWidth(math.ceil(b.label:GetStringWidth() or 60) + 44)
+    end
+    b:SetScript("OnClick", click)
     return b
 end
 
@@ -176,8 +180,11 @@ local function MakeRow(pane)
     row:SetHighlightTexture("Interface/Buttons/WHITE8x8", "ADD")
     row.light = row:GetHighlightTexture()
     row.strength = 0.07 -- of the light, set with SetAlpha: that replaces the alpha of a vertex color
-    row.fold = row:CreateTexture(nil, "ARTWORK")
-    row.fold:SetSize(14, 14)
+    row.fold = CreateFrame("Button", nil, row)
+    row.fold:SetSize(FOLD, FOLD)
+    row.fold.art = row.fold:CreateTexture(nil, "ARTWORK")
+    row.fold.art:SetPoint("CENTER")
+    row.fold:SetScript("OnClick", function() if row.line and row.line.fold then row.line.fold() end end)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(ICON, ICON)
     row.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
@@ -206,9 +213,13 @@ local function DrawRow(row, line, w)
     local x = PAD + (line.indent or 0)
     row.fold:SetShown(line.arrow ~= nil)
     if line.arrow then
-        row.fold:SetAtlas(line.arrow == "open" and "campaign_headericon_open" or "campaign_headericon_closed")
-        row.fold:SetPoint("LEFT", x, 0)
-        x = x + 18
+        row.fold.art:SetAtlas(line.arrow == "open" and "common-button-list-minus" or "common-button-list-plus", true)
+        row.fold:EnableMouse(line.fold ~= nil)
+        row.fold:ClearAllPoints()
+        if not line.fold then
+            row.fold:SetPoint("LEFT", x, 0)
+            x = x + FOLD + 4
+        end
     end
     local cells = line.cells or {}
     if type(cells) == "function" then cells = cells(line) end
@@ -261,8 +272,10 @@ local function DrawRow(row, line, w)
     end
     row.name:ClearAllPoints()
     row.name:SetPoint("LEFT", x, 0)
-    row.name:SetWidth(math.max(10, w - x - right))
+    local room = math.max(10, w - x - right - (line.fold and FOLD + 4 or 0))
+    row.name:SetWidth(room)
     row.name:SetText((line.head or line.name or "") .. (line.count and " |cff999999(" .. line.count .. ")|r" or ""))
+    if line.fold then row.fold:SetPoint("LEFT", x + math.min(room, row.name:GetUnboundedStringWidth() or room) + 4, 0) end
     Tint(row.name, color)
 end
 
