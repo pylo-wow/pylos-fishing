@@ -16,11 +16,11 @@ ns.DrawPoolPins = function(_, mapID) poolsOf = mapID end -- PoolMap.lua
 C_Map = { GetAreaInfo = function(id) return "area" .. id end }
 
 -- the shapes the addon ships: whole, inside the map, no two pieces on one cell
-local count = 0
+local count, open = 0, 0 -- open: parts of the sea too far out to be drawn
 for mapID, raw in pairs(ns.waters) do
     count = count + 1
     local zone, taken = water.Of(mapID), {}
-    assert(#zone == (#raw) / 3 and #zone > 5, "all waters read")
+    assert(#zone == (#raw) / 3 and #zone > 0, "all waters read")
     -- the picture: a white one of BLP2 with DXT5, as high as the data says, room for every tile, each tile used once
     local file = assert(io.open(dir .. "/Media/waters" .. mapID .. ".blp", "rb")); local blp = file:read("*a"); file:close()
     local function U32(at) local a, b, c, d = blp:byte(at + 1, at + 4); return a + b * 256 + c * 65536 + d * 16777216 end
@@ -32,9 +32,12 @@ for mapID, raw in pairs(ns.waters) do
             assert(one.layers[n][2] == tile and #one.layers[n] % 2 == 0, "one tile after the other")
             tile = tile + (#one.layers[n] - 2) / 2
         end
-        assert(#one.layers[1] > 2 and #one.layers[2] > 2 and #one.layers[3] > 2, "drawn: " .. mapID .. " " .. one.name)
+        if #one.layers[1] == 2 or #one.layers[2] == 2 or #one.layers[3] == 2 then
+            open = open + 1
+            assert(one.sea and open <= 3, "drawn: " .. mapID .. " " .. one.name)
+        end
     end
-    assert(tile <= 16 * raw.height / 64 and tile > 16 * raw.height / 128, "it holds them, and not half of it is empty")
+    assert(tile <= raw.height and (tile > raw.height / 2 or raw.height == 32), "it holds them, and not half of it is empty")
     for _, one in ipairs(zone) do
         local p = one.pieces
         assert(#p > 0 and #p % 4 == 0, "whole pieces")
@@ -49,7 +52,7 @@ for mapID, raw in pairs(ns.waters) do
         end
     end
 end
-assert(count == 3 and ns.waters[1413] and ns.waters[1434] and ns.waters[1446] and water.Of(1) == nil and water.Of(nil) == nil, "The Barrens, Stranglethorn Vale and Tanaris")
+assert(count == 43 and ns.waters[1413] and ns.waters[1434] and ns.waters[1446] and water.Of(1) == nil and water.Of(nil) == nil, "every zone with water of its own")
 -- known places: the oasis of the Barrens from two shores, the coast of Ratchet, Steamwheedle Port
 local barrens = water.Of(1413)
 assert(water.Near(barrens, 0.5598, 0.4245, 60).name == "area388" and water.Near(barrens, 0.553, 0.424, 60).name == "area388", "The Stagnant Oasis, whichever side")
@@ -63,14 +66,14 @@ local ABC = {}
 for b = 35, 126 do if b ~= 92 then ABC[#ABC + 1] = string.char(b) end end
 local function Num(v) if v < 78 then return ABC[v + 1] end v = v - 78; return ABC[79 + math.floor(v / 91)] .. ABC[v % 91 + 1] end
 local function Shape(...) local s, last, p = "", 0, { ... } for i = 1, #p, 4 do s = s .. Num(p[i + 1] - last) .. Num(p[i]) .. Num(p[i + 2]) .. Num(p[i + 3]); last = p[i + 1] end return s end
--- the tiles: scale 1 (as 2), so a side is 62 of the 1002 pixels; fill, rim and glow
+-- the tiles: scale 1 (as 2), so a side is 30 of the 1002 pixels; fill, rim and glow
 local function Tiles(...) -- { column, row, ... } per layer
     local s = ""
     for _, layer in ipairs({ ... }) do s = s .. Num(2) .. Num(#layer / 2); for _, v in ipairs(layer) do s = s .. Num(v) end end
     return s
 end
 local function One(c, l) return Tiles({ c, l }, { c, l }, { c, l }) end
-ns.waters[9] = { zone = 1, cols = 100, rows = 60, wide = 100, tall = 60, height = 128, 2, Shape(10, 10, 5, 5), One(1, 2), -1, Shape(80, 0, 20, 60), Tiles({ 13, 2, 13, 3 }, { 13, 2 }, { 13, 2 }),
+ns.waters[9] = { zone = 1, cols = 100, rows = 60, wide = 100, tall = 60, height = 128, 2, Shape(10, 10, 5, 5), One(1, 2), -1, Shape(80, 0, 20, 60), Tiles({ 27, 4, 27, 5 }, { 27, 4 }, { 27, 4 }),
     3, Shape(40, 10, 5, 2, 42, 12, 3, 3), One(6, 2), 1, Shape(90, 0, 1, 1), One(14, 0) }
 local zone = water.Of(9)
 assert(zone[1].name == "area2" and zone[2].name == "area1 (sea)" and zone[4].name == "area1 (inland)", "names")
@@ -112,10 +115,10 @@ local map = { id = 9, waters = water.Fished(9), fields = spots.Places(9) }
 spots.DrawMap(row, map, 300)
 assert(row.size == 1 and row.zoom.shown and #row.dots == 0, "the whole zone first, no dots")
 local pond, dry = row.waterTiles[1], zone[4]
-local side = 62 * 300 / 1002
+local side = 30 * 300 / 1002
 assert(laid == 9 and pond.shown and pond.red == 0.27 and math.abs(pond.x - side) < 1e-6 and math.abs(pond.y + 2 * side) < 1e-6 and math.abs(pond.w - side) < 1e-6, "every water, fill and rim, the fished ones blue")
-assert(pond.file == "Interface/AddOns/PylosFishing/Media/waters9.blp" and pond.l == 1 / 1024 and pond.o == 1 / 128 and pond.u == 63 / 128 and row.waterTiles[2].l == 65 / 1024, "their tiles in the picture")
-assert(row.waterTiles[6].l == (7 * 64 + 1) / 1024 and row.waterTiles[6].red == 0.27, "the tiles of the waters before it are counted")
+assert(pond.file == "Interface/AddOns/PylosFishing/Media/waters9.blp" and pond.l == 1 / 1024 and pond.o == 1 / 128 and pond.u == 31 / 128 and row.waterTiles[2].l == 33 / 1024, "their tiles in the picture")
+assert(row.waterTiles[6].l == (7 * 32 + 1) / 1024 and row.waterTiles[6].red == 0.27, "the tiles of the waters before it are counted")
 spots.DrawMap(row, map, 300); assert(laid == 9, "not again")
 local sea = row.waterTiles[3]
 assert(sea.shown and sea.red == 0.85 and row.waterTiles[8].red == 0.85, "nothing caught there yet: faint")

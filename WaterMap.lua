@@ -47,7 +47,7 @@ end
 
 -- The picture of a zone (Media/waters<map>.blp) holds all its waters, each in three layers (fill, rim, glow) cut into square tiles. A
 -- layer: { side of a tile on the map, number of its first tile in the picture, column, row, column, ... }.
-local MAP, INNER = 1002, 62 -- pixels: the width of a zone map; what a tile shows (1 more on each side is the neighbour's)
+local MAP, INNER = 1002, 30 -- pixels: the width of a zone map; what a tile shows (1 more on each side is the neighbour's)
 local LAYERS = 3
 
 local function Tiles(text, first)
@@ -176,7 +176,7 @@ end
 local FISHED = { { 0.27, 0.6, 1, 0.4 }, { 0.65, 0.84, 1, 0.65 } }
 local EMPTY = { { 0.85, 0.93, 1, 0.12 }, { 0.85, 0.93, 1, 0.3 } } -- nothing caught there yet: faint
 local POINTED = { { 1, 0.8, 0.24, 0.5 }, { 1, 0.94, 0.67, 0.95 }, { 1, 0.8, 0.24, 0.9 } }
-local TILE, SHEET = 64, 1024 -- pixels: a tile in the picture, the width of the picture
+local TILE, SHEET = 32, 1024 -- pixels: a tile in the picture, the width of the picture
 local EDGE = 3 -- pixels beside a water that still count, a pond is small
 
 local pointed -- the water under the mouse
