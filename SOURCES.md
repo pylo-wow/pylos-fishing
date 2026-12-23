@@ -24,7 +24,8 @@ temporary enchantment), read as CSV from [wago.tools](https://wago.tools/db2).
 ## The game client's terrain
 
 The shapes of the waters (`Waters.lua`, `Media/waters*.blp`) are computed from
-the water and the ground heights in the client's terrain files (ADT); the
+the water and the ground heights in the client's terrain files (ADT) and the
+water in its building files (WMO, their areas from `WMOAreaTable`); the
 pictures are drawn from these shapes and hold no art of the game.
 
 ## vmangos (1.12 data)
