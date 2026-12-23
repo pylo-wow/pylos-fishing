@@ -134,8 +134,7 @@ local function Order(...) local at, page = 0, Page(); for _, name in ipairs({ ..
 Order("Feralas", "Tanaris", "The", "Not fished yet"); HasNot("All zones", "no sum")
 Has("Tanaris | 3600c | 3600s | 30 | 1 | 225", "gold, time, catches per hour, sessions, safe skill"); Has("Feralas | 5415c | 2400s | 20 | 2 | 300", "two sessions")
 Has("Not fished yet (2)"); HasNot("Azshara", "folded")
-Click("Not fished yet"); Has("Azshara | - | - | - | - | 300"); Has("Winterspring"); HasNot("Bay of Storms", "sub-zones are folded"); Row("Azshara").fold.scripts.OnClick(); Has("Bay of Storms |  |  |  |  | 425", "opened by the sign"); eq(title, "Journal - Zones", "no page"); Order("Azshara", "Bay of Storms", "Winterspring")
-Row("Azshara").fold.scripts.OnClick(); HasNot("Bay of Storms", "and closed"); Click("Not fished yet"); HasNot("Azshara", "folded again")
+Click("Not fished yet"); Has("Azshara | - | - | - | - | 300"); Has("Winterspring"); HasNot("Bay of Storms", "no sub-zones"); Click("Not fished yet"); HasNot("Azshara", "folded again")
 Row("Zone | Gold/h").scripts.OnClick(Row("Zone | Gold/h")); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City")
 Cell("Zone | Gold/h", "Safe from"); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City") -- no number: last
 Cell("Zone | Gold/h", "Safe from"); Order("The Barrens", "Tanaris", "Feralas", "The Drowned City") -- the other way round, still last
@@ -146,7 +145,7 @@ Search("  TAN "); Has("Tanaris"); HasNot("Feralas", "the search"); Search("azsh"
 eq(j.back.shown, false, "no way back from the table")
 Click("Tanaris")
 eq(title, "Journal - Tanaris", "title"); eq(j.back.shown, true, "back"); eq(Views(), "<Overview> Catches Places Map Gear", "views")
-Has("Tanaris/Rank 2 of 2 by gold per hour"); Has("3600c gold per hour | 3600s fished | 30 catches per hour | 3600c value of the catches")
+Has("\nTanaris/\n", "the name alone"); Has("3600c gold per hour | 3600s fished | 30 catches per hour | 3600c value of the catches")
 Has("From all 100 casts"); Has("60 catches | 5 (8%) got away | 130 / 225 skill: catch / safe"); HasNot("chance now")
 Has("Get a lure."); Has("item10 | 40 | 67%"); HasNot("item12", "no junk among the most caught"); Has("Port | 60 | 67%"); Has("(no sub-zone) | 40 | 50%"); HasNot("180 (1)", "not at which skill they got away")
 eq(RowText(j.list.shownLines[1]), "Zone | Gold/h", "the list begins as the table"); Has("Not fished yet (2)")
@@ -211,42 +210,36 @@ Click("The Barrens", j.list); eq(Views():match("<(.-)>"), "Places", "the view st
 
 -- gear: a zone, a sub-zone of its own, here
 View("Gear"); eq(fm.asked.map, 1413, "asked for that zone"); Has("four"); Click("Show all 9"); Has("every lure"); Click("Show all 9")
-Click("Not fished yet", j.list); HasNot("Bay of Storms | Skill", "sub-zones are folded")
-Click("Azshara", j.list); Has("Bay of Storms | Skill 425", "they open with their zone"); local plus = Row("Azshara", j.list).fold; plus.scripts.OnClick(); HasNot("Bay of Storms | Skill", "the button folds them")
-eq(title, "Journal - Azshara", "and leaves the page"); Click("Tanaris", j.list); Click("Azshara", j.list); Has("Bay of Storms | Skill"); Click("Tanaris", j.list); HasNot("Bay of Storms | Skill", "they close with their page")
-Row("Azshara", j.list).fold.scripts.OnClick(); Click("Feralas", j.list); Has("Bay of Storms | Skill", "opened by the sign: they stay")
-Click("Azshara", j.list); Row("Azshara", j.list).fold.scripts.OnClick(); HasNot("Bay of Storms | Skill", "folded"); Click("Azshara", j.list); eq(title, "Journal - Zones", "closed")
-book.Go({ tab = "zones", entry = 3, view = "gear" }); Has("Bay of Storms | Skill 425", "opened again: unfolded")
+Has("four"); HasNot("<The Barrens>", "no sub-zone of its own: no buttons"); if not pcall(Row, "Azshara", j.list) then Click("Not fished yet", j.list) end
+Click("Azshara", j.list); Has("<Azshara> | [Bay of Storms]", "the zone and its sub-zone"); HasNot("Bay of Storms | ", "not in the list")
+do local s = Row("[Bay of Storms]", j.detail).buttons[2]; s.scripts.OnClick(s) end; Has("[Azshara] | <Bay of Storms>"); eq(fm.asked.sub, "Bay of Storms", "asked for the sub-zone"); eq(title, "Journal - Azshara: Bay of Storms", "title"); eq(Row("Azshara", j.list).line.on, true, "its zone is the chosen one")
+View("Overview"); eq(title, "Journal - Azshara", "the others are about the whole zone"); View("Gear"); Has("<Bay of Storms>", "and back")
+local b = Row("<Bay of Storms>", j.detail).buttons[1]; b.scripts.OnClick(b); Has("<Azshara>"); eq(fm.asked.sub, nil, "the zone"); Click("Azshara", j.list); eq(title, "Journal - Zones", "closed")
 -- folding glides: the lines come out from under theirs, cut by a slot, and the ones below make room; back the same way
 do
-    local pane = j.list
+    book.Go({ tab = "zones", entry = 1, view = "loot" }, true)
+    local pane = j.detail
     local function Slots() local n = 0; for _, at in ipairs(pane.blend or {}) do if at.slot then n = n + 1 end end return n end
-    local low, sub, all = Y(pane, 4), Y(pane, "3:1") or Y(pane, Row("Bay of Storms | Skill", pane).line.id), pane.total
-    local id = Row("Bay of Storms | Skill", pane).line.id
-    local n = #pane.places
-    Row("Azshara", pane).fold.scripts.OnClick(); assert(pane.glide, "it closes slowly"); eq(#pane.places, n - 1, "the new layout"); eq(Slots(), 1, "one line on its way"); eq(Y(pane, 4), low, "it begins where it was"); eq(Y(pane, id), sub, "the sub-zone too")
+    local function Top(text) for _, at in ipairs(pane.blend or pane.places) do if at.line.head == text then return at.y - pane.offset end end end
+    local low, all, n = Top("Junk"), pane.total, #pane.places
+    Click("Fish (1)", pane); assert(pane.glide, "it closes slowly"); eq(#pane.places, n - 1, "the new layout"); eq(Slots(), 1, "one line on its way"); eq(Top("Junk"), low, "it begins where it was")
     local before = low
-    for _ = 1, 4 do pane.scripts.OnUpdate(pane, 0.05); assert(Y(pane, 4) < before, "up"); before = Y(pane, 4) end
-    for _, f in ipairs(pane.shownLines) do if f.line and f.line.id == id then assert(f.holder ~= pane.canvas, "cut by its slot") end end
+    for _ = 1, 4 do pane.scripts.OnUpdate(pane, 0.05); assert(Top("Junk") < before, "up"); before = Top("Junk") end
+    local cut = 0; for _, f in ipairs(pane.shownLines) do if f.holder ~= pane.canvas then cut = cut + 1 end end; assert(cut <= 1, "cut by its slot")
     j.scripts.OnUpdate(j, 5); assert(pane.glide, "the drawing of every second waits")
-    pane.scripts.OnUpdate(pane, 0.05); eq(pane.glide, nil, "done"); eq(pane.scripts.OnUpdate, nil, "nothing runs on"); eq(Y(pane, 4), low - 26, "one line higher"); eq(pane.total, all - 26, "shorter")
-    Row("Azshara", pane).fold.scripts.OnClick(); eq(Y(pane, 4), low - 26, "open: from there"); Rest(); eq(Y(pane, 4), low, "down again")
-    for _, f in ipairs(pane.shownLines) do eq(f.holder, pane.canvas, "all in the canvas again") end
-    -- a page slides in: its sub-zones come out on the way, nothing jumps at the end
-    raw.Go({ tab = "zones" }, true); Row("Azshara").fold.scripts.OnClick(); Rest(); raw.Go({ tab = "zones", entry = 3 }); eq(Slots(), 0, "the list is not shown"); pane = j.full
-    eq(Y(pane, 4), Y(j.full, 3) + 26, "folded in the table"); for _ = 1, 5 do j.scripts.OnUpdate(j, 0.05) end
-    eq(Slots(), 1, "on its way"); assert(math.abs(Y(pane, 4) - Y(j.list, 4)) < 2, "in its place before the end"); Settle()
+    pane.scripts.OnUpdate(pane, 0.05); eq(pane.glide, nil, "done"); eq(pane.scripts.OnUpdate, nil, "nothing runs on"); eq(Top("Junk"), low - 26, "one line higher"); eq(pane.total, all - 26, "shorter")
+    Click("Fish (1)", pane); eq(Top("Junk"), low - 26, "open: from there"); pane.scripts.OnUpdate(pane, 0.05); cut = 0; for _, f in ipairs(pane.shownLines) do if f.holder ~= pane.canvas then cut = cut + 1 end end; eq(cut, 1, "cut by its slot")
+    Rest(); eq(Top("Junk"), low, "down again"); for _, f in ipairs(pane.shownLines) do eq(f.holder, pane.canvas, "all in the canvas again") end
 end
--- closed while the list still glides: the drawing of every second goes on
-raw.Go({ tab = "zones", entry = 1 }, true); Rest(); raw.Go({ tab = "zones", entry = 3 }); assert(j.list.glide, "glides"); raw.Back(); Settle(); eq(j.list.shown, false, "hidden on its way")
-do local lines = j.full.lines; j.scripts.OnUpdate(j, 1.1); assert(j.full.lines ~= lines, "drawn again") end
-book.Go({ tab = "zones", entry = 3, view = "gear" })
-Click("Bay of Storms | Skill 425", j.list); eq(fm.asked.sub, "Bay of Storms", "the sub-zone"); eq(title, "Journal - Azshara: Bay of Storms", "title")
+-- hidden while it still glides: the drawing of every second goes on
+raw.Go({ tab = "zones" }, true); Click("Not fished yet"); assert(j.full.glide, "glides"); raw.Go({ tab = "zones", entry = 1 }, true); Settle(); eq(j.full.shown, false, "hidden on its way"); j.full.glide = {}
+do local lines = j.list.lines; j.scripts.OnUpdate(j, 1.1); assert(j.list.lines ~= lines, "drawn again") end
+book.Go({ tab = "zones", entry = "3:1227", view = "gear" }, true); eq(title, "Journal - Azshara: Bay of Storms", "title")
 j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back")
 fm.ToggleJournal(); eq(j.shown, false, "closed")
 fm.OpenSkillCheck(); eq(fm.asked, "here", "the zone block: where you stand"); eq(title, "Journal - Azshara: Bay of Storms", "title"); eq(Views():match("<(.-)>"), "Gear", "gear")
 whereID, whereName, subText = 1, "Tanaris", ""; book.Refresh(); eq(title, "Journal - Tanaris", "it goes with you"); eq(Row("Tanaris", j.list).line.on, true, "marked in the list")
-View("Overview"); Has("Rank 2 of 2", "and has the numbers of the zone"); View("Gear")
+View("Overview"); Has("From all 100 casts", "and has the numbers of the zone"); View("Gear")
 fm.OpenSkillCheck(); eq(j.shown, false, "a second click closes"); fm.OpenSkillCheck(); j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back leads to the table")
 
 -- the map: as high as the body, a choice of zones in place of the search
@@ -260,7 +253,7 @@ eq(pick.shown, true, "list of the zones"); eq(pick.search.shown, false, "five: n
 local function PickRow(text) for _, f in ipairs(pick.list.shownLines) do if RowText(f):find(text, 1, true) then return f end end end
 local w = PickRow("Winterspring"); w.scripts.OnClick(w)
 eq(pick.shown, false, "picked"); eq(title, "Journal - Winterspring", "another zone"); eq(j.map.map.waters ~= nil, fm.water.Of(4) ~= nil, "a zone without shapes has a map too")
-View("Overview"); Has("Winterspring/You have not fished here yet")
+View("Overview"); Has("Winterspring/"); HasNot("casts", "nothing counted")
 View("Map"); j.back.scripts.OnClick(); eq(Views():match("<(.-)>"), "Overview", "back from the map: where it was opened")
 View("Map"); View("Overview")
 

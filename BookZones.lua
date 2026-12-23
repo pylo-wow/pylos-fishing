@@ -125,42 +125,18 @@ local function Columns()
     }
 end
 
--- Sub-zones that ask for a skill of their own stand under their zone, folded: a click on its sign opens and closes them,
--- and beside a page they are open as long as it is the page of their zone.
-local unfolded, pageOf, pageFor = {}, nil, nil -- [zone] = opened by its sign; the zone of the page, and the entry it was set for
+local pageFor -- the zone of the page the list was last drawn for
 
-local function Folds(line, z) -- gives the line of a zone its sign; true: the sub-zones are shown
-    if #z.subs == 0 then return false end
-    local open = unfolded[z.id] or pageOf == z.id
-    line.arrow = open and "open" or "closed"
-    line.fold = function()
-        unfolded[z.id] = not open or nil
-        if open then pageOf = nil end
-        book.Refresh()
-    end
-    return open
-end
-
--- With an entry: the list beside its page.
+-- With the zone of a page: the list beside it.
 local function ZoneTable(fished, new, query, entry, view)
     local columns, beside = Columns(), entry ~= nil
     if entry ~= pageFor then
         pageFor = entry
-        pageOf = type(entry) == "string" and tonumber(entry:match("^(%d+):%d+$")) or entry
-        for _, z in ipairs(new) do newOpen = newOpen or z.id == pageOf end
+        for _, z in ipairs(new) do newOpen = newOpen or z.id == entry end -- the chosen one can be seen
     end
     local function Name(z) return z.name end
     local function Row(z, color)
-        local line = { id = z.id, name = z.name, color = color, on = entry == z.id, click = function() Go(z.id, view) end, under = {} }
-        for i, sub in ipairs(Folds(line, z) and z.subs or {}) do
-            local safe, cells = Safe(z.id, sub.name), {}
-            for _, column in ipairs(columns) do
-                if beside and column.beside then cells[1] = { text = LF("Skill %d", safe or 0), width = column.width }
-                elseif not beside and column.width then cells[#cells + 1] = { text = column.name == "Safe from" and tostring(safe or "-") or "", width = column.width } end
-            end
-            line.under[i] = { id = sub.key, name = sub.name, color = GREY, indent = 14, on = entry == sub.key, click = function() Go(sub.key, "gear") end, cells = cells }
-        end
-        return line
+        return { id = z.id, name = z.name, color = color, on = entry == z.id, click = function() Go(z.id, view) end }
     end
     local lines = list.Table({ columns = columns, items = fm.Found(fished, query, Name), state = tableSort, again = book.Refresh, beside = beside,
         row = function(z) return Row(z) end })
@@ -205,11 +181,10 @@ local function MostVisited(z)
     return rows
 end
 
-local function Overview(z, sub, place, rank, of)
+local function Overview(z, sub, place)
     local tile = fm.SkillTile(type(z.id) == "number" and z.id or nil, sub)
     local needs = { (tile[3] or "") .. tile[1], tile[2] }
-    local lines = { { title = z.name, sub = rank and LF("Rank %d of %d by gold per hour", rank, of) or z.fished and L("No session here yet") or L("You have not fished here yet"),
-        icon = parts.ZONE_ICON } }
+    local lines = { { title = z.name, icon = parts.ZONE_ICON } }
     local function Add(line) lines[#lines + 1] = line end
     local j = z.journal
     if j then
@@ -339,6 +314,20 @@ end
 
 local function Toggle(name) showAll[name] = not showAll[name] or nil; book.Refresh() end
 
+-- Gear: for the zone, or for one of its sub-zones with a skill of its own
+local function Gear(z, sub, place)
+    local lines = fm.check.Lines(place, showAll, Toggle)
+    if #z.subs == 0 then return lines end
+    local switch = { { name = z.name, on = true, click = function() Go(z.id, "gear") end } }
+    for i, own in ipairs(z.subs) do
+        local on = own.name == sub
+        if on then switch[1].on = false end
+        switch[i + 1] = { name = own.name, on = on, click = function() Go(own.key, "gear") end }
+    end
+    table.insert(lines, 1, { switch = switch })
+    return lines
+end
+
 local function Page(route, query)
     local fished, new, by = Zones()
     local z, sub, place
@@ -353,6 +342,7 @@ local function Page(route, query)
     local view = "overview"
     for _, v in ipairs(views) do if v[1] == route.view then view = route.view end end
     local page = { title = (view == "gear" or route.entry == HERE) and sub and z.name .. ": " .. sub or z.name, views = views, view = view, search = "Search a zone" }
+    if view ~= "gear" and route.entry ~= HERE then sub, place = nil, { map = z.id } end -- the others are about the whole zone
     if view == "map" then
         page.map = fm.spots.MapOf(z.id)
         page.choose = { text = z.name, click = function(button)
@@ -360,16 +350,12 @@ local function Page(route, query)
         end }
         return page
     end
-    page.list = ZoneTable(fished, new, query, route.entry == HERE and z.id or route.entry, route.view)
+    page.list = ZoneTable(fished, new, query, z.id, route.view)
     if view == "loot" then page.detail = Catches(z)
     elseif view == "places" then page.detail = Places(z)
-    elseif view == "gear" then page.detail = fm.check.Lines(place, showAll, Toggle)
+    elseif view == "gear" then page.detail = Gear(z, sub, place)
     else
-        local rank, of = nil, 0
-        for i, other in ipairs(fished) do
-            if other.journal then of = of + 1; if other == z then rank = i end end
-        end
-        page.detail = Overview(z, sub, place, rank, of)
+        page.detail = Overview(z, sub, place)
     end
     return page
 end

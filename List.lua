@@ -1,7 +1,6 @@
 -- List.lua: the one list everything in the journal is made of. A pane shows lines under each other and scrolls by pixels;
 -- only the lines in sight have frames, taken from a pool. A page (Book.lua) hands over plain tables, one per line:
---   row:      { name, icon, cells, indent, arrow = "open" | "closed", on = chosen, dim, click, tip, water, bonus,
---               fold = function: with it the arrow is a button of its own, behind the name }
+--   row:      { name, icon, cells, indent, arrow = "open" | "closed", on = chosen, dim, click, tip, water, bonus }
 --   head:     { head = text, count = grey behind it, cells, arrow, click, sorted = "up" | "down" }
 -- a line may have an id: the lines of a table and of the list beside a page that stand for the same have the same one
 -- (Book.lua slides one into the other);
@@ -183,16 +182,7 @@ local function MakeRow(pane)
     row:SetHighlightTexture("Interface/Buttons/WHITE8x8", "ADD")
     row.light = row:GetHighlightTexture()
     row.strength = 0.07 -- of the light, set with SetAlpha: that replaces the alpha of a vertex color
-    row.fold = CreateFrame("Button", nil, row)
-    row.fold:SetSize(FOLD, FOLD)
-    row.fold.art = row.fold:CreateTexture(nil, "ARTWORK")
-    row.fold.art:SetPoint("CENTER")
-    local function Do(click, folds) -- what a fold changes glides: the pane is drawn again by the click
-        pane.smooth = folds
-        click(row)
-        pane.smooth = nil
-    end
-    row.fold:SetScript("OnClick", function() if row.line and row.line.fold then Do(row.line.fold, true) end end)
+    row.sign = row:CreateTexture(nil, "ARTWORK")
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(ICON, ICON)
     row.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
@@ -200,7 +190,10 @@ local function MakeRow(pane)
     row.cells = {}
     row:SetScript("OnClick", function(self)
         local line = self.line
-        if line and line.click then Do(line.click, line.arrow ~= nil and not line.fold) end
+        if not (line and line.click) then return end
+        pane.smooth = line.arrow ~= nil -- what a fold changes glides: the pane is drawn again by the click
+        line.click(self)
+        pane.smooth = nil
     end)
     row:SetScript("OnEnter", RowTip)
     row:SetScript("OnLeave", function() fm.HideTooltip() end)
@@ -232,16 +225,12 @@ local function DrawRow(row, line, w, squeeze, push)
     row.back:SetShown((line.head or line.on) and true or false)
     if row.light then row.light:SetAlpha(line.click and row.strength or 0) end
     local x = PAD + (line.indent or 0)
-    row.fold:SetShown(line.arrow ~= nil)
+    row.sign:SetShown(line.arrow ~= nil)
     if line.arrow then
-        row.fold.art:SetAtlas(line.arrow == "open" and "common-button-list-minus" or "common-button-list-plus")
-        row.fold.art:SetSize(9, line.arrow == "open" and 3 or 9)
-        row.fold:EnableMouse(line.fold ~= nil)
-        row.fold:ClearAllPoints()
-        if not line.fold then
-            row.fold:SetPoint("LEFT", x, 0)
-            x = x + FOLD + 4
-        end
+        row.sign:SetAtlas(line.arrow == "open" and "common-button-list-minus" or "common-button-list-plus")
+        row.sign:SetSize(9, line.arrow == "open" and 3 or 9)
+        row.sign:SetPoint("CENTER", row, "LEFT", x + FOLD / 2, 0)
+        x = x + FOLD + 4
     end
     local cells = line.cells or {}
     if type(cells) == "function" then cells = cells(line) end
@@ -306,11 +295,10 @@ local function DrawRow(row, line, w, squeeze, push)
     end
     row.name:ClearAllPoints()
     row.name:SetPoint("LEFT", x, 0)
-    local room = math.max(10, w - x - taken - (line.fold and FOLD + 4 or 0))
+    local room = math.max(10, w - x - taken)
     row.name:SetWidth(room)
     row.name:SetText((line.head or line.name or "") .. (line.count and " |cff999999(" .. line.count .. ")|r" or ""))
     local after = x + math.min(room, row.name:GetUnboundedStringWidth() or room)
-    if line.fold then row.fold:SetPoint("LEFT", after + 4, 0) end
     if row.sort then
         row.sort:SetShown(line.sorted ~= nil)
         row.sort:SetPoint("LEFT", after + 3, 0)
@@ -807,8 +795,8 @@ end
 
 -- A table that can be sorted by its heads. columns: { { name, width (nil: the one that takes the room left, the name of
 -- the row), left, get = function(item) -> number or text to sort by (nil: always last), text = function(item) -> text,
--- color }, ... }; state = { by = number of the column, up }, kept by the caller; row(item) -> the line without its cells,
--- `under` = lines that stand below it, whatever the order; beside = true: the same table as the narrow list beside a page
+-- color }, ... }; state = { by = number of the column, up }, kept by the caller; row(item) -> the line without its cells;
+-- beside = true: the same table as the narrow list beside a page
 -- (Book.lua): of the columns at the right only the one with `beside = true` is left. again(): draws the page. Returns the lines: the head and one per item. `items` is not changed.
 function list.Table(spec)
     local columns, state = spec.columns, spec.state
@@ -841,7 +829,6 @@ function list.Table(spec)
             return cells
         end
         lines[#lines + 1] = line
-        for _, below in ipairs(line.under or {}) do lines[#lines + 1] = below end
     end
     return lines
 end
