@@ -669,7 +669,7 @@ do
     card.scripts.OnClick(card)
     db.catchSpots, C_Map = nil, keep
 end
--- the waters of a zone: a section of the zone page with the map, the line under it and its water light up together
+-- the waters of a zone: a section of the zone page with a button for the large map; a line and its water light up together
 do
     local stats, keep, tip, noTip = db.zoneStats, C_Map, ns.Tooltip, ns.HideTooltip
     ns.Tooltip, ns.HideTooltip = function() return Frame() end, function() end
@@ -681,8 +681,16 @@ do
     Click("^Tanaris$"); assert(not Shown("^Waters"), "no shapes for this zone: no section"); Click("^Tanaris$")
     Click("^Barrens$"); assert(Shown("^Waters %(2 fished%)$"), "how many were fished")
     Click("^Waters")
-    list.scripts.OnMouseWheel(list, -1); assert(list.offset == 40, "with a map in the list the wheel goes by pixels")
-    for _ = 1, 9 do list.scripts.OnMouseWheel(list, -1) end
+    local button, opened
+    for _, row in ipairs(list.rows) do
+        assert(row.class ~= "map", "no small map in the list")
+        if row.class == "button" and row.shown then button = row end
+    end
+    local switch = ns.spots.SwitchLarge
+    ns.spots.SwitchLarge = function(m) opened = m end
+    assert(button.text == "Open map"); button.scripts.OnClick(button)
+    ns.spots.SwitchLarge = switch
+    assert(opened.id == 1413 and opened.item == nil, "the button opens the map of the waters")
     local pond, coast = Shown("^area388$"), Shown("^area392$")
     assert(pond and coast and pond.water and not pond.marked, "the waters under the map")
     pond.scripts.OnEnter(pond)

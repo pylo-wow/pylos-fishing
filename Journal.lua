@@ -665,12 +665,13 @@ local function SubEntry(mapID, name, s)
         end }
 end
 
--- the map of the zone's waters and what was caught in each (WaterMap.lua); nil without shapes for this zone
+-- what was caught in each water of the zone, and a button for the map of them (CatchMap.lua, the large window); nil
+-- without shapes for this zone
 local function WaterSection(key, mapID)
     if not fm.water.Of(mapID) then return nil end
     local fished = fm.water.Fished(mapID)
     return { key = key, name = Counted(L("Waters"), LF("%d fished", #fished)), detail = function()
-        local rows = { { map = fm.spots.MapOf(mapID) } }
+        local rows = { { button = "Open map", click = function() fm.spots.SwitchLarge({ id = mapID }) end } }
         for _, c in ipairs(fished) do
             rows[#rows + 1] = { name = c.one.name, text = tostring(c.n), fill = c.n / fished[1].n, water = { c.one, mapID } }
         end
@@ -965,7 +966,9 @@ local function Add(lines, row, indent)
     if row.chart then
         lines[#lines + 1] = { kind = "chart", cols = row.chart, indent = indent }
     elseif row.map then
-        lines[#lines + 1] = { kind = "map", map = row.map, indent = 20 } -- the width its height is made for (Refresh)
+        lines[#lines + 1] = { kind = "map", map = row.map, indent = indent }
+    elseif row.button then
+        lines[#lines + 1] = { kind = "button", name = L(row.button), click = row.click, indent = indent }
     elseif row.zones then
         lines[#lines + 1] = { kind = "zones", zones = row.zones, zone = row.zone, item = row.item, indent = indent }
     elseif row.tiles then
@@ -1055,11 +1058,12 @@ local function Atlas(parent, atlas, layer, sub, sized)
     return t
 end
 
-local TEMPLATES = { head = "SkillsHeaderTemplate", sub = "SkillsSubHeaderTemplate", entry = "SkillsEntryTemplate" }
+local TEMPLATES = { head = "SkillsHeaderTemplate", sub = "SkillsSubHeaderTemplate", entry = "SkillsEntryTemplate",
+    button = "UIPanelButtonTemplate" }
 local CARD_W, CARD_H, CARD_GAP = 76, 108, 6
 local PRIZE_H = 84 -- an icon of 44 and its name under it
 local HEIGHTS = { head = 28, sub = 30, entry = 30, text = 20, sep = 10, chart = 92, cards = CARD_H, prizes = PRIZE_H,
-    zones = 32, map = 0 } -- map: by the width of the window (Refresh)
+    zones = 32, button = 24, map = 0 } -- map: by the width of the window (Refresh)
 
 local Refresh
 
@@ -1362,6 +1366,7 @@ local function MakeLine(pane, class)
         return row
     end
     row:SetScript("OnClick", Click)
+    if class == "button" then return row end
     if class == "head" then
         row.name = row.Name
         row.value = Text(row, "GameFontNormal")
@@ -1396,7 +1401,7 @@ end
 local function Class(line)
     if line.kind == "head" then return "head" end
     if line.kind == "sep" or line.kind == "chart" or line.kind == "cards" or line.kind == "prizes"
-        or line.kind == "map" or line.kind == "zones" then return line.kind end
+        or line.kind == "map" or line.kind == "zones" or line.kind == "button" then return line.kind end
     if line.kind == "entry" or line.kind == "item" then return line.open ~= nil and "sub" or "entry" end
     return "text"
 end
@@ -1444,6 +1449,11 @@ local function DrawLine(row, line, width)
     if row.class == "text" then return DrawText(row, line, w) end
     if row.class == "sep" then row.line:SetWidth(w) return end
     if row.class == "chart" then return DrawChart(row, line.cols, w) end
+    if row.class == "button" then
+        row:SetWidth(140)
+        row:SetText(line.name)
+        return
+    end
     if row.class == "map" then return fm.spots.DrawMap(row, line.map, w) end
     if row.class == "zones" then return DrawZones(row, line, w) end
     if row.class == "cards" then return DrawCards(row, line) end
@@ -1498,8 +1508,8 @@ local function Gap(line)
     return Class(line) == "text" and 0 or 3
 end
 
--- pane.offset: how far the list is scrolled, in pixels. It moves line by line; `fine`: by FINE pixels (with
--- the tall map in the list: a step of whole lines would jump over it).
+-- pane.offset: how far the list is scrolled, in pixels. It moves line by line; `fine`: by FINE pixels (under an open card
+-- lies the tall map, a step of whole lines would jump over it).
 local FINE, LINES = 40, 3 -- per turn of the wheel
 
 local function DrawPane(pane, lines, width, height, fine)
@@ -1600,9 +1610,7 @@ Refresh = function()
     frame.search:SetShown(view == "collection")
     frame.empty:ClearAllPoints()
     frame.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -top)
-    local map = view == "collection" and selected[view] ~= nil
-    for _, line in ipairs(lines) do map = map or line.kind == "map" end
-    DrawPane(pane, lines, width, avail, map)
+    DrawPane(pane, lines, width, avail, view == "collection" and selected[view] ~= nil)
     frame.empty:SetText(GREY .. L(model.empty) .. "|r")
     frame.empty:SetShown(#model.entries == 0)
     frame.PlaceTabs()
@@ -1622,7 +1630,7 @@ local function MakePane(x)
     local pane = CreateFrame("Frame", nil, frame)
     pane:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -HEAD_TOP)
     pane.rows, pane.offset = {}, 0
-    pane.pool = { head = {}, sub = {}, entry = {}, text = {}, sep = {}, chart = {}, cards = {}, prizes = {}, map = {}, zones = {} }
+    pane.pool = { head = {}, sub = {}, entry = {}, text = {}, sep = {}, chart = {}, cards = {}, prizes = {}, map = {}, button = {}, zones = {} }
     if pane.SetClipsChildren then pane:SetClipsChildren(true) end
     local bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar") -- not in the pane: it would be cut with the lines
     bar:SetPoint("TOPLEFT", pane, "TOPRIGHT", 5, -2)

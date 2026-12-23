@@ -1,5 +1,6 @@
--- The waters of a zone: what was caught in which of them (db.waterCatches), and their shapes on the map of the Journal's
--- zone page. A water is a pond, a lake, or a part of a river or the sea with its own sub-zone (Waters.lua has the shapes).
+-- The waters of a zone: what was caught in which of them (db.waterCatches), and their shapes on the large map that
+-- the zone page of the Journal opens (CatchMap.lua). A water is a pond, a lake, or a part of a
+-- river or the sea with its own sub-zone (Waters.lua has the shapes).
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -151,7 +152,7 @@ local FISHED, POINTED = { 0.27, 0.6, 1, 0.45 }, { 1, 0.84, 0.24, 0.6 }
 local EDGE = 3 -- pixels beside a water that still count, a pond is small
 
 local pointed -- the water under the mouse, on the map or in the list under it
-local maps = {} -- [row of the Journal] = true: the maps that show waters, one per opened zone
+local maps = {} -- [row of CatchMap.lua] = true: the maps that show waters
 
 function water.IsPointed(one) return one ~= nil and one == pointed end
 
