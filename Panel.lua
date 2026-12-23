@@ -30,8 +30,8 @@ local function Lines()
     local n = tonumber(fm.db and fm.db.catchLines) or MIN_LINES
     return math.max(MIN_LINES, math.min(MAX_LINES, math.floor(n + 0.5)))
 end
-local PER_HOUR_SECONDS = 60        -- the per hour value only changes this often (it jumps with every catch) ...
-local PER_HOUR_FRESH = 10 * 60     -- ... but in the first minutes since the first cast with every new value
+local PER_HOUR_SECONDS = 60        -- gold and catches per hour only change this often (they jump with every catch) ...
+local PER_HOUR_FRESH = 10 * 60     -- ... but in the first minutes since the first cast with every catch
 
 local panel
 local parts = {}                   -- the pieces of the window by name
@@ -642,9 +642,11 @@ local function UpdateSession(s)
     else
         local value, perHour, fishHour = fm.worth.PerHour()
         local now = GetTime()
-        local fresh = fm.RealSeconds(s) - (s.lead or 0) < PER_HOUR_FRESH and value ~= parts.perHourValue
+        local fresh = fm.RealSeconds(s) - (s.lead or 0) < PER_HOUR_FRESH
+            and (value ~= parts.perHourValue or s.catches ~= parts.perHourCatches)
         if parts.perHourFor ~= s or fresh or now - parts.perHourAt >= PER_HOUR_SECONDS then
-            parts.perHourValue = value
+            parts.perHourValue, parts.perHourCatches = value, s.catches
+            parts.catchHour = math.floor((s.catches or 0) * 3600 / math.max(60, fm.FishingTime(s)) + 0.5) -- effective time, like the journal
             parts.perHourFor, parts.perHourAt, parts.perHour, parts.fishHour = s, now, perHour, fishHour
         end
         -- the bar of the list: the gold caught in the session (containers by what was inside), in brackets per hour
@@ -656,7 +658,7 @@ local function UpdateSession(s)
         parts.statValue3:SetText(caught + misses > 0 and math.floor(misses / (caught + misses) * 100 + 0.5) .. "%" or "-")
         parts.statValue6:SetText(cost > 0 and fm.ShortMoney(cost, true) or "-") -- costs of lures, food, potions
         local total, fishing = fm.RealSeconds(s), fm.FishingTime(s) -- fishing: casts and the gaps between them (Session.lua)
-        parts.statValue4:SetText(math.floor(caught * 3600 / math.max(60, fishing) + 0.5)) -- effective time, like the journal
+        parts.statValue4:SetText(parts.catchHour)
         parts.statValue5:SetText(caught > 0 and fm.ShortMoney(value / caught, true) or "-")
         local active = total > 0 and math.min(100, math.floor(fishing / total * 100 + 0.5)) .. "%" or "-"
         -- the bar of the session: effective time / total time (active), and whether it is paused

@@ -297,6 +297,9 @@ do -- the gold per hour: in the first 10 minutes new with every new value, then 
     assert(Shown(100), "a new session: at once"); value = 200; assert(Shown(200), "early: with the catch")
     ns.RealSeconds = function() return 700 end -- 640 s since the first cast
     value = 300; assert(Shown(200), "later: the old figure for up to a minute")
+    local function Pace(n) ns.Redraw(); for _, f in ipairs(ALL_FRAMES) do if tostring(f.text) == n then return true end end end
+    ns.session.catches = 7; assert(Pace("48") and not Pace("336"), "catches per hour wait as well")
+    ns.RealSeconds = real; assert(Pace("336"), "early: with the catch")
     ns.RealSeconds, ns.worth.PerHour = real, perHour
 end
 do -- the tooltip of the session bar: utilization = line in the water / fishing time
