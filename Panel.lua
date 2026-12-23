@@ -30,7 +30,8 @@ local function Lines()
     local n = tonumber(fm.db and fm.db.catchLines) or MIN_LINES
     return math.max(MIN_LINES, math.min(MAX_LINES, math.floor(n + 0.5)))
 end
-local PER_HOUR_SECONDS = 60        -- the per hour value only changes this often (it jumps with every catch)
+local PER_HOUR_SECONDS = 60        -- the per hour value only changes this often (it jumps with every catch) ...
+local PER_HOUR_FRESH = 10 * 60     -- ... but in the first minutes since the first cast with every new value
 
 local panel
 local parts = {}                   -- the pieces of the window by name
@@ -641,7 +642,9 @@ local function UpdateSession(s)
     else
         local value, perHour, fishHour = fm.worth.PerHour()
         local now = GetTime()
-        if parts.perHourFor ~= s or not parts.perHourAt or now - parts.perHourAt >= PER_HOUR_SECONDS then
+        local fresh = fm.RealSeconds(s) - (s.lead or 0) < PER_HOUR_FRESH and value ~= parts.perHourValue
+        if parts.perHourFor ~= s or fresh or now - parts.perHourAt >= PER_HOUR_SECONDS then
+            parts.perHourValue = value
             parts.perHourFor, parts.perHourAt, parts.perHour, parts.fishHour = s, now, perHour, fishHour
         end
         -- the bar of the list: the gold caught in the session (containers by what was inside), in brackets per hour

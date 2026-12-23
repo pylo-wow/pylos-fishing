@@ -288,6 +288,17 @@ do -- the bars: gold per hour, effective time / total time (active): 75 of 90 s
     ns.session.catches, ns.session.escapes, ns.session.early, ns.session.missed = 0, 0, 0, 0; ns.Redraw() -- nothing yet: no division by 0
     assert(bar and times, "gold per hour and the times: " .. tostring(bar))
 end
+do -- the gold per hour: in the first 10 minutes new with every new value, then once a minute
+    local real, perHour = ns.RealSeconds, ns.worth.PerHour
+    local value = 100
+    ns.worth.PerHour = function() return value, value * 10, 0 end
+    local function Shown(v) ns.Redraw(); for _, f in ipairs(ALL_FRAMES) do if f.text == ("%s (%s/h)"):format(ns.ShortMoney(value, true), ns.ShortMoney(v * 10, true)) then return true end end end
+    ns.session = { catches = 1, casts = 1, items = {}, segSince = 90, lead = 60 }
+    assert(Shown(100), "a new session: at once"); value = 200; assert(Shown(200), "early: with the catch")
+    ns.RealSeconds = function() return 700 end -- 640 s since the first cast
+    value = 300; assert(Shown(200), "later: the old figure for up to a minute")
+    ns.RealSeconds, ns.worth.PerHour = real, perHour
+end
 do -- the tooltip of the session bar: utilization = line in the water / fishing time
     local lines = ns.SessionTip({})
     local joined = {}

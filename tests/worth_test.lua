@@ -120,5 +120,6 @@ a, b, c = worth.PerHour(); is(a, 300, "value"); is(b, 150, "per real hour"); is(
 fm.session.real, fm.session.fish = 59, 0; a, b, c = worth.PerHour(); is(b, 300 * 60, "under a minute counts as a minute"); is(c, 300 * 60, "fishing time too")
 fm.session.real = 60; is(select(2, worth.PerHour()), 300 * 60, "exactly a minute")
 fm.session.real = 120; is(select(2, worth.PerHour()), 300 * 30, "two minutes")
+fm.session.real, fm.session.lead = 180, 60; is(select(2, worth.PerHour()), 300 * 30, "the walk before the first cast does not count"); fm.session.lead = nil
 
 print("worth tests ok")

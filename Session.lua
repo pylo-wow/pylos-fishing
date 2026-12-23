@@ -181,6 +181,8 @@ fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
     local s = fm.session
     if not s then return end
     if s.segSince then Close(s, GetTime()); Open(s, "cast") end -- the gap ends, the cast counts (a clock stopped by hand stays stopped)
+    -- real seconds before the first cast (the walk to the water): the gold per hour leaves them out (Worth.lua)
+    s.lead = s.lead or s.realAtCast and 0 or fm.RealSeconds(s)
     local map = ZoneNow() -- the journal keeps one line for each zone fished
     if map and map ~= s.mapID then
         if s.mapID and s.casts > 0 and fm.ClosePart then fm.ClosePart(s) end

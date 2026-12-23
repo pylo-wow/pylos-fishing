@@ -129,9 +129,10 @@ function worth.Spent(s)
     return total
 end
 
+-- Value of the session, per hour since its first cast, per hour of fishing.
 function worth.PerHour()
     local s = fm.session
     if not s then return 0, 0, 0 end
     local total = worth.Session(s)
-    return total, total * 3600 / math.max(60, fm.RealSeconds(s)), total * 3600 / math.max(60, fm.FishingTime(s))
+    return total, total * 3600 / math.max(60, fm.RealSeconds(s) - (s.lead or 0)), total * 3600 / math.max(60, fm.FishingTime(s))
 end

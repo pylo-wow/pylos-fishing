@@ -53,6 +53,12 @@ handlers.UNIT_SPELLCAST_CHANNEL_START("player")
 assert(ns.session and ns.session ~= s and ns.session.segSince, "next cast with the mode still on: new session")
 handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
 ns.ClosePart, ns.ArchiveSession = nil, nil
+-- the walk before the first cast is noted once; a session from before this was measured has none
+ns.NewSession(); s = ns.session; now = now + 45
+handlers.UNIT_SPELLCAST_CHANNEL_START("player"); now = now + 20; handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
+handlers.UNIT_SPELLCAST_CHANNEL_START("player"); assert(s.lead == 45, "45 s to the first cast: " .. tostring(s.lead))
+s.lead = nil; handlers.UNIT_SPELLCAST_CHANNEL_START("player"); assert(s.lead == 0, "older session: no walk known")
+handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
 
 -- logout / reload
 ns.mode.on = true; ns.NewSession(); s = ns.session; s.catches = 3
