@@ -199,7 +199,7 @@ local function display()
               tip = "The bag buttons are gone while fishing mode is on, the keys for the bags still work. In a fight and afterwards they are back." },
             { kind = "check", field = "hideMinimap", label = "Hide the minimap", changed = retune,
               tip = "The minimap and all buttons at it are gone while fishing mode is on. In a fight and afterwards they are back." },
-            { kind = "check", field = "hideBuffs", label = "Hide the buffs", changed = retune,
+            { kind = "check", field = "hideBuffs", label = "Hide buffs/debuffs", changed = retune,
               tip = "Your buffs and debuffs at the edge of the screen are gone while fishing mode is on. In a fight and afterwards they are back." },
             { kind = "check", field = "hideMeter", label = "Hide the damage meter", changed = retune,
               tip = "The game's own damage meter is gone while fishing mode is on. In a fight and afterwards it is back." },
