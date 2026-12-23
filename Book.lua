@@ -98,7 +98,7 @@ local function Slide(elapsed)
     left = left ^ 3 -- fast first, then slower
     local page = slide.back and left or 1 - left -- 0: the table alone, 1: the page stands
     local w = LIST_W + (book.WIDTH - LIST_W) * (1 - page)
-    Stand(w, w + LIST_GAP, page)
+    Stand(w, w + LIST_GAP, 1 - left) -- the buttons are those of the new page, both ways
     frame.full.shift = slide.height * page
     if slide.fade then
         frame.full:SetAlpha(1 - page)
@@ -125,7 +125,7 @@ local function StartSlide(back)
     if same then
         same.line.on = true
         if not back then -- as near to that height as the list can be scrolled
-            side.offset = chosen.y - same.y + full.offset
+            side.offset = chosen.y - math.max(0, math.min(side.high - chosen.h, same.y - full.offset))
             side:Paint()
         end
         height = same.y - full.offset - chosen.y + side.offset

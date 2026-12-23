@@ -361,7 +361,10 @@ local function Page(route, query)
     local fished, new, by = Zones()
     local z, sub, place
     if route.entry then z, sub, place = Resolve(route.entry, by) end
-    if not z then return { search = "Search a zone", full = ZoneTable(fished, new, query) } end
+    if not z then
+        unfoldedFor = nil -- opened again, a zone shows its sub-zones again
+        return { search = "Search a zone", full = ZoneTable(fished, new, query) }
+    end
     local views = { { "overview", L("Overview") }, { "loot", L("Catches") }, { "places", L("Places") } }
     if type(z.id) == "number" then
         views[4], views[5] = { "map", L("Map") }, { "gear", L("Gear") }
