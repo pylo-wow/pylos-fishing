@@ -116,6 +116,7 @@ local function BuildWindow()
     panel:SetMovable(true)
     panel:EnableMouse(true)
     panel:RegisterForDrag("LeftButton")
+    panel:HookScript("OnSizeChanged", function() fm.PlaceHung() end) -- folded or longer: what hangs under it may need the other side
     -- the window holds protected buttons: not movable or hideable in combat
     panel:SetScript("OnDragStart", function(self) if not InCombatLockdown() then self:StartMoving() end end)
     panel:SetScript("OnDragStop", function(self)

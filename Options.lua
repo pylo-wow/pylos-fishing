@@ -89,7 +89,7 @@ local function havePrices() return haveTSM() or fm.worth.Auctionator() end
 local function fishing()
     return { name = "Fishing", groups = {
         { name = "Casting", options = {
-            { kind = "key", label = "Cast key",
+            { kind = "key", field = "castKey", label = "Cast key",
               tip = "Throws the line and reels in while fishing mode is on. X clears it." },
             { kind = "check", field = "rightClickCast", label = "Cast with the right mouse button", changed = function() rebind(); retune() end,
               tip = "Double right click throws the line, one right click reels in. The game's right click move is off while fishing." },

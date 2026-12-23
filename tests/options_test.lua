@@ -40,6 +40,7 @@ for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o 
     count = count + 1
     assert(kinds[o.kind], "known kind: " .. tostring(o.kind))
     assert(o.label or o.title, "named")
+    if o.kind == "key" or o.kind == "pad" then assert(o.field, "a key needs its field: " .. (o.label or o.title)) end
     local tip = o.tip
     if not tip and o.buttons then tip = true; for _, spec in ipairs(o.buttons) do tip = tip and spec.tip end end -- tips on the buttons
     assert(tip, "tip: " .. tostring(o.label or o.title))

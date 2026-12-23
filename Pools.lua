@@ -514,7 +514,7 @@ local function BuildPopup()
         button:SetScript("OnClick", function(self) Answer(self.answer, self.pick) end)
         popup.buttons[index] = button
     end
-    popup:SetScript("OnHide", function(self) PadClear(); if self.ctx then Answer("none") end end) -- Esc closes it too
+    popup:HookScript("OnHide", function(self) PadClear(); if self.ctx then Answer("none") end end) -- Esc closes it too
     -- before the interface locks: the D-pad must not stay ours through a fight
     fm.On("PLAYER_REGEN_DISABLED", PadClear)
 end

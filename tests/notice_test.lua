@@ -65,4 +65,19 @@ event.close.scripts.OnClick(); Tick(); eq(event.shown, false, "closed"); fm.db.e
 clock = 15 * 3600; Tick(); eq(event.shown, true, "running"); map = 1; Tick(); eq(event.shown, false, "left the zone"); map = 1434; Tick(); eq(event.shown, true, "back"); fm.db.extraWindow = false; Tick(); eq(event.shown, false, "switched off")
 -- the mouse on one of them keeps the fish window clear in immersion mode
 row.IsVisible = function() return true end; eq(fm.OverHung(), false, "mouse elsewhere"); row.IsMouseOver = function() return true end; eq(fm.OverHung(), true, "on the row")
+
+-- the pool question: whatever closes it, Escape is the game's again (Window.lua)
+UISpecialFrames = {}
+fm.data, fm.LastCast, fm.MapPosition, fm.CurrentPool = { BOBBER_ENTRY = "1" }, function() end, function() end, nil
+fm.NewDialog = function(name, rank) local f = CreateFrame("Frame", name); f:Hide(); fm.AddWindow(f, rank); return f end
+fm.AddWindow = nil
+for _, name in ipairs({ "Window", "Pools" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm) end
+fm.db.poolSpots, fm.db.poolAsk, fm.db.poolLoot, fm.db.poolStats, fm.db.openFish = { [1434] = { { entry = "Firefin", name = "Firefin", x = 0.5, y = 0.5, n = 9, visits = 2 } } }, true, { Firefin = { [5] = 40 } }, {}, { [1434] = { [5] = 3 } }
+local cast = { map = 1434, x = 0.5, y = 0.5, facing = 0, items = { { id = 5, qty = 1 } }, lootEntry = "1", sub = "" }
+fm.LastCast, fm.MapPosition = function() return cast end, function() return 0.5, 0.5 end
+H.listen(fm, "CATCH", {}); H.advance(0.4)
+local ask = frame_PylosFishingPoolAsk
+eq(ask and ask.shown, true, "it asks"); eq(frame_PylosFishingEscape.shown, true, "Escape would close it")
+frame_PylosFishingPoolAnswer2.scripts.OnClick(frame_PylosFishingPoolAnswer2)
+eq(ask.shown, false, "answered"); eq(frame_PylosFishingEscape.shown, false, "Escape is free")
 print("notice tests ok")
