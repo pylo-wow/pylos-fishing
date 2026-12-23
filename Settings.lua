@@ -402,14 +402,15 @@ local function GroupLines(group)
         for _, line in ipairs(group.lines()) do out[#out + 1] = line end
         return out
     end
+    if group.note then
+        out[#out + 1] = { note = L(group.note) }
+        out[#out + 1] = { gap = 6 }
+    end
+    local before = #out
     for _, option in ipairs(group.options) do
         if shown(option) then out[#out + 1] = Host(option, option.dep and INDENT) end
     end
-    local note = #out == 1 and group.empty or group.note
-    if note then
-        out[#out + 1] = { gap = 10 }
-        out[#out + 1] = { note = L(note) }
-    end
+    if #out == before and group.empty then out[#out + 1] = { note = L(group.empty) } end
     return out
 end
 

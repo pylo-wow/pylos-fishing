@@ -96,7 +96,7 @@ H.eq(win.search.hint.text, "Search all options", "search")
 local names = {}; for i, f in ipairs(win.list.shownLines) do names[i] = f.name.text end
 H.eq(table.concat(names, ","), "Fishing,Casting,Keys,Data,Danger,Prices,Reading", "pages and groups")
 local rows = hosts()
-H.eq(#rows, 8, "one row for each option that is shown"); H.eq(find(win.detail, "A note.") ~= nil, true, "the note under them")
+H.eq(#rows, 8, "one row for each option that is shown"); H.eq(find(win.detail, "A note.") ~= nil, true, "the note"); H.eq(find(win.detail, "A note."), win.detail.shownLines[2], "right under the title")
 local dep, idle, quick, step, bar, scale, loud, style = unpack(rows)
 H.eq(dep.alpha, 0.45, "dim while the other is off"); H.eq(quick.alpha, 1, "not dim"); H.eq(dep.w, quick.w - 20, "it hangs under the other")
 

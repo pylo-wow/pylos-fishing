@@ -509,7 +509,7 @@ de["The row of small menu buttons is gone while fishing mode is on, its keys sti
 de["Hide the bag buttons"] = "Taschenknöpfe ausblenden"
 de["The bag buttons are gone while fishing mode is on, the keys for the bags still work. In a fight and afterwards they are back."] = "Die Taschenknöpfe sind weg, solange der Angelmodus läuft, die Tasten für die Taschen gehen weiter. Im Kampf und danach sind sie wieder da."
 de["Game UI"] = "Spieloberfläche"
-de["This is only hidden while fishing mode is on."] = "Ausgeblendet wird nur, solange der Angelmodus läuft."
+de["Hide selected UI elements during fishing mode"] = "Ausgewählte Teile der Oberfläche im Angelmodus ausblenden"
 de["Hide the minimap"] = "Minikarte ausblenden"
 de["The minimap and all buttons at it are gone while fishing mode is on. In a fight and afterwards they are back."] = "Die Minikarte und alle Knöpfe daran sind weg, solange der Angelmodus läuft. Im Kampf und danach sind sie wieder da."
 de["Hide buffs/debuffs"] = "Buffs/Debuffs ausblenden"

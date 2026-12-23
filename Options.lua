@@ -180,7 +180,7 @@ local function display()
             { kind = "check", field = "minimapButton", label = "Minimap button", changed = function() fm.mapButton.Refresh() end,
               tip = "Left: fish window. Middle: fishing mode. Right: settings." },
         } },
-        { name = "Game UI", note = "This is only hidden while fishing mode is on.", options = {
+        { name = "Game UI", note = "Hide selected UI elements during fishing mode", options = {
             { kind = "check", field = "hideQuests", label = "Hide the quest tracker", changed = retune,
               tip = "The quest tracker (the game's and Questie's) is hidden while fishing mode is on. Back afterwards." },
             { kind = "check", field = "hideUnits", label = "Hide player, target and group", changed = retune,
