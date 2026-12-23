@@ -155,7 +155,7 @@ end
 
 local function display()
     return { name = "Display", groups = {
-        { name = "Windows", options = {
+        { name = "Addon windows", options = {
             { kind = "choice", field = "theme", label = "Theme: fish window", changed = fm.ApplyTheme, options = fm.THEMES,
               tip = "Background of the fish window and of all small windows. Blizzard: the stone of the game's own windows. Blizzard Glass: dark and slightly see-through." },
             { kind = "choice", field = "themeCast", label = "Theme: cast timer", changed = fm.ApplyTheme, options = fm.THEMES,
@@ -217,6 +217,12 @@ local function display()
               tip = "HealKit's frames and its buff button are hidden while fishing mode is on. In a fight and afterwards they are back." },
             { kind = "check", field = "hideCooldowns", label = "Hide the cooldown manager", changed = retune,
               tip = "The game's cooldown manager is switched off while fishing mode is on. Back afterwards." },
+            { kind = "check", section = "Immersion mode", field = "zenAuto", label = "Start with fishing mode",
+              tip = "Hides everything but the water, the fish window and the cast timer. Esc, Alt+Z or a fight ends it. By hand: the Immersion button of the fish window or /pf immersion." },
+            { kind = "check", section = "Immersion mode", field = "zenOwnPos", label = "Own window places", changed = replace,
+              tip = "Windows moved in immersion mode keep that place only there." },
+            { kind = "check", section = "Immersion mode", field = "zenFade", label = "Fade the windows",
+              tip = "Windows stay faint until the mouse is over them." },
         } },
         { name = "Prices", empty = "With the addon TradeSkillMaster or Auctionator your catches count at their auction price, and the options for it stand here. Without one they count at what a vendor pays.", options = {
             { kind = "choice", field = "tsmSource", label = "TSM price source", changed = reprice, options = fm.worth.SOURCES, visible = haveTSM,
@@ -224,7 +230,7 @@ local function display()
             { kind = "slider", field = "ahMinOverVendor", label = "Auction must beat vendor by", min = 0, max = 100, unit = "%", changed = reprice, visible = havePrices,
               tip = "A catch counts at its auction price only when that beats the vendor price by this much." },
         } },
-        { name = "Effects and sounds", options = {
+        { name = "Effects", options = {
             { kind = "check", field = "catchEffects", label = "Catch display and skill-up light",
               tip = "Name, value and total of a catch above the cast timer, then the icons fly into the window; a skill-up lights the cast timer." },
             { kind = "check", field = "cardReveal", label = "Collector card reveal",
@@ -233,14 +239,6 @@ local function display()
               tip = "The sounds that go with the reveal." },
             { kind = "check", field = "alertSound", label = "Alert sound",
               tip = "Sound for announcements and for the ping when the bobber is far away." },
-        } },
-        { name = "Immersion mode", options = {
-            { kind = "check", field = "zenAuto", label = "Start with fishing mode",
-              tip = "Hides everything but the water, the fish window and the cast timer. Esc, Alt+Z or a fight ends it. By hand: the Immersion button of the fish window or /pf immersion." },
-            { kind = "check", field = "zenOwnPos", label = "Own window places", changed = replace,
-              tip = "Windows moved in immersion mode keep that place only there." },
-            { kind = "check", field = "zenFade", label = "Fade the windows",
-              tip = "Windows stay faint until the mouse is over them." },
         } },
     } }
 end
@@ -256,7 +254,7 @@ local function help()
         { name = "New in this version", lines = fm.news.Lines },
         { name = "Chat commands", lines = commandLines },
         { name = "Reset", options = {
-            { kind = "buttons", label = "Windows", buttons = { { "Reset window places", 170, resetPlaces } },
+            { kind = "buttons", label = "Addon windows", buttons = { { "Reset window places", 170, resetPlaces } },
               tip = "Fish window, cast timer and journal back to their standard places, also in immersion mode." },
             { kind = "buttons", label = "Options", buttons = { { "Reset all options", 170, askOptions } },
               tip = "All options back to standard. Keys, controller buttons, picked mount, the order of the caught list and records stay." },

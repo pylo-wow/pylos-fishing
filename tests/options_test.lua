@@ -64,6 +64,7 @@ for _, field in ipairs({ "loudSplash", "poolAsk", "chartData", "poolMapSize", "p
 end
 assert(not option("windowOpen") and not option("resumeMode") and not option("keyPrepares") and not option("keyReels") and not option("recastEarly"), "state and always-on things are no options")
 assert(select(2, option("hideChat")).name == "Game UI" and select(3, option("hideQuests")).name == "Display", "what hides the game's own things is one group")
+for _, field in ipairs({ "zenAuto", "zenOwnPos", "zenFade" }) do assert(select(2, option(field)).name == "Game UI" and option(field).section == "Immersion mode", field) end
 assert(select(3, option("noSoftEnemy")).name == "Controller", "the controller setting is on the controller page")
 
 -- prices: only with an addon that has them
@@ -102,9 +103,9 @@ assert(calls.place >= 1 and calls.redraw >= 1, "the changed functions ran")
 -- reset places: the saved places are gone and the windows are put again
 local before = calls.place
 InCombatLockdown = function() return true end
-option(nil, "Windows").buttons[1][3]()
+option(nil, "Addon windows").buttons[1][3]()
 InCombatLockdown = function() return false end
-option(nil, "Windows").buttons[1][3]()
+option(nil, "Addon windows").buttons[1][3]()
 assert(fm.char.windowPos == nil and fm.char.zenWindowPos == nil and fm.char.timerPos == nil and fm.char.zenTimerPos == nil, "places forgotten")
 assert(calls.place == before + 2, "windows placed again (also in combat: it waits there)")
 print("options tests ok")

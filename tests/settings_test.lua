@@ -58,7 +58,7 @@ fm.settings = { Pages = function()
                 { kind = "pad", field = "padCast", title = "Cast button" },
                 { kind = "pad", field = "padStop", title = "Stop button" },
                 { kind = "text", label = "Only a text" },
-                { kind = "toggles", label = "Which ones", toggles = { { "tA", "1" }, { "tB", "Two" } }, changed = function() toggled = (toggled or 0) + 1 end },
+                { kind = "toggles", section = "Second part", label = "Which ones", toggles = { { "tA", "1" }, { "tB", "Two" } }, changed = function() toggled = (toggled or 0) + 1 end },
             } },
         } },
         { name = "Data", groups = {
@@ -135,7 +135,7 @@ H.eq(pick.shown, true, "the list"); H.eq(pick.list.shownLines[1].line.on, true, 
 H.eq(fm.db.style, "b", "picked"); H.eq(drop.label.text, "Beta", "shown"); H.eq(pick.shown, false, "closed")
 
 -- binding a key
-group("Keys"); H.eq(title, "Journal - Settings: Keys", "another group"); H.eq(quick.shown, false, "the other rows are gone")
+group("Keys"); H.eq(find(win.detail, "Second part") ~= nil, true, "a section has its title"); H.eq(title, "Journal - Settings: Keys", "another group"); H.eq(quick.shown, false, "the other rows are gone")
 local key, pad, pad2 = unpack(hosts())
 local bind = button(key, "Bind")
 H.combat = true; click(bind); H.eq(bind.text, "Bind", "no binding in combat"); H.combat = false

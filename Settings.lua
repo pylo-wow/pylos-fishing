@@ -406,8 +406,13 @@ local function GroupLines(group)
         out[#out + 1] = { note = L(group.note) }
         out[#out + 1] = { gap = 6 }
     end
-    local before = #out
+    local before, section = #out, nil
     for _, option in ipairs(group.options) do
+        if shown(option) and option.section ~= section then -- options with the same section stand under its title
+            section = option.section
+            out[#out + 1] = { gap = 14 }
+            out[#out + 1] = { title = L(section) }
+        end
         if shown(option) then out[#out + 1] = Host(option, option.dep and INDENT) end
     end
     if #out == before and group.empty then out[#out + 1] = { note = L(group.empty) } end
@@ -421,7 +426,7 @@ end
 
 -- the search looks at all that is written at an option: its label, its buttons, its explanation, its group and page
 local function Words(page, group, option)
-    local parts = { L(option.label or ""), L(option.title or ""), L(option.tip or ""), L(group.name), L(page.name) }
+    local parts = { L(option.label or ""), L(option.title or ""), L(option.tip or ""), L(option.section or ""), L(group.name), L(page.name) }
     for _, spec in ipairs(option.buttons or {}) do parts[#parts + 1] = L(spec[1]) end
     return table.concat(parts, "\n")
 end
