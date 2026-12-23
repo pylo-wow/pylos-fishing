@@ -124,14 +124,13 @@ eq(#j.tabs, 3, "tabs")
 -- the table of the zones: gold per hour first, one line each, the others folded; heads sort
 local function Order(...) local at, page = 0, Page(); for _, name in ipairs({ ... }) do local i = page:find("\n" .. name, 1, true); assert(i and i > at, name .. " out of order in" .. page); at = i end end
 Order("Feralas", "Tanaris", "The", "All zones", "Not fished yet")
-Has("Tanaris | 3600c | 3600s | 30 | 1 | 225 | 75%", "gold, time, catches per hour, sessions, safe skill, chance: 5 + 200 - 130"); Has("Feralas | 5415c | 2400s | 20 | 2 | 300 | 0%", "two sessions")
+Has("Tanaris | 3600c | 3600s | 30 | 1 | 225", "gold, time, catches per hour, sessions, safe skill"); Has("Feralas | 5415c | 2400s | 20 | 2 | 300", "two sessions")
 Has("Not fished yet (2)"); HasNot("Azshara", "folded")
-Click("Not fished yet"); Has("Azshara | - | - | - | - | 300 | 0%"); Has("Winterspring"); Click("Not fished yet"); HasNot("Azshara", "folded again")
+Click("Not fished yet"); Has("Azshara | - | - | - | - | 300"); Has("Winterspring"); Click("Not fished yet"); HasNot("Azshara", "folded again")
 Row("Zone | Gold/h").scripts.OnClick(Row("Zone | Gold/h")); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City")
-Cell("Zone | Gold/h", "Chance now"); Order("The Barrens", "Tanaris", "Feralas", "The Drowned City") -- no number: last
-Cell("Zone | Gold/h", "Chance now"); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City") -- the other way round, still last
+Cell("Zone | Gold/h", "Safe from"); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City") -- no number: last
+Cell("Zone | Gold/h", "Safe from"); Order("The Barrens", "Tanaris", "Feralas", "The Drowned City") -- the other way round, still last
 Cell("Zone | Gold/h", "Gold/h"); Order("Feralas", "Tanaris")
-rank = nil; book.Refresh(); Has("Tanaris | 3600c | 3600s | 30 | 1 | 225 | -", "fishing not learned"); rank = 200; book.Refresh()
 Search("  TAN "); Has("Tanaris"); HasNot("Feralas", "the search"); HasNot("All zones", "nor the sum"); Search("azsh"); Has("Azshara", "found among the ones not fished"); Search("")
 
 -- a zone
@@ -139,7 +138,7 @@ eq(j.back.shown, false, "no way back from the table")
 Click("Tanaris")
 eq(title, "Journal - Tanaris", "title"); eq(j.back.shown, true, "back"); eq(Views(), "<Overview> Catches Places Map Gear", "views")
 Has("Tanaris/Rank 2 of 2 by gold per hour"); Has("3600c gold per hour | 3600s fished | 30 catches per hour | 3600c value of the catches")
-Has("From all 100 casts"); Has("60 catches | 5 (8%) got away | 130 / 225 skill: catch / safe | 75% chance now")
+Has("From all 100 casts"); Has("60 catches | 5 (8%) got away | 130 / 225 skill: catch / safe"); HasNot("chance now")
 Has("Get a lure."); Has("item10 | 40 | 67%"); HasNot("item12", "no junk among the most caught"); Has("Port | 60 | 67%"); Has("(no sub-zone) | 40 | 50%"); HasNot("180 (1)", "not at which skill they got away")
 eq(RowText(j.list.shownLines[1]):sub(1, 6), "Fished", "the list begins with its head"); Has("Fished | Gold/h"); Has("Not fished yet (2)")
 Click("Feralas", j.list); eq(title, "Journal - Feralas", "the next one of the list"); eq(j.detail.offset, 0, "from its top")

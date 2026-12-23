@@ -88,13 +88,6 @@ local function Safe(id, sub)
     return safe
 end
 
--- the chance to land a hooked fish with the skill you have now (what is on counts)
-local function Chance(safe, total)
-    if not (safe and total) then return nil end
-    local percent = fm.skill.Percent(safe, total)
-    return percent, percent == 100 and list.GREEN or percent >= 50 and list.GOLD or list.ORANGE
-end
-
 local function Here()
     local id, name = fm.Whereabouts()
     local sub = GetSubZoneText and GetSubZoneText() or ""
@@ -120,8 +113,7 @@ end
 
 local function Go(entry, view) book.Go({ tab = "zones", entry = entry, view = view }) end
 
-local function Columns(total)
-    local function Percentage(z) return (Chance(Safe(z.id), total)) end
+local function Columns()
     return {
         { name = "Zone", get = function(z) return z.name end },
         { name = "Gold/h", width = 90, get = function(z) return z.journal and z.journal.goldPerHour end, text = function(z) return z.journal and Money(z.journal.goldPerHour) end },
@@ -130,15 +122,11 @@ local function Columns(total)
             text = function(z) return z.journal and ("%.0f"):format(z.journal.catchesPerHour or 0) end },
         { name = "Sessions", width = 74, get = function(z) return z.journal and z.journal.n end, text = function(z) return z.journal and tostring(z.journal.n) end },
         { name = "Safe from", width = 74, get = function(z) return Safe(z.id) end, text = function(z) local safe = Safe(z.id); return safe and tostring(safe) end },
-        { name = "Chance now", width = 90, get = Percentage, text = function(z)
-            local percent, color = Chance(Safe(z.id), total)
-            return percent and percent .. "%", color
-        end },
     }
 end
 
 local function ZoneTable(fished, new, query)
-    local columns = Columns((fm.skill.Total()))
+    local columns = Columns()
     local function Name(z) return z.name end
     local lines = list.Table({ columns = columns, items = fm.Found(fished, query, Name), state = tableSort, again = book.Refresh,
         row = function(z) return { name = z.name, click = function() Go(z.id) end } end })
@@ -146,7 +134,7 @@ local function ZoneTable(fished, new, query)
     local t = fm.JournalTotals()
     if t.n > 0 and query == "" then
         lines[#lines + 1] = { name = L("All zones"), color = list.GOLD, cells = { { text = Money(t.goldPerHour), width = 90 }, { text = fm.Duration(t.seconds), width = 92 },
-            { text = ("%.0f"):format(t.catchesPerHour or 0), width = 80 }, { text = tostring(t.n), width = 74 }, { text = "", width = 74 }, { text = "", width = 90 } } }
+            { text = ("%.0f"):format(t.catchesPerHour or 0), width = 80 }, { text = tostring(t.n), width = 74 }, { text = "", width = 74 } } }
     end
     new = fm.Found(new, query, Name)
     if #new > 0 then
@@ -233,8 +221,7 @@ end
 
 local function Overview(z, sub, place, rank, of)
     local tile = fm.SkillTile(type(z.id) == "number" and z.id or nil, sub)
-    local percent, color = Chance(Safe(z.id, sub), (fm.skill.Total()))
-    local needs, chance = { (tile[3] or "") .. tile[1], tile[2] }, { percent and percent .. "%" or "-", "chance now", color }
+    local needs = { (tile[3] or "") .. tile[1], tile[2] }
     local lines = { { title = z.name, sub = rank and LF("Rank %d of %d by gold per hour", rank, of) or z.fished and L("No session here yet") or L("You have not fished here yet"),
         icon = parts.ZONE_ICON } }
     local function Add(line) lines[#lines + 1] = line end
@@ -246,10 +233,10 @@ local function Overview(z, sub, place, rank, of)
     end
     if z.casts > 0 then
         Add({ cap = LF("From all %d casts", z.casts) })
-        Add({ tiles = { { tostring(z.catches), "catches" }, { z.escapes > 0 and ("%d (%s)"):format(z.escapes, Percent(z.escapes, z.catches + z.escapes)) or "0", "got away" }, needs, chance } })
+        Add({ tiles = { { tostring(z.catches), "catches" }, { z.escapes > 0 and ("%d (%s)"):format(z.escapes, Percent(z.escapes, z.catches + z.escapes)) or "0", "got away" }, needs } })
     else
         Add({ gap = 6 })
-        Add({ tiles = { needs, chance } })
+        Add({ tiles = { needs } })
     end
     if type(z.id) == "number" then Add({ advice = (fm.check.Hint(fm.check.Look(place))) }) end
     if z.casts > 0 then
