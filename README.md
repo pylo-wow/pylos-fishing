@@ -15,8 +15,9 @@ Fish with one key in WoW Forever. It equips your pole, puts on a lure, eats fish
 - Picks the weakest lure and food that still lands every fish, and skips the lure if you don't need it.
 - Puts your weapon back on when something attacks you.
 - Opens clams and crates between casts.
-- Turns music and ambience down so you hear the splash.
-- Immersion mode hides everything but the water, the fish window and the cast timer.
+- Turns music and ambience down so you hear the splash, or uses the volumes you set.
+- Hides the parts of the game's interface you choose: action bars, chat, minimap, buffs, names and more. In a fight all of it is back.
+- Immersion mode, a button in the fish window, hides everything at once but the world and the addon's own windows.
 
 Almost everything can be switched off. Game settings the addon changes return to your own values when fishing mode ends.
 
@@ -25,14 +26,15 @@ Almost everything can be switched off. Game settings the addon changes return to
 - Which of your zones makes the most gold per hour.
 - What you catch in each zone and sub-zone, and how often.
 - What time of day a fish bites best, hour by hour.
-- How many fish got away, and at which skill.
+- How many fish got away.
 - Where you caught each fish, on a map, from pools or open water.
+- What each lake, river and stretch of coast gave you, on a map of the waters of every zone.
 - What was in your clams, crates and chests.
 - Your chance to land a fish in any zone, and which gear, lure or food would raise it.
 
 These numbers come from your own casts. Charts leave out hours with too few casts. Prices come from TradeSkillMaster or Auctionator if you have one of them, otherwise from the vendor.
 
-There are also collector cards for all 68 fish, pool pins on the world map, and a countdown and Tastyfish counter for the Stranglethorn Extravaganza.
+There are also collector cards for all 68 fish, pool pins on the world map and the minimap, and a countdown and Tastyfish counter for the Stranglethorn Extravaganza.
 
 ## Something broken?
 
