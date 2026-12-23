@@ -177,7 +177,7 @@ local function display()
               tip = "Left: fish window. Middle: fishing mode. Right: settings." },
         } },
         { name = "Game UI", note = "Hide selected UI elements during fishing mode. All else stays as it is; in a fight everything is back.",
-          notes = { ["Immersion mode"] = "Hides everything at once, other addons too; only the world and this addon's windows stay. Esc, Alt+Z, a fight or a question of the game ends it, and it stays off until it is started again." }, options = {
+          notes = { ["Immersion mode"] = "Hides everything at once, other addons too; only the world and this addon's windows stay. Esc, Alt+Z, a fight or a question of the game ends it, and it stays off until you start it again: the Immersion button of the fish window or /pf immersion." }, options = {
             { kind = "check", field = "hideQuests", label = "Hide the quest tracker", changed = retune,
               tip = "The game's own and Questie's." },
             { kind = "check", field = "hideUnits", label = "Hide player, target and group", changed = retune,
@@ -214,8 +214,6 @@ local function display()
               tip = "HealKit's frames and its buff button." },
             { kind = "check", field = "hideCooldowns", label = "Hide the cooldown manager", changed = retune,
               tip = "The game's own display of your cooldowns and buffs." },
-            { kind = "check", section = "Immersion mode", field = "zenAuto", label = "Start with fishing mode",
-              tip = "Off: only by hand, with the Immersion button of the fish window or /pf immersion." },
             { kind = "check", section = "Immersion mode", field = "zenOwnPos", label = "Own window places", changed = replace,
               tip = "Windows moved in immersion mode keep that place only there." },
             { kind = "check", section = "Immersion mode", field = "zenFade", label = "Fade the windows",

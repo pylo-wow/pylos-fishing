@@ -222,7 +222,7 @@ end
 
 -- The interface is back (by us or by anything else): drop the state.
 function fm.ZenEnded()
-    fm.zenActive, fm.zenByMode = false, false
+    fm.zenActive = false
     if fm.char then fm.char.zenOn = nil end
     StopFade()
     ListenForEsc(false)
@@ -238,8 +238,7 @@ local function Show()
     if not UIParent:IsShown() then pcall(UIParent.Show, UIParent) end
 end
 
--- byMode: zen was started with fishing mode and ends with it.
-function fm.Immerse(on, byMode)
+function fm.Immerse(on)
     if on == (fm.zenActive and true or false) then return end
     if InCombatLockdown() then
         if on then fm.Print("Immersion mode has to wait until the fight is over.") end
@@ -252,7 +251,7 @@ function fm.Immerse(on, byMode)
         return
     end
     fm.Root()
-    fm.zenActive, fm.zenByMode = true, byMode and true or false
+    fm.zenActive = true
     ListenForEsc(true)
     fm.char.zenOn = true
     HomeRoot()
@@ -280,15 +279,6 @@ function fm.SwitchImmersion() fm.Immerse(not fm.zenActive) end
 --------------------------------------------------------------------
 -- What ends immersion mode
 --------------------------------------------------------------------
-
--- Fishing mode turns off (only if it started zen).
-fm.WhenMode(function(on)
-    if on then
-        if fm.db.zenAuto and not InCombatLockdown() then fm.Immerse(true, true) end
-    elseif fm.zenByMode then
-        fm.Immerse(false)
-    end
-end)
 
 -- Combat: the bars are needed. Whether an addon may show the interface in combat is not known; if it does not
 -- work Alt+Z or Esc (the game's own keys) do.

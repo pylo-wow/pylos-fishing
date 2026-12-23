@@ -5,7 +5,7 @@ UIParent.shown = true
 UIParent.GetEffectiveScale = function() return 0.8 end
 WorldFrame.GetEffectiveScale = function() return 1 end
 
-local timers, events, logins, modes, esc = {}, {}, {}, {}, nil
+local timers, events, logins, esc = {}, {}, {}, nil
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 local function RunTimers() local t = timers; timers = {}; for _, fn in ipairs(t) do fn() end end
 local combat, refuse, over = false, false, false
@@ -32,7 +32,7 @@ local panel
 local ns = { castBar = {},
     db = { zenFade = true }, char = {}, Print = function() end, Redraw = function() end,
     On = function(e, fn) events[e] = fn end, OnLogin = function(fn) logins[#logins + 1] = fn end,
-    WhenMode = function(fn) modes[#modes + 1] = fn end }
+    }
 panel = CreateFrame("Frame", "p")
 panel.shown = true
 panel.IsMouseOver = function() return over end
@@ -140,14 +140,6 @@ refuse, combat, UIParent.Show = false, false, nil
 -- the game refuses to hide: no stuck state
 refuse = true; ns.Immerse(true); RunTimers(); assert(not ns.zenActive, "refused: zen is not on")
 refuse = false
-
--- with fishing mode
-ns.db.zenAuto = true
-modes[1](true); assert(ns.zenActive and ns.zenByMode, "starts with fishing mode")
-modes[1](false); assert(not ns.zenActive and UIParent.shown, "ends with it")
-ns.Immerse(true); modes[1](false); assert(ns.zenActive, "a zen started by hand stays")
-ns.Immerse(false)
-ns.db.zenAuto = false; modes[1](true); assert(not ns.zenActive, "option off")
 
 -- a loot window nobody can see
 ns.Immerse(true); LootFrame = { IsShown = function() return true end }

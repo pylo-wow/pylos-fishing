@@ -64,7 +64,7 @@ for _, field in ipairs({ "loudSplash", "poolAsk", "chartData", "poolMapSize", "p
 end
 assert(not option("windowOpen") and not option("resumeMode") and not option("keyPrepares") and not option("keyReels") and not option("recastEarly"), "state and always-on things are no options")
 assert(select(2, option("hideChat")).name == "Game UI" and select(3, option("hideQuests")).name == "Display", "what hides the game's own things is one group")
-for _, field in ipairs({ "zenAuto", "zenOwnPos", "zenFade" }) do assert(select(2, option(field)).name == "Game UI" and option(field).section == "Immersion mode", field) end
+for _, field in ipairs({ "zenOwnPos", "zenFade" }) do assert(select(2, option(field)).name == "Game UI" and option(field).section == "Immersion mode", field) end
 assert(select(3, option("noSoftEnemy")).name == "Controller", "the controller setting is on the controller page")
 
 -- prices: only with an addon that has them

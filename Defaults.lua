@@ -14,7 +14,7 @@ fm.DEFAULTS.account = {
     keyMount = nil,         -- the same on the keyboard
     keyWalk = nil,
     rightClickCast = true,        -- cast with a double right-click
-    zenAuto = false,           -- immersion mode (the interface hidden) goes with fishing mode
+    -- immersion mode (the interface hidden) is only started by hand
     zenOwnPos = false,         -- the windows have their own positions in immersion mode (moved there, they stay there)
     zenFade = true,            -- the fish window and the cast timer are see-through in immersion mode until the mouse is over it
     hideQuests = false,        -- the quest tracker is gone while fishing mode is on, but not in a fight

@@ -256,22 +256,10 @@ local function BuildWindow()
     parts.immersion:SetSize(HALF, 22)
     parts.immersion:SetPoint("TOPLEFT", BUTTON_X + HALF + 4, -30)
     parts.immersion:SetNormalFontObject("GameFontNormalSmall")
-    -- right click = start it together with fishing mode (db.zenAuto), shown as "auto"
-    parts.immersion:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    parts.immersion:SetScript("OnClick", function(self, button)
-        if button == "RightButton" then
-            fm.db.zenAuto = not fm.db.zenAuto
-            fm.Print(L(fm.db.zenAuto and "Immersion mode starts together with fishing mode." or "Immersion mode no longer starts with fishing mode."))
-            fm.Redraw()
-            if self:IsMouseOver() then self:GetScript("OnEnter")(self) end -- the tooltip shows the new state
-        else
-            fm.SwitchImmersion()
-        end
-    end)
+    parts.immersion:SetScript("OnClick", function() fm.SwitchImmersion() end)
     parts.immersion:SetScript("OnEnter", function(self)
         fm.ShowTip(self, "ANCHOR_TOP", { "Immersion mode", { "Hides everything at once, other addons too; only this addon's windows stay. Esc, Alt+Z or a fight ends it. To hide only parts while fishing: Settings > Game UI.", 1, 0.82, 0, true },
-            { "Left click: switch it on or off.", 1, 1, 1 },
-            { LF("Right click: start it together with fishing mode. Now: %s.", L(fm.db.zenAuto and "on" or "off")), 1, 1, 1, true } })
+            { "Click: switch it on or off.", 1, 1, 1 } })
     end)
     parts.immersion:SetScript("OnLeave", function() fm.HideTooltip() end)
 
@@ -820,7 +808,7 @@ function fm.Redraw()
     -- parts.built: the window is only filled once BuildWindow ran through (a half built window has no buttons yet)
     if not panel or not parts.built or not panel:IsShown() then return end
     parts.mode:SetText(fm.mode.on and ("|cff33ff33" .. L("Fishing") .. "|r") or L("Start fishing"))
-    parts.immersion:SetText(fm.zenActive and (L("Immersion") .. ": |cff33ff33" .. L("on") .. "|r") or fm.db.zenAuto and (L("Immersion") .. ": |cffffd100auto|r") or (L("Immersion") .. ": " .. L("off")))
+    parts.immersion:SetText(fm.zenActive and (L("Immersion") .. ": |cff33ff33" .. L("on") .. "|r") or (L("Immersion") .. ": " .. L("off")))
     local s = fm.session
     UpdateSession(s)
     UpdateCaught(s)
