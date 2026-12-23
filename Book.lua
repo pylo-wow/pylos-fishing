@@ -278,6 +278,7 @@ local function Build()
     fm.SkillsBackground(frame, "themeJournal", true)
     frame:SetSize(WIDTH, HEIGHT)
     frame:SetFrameStrata("HIGH") -- over the fish window
+    frame:SetFrameLevel(100) -- over the cast timer and its buttons, which are in the same strata
     frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
     frame:SetClampRectInsets(0, TAB_ROOM, 0, 0)

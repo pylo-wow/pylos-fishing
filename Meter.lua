@@ -111,8 +111,8 @@ end
 
 local function BuildFrame()
     frame = CreateFrame("Frame", "PylosFishingCastBar", fm.Root(), BackdropTemplateMixin and "BackdropTemplate" or nil)
-    -- above all windows; only the catch effects (FULLSCREEN_DIALOG, they run around it) and tooltips are higher
-    frame:SetFrameStrata("FULLSCREEN")
+    -- above bags and the fish window; the journal is in the same strata on a higher level (Book.lua)
+    frame:SetFrameStrata("HIGH")
     frame:SetSize(WIDTH, HEIGHT)
     fm.MakeDraggable(frame)
     frame:EnableMouse(true)

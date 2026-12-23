@@ -353,7 +353,7 @@ end
 fm.OnLogin(function()
     if not (fm.castBar and fm.castBar.Build) then return end
     quick = CreateFrame("Frame", "PylosFishingQuickBar", fm.Root())
-    quick:SetFrameStrata("FULLSCREEN")
+    quick:SetFrameStrata("HIGH")
     quick:SetSize(fm.castBar.Build():GetWidth(), ROW_H)
     quick:SetFrameLevel(fm.castBar.Frame():GetFrameLevel() + 5)
     quick:Hide()
