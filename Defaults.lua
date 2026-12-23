@@ -19,7 +19,9 @@ fm.DEFAULTS.account = {
     zenFade = true,            -- the fish window and the cast timer are see-through in immersion mode until the mouse is over it
     hideQuests = false,        -- the quest tracker is hidden while fishing mode is on
     hideUnits = false,         -- the frames of player, pet, target, focus and group are gone while fishing mode is on, but not in a fight
-    hideBars = false,          -- the action bars too
+    hideBars = false,          -- the action bars too, these of them:
+    hideBar1 = true, hideBar2 = true, hideBar3 = true, hideBar4 = true, hideBar5 = true, hideBar6 = true, hideBar7 = true,
+    hideBar8 = true, hideBarStance = true, hideBarPet = true,
     hideHealKit = false,       -- the frames of the addon HealKit too
     hideCooldowns = false,     -- the game's cooldown manager is off while fishing mode is on
     noSoftEnemy = true,        -- no controller soft targeting of mobs and players while fishing mode is on

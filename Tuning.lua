@@ -82,8 +82,17 @@ local TAG = "alwaysBlocked"
 local FRAMES = {
     hideUnits = { "PlayerFrame", "PetFrame", "PetCastingBarFrame", "PersonalResourceDisplayFrame", "TargetFrame", "ComboFrame",
         "FocusFrame", "BossTargetFrameContainer", "PartyFrame", "CompactRaidFrameContainer", "CompactRaidFrameManager" },
-    hideBars = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight", "MultiBar5",
-        "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar", "MultiCastActionBarFrame", "GamepadMainActionBarFrame" },
+    -- the bars with the numbers of the game's settings, only while hideBars is on
+    hideBar1 = { "MainActionBar", "GamepadMainActionBarFrame" },
+    hideBar2 = { "MultiBarBottomLeft" },
+    hideBar3 = { "MultiBarBottomRight" },
+    hideBar4 = { "MultiBarRight" },
+    hideBar5 = { "MultiBarLeft" },
+    hideBar6 = { "MultiBar5" },
+    hideBar7 = { "MultiBar6" },
+    hideBar8 = { "MultiBar7" },
+    hideBarStance = { "StanceBar", "MultiCastActionBarFrame" },
+    hideBarPet = { "PetActionBar" },
     hideHealKit = { "HealKitAnchor", "HealKitBuffButton", "HealKitFocusAnchor", "HealKitFocusTotAnchor", "HealKitSpotAnchor" },
 }
 local tagged = {} -- [frame] = true: by us
@@ -97,7 +106,7 @@ end
 function tuning.Frames()
     if InCombatLockdown() then tuning.waiting = true return end
     for field, names in pairs(FRAMES) do
-        local want = fm.mode.on and fm.db[field] and not fighting
+        local want = fm.mode.on and fm.db[field] and (fm.db.hideBars or not field:find("^hideBar")) and not fighting
         for _, name in ipairs(names) do
             local frame = _G[name]
             if frame and want and not tagged[frame] and not Tagged(frame) then -- pcall: a refusal must not stop the fishing

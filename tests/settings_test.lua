@@ -58,6 +58,7 @@ fm.settings = { Pages = function()
                 { kind = "pad", field = "padCast", title = "Cast button" },
                 { kind = "pad", field = "padStop", title = "Stop button" },
                 { kind = "text", label = "Only a text" },
+                { kind = "toggles", label = "Which ones", toggles = { { "tA", "1" }, { "tB", "Two" } }, changed = function() toggled = (toggled or 0) + 1 end },
             } },
         } },
         { name = "Data", groups = {
@@ -179,7 +180,10 @@ group("Reading"); H.eq(find(win.detail, "A page of text.") ~= nil, true, "text")
 local function search(text) win.search:SetText(text); win.search.scripts.OnTextChanged(win.search) end
 search("  LOOT "); H.eq(find(win.detail, "1 found") ~= nil, true, "label and tip"); H.eq(find(win.detail, "Fishing > Casting") ~= nil, true, "where it is"); H.eq(hosts()[1], quick, "the option itself"); H.eq(title, "Journal - Settings", "title")
 search("wipe"); H.eq(find(win.detail, "Data > Danger") ~= nil, true, "button text")
-search("fishing"); H.eq(find(win.detail, "12 found") ~= nil, true, "page name: hidden options do not count")
+search("fishing"); H.eq(find(win.detail, "13 found") ~= nil, true, "page name: hidden options do not count")
+-- several on/off values in one row
+search("which ones"); local two = button(hosts()[1], "Two"); H.eq(two.on, false, "off"); click(two)
+H.eq(fm.db.tB, true, "its own field"); H.eq(fm.db.tA, nil, "not the other"); H.eq(two.on, true, "lit"); H.eq(toggled, 1, "changed ran"); click(two); H.eq(fm.db.tB, false, "off again")
 search("zzz"); H.eq(find(win.detail, "Nothing found.") ~= nil, true, "nothing")
 search("reading"); for _, f in ipairs(win.detail.shownLines) do if f.name and f.name.text == "Reading" then click(f) break end end; H.eq(title, "Journal - Settings: Reading", "to the page"); H.eq(win.search.text, "", "search over")
 sounds.stops = 0; search("loud"); H.eq(sounds.stops, 1, "a playing example stops: its button may be gone")

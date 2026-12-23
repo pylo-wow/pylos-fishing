@@ -98,6 +98,24 @@ function builders.check(option, row)
     end
 end
 
+-- several on/off values in one row: option.toggles = { { field, name }, ... }, a lit button = on
+function builders.toggles(option, row)
+    local buttons = {}
+    for i = #option.toggles, 1, -1 do -- from the right edge
+        local field, name = option.toggles[i][1], option.toggles[i][2]
+        local b = fm.list.Button(row, tonumber(name) and name or L(name), function()
+            fm.db[field] = not fm.db[field]
+            changed(option, fm.db[field])
+            allRefresh()
+        end)
+        if buttons[i + 1] then b:SetPoint("RIGHT", buttons[i + 1], "LEFT", -4, 0) else b:SetPoint("RIGHT", -EDGE, 0) end
+        attachTip(b, option.label, option.tip)
+        buttons[i] = b
+    end
+    makeLabel(row, buttons[1]):SetText(L(option.label))
+    return function() for i, b in ipairs(buttons) do b.Mark(fm.db[option.toggles[i][1]]) end end
+end
+
 function builders.step(option, row)
     local function move(direction)
         local value = (tonumber(fm.db[option.field]) or option.min) + direction * option.step

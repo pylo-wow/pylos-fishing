@@ -49,8 +49,9 @@ local function resetOptions()
     for _, page in ipairs(settings.Pages()) do
         for _, group in ipairs(page.groups) do
             for _, option in ipairs(group.options or {}) do
-                if VALUE_KINDS[option.kind] and option.field then
-                    fm.db[option.field] = fm.DEFAULTS.account[option.field]
+                for _, toggle in ipairs(option.toggles or {}) do fm.db[toggle[1]] = fm.DEFAULTS.account[toggle[1]] end
+                if VALUE_KINDS[option.kind] and option.field or option.toggles then
+                    if option.field then fm.db[option.field] = fm.DEFAULTS.account[option.field] end
                     if option.changed and not seen[option.changed] then
                         seen[option.changed] = true
                         callbacks[#callbacks + 1] = { option.changed, fm.db[option.field] }
@@ -118,7 +119,11 @@ local function fishing()
             { kind = "check", field = "hideUnits", label = "Hide player, target and group", changed = retune,
               tip = "The frames of you, your pet, target, focus and group are gone while fishing mode is on. In a fight and afterwards they are back." },
             { kind = "check", field = "hideBars", label = "Hide the action bars", changed = retune,
-              tip = "All action bars are gone while fishing mode is on, their keys still work. In a fight and afterwards they are back." },
+              tip = "The action bars chosen below are gone while fishing mode is on, their keys still work. In a fight and afterwards they are back." },
+            { kind = "toggles", label = "Which bars", dep = "hideBars", changed = retune, toggles = { { "hideBar1", "1" }, { "hideBar2", "2" },
+                { "hideBar3", "3" }, { "hideBar4", "4" }, { "hideBar5", "5" }, { "hideBar6", "6" }, { "hideBar7", "7" }, { "hideBar8", "8" },
+                { "hideBarStance", "Stance" }, { "hideBarPet", "Pet" } },
+              tip = "The numbers are those of the game's settings. A lit one is hidden. With a controller its bar counts as number 1." },
             { kind = "check", field = "hideHealKit", label = "Hide HealKit", visible = haveHealKit, changed = retune,
               tip = "HealKit's frames and its buff button are hidden while fishing mode is on. In a fight and afterwards they are back." },
             { kind = "check", field = "hideCooldowns", label = "Hide the cooldown manager", changed = retune,

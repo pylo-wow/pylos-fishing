@@ -33,7 +33,7 @@ local function option(field, label)
 end
 
 -- the kinds Settings.lua builds, a label or a title and a tip for the tooltip
-local kinds = { check = true, slider = true, choice = true, step = true, key = true, pad = true, buttons = true, text = true }
+local kinds = { check = true, slider = true, choice = true, step = true, key = true, pad = true, buttons = true, text = true, toggles = true }
 local VALUE = { check = true, slider = true, choice = true, step = true }
 local count, fields = 0, {}
 for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(group.options or {}) do
@@ -45,6 +45,7 @@ for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o 
     if not tip and o.buttons then tip = true; for _, spec in ipairs(o.buttons) do tip = tip and spec.tip end end -- tips on the buttons
     assert(tip, "tip: " .. tostring(o.label or o.title))
     if o.field then fields[o.field] = (fields[o.field] or 0) + 1 end
+    for _, t in ipairs(o.toggles or {}) do assert(fm.DEFAULTS.account[t[1]] ~= nil and t[2], "a default for " .. t[1]) end
     if o.field and VALUE[o.kind] then assert(fm.DEFAULTS.account[o.field] ~= nil or o.value, "a default for " .. o.field) end
     if o.dep then assert(option(o.dep), "the option it depends on is there: " .. o.dep) end
 end end end
@@ -84,13 +85,14 @@ local runs = 0
 fm.keys.Refresh = function() runs = runs + 1 end -- several options share this follow-up
 fm.db.castTimer = false
 -- reset: options back to the standard, keys and records stay, changed runs
-fm.db.chartData, fm.db.poolMapSize, fm.db.volumeMusic = false, 40, 80
+fm.db.chartData, fm.db.poolMapSize, fm.db.volumeMusic, fm.db.hideBar3 = false, 40, 80, false
 fm.db.cardReveal, fm.db.windowScale, fm.db.castKey, fm.db.zoneStats = false, 130, "F", { a = 1 }
 local reset = option(nil, "Options").buttons[1]
 reset[3](); assert(asked.title and asked.text and fm.db.windowScale == 130, "a question first"); asked.run()
 assert(fm.db.cardReveal == true and fm.db.windowScale == 100, "options back to the standard")
 assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
 assert(fm.db.castTimer == true, "the cast timer is back on")
+assert(fm.db.hideBar3 == true, "the choice of bars too")
 assert(fm.db.volumeMusic == nil, "the volume follows the player's own again")
 assert(fm.db.chartData == true and fm.db.poolMapSize == 24 and calls.pins == 1, "charts and pool icons too, the pins once")
 assert(runs == 1, "the shared follow-up runs once: " .. runs)
