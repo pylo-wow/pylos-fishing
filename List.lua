@@ -664,8 +664,7 @@ end
 -- Tables
 --------------------------------------------------------------------
 
--- the items in the order of a table with these columns and this state
-function list.Sort(items, columns, state)
+local function InOrder(items, columns, state)
     local by, order = columns[state.by] or columns[1], {}
     for i, item in ipairs(items) do order[i] = { item = item, n = i, value = by.get(item) } end
     table.sort(order, function(a, b)
@@ -683,10 +682,11 @@ end
 -- A table that can be sorted by its heads. columns: { { name, width (nil: the one that takes the room left, the name of
 -- the row), left, get = function(item) -> number or text to sort by (nil: always last), text = function(item) -> text,
 -- color }, ... }; state = { by = number of the column, up }, kept by the caller; row(item) -> the line without its cells,
--- `under` = lines that stand below it, whatever the order;
--- again(): draws the page. Returns the lines: the head and one per item. `items` is not changed.
+-- `under` = lines that stand below it, whatever the order; beside = true: the same table as the narrow list beside a page
+-- (Book.lua): of the columns at the right only the one with `beside = true` is left. again(): draws the page. Returns the lines: the head and one per item. `items` is not changed.
 function list.Table(spec)
     local columns, state = spec.columns, spec.state
+    local function Shown(column) return column.width and (not spec.beside or column.left or column.beside) end
     local head = { head = "", cells = {} }
     for i, column in ipairs(columns) do
         local function Sort()
@@ -695,19 +695,19 @@ function list.Table(spec)
             spec.again()
         end
         local sorted = state.by == i and (state.up and "up" or "down") or nil
-        if column.width then
+        if Shown(column) then
             head.cells[#head.cells + 1] = { text = L(column.name), width = column.width, left = column.left, click = Sort, sorted = sorted }
-        else
+        elseif not column.width then
             head.head, head.click, head.sorted = L(column.name), Sort, sorted
         end
     end
     local lines = { head }
-    for _, item in ipairs(list.Sort(spec.items, columns, state)) do
+    for _, item in ipairs(InOrder(spec.items, columns, state)) do
         local line = spec.row(item)
         line.cells = function()
             local cells = {}
             for _, column in ipairs(columns) do
-                if column.width then
+                if Shown(column) then
                     local text, color = column.text(item)
                     cells[#cells + 1] = { text = text or "-", width = column.width, left = column.left, color = color or column.color }
                 end

@@ -9,7 +9,7 @@ local GREY = list.GREY
 
 local HERE = "here"
 local tableSort = { by = 2 }       -- gold per hour
-local newOpen, listOpen = false, false -- the zones not fished yet: in the table, in the list
+local newOpen = false          -- the zones not fished yet are shown
 local filter = nil                 -- the camp buff the catches are shown for
 local group = nil                  -- waters, sub-zones or pools
 local opened = {}                  -- [key] = true: the places that show their items
@@ -116,7 +116,7 @@ local function Go(entry, view) book.Go({ tab = "zones", entry = entry, view = vi
 local function Columns()
     return {
         { name = "Zone", get = function(z) return z.name end },
-        { name = "Gold/h", width = 90, get = function(z) return z.journal and z.journal.goldPerHour end, text = function(z) return z.journal and Money(z.journal.goldPerHour) end },
+        { name = "Gold/h", width = 76, beside = true, get = function(z) return z.journal and z.journal.goldPerHour end, text = function(z) return z.journal and Money(z.journal.goldPerHour) end },
         { name = "Time", width = 92, get = function(z) return z.journal and z.journal.seconds end, text = function(z) return z.journal and fm.Duration(z.journal.seconds) end },
         { name = "Catches/h", width = 80, get = function(z) return z.journal and z.journal.catchesPerHour end,
             text = function(z) return z.journal and ("%.0f"):format(z.journal.catchesPerHour or 0) end },
@@ -141,78 +141,37 @@ local function Folds(line, z) -- gives the line of a zone its sign; true: the su
     return open
 end
 
-local function SubLine(sub, entry)
-    return { id = sub.key, name = sub.name, color = GREY, indent = 14, on = entry == sub.key, click = function() Go(sub.key, "gear") end }
-end
-
-local function ZoneTable(fished, new, query)
-    local columns = Columns()
+-- With an entry: the list beside its page.
+local function ZoneTable(fished, new, query, entry, view)
+    local columns, beside = Columns(), entry ~= nil
+    if entry ~= pageFor then
+        pageFor = entry
+        pageOf = type(entry) == "string" and tonumber(entry:match("^(%d+):%d+$")) or entry
+        for _, z in ipairs(new) do newOpen = newOpen or z.id == pageOf end
+    end
     local function Name(z) return z.name end
     local function Row(z, color)
-        local line = { id = z.id, name = z.name, color = color, click = function() Go(z.id) end }
-        if Folds(line, z) then
-            line.under = {}
-            for i, sub in ipairs(z.subs) do
-                line.under[i] = SubLine(sub)
-                line.under[i].cells = {}
-                for _, column in ipairs(columns) do
-                    local n = #line.under[i].cells + 1
-                    if column.width then line.under[i].cells[n] = { text = column.name == "Safe from" and tostring(Safe(z.id, sub.name) or "-") or "", width = column.width } end
-                end
+        local line = { id = z.id, name = z.name, color = color, on = entry == z.id, click = function() Go(z.id, view) end, under = {} }
+        for i, sub in ipairs(Folds(line, z) and z.subs or {}) do
+            local safe, cells = Safe(z.id, sub.name), {}
+            for _, column in ipairs(columns) do
+                if beside and column.beside then cells[1] = { text = LF("Skill %d", safe or 0), width = column.width }
+                elseif not beside and column.width then cells[#cells + 1] = { text = column.name == "Safe from" and tostring(safe or "-") or "", width = column.width } end
             end
+            line.under[i] = { id = sub.key, name = sub.name, color = GREY, indent = 14, on = entry == sub.key, click = function() Go(sub.key, "gear") end, cells = cells }
         end
         return line
     end
-    local lines = list.Table({ columns = columns, items = fm.Found(fished, query, Name), state = tableSort, again = book.Refresh,
+    local lines = list.Table({ columns = columns, items = fm.Found(fished, query, Name), state = tableSort, again = book.Refresh, beside = beside,
         row = function(z) return Row(z) end })
     if #fished == 0 then lines[2] = { note = L("No zone has data yet. Cast a line, and this table fills.") } end
     new = fm.Found(new, query, Name)
     if #new > 0 then
         local open = newOpen or query ~= ""
-        lines[#lines + 1] = { gap = 8 }
         lines[#lines + 1] = { head = L("Not fished yet"), count = #new, arrow = open and "open" or "closed", click = function() newOpen = not newOpen; book.Refresh() end }
-        local more = open and list.Table({ columns = columns, items = new, state = tableSort, again = book.Refresh,
+        local more = open and list.Table({ columns = columns, items = new, state = tableSort, again = book.Refresh, beside = beside,
             row = function(z) return Row(z, GREY) end }) or {}
         for i = 2, #more do lines[#lines + 1] = more[i] end
-    end
-    return lines
-end
-
---------------------------------------------------------------------
--- The list beside a page
---------------------------------------------------------------------
-
-local function ZoneList(fished, new, entry, view, query)
-    local lines = {}
-    if entry ~= pageFor then
-        pageFor = entry
-        pageOf = type(entry) == "string" and tonumber(entry:match("^(%d+):%d+$")) or entry
-    end
-    local function Rows(zones, cell, color)
-        for _, z in ipairs(list.Sort(zones, Columns(), tableSort)) do
-            local line = { id = z.id, name = z.name, color = color, on = entry == z.id, click = function() Go(z.id, view) end, cells = cell and { cell(z) } or nil }
-            lines[#lines + 1] = line
-            for _, sub in ipairs(Folds(line, z) and z.subs or {}) do
-                local below = SubLine(sub, entry)
-                below.cells = { { text = LF("Skill %d", Safe(z.id, sub.name) or 0), width = 70 } }
-                lines[#lines + 1] = below
-            end
-        end
-    end
-    local function Name(z) return z.name end
-    fished, new = fm.Found(fished, query, Name), fm.Found(new, query, Name)
-    if #fished > 0 then
-        lines[#lines + 1] = { head = L("Fished"), cells = { { text = L("Gold/h"), width = 70 } } }
-        Rows(fished, function(z) return { text = z.journal and Money(z.journal.goldPerHour) or "-", width = 76 } end)
-    end
-    if #new > 0 then
-        local open = listOpen or query ~= ""
-        for _, z in ipairs(new) do -- the chosen one can always be seen
-            open = open or z.id == entry
-            for _, own in ipairs(z.subs) do open = open or own.key == entry end
-        end
-        lines[#lines + 1] = { head = L("Not fished yet"), count = #new, arrow = open and "open" or "closed", click = function() listOpen = not open; book.Refresh() end }
-        if open then Rows(new, nil, GREY) end
     end
     return lines
 end
@@ -389,7 +348,6 @@ local function Page(route, query)
     local z, sub, place
     if route.entry then z, sub, place = Resolve(route.entry, by) end
     if not z then
-        pageOf, pageFor = nil, nil
         return { search = "Search a zone", full = ZoneTable(fished, new, query) }
     end
     local views = { { "overview", L("Overview") }, { "loot", L("Catches") }, { "places", L("Places") } }
@@ -406,7 +364,7 @@ local function Page(route, query)
         end }
         return page
     end
-    page.list = ZoneList(fished, new, route.entry == HERE and z.id or route.entry, route.view, query)
+    page.list = ZoneTable(fished, new, query, route.entry == HERE and z.id or route.entry, route.view)
     if view == "loot" then page.detail = Catches(z)
     elseif view == "places" then page.detail = Places(z)
     elseif view == "gear" then page.detail = fm.check.Lines(place, showAll, Toggle)

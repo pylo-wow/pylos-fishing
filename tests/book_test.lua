@@ -146,7 +146,7 @@ eq(title, "Journal - Tanaris", "title"); eq(j.back.shown, true, "back"); eq(View
 Has("Tanaris/Rank 2 of 2 by gold per hour"); Has("3600c gold per hour | 3600s fished | 30 catches per hour | 3600c value of the catches")
 Has("From all 100 casts"); Has("60 catches | 5 (8%) got away | 130 / 225 skill: catch / safe"); HasNot("chance now")
 Has("Get a lure."); Has("item10 | 40 | 67%"); HasNot("item12", "no junk among the most caught"); Has("Port | 60 | 67%"); Has("(no sub-zone) | 40 | 50%"); HasNot("180 (1)", "not at which skill they got away")
-eq(RowText(j.list.shownLines[1]):sub(1, 6), "Fished", "the list begins with its head"); Has("Fished | Gold/h"); Has("Not fished yet (2)")
+eq(RowText(j.list.shownLines[1]), "Zone | Gold/h", "the list begins as the table"); Has("Not fished yet (2)")
 Click("Feralas", j.list); eq(title, "Journal - Feralas", "the next one of the list"); eq(j.detail.offset, 0, "from its top")
 j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back to the table, not through the list")
 Click("Drowned"); eq(Views(), "<Overview> Catches Places", "a zone without a map: neither map nor gear"); j.back.scripts.OnClick()
@@ -171,18 +171,24 @@ Row("Tanaris", j.full).scripts.OnClick(Row("Tanaris", j.full)); raw.Back(); Sett
 for _, f in ipairs(j.full.shownLines) do for _, c in ipairs(f.cells or {}) do c.SetPoint = function(self, ...) self.point = { ... } end end end
 book.Refresh(); local row = Row("Tanaris", j.full); local first = At(row.cells[2]); raw.Go({ tab = "history", entry = row.line.id }); for _ = 1, 4 do j.scripts.OnUpdate(j, 0.05) end
 eq(row.line.on or Row("Tanaris", j.full).line.on, true, "marked"); eq(At(row.cells[2]), first + j.full.squeeze, "no column goes along"); assert(j.full.squeeze > 500, "nearly there"); Settle()
-eq(RowText(j.list.shownLines[1]), "Zone | Date", "the list begins as the table"); raw.Back(); local clear = j.views[1].alpha; eq(clear, 0, "back: the buttons of the table begin unseen"); j.scripts.OnUpdate(j, 0.05); assert(j.views[1].alpha > clear, "and fade in"); Settle(); eq(j.views[1].alpha, 1, "clear"); raw.Go({ tab = "history", view = "events" }); raw.Go({ tab = "history", entry = "2026-12-20" }); eq(j.full.shown and not j.list.shown, true, "a tournament slides too")
+local function Same(what) -- the heads and lines of the list are those of the table, at the same distances
+    local a, b = {}, {}
+    for _, at in ipairs(j.full.places) do if at.line.id or at.line.head then a[#a + 1] = (at.line.head or at.line.name) .. at.h end end
+    for _, at in ipairs(j.list.places) do if at.line.id or at.line.head then b[#b + 1] = (at.line.head or at.line.name) .. at.h end end
+    eq(table.concat(b, "\n"), table.concat(a, "\n"), what)
+end
+Same("sessions"); eq(RowText(j.list.shownLines[1]), "Zone | Date", "the list begins as the table"); raw.Back(); local clear = j.views[1].alpha; eq(clear, 0, "back: the buttons of the table begin unseen"); j.scripts.OnUpdate(j, 0.05); assert(j.views[1].alpha > clear, "and fade in"); Settle(); eq(j.views[1].alpha, 1, "clear"); raw.Go({ tab = "history", view = "events" }); raw.Go({ tab = "history", entry = "2026-12-20" }); eq(j.full.shown and not j.list.shown, true, "a tournament slides too")
 local function Y(pane, id) for _, at in ipairs(pane.places) do if at.line.id == id then return at.y - pane.offset - pane.shift end end end
 local from, to = Y(j.full, "2026-12-20"), Y(j.list, "2026-12-20"); assert(from > to + 100, "its table begins under tiles and fish"); for _ = 1, 5 do j.scripts.OnUpdate(j, 0.05) end
-assert(math.abs(Y(j.full, "2026-12-20") - to) < 2, "it goes to its height in the list"); Settle(); eq(j.full.shift, 0, "and the table is as it was"); eq(RowText(j.list.shownLines[1]), "Day", "the list has its head")
+assert(math.abs(Y(j.full, "2026-12-20") - to) < 2, "it goes to its height in the list"); Settle(); eq(j.full.shift, 0, "and the table is as it was"); Same("tournaments")
 -- cards are no lines: they fade into the list; the pools take their first column along
 raw.Go({ tab = "collection" }, true); raw.Go({ tab = "collection", entry = 10 }); j.scripts.OnUpdate(j, 0.05); eq(j.full.shown and j.list.shown, true, "cards: both"); eq(j.full.alpha + j.list.alpha, 1, "one fades into the other")
-Settle(); eq(j.list.alpha .. " " .. j.full.alpha, "1 1", "clear again"); raw.Go({ tab = "collection", view = "pools" }, true); raw.Go({ tab = "collection", entry = "Big Wreckage" }); eq(j.full.push, true, "Catches is in both"); Settle()
+Settle(); eq(j.list.alpha .. " " .. j.full.alpha, "1 1", "clear again"); raw.Go({ tab = "collection", view = "pools" }, true); raw.Go({ tab = "collection", entry = "Big Wreckage" }); eq(j.full.push, true, "Catches is in both"); Settle(); Same("pools")
 -- the chosen line clicked again closes the page, in every tab
 Row("Big Wreckage", j.list).scripts.OnClick(Row("Big Wreckage", j.list)); Settle(); eq(Views():match("<(.-)>"), "Pools 1", "back in the table of the pools"); eq(j.back.shown, false, "nothing to go back to"); raw.Go({ tab = "collection" }, true)
 -- the list stands in the order of the table
 raw.Go({ tab = "zones" }, true); Row("Zone | Gold/h").scripts.OnClick(Row("Zone | Gold/h")); eq(Row("Zone | Gold/h").line.sorted, "up", "the head of the names shows it"); Cell("Zone | Gold/h", "Safe from"); Cell("Zone | Gold/h", "Safe from")
-raw.Go({ tab = "zones", entry = 1 }); Settle(); local a, b = Y(j.list, 1), Y(j.list, 2); assert(a < b, "Tanaris (225) before Feralas (300)"); Click("Tanaris", j.list); Settle(); eq(title, "Journal - Zones", "clicked again: closed"); Cell("Zone | Gold/h", "Gold/h")
+Click("Not fished yet"); raw.Go({ tab = "zones", entry = 1 }); Settle(); Same("zones, the ones not fished too"); Click("Not fished yet", j.list); local a, b = Y(j.list, 1), Y(j.list, 2); assert(a < b, "Tanaris (225) before Feralas (300)"); Click("Tanaris", j.list); Settle(); eq(title, "Journal - Zones", "clicked again: closed"); Cell("Zone | Gold/h", "Gold/h")
 raw.Go({ tab = "history" }, true); raw.Go({ tab = "zones" }, true); Has("Zone | Gold/h")
 
 -- catches: groups with sums, folded by a click; the camp buff

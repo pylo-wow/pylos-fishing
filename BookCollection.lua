@@ -181,7 +181,7 @@ end
 
 local POOL_COLUMNS = {
     { name = "Pool", get = function(p) return p.name end },
-    { name = "Catches", width = 90, get = function(p) return p.catches end, text = function(p) return tostring(p.catches) end },
+    { name = "Catches", width = 60, beside = true, get = function(p) return p.catches end, text = function(p) return tostring(p.catches) end },
     { name = "Gold/h", width = 110, get = function(p) return p.goldPerHour end, text = function(p) return p.goldPerHour and Money(p.goldPerHour) end },
     { name = "Catches/h", width = 110, get = function(p) return p.perHour end, text = function(p) return p.perHour and ("%.0f"):format(p.perHour) end },
     { name = "per pool", width = 90, get = function(p) return p.perPool end, text = function(p) return p.perPool and Rate(p.perPool) end },
@@ -189,14 +189,15 @@ local POOL_COLUMNS = {
 
 local function PoolName(p) return p.name end
 
-local function PoolTable(pools, query)
+local function PoolTable(pools, query, chosen) -- with a chosen one: the list beside its page
+    local beside = chosen ~= nil
     if #pools == 0 then return { { note = L("No pool fished yet (pools are found by hovering them).") } } end
-    local lines = list.Table({ columns = POOL_COLUMNS, items = fm.Found(pools, query, PoolName), state = poolSort, again = book.Refresh,
-        row = function(p) return { id = p.name, name = p.name, click = function() Go(p.name) end } end })
+    local lines = list.Table({ columns = POOL_COLUMNS, items = fm.Found(pools, query, PoolName), state = poolSort, again = book.Refresh, beside = beside,
+        row = function(p) return { id = p.name, name = p.name, on = p == chosen, click = function() Go(p.name) end } end })
     local open = pools.open
     if open then
-        lines[#lines + 1] = { name = L("Open water, to compare"), color = GREY, cells = { { text = "", width = 90 }, { text = Money(open.goldPerHour), width = 110 },
-            { text = ("%.0f"):format(open.perHour), width = 110 }, { text = "", width = 90 } } }
+        lines[#lines + 1] = { name = L("Open water, to compare"), color = GREY, cells = not beside and { { text = "", width = 60 }, { text = Money(open.goldPerHour), width = 110 },
+            { text = ("%.0f"):format(open.perHour), width = 110 }, { text = "", width = 90 } } or nil }
     end
     return lines
 end
@@ -254,12 +255,9 @@ local function Page(route, query)
     end
     local pools = fm.JournalPools()
     if type(route.entry) == "string" then
-        local lines, chosen = { { head = L("Pool"), cells = { { text = L("Catches"), width = 90 } } } }, nil
+        local chosen
         for _, p in ipairs(pools) do if p.name == route.entry then chosen = p end end
-        for i, p in ipairs(list.Sort(fm.Found(pools, query, PoolName), POOL_COLUMNS, poolSort)) do
-            lines[i + 1] = { id = p.name, name = p.name, on = p == chosen, click = function() Go(p.name) end, cells = { { text = tostring(p.catches), width = 46, color = GREY } } }
-        end
-        if chosen then return { title = chosen.name, list = lines, detail = PoolPage(chosen, pools.open) } end
+        if chosen then return { title = chosen.name, list = PoolTable(pools, query, chosen), detail = PoolPage(chosen, pools.open) } end
     end
     local fish, boxes = Fish(), Boxes()
     local view = (route.view == "boxes" or route.view == "pools") and route.view or "fish"

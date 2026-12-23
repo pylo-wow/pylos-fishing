@@ -29,9 +29,8 @@ end
 local function ZoneOf(e) return e.zone or "?" end
 local function Loss(copper) return copper < 0 and "|cffff4040-|r" .. Money(-copper) or Money(copper) end
 
-local DATE = 92
 local COLUMNS = {
-    { name = "Date", width = DATE, left = true, get = function(e) return e.at end, text = function(e) return e.date or "?" end, color = list.GREY },
+    { name = "Date", width = 92, left = true, get = function(e) return e.at end, text = function(e) return e.date or "?" end, color = list.GREY },
     { name = "Zone", get = ZoneOf },
     { name = "Duration", width = 84, get = function(e) return e.took end, text = function(e) return fm.Duration(e.took) end },
     { name = "Value", width = 84, get = function(e) return e.value end, text = function(e) return Money(e.value) end },
@@ -48,18 +47,10 @@ local function Line(e, on)
         click = function() book.Go({ tab = "history", entry = e.key, view = book.Route().entry and book.Route().view or nil }) end }
 end
 
-local function SessionTable(sessions)
+local function SessionTable(sessions, chosen) -- with a chosen one: the list beside its page
     if #sessions == 0 then return { { note = L("No session yet. Every session with a cast is kept here.") } } end
-    return list.Table({ columns = COLUMNS, items = sessions, state = sessionSort, again = book.Refresh, row = function(e) return Line(e) end })
-end
-
-local function SessionList(sessions, key)
-    local lines = { { head = L("Zone"), cells = { { text = L("Date"), width = DATE, left = true } } } } -- as the table begins
-    for i, e in ipairs(list.Sort(sessions, COLUMNS, sessionSort)) do
-        lines[i + 1] = Line(e, e.key == key)
-        lines[i + 1].cells = { { text = e.date or "?", width = DATE, left = true, color = list.GREY } }
-    end
-    return lines
+    return list.Table({ columns = COLUMNS, items = sessions, state = sessionSort, again = book.Refresh, beside = chosen ~= nil,
+        row = function(e) return Line(e, e.key == chosen) end })
 end
 
 local function UsedUp(e)
@@ -199,11 +190,10 @@ local function IsWeek(entry) return type(entry) == "string" and entry:find("^%d+
 
 local function Page(route, query)
     if IsWeek(route.entry) then
-        local lines, chosen = { { head = L("Day") } }, nil
-        for i, w in ipairs(list.Sort(Weeks(), WEEK_COLUMNS, weekSort)) do
-            lines[i + 1] = WeekLine(w, w.day == route.entry)
-            if w.day == route.entry then chosen = w end
-        end
+        local weeks, chosen = Weeks(), nil
+        for _, w in ipairs(weeks) do if w.day == route.entry then chosen = w end end
+        local lines = list.Table({ columns = WEEK_COLUMNS, items = weeks, state = weekSort, again = book.Refresh, beside = true,
+            row = function(w) return WeekLine(w, w == chosen) end })
         if chosen then return { title = WeekName(chosen), search = false, list = lines, detail = WeekPage(chosen) } end
     elseif route.entry then
         local sessions, chosen = Sessions(), nil
@@ -211,7 +201,7 @@ local function Page(route, query)
         if chosen then
             local view = route.view == "loot" and "loot" or "overview"
             return { title = ZoneOf(chosen) .. ", " .. (chosen.date or "?"), views = { { "overview", L("Overview") }, { "loot", L("Catches") } }, view = view,
-                list = SessionList(fm.Found(sessions, query, ZoneOf), chosen.key), detail = view == "loot" and parts.Loot(chosen.items) or SessionPage(chosen) }
+                list = SessionTable(fm.Found(sessions, query, ZoneOf), chosen.key), detail = view == "loot" and parts.Loot(chosen.items) or SessionPage(chosen) }
         end
     end
     local sessions, weeks = Sessions(), Weeks()

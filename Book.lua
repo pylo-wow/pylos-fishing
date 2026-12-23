@@ -10,8 +10,8 @@
 --     line) or its hint, full = lines, or list = lines and detail = lines (List.lua), or map = a map (CatchMap.lua): in
 --     place of the search line stands the button choose = { text, click(button) } }
 -- From a table to a page of the same tab the page slides in from the right, over the table, and out again on the way back
--- (StartSlide). So the list beside a page begins with a head, stands in the order of the table (list.Sort) and gives its
--- lines the ids they have there.
+-- (StartSlide). So the list beside a page is the same table made narrow (list.Table with `beside`), and its lines
+-- have ids.
 -- Back goes the way back: from a page to its table, from a jump to where it began. Nothing here is protected, so the
 -- journal opens and closes in a fight too; no use button may ever hang on it.
 local _, fm = ...
