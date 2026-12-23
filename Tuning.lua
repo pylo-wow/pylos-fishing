@@ -101,6 +101,10 @@ local FRAMES = {
     hideMeter = { "DamageMeter" }, -- its windows hang under it
     hideChat = { "GeneralDockManager", "QuickJoinToastButton", "TextToSpeechButtonFrame", "ChatFrameToggleVoiceDeafenButton",
         "ChatFrameToggleVoiceMuteButton" }, -- the line to type in: see ChatLine
+    hideCastBar = { "PlayerCastingBarFrame", "OverlayPlayerCastingBarFrame" },
+    hidePadHelp = { "GamepadPersistentInputLegend" },
+    hideSmall = { "SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame", "DurabilityFrame", "QueueStatusButton",
+        "ExtraAbilityContainer", "ZoneAbilityFrame", "UIWidgetTopCenterContainerFrame" },
     hideHealKit = { "HealKitAnchor", "HealKitBuffButton", "HealKitFocusAnchor", "HealKitFocusTotAnchor", "HealKitSpotAnchor" },
 }
 for i = 1, 10 do

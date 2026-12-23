@@ -346,17 +346,18 @@ do
     local editMode = {}
     EventRegistry = { RegisterCallback = function(_, event, fn) editMode[event] = fn end }
     fm.logins[1]()
-    fm.db = { hideUnits = true, hideBars = true, hideBar1 = true, hideBar4 = false, hideXP = true, hideChat = true, hideHealKit = true }
+    fm.db = { hideUnits = true, hideBars = true, hideBar1 = true, hideBar4 = false, hideXP = true, hideChat = true, hideCastBar = true, hideHealKit = true }
+    PlayerCastingBarFrame, DurabilityFrame = Named(), Named("statusBars")
     ChatFrame1, ChatFrame10Tab = Named("chat"), Named("chat")
     StatusTrackingBarManager, BagsBar = Named("statusBars"), Named("microMenu")
     MultiBarRight = Named("actionBars")
-    fm.mode.on = true; tuning.Apply(); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "gone"); eq(FocusFrame.Is(), "unitFrames alwaysBlocked", "focus"); eq(ChatFrame1.Is() .. ChatFrame10Tab.Is(), "chat alwaysBlockedchat alwaysBlocked", "chat windows and tabs"); eq(StatusTrackingBarManager.Is(), "statusBars alwaysBlocked", "experience"); eq(BagsBar.Is(), "microMenu", "bags not chosen"); eq(MultiBarRight.Is(), "actionBars", "bar 4 is not chosen"); fm.db.hideBar4 = true; tuning.Reapply(); eq(MultiBarRight.Is(), "actionBars alwaysBlocked", "chosen now"); eq(PartyFrame.Is(), "unitFrames alwaysBlocked", "group"); eq(MainActionBar.Is(), "actionBars alwaysBlocked", "the bar too"); eq(TargetFrame.Is(), "unitFrames alwaysBlocked", "hidden by another addon: once")
+    fm.mode.on = true; tuning.Apply(); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "gone"); eq(FocusFrame.Is(), "unitFrames alwaysBlocked", "focus"); eq(PlayerCastingBarFrame.Is(), "alwaysBlocked", "cast bar"); eq(DurabilityFrame.Is(), "statusBars", "small displays not chosen"); eq(ChatFrame1.Is() .. ChatFrame10Tab.Is(), "chat alwaysBlockedchat alwaysBlocked", "chat windows and tabs"); eq(StatusTrackingBarManager.Is(), "statusBars alwaysBlocked", "experience"); eq(BagsBar.Is(), "microMenu", "bags not chosen"); eq(MultiBarRight.Is(), "actionBars", "bar 4 is not chosen"); fm.db.hideBar4 = true; tuning.Reapply(); eq(MultiBarRight.Is(), "actionBars alwaysBlocked", "chosen now"); eq(PartyFrame.Is(), "unitFrames alwaysBlocked", "group"); eq(MainActionBar.Is(), "actionBars alwaysBlocked", "the bar too"); eq(TargetFrame.Is(), "unitFrames alwaysBlocked", "hidden by another addon: once")
     Fight(true); eq(PlayerFrame.Is(), "unitFrames", "back in a fight"); Fight(false); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "gone after it")
     editMode["EditMode.Enter"](); eq(PlayerFrame.Is(), "unitFrames", "Edit Mode: all there"); editMode["EditMode.Exit"](); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "closed: gone")
     fm.db.hideBars = false; tuning.Reapply(); eq(MainActionBar.Is(), "actionBars", "option off"); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "the other stays")
     fm.mode.on = false; tuning.Restore(); eq(PlayerFrame.Is(), "unitFrames", "mode off: back"); eq(TargetFrame.Is(), "unitFrames alwaysBlocked", "theirs stays")
     H.combat = true; fm.mode.on = true; tuning.Apply(); eq(PlayerFrame.Is(), "unitFrames", "begun in a fight: not yet"); Fight(false); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "after it")
-    fm.mode.on = false; tuning.Restore(); PlayerFrame, TargetFrame, MainActionBar, FocusFrame, PartyFrame, MultiBarRight, StatusTrackingBarManager, BagsBar, ChatFrame1, ChatFrame10Tab = nil
+    fm.mode.on = false; tuning.Restore(); PlayerFrame, TargetFrame, MainActionBar, FocusFrame, PartyFrame, MultiBarRight, StatusTrackingBarManager, BagsBar, ChatFrame1, ChatFrame10Tab, PlayerCastingBarFrame, DurabilityFrame = nil
 end
 
 print("tuning tests ok")
