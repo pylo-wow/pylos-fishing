@@ -1,10 +1,11 @@
--- Draws Media/pool.tga: the round fish icon of the pool pins on the world map (gold fish, two bubbles, night blue
--- disc, gold rim), 128 x 128, 32 bit, antialiased by 4 x 4 samples. Run: luajit tools/make_pool_icon.lua Media/pool.tga
-local out = arg[1] or "Media/pool.tga"
-local N, SS = 128, 4
+-- Draws Media/pool.blp: the round fish icon of the pool pins on the maps (large gold fish, night blue disc, thin bronze
+-- rim), 128 x 128 with all smaller sizes (mipmaps) drawn on their own, so the fish stays clear down to 8 px. BLP2, plain
+-- BGRA. Run: luajit tools/make_pool_icon.lua Media/pool.blp
+local out = arg[1] or "Media/pool.blp"
+local N = 128
 
 local function rgb(hex) return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 } end
-local NIGHT, GOLD, WATER = rgb("1b1b24"), rgb("e8b923"), rgb("7fb4e6")
+local NIGHT, GOLD, BRONZE = rgb("1b1b24"), rgb("e8b923"), rgb("a8813a")
 
 local function bezier(p0, p1, p2, p3, steps, into)
     for i = 0, steps - 1 do
@@ -17,11 +18,10 @@ local function bezier(p0, p1, p2, p3, steps, into)
 end
 
 -- the fish in the picture's units (disc radius 32), nose to the left
-local SHIFT_X, SHIFT_Y = -3, 2
 local body = {}
-bezier({ -18, 0 }, { -12, -10 }, { 6, -10 }, { 12, 0 }, 32, body)
-bezier({ 12, 0 }, { 6, 10 }, { -12, 10 }, { -18, 0 }, 32, body)
-local tail = { { 10, 0 }, { 21, -9 }, { 18, 0 }, { 21, 9 } }
+bezier({ -26, 0 }, { -20, -19 }, { 5, -19 }, { 11, 0 }, 32, body)
+bezier({ 11, 0 }, { 5, 19 }, { -20, 19 }, { -26, 0 }, 32, body)
+local tail = { { 6, 0 }, { 24, -15 }, { 19, 0 }, { 24, 15 } }
 
 local function inside(poly, x, y)
     local c = false
@@ -37,40 +37,47 @@ end
 local function circle(cx, cy, r, x, y) return (x - cx) ^ 2 + (y - cy) ^ 2 <= r * r end
 
 -- colour (nil: clear) at a point of the picture
-local function at(x, y)
+local function at(x, y, eye)
     local d2 = x * x + y * y
     if d2 > 32 * 32 then return nil end
-    local fx, fy = x - SHIFT_X, y - SHIFT_Y
-    if circle(-10, -2, 1.8, fx, fy) then return NIGHT end
-    if inside(body, fx, fy) or inside(tail, fx, fy) then return GOLD end
-    if circle(-18, -14, 2.6, x, y) or circle(-12, -20, 1.8, x, y) then return WATER end
-    if d2 >= 28.5 * 28.5 then return GOLD end -- the rim
+    if eye and circle(-14, -4, 3.4, x, y) then return NIGHT end
+    if inside(body, x, y) or inside(tail, x, y) then return GOLD end
+    if d2 >= 29.5 * 29.5 then return BRONZE end -- the rim
     return NIGHT
 end
 
-local bytes = {}
-for py = 0, N - 1 do
-    for px = 0, N - 1 do
-        local r, g, b, a = 0, 0, 0, 0
-        for sy = 0, SS - 1 do
-            for sx = 0, SS - 1 do
-                local x = ((px + (sx + 0.5) / SS) / N) * 64 - 32
-                local y = ((py + (sy + 0.5) / SS) / N) * 64 - 32
-                local c = at(x, y)
-                if c then r, g, b, a = r + c[1], g + c[2], b + c[3], a + 1 end
+local function draw(size)
+    local bytes = {}
+    local samples = math.max(4, 64 / size)
+    for py = 0, size - 1 do
+        for px = 0, size - 1 do
+            local r, g, b, a = 0, 0, 0, 0
+            for sy = 0, samples - 1 do
+                for sx = 0, samples - 1 do
+                    local x = ((px + (sx + 0.5) / samples) / size) * 64 - 32
+                    local y = ((py + (sy + 0.5) / samples) / size) * 64 - 32
+                    local c = at(x, y, size > 8) -- at 8 px the eye would only be a smudge
+                    if c then r, g, b, a = r + c[1], g + c[2], b + c[3], a + 1 end
+                end
             end
+            if a > 0 then r, g, b = r / a, g / a, b / a end
+            bytes[#bytes + 1] = string.char(math.floor(b * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(r * 255 + 0.5),
+                math.floor(a / (samples * samples) * 255 + 0.5))
         end
-        local total = SS * SS
-        local alpha = a / total
-        if a > 0 then r, g, b = r / a, g / a, b / a end
-        bytes[#bytes + 1] = string.char(math.floor(b * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(r * 255 + 0.5),
-            math.floor(alpha * 255 + 0.5))
     end
+    return table.concat(bytes)
 end
 
-local function le16(v) return string.char(v % 256, math.floor(v / 256)) end
-local header = string.char(0, 0, 2) .. string.rep("\0", 9) .. le16(N) .. le16(N) .. string.char(32, 0x28) -- top-left origin, 8 alpha bits
+local function le32(v) return string.char(v % 256, math.floor(v / 256) % 256, math.floor(v / 65536) % 256, 0) end
+local HEAD = 148 + 1024 -- header and the unused palette
+local pictures, offsets, sizes, offset, size = {}, {}, {}, HEAD, N
+for level = 1, 16 do
+    local picture = size >= 1 and draw(size) or ""
+    pictures[level], sizes[level], offsets[level] = picture, le32(#picture), le32(#picture > 0 and offset or 0)
+    offset, size = offset + #picture, size / 2
+end
 local f = assert(io.open(out, "wb"))
-f:write(header, table.concat(bytes))
+f:write("BLP2", le32(1), string.char(3, 8, 8, 1), le32(N), le32(N), table.concat(offsets), table.concat(sizes),
+    string.rep("\0", 1024), table.concat(pictures))
 f:close()
 print("wrote " .. out)

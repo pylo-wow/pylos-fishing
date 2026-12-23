@@ -41,14 +41,14 @@ end
 local function Pin(parent)
     local pin = CreateFrame("Button", nil, parent)
     pin:SetFrameLevel(parent:GetFrameLevel() + 5)
-    -- one round picture of its own (Media/pool.tga, made by tools/make_pool_icon.lua): gold
-    -- fish and rim on a night blue disc, readable down to 12 px; the rim is part of the picture
+    -- one round picture of its own (Media/pool.blp, made by tools/make_pool_icon.lua): gold
+    -- fish and bronze rim on a night blue disc, readable down to 8 px; the rim is part of the picture
     pin.icon = pin:CreateTexture(nil, "ARTWORK")
     pin.icon:SetAllPoints()
-    pin.icon:SetTexture("Interface/AddOns/PylosFishing/Media/pool.tga")
+    pin.icon:SetTexture("Interface/AddOns/PylosFishing/Media/pool.blp", nil, nil, "TRILINEAR")
     pin.glow = pin:CreateTexture(nil, "OVERLAY") -- the same disc, added on top while the mouse is over it
     pin.glow:SetAllPoints()
-    pin.glow:SetTexture("Interface/AddOns/PylosFishing/Media/pool.tga")
+    pin.glow:SetTexture("Interface/AddOns/PylosFishing/Media/pool.blp", nil, nil, "TRILINEAR")
     pin.glow:SetBlendMode("ADD")
     pin.glow:SetAlpha(0.35)
     pin.glow:Hide()
@@ -115,7 +115,7 @@ local function Sliders(row)
     local refresh = {}
     local function changed() fm.poolMap.Refresh(); fm.book.Refresh() end
     for i, option in ipairs({
-        { field = "poolMapSize", label = "Icon size", min = 12, max = 48, unit = " px", tip = "Size of the pool icons on the world map and on the maps of the journal." },
+        { field = "poolMapSize", label = "Icon size", min = 8, max = 48, unit = " px", tip = "Size of the pool icons on the world map and on the maps of the journal." },
         { field = "poolMapOpacity", label = "Opacity", min = 10, max = 100, unit = "%", tip = "How solid the pool icons on the world map and on the maps of the journal are." },
     }) do
         local line = CreateFrame("Frame", nil, box)

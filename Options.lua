@@ -123,7 +123,7 @@ local function fishing()
         { name = "Pools", options = {
             { kind = "check", field = "poolAsk", label = "Ask about pools",
               tip = "Asks once when a catch might come from a pool. Your answers improve pool statistics and map pins." },
-            { kind = "slider", field = "poolMapSize", label = "World map: icon size", min = 12, max = 48, unit = " px", changed = repin,
+            { kind = "slider", field = "poolMapSize", label = "World map: icon size", min = 8, max = 48, unit = " px", changed = repin,
               tip = "Size of the pool icons on the world map and on the maps of the journal." },
             { kind = "slider", field = "poolMapOpacity", label = "World map: icon opacity", min = 10, max = 100, unit = "%", changed = repin,
               tip = "How solid the pool icons on the world map and on the maps of the journal are." },
