@@ -14,6 +14,7 @@ fm.Whereabouts = function() return map end
 fm.ItemCount = function() return bags end
 fm.ItemName = function(id) return "item" .. id end
 fm.Root = function() return UIParent end
+fm.CloseButton = function(f, click) local b = CreateFrame("Button", nil, f); b:SetScript("OnClick", click); return b end
 fm.ApplyWindowStyle = function() end
 fm.FoldCorners = function() end; fm.Tooltip = function() return GameTooltip end; fm.HideTooltip = function() end; fm.ItemIcon = function(id) return "icon" .. id end; fm.SkillsBackground = function() end; fm.StretchArt = function() end
 local panel = Frame("panel"); panel.shown = true; panel.scale = 0.9

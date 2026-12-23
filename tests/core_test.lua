@@ -63,14 +63,7 @@ CreateFrame = function()
     made[#made + 1] = fr
     return fr
 end
-NineSliceUtil = { GetLayout = function(n) return n == "Dialog" end, ApplyLayoutByName = function(box, n) box.layout = n end }
-local win = { GetFrameLevel = function() return 7 end }
-local box = ns.ApplyWindowStyle(win, 6)
-assert(box == win.fmBox and ns.ApplyWindowStyle(win) == box, "one box per window")
-assert(box.level == 6 and box.points[1][4] == -6 and box.points[1][5] == 6, "a level below, 6 px outside")
-assert(not box.layout, "not dressed before it is shown")
-box.scripts.OnShow(box)
-assert(box.layout == "Dialog", "bronze Dialog frame on the first show")
+NineSliceUtil = { GetLayout = function() return true end, ApplyLayoutByName = function(box, n) box.layout = n end }
 -- the fish window's look for a window without a title: its frame layout, the lower corners also on top, turned over
 local function Tex()
     local t = { points = {} }
@@ -119,8 +112,11 @@ do
         if how == "skills" then ns.SkillsBackground(Host({ Bg = stone }))
         elseif how == "panel" then CreateFrame = keep; ns.ApplyPanelStyle(Host(), 1); stone = nil
         else
-            CreateFrame = function() return Host({ SetPoint = function() end, SetFrameLevel = function() end, SetScript = function() end, IsVisible = function() return false end }) end
-            ns.ApplyWindowStyle(Host()); stone = nil
+            local box, win = Host({ points = {}, SetPoint = function(self, ...) self.points[#self.points + 1] = { ... } end, SetFrameLevel = function(self, l) self.level = l end }), Host()
+            CreateFrame = function() CreateFrame = keep; return box end
+            ns.ApplyWindowStyle(win); stone = nil
+            assert(win.fmBox == box and box.level == 6 and box.points[1][2] == -6 and box.points[1][3] == 6, "a level below, 6 px outside")
+            assert(metal.level == 7 and metal.layout == "PortraitFrameTemplate", "the frame of the fish window")
         end
         local glass, art = nil, { stone }
         for _, tex in ipairs(made) do if rawget(tex, "color") then glass = tex else art[#art + 1] = tex end end

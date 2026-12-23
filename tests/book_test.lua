@@ -18,6 +18,7 @@ GameTooltip.SetText = function(_, text) tip = { text } end
 GameTooltip.AddLine = function(_, text) tip[#tip + 1] = text end
 fm.Tooltip, fm.HideTooltip = function() return GameTooltip end, function() end
 fm.ShowTip = function() end
+fm.CloseButton = function(f, click) local b = CreateFrame("Button", nil, f); b:SetScript("OnClick", click); return b end
 fm.SkillsBackground, fm.ApplyWindowStyle = function() end, function() end
 fm.ShortMoney = function(c) return c .. "c" end
 fm.Duration = function(s) return math.floor(s) .. "s" end

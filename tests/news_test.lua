@@ -13,6 +13,7 @@ fm.OnInit = function(fn) init[#init + 1] = fn end
 fm.db, fm.char = {}, {}
 local panel, line, asking = CreateFrame("Frame", "Panel"), false, false
 fm.PanelFrame = function() return panel end
+fm.CloseButton = function(f, click) local b = CreateFrame("Button", nil, f); b:SetScript("OnClick", click); return b end
 fm.Root, fm.ApplyWindowStyle, fm.PoolAsking = function() return UIParent end, function() end, function() return asking end
 assert(loadfile(dir .. "/Notice.lua"))("PylosFishing", fm)
 fm.line = { IsOut = function() return line end }

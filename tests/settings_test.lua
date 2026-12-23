@@ -23,6 +23,7 @@ fm.db = { volume = 1, size = 3, style = "zzz" }
 fm.Redraw = function() fm.settings.Refresh() end
 fm.SkillsBackground, fm.HideTooltip = function() end, function() end
 fm.PosField = function(field) return field end
+fm.CloseButton = function(f, click) local b = CreateFrame("Button", nil, f); b:SetScript("OnClick", click); return b end
 fm.NewDialog = function(name) local f = CreateFrame("Frame", name); f:Hide(); return f end
 fm.spots = { MakeMap = function() end }
 local tipPoint

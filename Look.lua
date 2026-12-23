@@ -62,38 +62,6 @@ local function Themed(f, field, art, left, top, right, bottom)
     Paint(grounds[#grounds])
 end
 
--- One look for all windows, the one of the other Pylos addons: darkened stone background and the game's bronze
--- "Dialog" frame (not the silver dialog border). The look is a frame (`f.fmBox`) just outside `f` (`outset` px, 6 by
--- default) and one level below it, so the layout of `f` stays as it is; dressed on its first show. Returns the box.
-local WINDOW_BG_ALPHA = 0.8 -- the stone is a little see-through
-function fm.ApplyWindowStyle(f, outset)
-    if f.fmBox then return f.fmBox end
-    outset = outset or 6
-    local box = CreateFrame("Frame", nil, f)
-    box:SetPoint("TOPLEFT", f, "TOPLEFT", -outset, outset)
-    box:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", outset, -outset)
-    box:SetFrameLevel(math.max(f:GetFrameLevel() - 1, 0))
-    box.bg = box:CreateTexture(nil, "BACKGROUND")
-    box.bg:SetPoint("TOPLEFT", 4, -4)
-    box.bg:SetPoint("BOTTOMRIGHT", -4, 4)
-    Themed(box, nil, { box.bg }, 4, -4, -4, 4)
-    local function Dress()
-        if box.dressed then return end
-        box.dressed = true
-        box.bg:SetTexture("Interface/FrameGeneral/UI-Background-Rock", "REPEAT", "REPEAT")
-        box.bg:SetHorizTile(true)
-        box.bg:SetVertTile(true)
-        box.bg:SetVertexColor(0.55, 0.55, 0.55)
-        box.bg:SetAlpha(WINDOW_BG_ALPHA)
-        NineSliceUtil.ApplyLayoutByName(box, "Dialog")
-        if box.Center then box.Center:SetAlpha(WINDOW_BG_ALPHA) end
-    end
-    box:SetScript("OnShow", Dress)
-    if box:IsVisible() then Dress() end
-    f.fmBox = box
-    return box
-end
-
 -- size of the fish window and the cast timer, 0.6 to 1.5 as the player sees it; the real scale is 90% of that
 -- (what used to look right at 90% is the new 100%). Saved positions are in
 -- UIParent units, so a window keeps its corner when the size changes (SetPoint offsets count in the frame's own scale).
@@ -113,7 +81,7 @@ function fm.SkillsBackground(frame, field, plain) -- plain: without a portrait t
     return bg
 end
 
--- The look of the fish window for a window without a title (the cast bar, Meter.lua, the camping window, Camping.lua): the same frame
+-- The look of the fish window for a window without a title (the cast bar, the camping window, and by fm.ApplyWindowStyle all small ones): the same frame
 -- layout as the fish window, so a frame with the same left and right edge has its bars exactly under those of the fish
 -- window. The upper edge is the lower one turned over, as the game's own has the title bar in it; the corners keep the
 -- CORNER px at the bend, the rest of them is side bar and would overlap on a low page. The metal is a frame of its own at
@@ -152,6 +120,27 @@ function fm.ApplyPanelStyle(f, level, field)
     bg:SetPoint("BOTTOMRIGHT", -2, 2)
     Themed(f, field, { bg }, 2, -2, -2, 2)
     return metal
+end
+
+-- The same look around a small window (the pool question, the news, the lists to pick from, the event): on a frame
+-- (`f.fmBox`) `outset` px outside of `f`, 6 by default: so far in reach its bars, and the layout of `f` stays as it is.
+function fm.ApplyWindowStyle(f, outset)
+    outset = outset or 6
+    local box = CreateFrame("Frame", nil, f)
+    box:SetPoint("TOPLEFT", -outset, outset)
+    box:SetPoint("BOTTOMRIGHT", outset, -outset)
+    box:SetFrameLevel(math.max(f:GetFrameLevel() - 1, 0))
+    fm.ApplyPanelStyle(box, f:GetFrameLevel())
+    f.fmBox = box
+end
+
+-- The X of a window without a title, everywhere at the same place of its frame.
+function fm.CloseButton(f, click)
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetSize(20, 20)
+    close:SetPoint("TOPRIGHT", f.fmBox or f, "TOPRIGHT", -5, -6)
+    close:SetScript("OnClick", click)
+    return close
 end
 
 -- Frame art folded lower than its corners (Panel.lua, ExtraWindow.lua): the corners reach past each other and the side bars

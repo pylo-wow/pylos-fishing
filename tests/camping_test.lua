@@ -10,6 +10,7 @@ fm.ItemCount = function(id) return counts[id] or 0 end
 fm.ItemName = function() return "Name" end
 fm.ItemIcon = function() return nil end
 fm.HideTooltip = function() end
+fm.CloseButton = function(f, click) local b = CreateFrame("Button", nil, f); b:SetScript("OnClick", click); return b end
 fm.ApplyPanelStyle, fm.db = function() end, {}
 fm.book = { MakeTab = function(parent, def, click) local t = Frame("tab"); t.Icon, t.click = Frame(), click; return t end }
 local panel = Frame("panel"); panel:SetSize(300, 400); fm.PanelFrame = function() return panel end

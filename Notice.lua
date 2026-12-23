@@ -2,7 +2,7 @@
 -- the module puts under it. Two places: hanging at the fish window (fm.Hang: the camping window of Camping.lua, the event of
 -- ExtraWindow.lua), or at the top of the screen (the pool question of Pools.lua, the news of News.lua).
 local _, fm = ...
-local WIDTH, PAD, ICON, GAP = 300, 12, 34, 6
+local WIDTH, PAD, ICON, GAP = 300, 12, 34, 12
 fm.NOTICE_W, fm.NOTICE_PAD, fm.NOTICE_GAP = WIDTH, PAD, GAP
 
 -- Gives a frame these parts; f.Write(title, text) fills them and returns how high they are. Without an icon the texts
@@ -24,10 +24,7 @@ function fm.DressNotice(f, icon, close)
     f.text:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
     f.text:SetWidth(WIDTH - x - PAD)
     for _, fs in ipairs({ f.title, f.text }) do fs:SetJustifyH("LEFT"); fs:SetWordWrap(true) end
-    f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    f.close:SetSize(20, 20)
-    f.close:SetPoint("TOPRIGHT", -4, -4)
-    f.close:SetScript("OnClick", close)
+    f.close = fm.CloseButton(f, close)
     function f.Write(title, text)
         f.title:SetText(title)
         f.text:SetText(text or "")

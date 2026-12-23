@@ -12,6 +12,7 @@ CreateFrame = (function(make) return function(kind, name, parent, template)
 end end)(CreateFrame)
 local fm = H.newFm()
 fm.db, fm.char = { extravaganza = {}, extraDone = {} }, {}
+fm.CloseButton = function(f, click) local b = CreateFrame("Button", nil, f); b:SetScript("OnClick", click); return b end
 fm.ApplyWindowStyle, fm.ApplyPanelStyle, fm.HideTooltip = function() end, function() end, function() end
 local tab; fm.book = { MakeTab = function(parent, def, click) tab = CreateFrame("Frame", "Tab", parent); tab.Icon, tab.click = CreateFrame("Frame"), click; tab.SetChecked = function(self, on) self.checked = on end; return tab end }
 local counts, bottom, panel = {}, 600, nil
@@ -45,9 +46,9 @@ map = 1; Tick()
 local row = frame_PylosFishingCamp
 eq(row.parent, panel, "hangs at the fish window"); eq(tab.parent, panel, "its tab too"); eq(row.shown, false, "closed"); eq(tab.checked, false, "not pressed"); eq(frame_PylosFishingEvent, nil, "no event elsewhere: no frame")
 local page; for _, f in ipairs(ALL_FRAMES) do if rawget(f, "close") and f.close.scripts.OnClick == tab.click then page = f end end
-tab.click(); eq(fm.db.campOpen, true, "remembered"); eq(tab.checked, true, "pressed"); eq(row.shown, true, "there"); eq(At(row), "TOPLEFT Panel -6", "under the fish window"); assert(page.point[5] > 120, "still behind it")
+tab.click(); eq(fm.db.campOpen, true, "remembered"); eq(tab.checked, true, "pressed"); eq(row.shown, true, "there"); eq(At(row), "TOPLEFT Panel -12", "under the fish window"); assert(page.point[5] > 120, "still behind it")
 local y, frames = page.point[5], 0; while row.scripts.OnUpdate do row.scripts.OnUpdate(row, 0.0167); frames = frames + 1; assert(y - page.point[5] < 17, "smooth"); y = page.point[5] end
-assert(frames < 20, "done in time"); eq(y, -12, "out"); eq(row.h, 132, "its height"); eq(page.w, 300, "as wide as the fish window")
+assert(frames < 20, "done in time"); eq(y, -12, "out"); eq(row.h, 126, "its height"); eq(page.w, 300, "as wide as the fish window")
 counts[279981], counts[279966] = 3, 1; Bags()
 local cells = {}; for _, f in ipairs(ALL_FRAMES) do if f.attrs.type == "macro" then cells[#cells + 1] = f end end
 eq(cells[1].point[4] .. " " .. cells[2].point[4] .. " " .. cells[3].point[4], "50 150 250", "three columns"); eq(cells[1].count.text .. "|" .. cells[3].count.text, "3|", "how many, from two on")
@@ -59,13 +60,13 @@ H.emit(fm, "PLAYER_REGEN_DISABLED"); eq(row.shown, false, "a fight begins: at th
 -- the event: under the row, on Sundays there, by itself; the X keeps it closed until the start
 map = 1434; Tick()
 local event = frame_PylosFishingEvent
-eq(event.shown, true, "before the start"); eq(At(event), "TOPLEFT PylosFishingCamp -6", "under the camping window"); eq(event.h, 34 + 30 + 12, "title and hearthstone")
+eq(event.shown, true, "before the start"); eq(At(event), "TOPLEFT PylosFishingCamp -12", "under the camping window"); eq(event.h, 34 + 30 + 12, "title and hearthstone")
 event.close.scripts.OnClick(); eq(event.shown, false, "closed"); Tick(); eq(event.shown, false, "stays closed")
 clock = 14 * 3600 + 60; Tick(); eq(event.shown, true, "it starts: once more"); eq(event.h, 34 + 29 + 10 + 34 + 12, "bar and rare fish")
-tab.click(); Slide(row); eq(row.shown, false, "it closes"); eq(At(event), "TOPLEFT Panel -6", "the event moves up")
+tab.click(); Slide(row); eq(row.shown, false, "it closes"); eq(At(event), "TOPLEFT Panel -12", "the event moves up")
 -- over the fish window without room; in a fight only what is not secure moves
-tab.click(); Slide(row); bottom = 100; fm.PlaceHung(); eq(At(row), "BOTTOMLEFT Panel 6", "no room: over it"); eq(page.point[1] .. " " .. page.point[5], "BOTTOMLEFT 12", "the page too"); eq(At(event), "BOTTOMLEFT PylosFishingCamp 6", "over the row")
-H.combat = true; bottom = 600; row.point = "locked"; fm.PlaceHung(); eq(row.point, "locked", "the window stays in a fight"); eq(event.point[1], "BOTTOMLEFT", "and the event beside it"); H.combat = false; fm.PlaceHung(); eq(At(row), "TOPLEFT Panel -6", "after it")
+tab.click(); Slide(row); bottom = 100; fm.PlaceHung(); eq(At(row), "BOTTOMLEFT Panel 12", "no room: over it"); eq(page.point[1] .. " " .. page.point[5], "BOTTOMLEFT 12", "the page too"); eq(At(event), "BOTTOMLEFT PylosFishingCamp 12", "over the row")
+H.combat = true; bottom = 600; row.point = "locked"; fm.PlaceHung(); eq(row.point, "locked", "the window stays in a fight"); eq(event.point[1], "BOTTOMLEFT", "and the event beside it"); H.combat = false; fm.PlaceHung(); eq(At(row), "TOPLEFT Panel -12", "after it")
 -- over: it stays if it was open, and does not come
 clock = 18 * 3600 + 60; Tick(); eq(event.shown, true, "the result stays")
 event.close.scripts.OnClick(); Tick(); eq(event.shown, false, "closed"); fm.db.extrasAuto, fm.db.extraClosed = nil, nil; Tick(); eq(event.shown, false, "over: it does not come")
