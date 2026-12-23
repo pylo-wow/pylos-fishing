@@ -78,9 +78,9 @@ do
     local z = ns.session
     z.casts, z.catches, z.value, z.items = 10, 4, 400, { [1] = 3 }
     z.elapsed, z.segSince = 250, nil; z.segSince, z.segKind = now, "gap" -- 250 s of fishing, then the last cast ended
-    now = now + 300; z.realAtCast, z.fishAtCast = ns.RealSeconds(z), 250
+    now = now + 300; z.realAtCast, z.fishAtCast, z.walkedAtCast, z.walked = ns.RealSeconds(z), 250, 70, 90
     now = now + 100; ns.ClosePart(z) -- the gap since the last cast (8 s) is not part of the first zone
-    z.mapID, z.zone = 200, "Feralas"
+    z.mapID, z.zone, z.walked = 200, "Feralas", 150
     z.casts, z.catches, z.value, z.items = 15, 6, 700, { [1] = 3, [2] = 2 }
     now = now + 200
     assert(ZoneTotals(100).value == 400 and ZoneTotals(200).value == 300, "running: split by zone")
@@ -92,6 +92,7 @@ do
     assert(#db.journal == 2 and a.zone == "Tanaris" and a.real == 300 and a.seconds == 250 and a.casts == 10 and a.items[1] == 3, "first zone")
     assert(b.zone == "Feralas" and b.real == 300 and b.casts == 5 and b.value == 300 and b.items[1] == nil and b.items[2] == 2,
         "second zone, with the walk there")
+    assert(a.walked == 70 and b.walked == 80, "the way too")
     db.journal, ns.session = keep, running
     map, mapName = 200, "Feralas"
 end

@@ -610,6 +610,7 @@ function fm.SessionTip(s)
     lines[#lines + 1] = { L(text), 1, 0.82, 0, true }
     lines[#lines + 1] = LF("Line in the water: %s of %s", fm.Duration(cast), fm.Duration(fishing))
     if fishing >= 60 then lines[#lines + 1] = LF("Utilization: %d%%", math.floor(cast / fishing * 100 + 0.5)) end
+    if s.walked then lines[#lines + 1] = LF("Distance covered: %s", fm.Distance(s.walked)) end
     lines[#lines + 1] = { "Total: the whole time fishing mode was on.", 0.7, 0.7, 0.7, true }
     lines[#lines + 1] = { "Active: effective time of the total time.", 0.7, 0.7, 0.7, true }
     lines[#lines + 1] = { "Misses: got away, too early or no catch. Cancelled casts do not count.", 0.7, 0.7, 0.7, true }

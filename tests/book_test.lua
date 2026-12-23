@@ -22,6 +22,7 @@ fm.CloseButton = function(f, click) local b = CreateFrame("Button", nil, f); b:S
 fm.SkillsBackground, fm.ApplyWindowStyle = function() end, function() end
 fm.ShortMoney = function(c) return c .. "c" end
 fm.Duration = function(s) return math.floor(s) .. "s" end
+fm.Distance = function(y) return y .. "yd" end
 fm.ItemName, fm.ItemIcon = function(id) return "item" .. id end, function(id) return "icon" .. id end
 fm.ItemQuality = function(id) return id == 12 and 0 or 1 end
 fm.IsPoolName = function(name) return name ~= "Fishing Bobber" end
@@ -49,7 +50,7 @@ fm.db = { reopen = true, zoneStats = {
         ["1413"] = { name = "The Barrens", mapID = 1413, casts = 8, catches = 8, items = { [10] = 8 } } },
     journal = {
         { id = 1, date = "01.12 10:00", zone = "Tanaris", mapID = 1, seconds = 3600, casts = 50, catches = 30, escapes = 2, value = 3600, items = { [10] = 30 }, costs = {} },
-        { id = 2, date = "02.12 10:00", zone = "Feralas", mapID = 2, seconds = 1800, casts = 10, catches = 9, escapes = 0, value = 3600, items = { [10] = 9 }, cost = 500, costs = { [70] = { n = 2, spent = 500 } } },
+        { id = 2, date = "02.12 10:00", zone = "Feralas", mapID = 2, seconds = 1800, walked = 250, casts = 10, catches = 9, escapes = 0, value = 3600, items = { [10] = 9 }, cost = 500, costs = { [70] = { n = 2, spent = 500 } } },
         { id = 2, date = "02.12 11:00", zone = "Feralas", mapID = 2, seconds = 600, casts = 5, catches = 4, escapes = 0, value = 10, items = {}, costs = {} } },
     subFishing = { [1] = { Port = { casts = 60, catches = 40, escapes = 3, items = { [10] = 40 } }, [""] = { casts = 40, catches = 20, escapes = 2, items = {} } } },
     campFishing = { [1280341] = { [1] = { casts = 4, catches = 2, items = { [99] = 2 } } } },
@@ -276,9 +277,9 @@ View("Pools"); Has("Big Wreckage | 7 | 900c | 7 | 3.5"); Has("Open water, to com
 
 -- the history: every session, its page; the tournaments
 Tab("history"); eq(Views(), "<Sessions 3> Tournaments 2", "views"); Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
-Has("Feralas | 02.12 10:00 | 1800s | 3600c | 7200c | 10 | 9 | 500c"); Has("Tanaris | 01.12 10:00 | 3600s | 3600c | 3600c | 50 | 30 | -")
+Has("Feralas | 02.12 10:00 | 1800s | 250yd | 3600c | 7200c | 10 | 9 | 500c"); Has("Tanaris | 01.12 10:00 | 3600s | - | 3600c | 3600c | 50 | 30 | -")
 Cell("Zone | Date", "Used up"); Order("Feralas | 02.12 10:00", "Feralas | 02.12 11:00", "Tanaris"); Cell("Zone | Date", "Date"); Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
-Click("Feralas | 02.12 10:00"); Has("Used up | 500c"); Has("item70 | 2 | 500c"); Has("Left over | 3100c"); View("Catches"); Has("item10 | 9 | 100%")
+Click("Feralas | 02.12 10:00"); Has("7200c gold per hour | 3600c value of the catches | 3100c left over"); Has("18 catches per hour | 1800s fishing | 250yd distance covered"); Has("Used up | 500c"); Has("item70 | 2 | 500c"); Has("Left over | 3100c"); View("Catches"); Has("item10 | 9 | 100%")
 fm.session = { id = 3, date = "03.12", zone = "Tanaris", mapID = 1, casts = 1, catches = 0, items = {}, elapsed = 10, real = 10 }
 book.Refresh(); eq(title, "Journal - Feralas, 02.12 10:00", "a new session does not move the page"); fm.session = nil
 j.back.scripts.OnClick(); View("Tournaments"); Has("2 attended | 1 won | 1700s fastest win"); Has("Won in 1700s | 52 | 1400s | 1700s"); Has("No win | 12"); eq(#j.full.shownLines[2].prizes, 1, "the rare fish")

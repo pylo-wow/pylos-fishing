@@ -33,6 +33,7 @@ local COLUMNS = {
     { name = "Date", width = 92, left = true, get = function(e) return e.at end, text = function(e) return e.date or "?" end, color = list.GREY },
     { name = "Zone", get = ZoneOf },
     { name = "Duration", width = 84, get = function(e) return e.took end, text = function(e) return fm.Duration(e.took) end },
+    { name = "Distance", width = 72, get = function(e) return e.walked end, text = function(e) return e.walked and fm.Distance(e.walked) end },
     { name = "Value", width = 84, get = function(e) return e.value end, text = function(e) return Money(e.value) end },
     { name = "Gold/h", width = 84, get = function(e) return e.perHour end, text = function(e) return Money(e.perHour) end },
     { name = "Casts", width = 56, get = function(e) return e.casts end, text = function(e) return tostring(e.casts) end },
@@ -71,10 +72,10 @@ local function SessionPage(e)
         { title = ZoneOf(e), sub = e.running and L("This session is still running") or e.date or "?", icon = parts.ZONE_ICON },
         { gap = 6 },
         { tiles = { { Money(e.perHour), "gold per hour" }, { Money(e.value), "value of the catches" },
-            { fm.Duration(e.took), e.real and "total time" or "fishing" },
-            { e.seconds > 0 and ("%.0f"):format(e.catches / e.seconds * 3600) or "-", "catches per hour" } } },
-        { tiles = { { tostring(e.casts), "casts" }, { tostring(e.catches), "catches" }, { tostring(e.escapes or 0), "got away" },
             { (e.cost or 0) > 0 and Loss(e.value - e.cost) or Money(e.value), "left over" } } },
+        { tiles = { { tostring(e.casts), "casts" }, { tostring(e.catches), "catches" }, { tostring(e.escapes or 0), "got away" } } },
+        { tiles = { { e.seconds > 0 and ("%.0f"):format(e.catches / e.seconds * 3600) or "-", "catches per hour" },
+            { fm.Duration(e.took), e.real and "total time" or "fishing" }, { e.walked and fm.Distance(e.walked) or "-", "distance covered" } } },
         { gap = 6 },
     }
     local most = parts.Most(e.items, 10, function() book.Go({ tab = "history", entry = e.key, view = "loot" }) end)

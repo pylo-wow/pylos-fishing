@@ -181,6 +181,14 @@ function fm.Duration(seconds)
     return s .. u.s
 end
 
+-- Yards as text; the German client calls the same length metres.
+function fm.Distance(yards)
+    local german = fm.Language() == "deDE"
+    if yards < 1000 then return ("%d %s"):format(yards, german and "m" or "yd") end
+    local thousands = ("%.1f"):format(yards / 1000)
+    return german and thousands:gsub("%.", ",") .. " km" or thousands .. "k yd"
+end
+
 -- the result, dots included, is at most max characters
 function fm.Shorten(text, max)
     if not text then return "" end

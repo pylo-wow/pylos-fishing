@@ -150,6 +150,7 @@ do
         end
     end
 end
+do local keep = ns.Language; ns.Language = function() return "enUS" end; assert(ns.Distance(999.6) == "999 yd" and ns.Distance(1240) == "1.2k yd", "yards"); ns.Language = function() return "deDE" end; assert(ns.Distance(80.2) == "80 m" and ns.Distance(3260) == "3,3 km", "metres"); ns.Language = keep end
 -- immersion mode: the game's tooltip is hidden, an own one stands in
 GameTooltip = { Hide = function() end }
 local own = { shown = true, SetFrameStrata = function() end, Hide = function(self) self.shown = false end }

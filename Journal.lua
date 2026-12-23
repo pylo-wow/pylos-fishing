@@ -25,6 +25,7 @@ local function Entry(s)
     return {
         costs = costs, cost = fm.worth and fm.worth.Spent(s) or 0,
         id = s.id, date = s.date, zone = s.zone or ZoneName(s.mapID), mapID = s.mapID, seconds = fm.FishingTime(s), real = fm.RealSeconds(s),
+        walked = s.walked, -- nil: older than this number
         casts = s.casts or 0, catches = s.catches or 0, escapes = s.escapes or 0,
         value = math.max(fm.worth and fm.worth.Session(s) or 0, s.savedValue or 0), items = items,
     }
@@ -32,12 +33,12 @@ end
 
 -- a session over several zones is one line per zone. What was fished since the last zone
 -- change = the session's numbers minus the parts already closed.
-local SUMS = { "seconds", "real", "casts", "catches", "escapes", "value", "cost" }
+local SUMS = { "seconds", "real", "walked", "casts", "catches", "escapes", "value", "cost" }
 
 local function Current(s)
     local e = Entry(s)
     for _, p in ipairs(s.parts or {}) do
-        for _, k in ipairs(SUMS) do e[k] = e[k] - p[k] end
+        for _, k in ipairs(SUMS) do if e[k] then e[k] = e[k] - (p[k] or 0) end end
         for id, n in pairs(p.items) do
             e.items[id] = (e.items[id] or 0) - n
             if e.items[id] <= 0 then e.items[id] = nil end
@@ -61,6 +62,7 @@ end
 function fm.ClosePart(s)
     local e = Current(s)
     e.real = e.real - (fm.RealSeconds(s) - (s.realAtCast or 0))
+    if e.walked then e.walked = math.max(0, e.walked - (s.walked - (s.walkedAtCast or 0))) end
     e.seconds = e.seconds - math.max(0, fm.FishingTime(s) - (s.fishAtCast or fm.FishingTime(s))) -- the gap belongs to the new zone
     s.parts = s.parts or {}
     s.parts[#s.parts + 1] = e

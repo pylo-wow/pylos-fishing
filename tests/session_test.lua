@@ -1,6 +1,9 @@
 -- Offline check: session lifetime (Session.lua)
 local now, wall = 1000, 5000 -- GetTime() and time()
 GetTime = function() return now end
+local px, py, continent, taxi = 0, 0, 1, false
+UnitPosition = function() return px, py, 0, continent end
+UnitOnTaxi = function() return taxi end
 time = function() return wall end
 date = function() return "01.01 00:00" end
 local map = 100
@@ -53,6 +56,20 @@ handlers.UNIT_SPELLCAST_CHANNEL_START("player")
 assert(ns.session and ns.session ~= s and ns.session.segSince, "next cast with the mode still on: new session")
 handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
 ns.ClosePart, ns.ArchiveSession = nil, nil
+-- the way: every second of fishing mode, without taxis, jumps and what lies between two continents
+do
+    ns.ArchiveSession = function(old) archived = old end
+    ns.mode.on = true; ns.NewSession(); s = ns.session
+    local function Go(x, y, seconds) px, py, now = x, y, now + (seconds or 1); ticks[2]() end
+    Go(5000, 0); assert(s.walked == 0, "the first place"); Go(5003, 4); assert(s.walked == 5, "5 yards")
+    Go(5103, 4); assert(s.walked == 5, "100 yards in a second: a jump"); Go(5103, 14); assert(s.walked == 15, "goes on from there")
+    Go(5203, 14, 10); assert(s.walked == 115, "100 in ten seconds: a long frame")
+    continent = 0; Go(5203, 15); assert(s.walked == 115, "another continent"); taxi = true; Go(5203, 40); taxi = false; Go(5203, 60); Go(5203, 61); assert(s.walked == 116, "not the taxi")
+    handlers.UNIT_SPELLCAST_CHANNEL_START("player"); handlers.UNIT_SPELLCAST_CHANNEL_STOP("player"); Go(5203, 71); assert(s.walked == 126 and s.walkedAtCast == 116, "as it was at the last cast")
+    ns.StopReal(); Go(5203, 81); ns.StartReal(); Go(5203, 91); assert(s.walked == 126, "paused: not counted")
+    wall = wall + 16 * 60; ticks[1](); assert(ns.session == nil and archived.walked == 116, "forgotten: up to the last cast")
+    ns.ArchiveSession = nil
+end
 -- the walk before the first cast is noted once; a session from before this was measured has none
 ns.NewSession(); s = ns.session; now = now + 45
 handlers.UNIT_SPELLCAST_CHANNEL_START("player"); now = now + 20; handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")

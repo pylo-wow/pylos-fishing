@@ -70,6 +70,7 @@ function fm.NewSession()
         id = time(), date = date("%d.%m %H:%M"),
         elapsed = 0, cast = 0, segSince = fm.mode.on and GetTime() or nil, segKind = fm.mode.on and "gap" or nil,
         real = 0, realSince = fm.mode.on and GetTime() or nil,
+        walked = 0,                                   -- yards, see Walk
         quietAt = time(), offAt = (not fm.mode.on) and time() or nil, -- last cast or mode on; mode off since
         pausedAt = (not fm.mode.on) and time() or nil, -- wall clock: GetTime does not survive a relog
         mapID = ZoneNow(),                            -- the zone the session belongs to
@@ -162,6 +163,7 @@ function fm.ExpireSession()
     if s.realSince then
         if casting or time() - (s.quietAt or time()) <= limit then return false end
         s.real, s.realSince = s.realAtCast or 0, nil
+        s.walked = s.walkedAtCast
     elseif not (s.offAt and time() - s.offAt > limit) then
         return false
     end
@@ -172,6 +174,23 @@ function fm.ExpireSession()
 end
 
 fm.OnTick(fm.ExpireSession)
+
+-- The way covered with fishing mode on, on foot, mounted or swimming: once a second the straight line from the last place.
+-- Not counted: a taxi, and what is too far for a second (a hearthstone, a portal).
+local TOO_FAST = 40 -- yards a second; the fastest mount makes 14
+local lastX, lastY, lastMap, lastAt
+local function Walk()
+    local s = fm.session
+    local x, y, map, _
+    if s and s.realSince and not UnitOnTaxi("player") then x, y, _, map = UnitPosition("player") end -- none in an instance
+    local now = GetTime()
+    if x and lastX and map == lastMap then
+        local d = math.sqrt((x - lastX) ^ 2 + (y - lastY) ^ 2)
+        if d <= TOO_FAST * (now - lastAt) then s.walked = (s.walked or 0) + d end
+    end
+    lastX, lastY, lastMap, lastAt = x, y, map, now
+end
+fm.OnTick(Walk)
 
 fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
     if unit ~= "player" or not fm.line.IsOut() then return end
@@ -188,7 +207,7 @@ fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
         if s.mapID and s.casts > 0 and fm.ClosePart then fm.ClosePart(s) end
         s.mapID, s.zone = map, select(2, fm.Whereabouts())
     end
-    s.quietAt, s.realAtCast = time(), fm.RealSeconds(s)
+    s.quietAt, s.realAtCast, s.walkedAtCast = time(), fm.RealSeconds(s), s.walked
 end)
 
 fm.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)
@@ -198,7 +217,7 @@ fm.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)
     if s then
         if s.segKind == "cast" then Close(s, GetTime()); Open(s, "gap") end
         s.fishAtCast = fm.FishingTime(s) -- for the journal: a gap after this is not yet in a zone
-        s.quietAt, s.realAtCast = time(), fm.RealSeconds(s)
+        s.quietAt, s.realAtCast, s.walkedAtCast = time(), fm.RealSeconds(s), s.walked
     end
 end)
 
