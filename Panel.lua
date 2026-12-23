@@ -73,21 +73,6 @@ local function Text(width, justify, spacing, parent)
     return fs
 end
 
--- A small picture button at the right end of the session heading.
-local function SessionButton(texture, x, onClick, title, tip)
-    local b = CreateFrame("Button", nil, panel)
-    b:SetSize(16, 16)
-    b:SetNormalTexture(texture)
-    b:SetHighlightTexture("Interface/Buttons/UI-Common-MouseHilight", "ADD")
-    b.x = x
-    b:SetScript("OnClick", onClick)
-    b:SetScript("OnEnter", function(self)
-        fm.ShowTip(self, "ANCHOR_TOP", { title, { tip, 1, 0.82, 0, true } })
-    end)
-    b:SetScript("OnLeave", function() fm.HideTooltip() end)
-    return b
-end
-
 -- Where the window sits: the saved position of the current mode (immersion mode may have its own), else the normal one.
 function fm.PlacePanel()
     if not panel then return end
@@ -255,7 +240,16 @@ local function BuildWindow()
     parts.mode:SetSize(HALF, 22)
     parts.mode:SetPoint("TOPLEFT", BUTTON_X, -30)
     parts.mode:SetNormalFontObject("GameFontNormalSmall") -- the button is narrow beside the portrait
-    parts.mode:SetScript("OnClick", function() fm.mode.Toggle() end)
+    parts.mode:SetScript("OnClick", function()
+        if not IsShiftKeyDown() then fm.mode.Toggle() return end
+        fm.NewSession() -- the old session ends
+        fm.Print("A new session begins.")
+        fm.Redraw()
+    end)
+    parts.mode:SetScript("OnEnter", function(self)
+        fm.ShowTip(self, "ANCHOR_TOP", { "Fishing mode", { "Click: start or stop. Shift-click: end the session and start a new one.", 1, 0.82, 0, true } })
+    end)
+    parts.mode:SetScript("OnLeave", function() fm.HideTooltip() end)
     -- immersion mode (the game interface hidden, see Zen.lua) next to it
     parts.immersion = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     parts.immersion:SetSize(HALF, 22)
@@ -294,7 +288,7 @@ local function BuildWindow()
     end)
     parts.sessionTime = Text(150, "LEFT", nil, parts.sessionHead)
     parts.sessionTime:SetPoint("LEFT", parts.sessionHead.Name, "RIGHT", 8, 0)
-    parts.sessionTime:SetPoint("RIGHT", parts.sessionHead, "RIGHT", -46, 0) -- up to the reset button
+    parts.sessionTime:SetPoint("RIGHT", parts.sessionHead, "RIGHT", -26, 0) -- up to the +/-
     parts.sessionTime:SetWordWrap(false) -- one line, the bar is not higher
     -- the figures of the session: caught, misses and their share of both; under them the catches per hour of
     -- fishing, what a catch was worth on average and what the supplies cost
@@ -308,12 +302,6 @@ local function BuildWindow()
         value:SetWordWrap(false)
         parts["statValue" .. i] = value
     end
-    parts.reset = SessionButton("Interface/TimeManager/ResetButton", 0, function()
-        fm.NewSession() -- the old session ends
-        fm.Redraw()
-    end, "New session", "Ends the current session and starts a new one.")
-    parts.reset:SetFrameLevel(parts.sessionHead:GetFrameLevel() + 2) -- on the bar
-
     parts.caughtHead = FoldHead("Caught", "caughtCollapsed", "caught list")
     parts.caughtValue = Text(178, "LEFT", nil, parts.caughtHead)
     parts.caughtValue:SetPoint("LEFT", parts.caughtHead.Name, "RIGHT", 8, 0)
@@ -533,7 +521,6 @@ local function Layout(session)
     local folded = (db.sessionCollapsed or not session) and true or false
     Arrow(parts.sessionHead, folded and session ~= nil)
     Place(parts.sessionHead, y, PAD)
-    Place(parts.reset, y + 4, PAD + INNER + parts.reset.x - 44) -- left of the bar's +/-
     for i = 1, 6 do
         parts["statLabel" .. i]:SetShown(not folded)
         parts["statValue" .. i]:SetShown(not folded)
@@ -612,12 +599,6 @@ local function Clock(seconds)
     return ("%d:%02d"):format(m, sec)
 end
 
-local function GreyOut(button, on)
-    button:SetEnabled(on)
-    local tex = button:GetNormalTexture()
-    if tex then tex:SetDesaturated(not on); tex:SetAlpha(on and 1 or 0.45) end
-end
-
 -- Tooltip of the session bar: the fold hint, and what the times mean; the share of the fishing time with a line in
 -- the water ("utilization") tells how much of it was spent waiting for a bite instead of looting and recasting.
 function fm.SessionTip(s)
@@ -664,7 +645,6 @@ local function UpdateSession(s)
         -- the bar of the session: effective time / total time (active), and whether it is paused
         parts.sessionTime:SetText(("%s/%s (%s)"):format(Clock(fishing), Clock(total), active) .. (s.realSince and "" or (" |cffff9933" .. L("paused") .. "|r")))
     end
-    GreyOut(parts.reset, s and true or false)
 end
 
 -- A row of a new catch stays invisible while its icon flies in (Flight.lua), then fades in. held[id] = latest time
@@ -837,7 +817,7 @@ function fm.Redraw()
     if fm.settings and fm.settings.Refresh then fm.settings.Refresh() end -- an option changed by command or icon
     -- parts.built: the window is only filled once BuildWindow ran through (a half built window has no buttons yet)
     if not panel or not parts.built or not panel:IsShown() then return end
-    parts.mode:SetText(fm.mode.on and ("|cff33ff33" .. L("Fishing") .. "|r") or L("Not fishing"))
+    parts.mode:SetText(fm.mode.on and ("|cff33ff33" .. L("Fishing") .. "|r") or L("Start fishing"))
     parts.immersion:SetText(fm.zenActive and (L("Immersion") .. ": |cff33ff33" .. L("on") .. "|r") or fm.db.zenAuto and (L("Immersion") .. ": |cffffd100auto|r") or (L("Immersion") .. ": " .. L("off")))
     local s = fm.session
     UpdateSession(s)

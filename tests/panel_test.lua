@@ -156,6 +156,17 @@ local cmd = SlashCmdList.PYLOSFISHING
 cmd("config"); assert(calls.settings)
 cmd("gear"); assert(calls.pole)
 cmd("reset"); assert(calls.session)
+do -- the button at the top: a click starts or stops, with shift a new session and the mode stays
+    local button, toggles, oldToggle, oldShift = nil, 0, ns.mode.Toggle, IsShiftKeyDown
+    ns.mode.on = false; ns.Redraw()
+    for _, f in ipairs(ALL_FRAMES) do if f.text == "Start fishing" then button = f end end
+    ns.mode.Toggle = function() toggles = toggles + 1 end
+    calls.session = nil; IsShiftKeyDown = function() return false end
+    button.scripts.OnClick(button); assert(toggles == 1 and not calls.session, "click: the mode")
+    IsShiftKeyDown = function() return true end
+    button.scripts.OnClick(button); assert(toggles == 1 and calls.session, "shift: a new session only")
+    ns.mode.Toggle, IsShiftKeyDown = oldToggle, oldShift
+end
 cmd("meter reset"); assert(calls.meter == "reset")
 cmd("key shift-g"); assert(ns.db.castKey == "SHIFT-G" and calls.bind, "key set")
 cmd("key bad key!"); assert(ns.db.castKey == "SHIFT-G", "invalid key refused")
