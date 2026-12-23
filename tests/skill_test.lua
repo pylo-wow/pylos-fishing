@@ -3,7 +3,7 @@ local SECRET = {}
 local handlers, listeners, fired, inits = {}, {}, {}, {}
 
 local fm = { L = function(s) return s end, LF = string.format,
-    data = { LURES = { [6529] = 25, [6530] = 50 }, ZONE_BASE = { [10] = 100 }, SUBZONE_BASE = { [10] = { Pond = 150 } } },
+    data = { LURES = { [6529] = 25, [6530] = 50 }, ZONE_BASE = { [10] = 100 }, SUBZONE_BASE = { [10] = { [7] = 150 } } },
     db = {}, rod = { bonus = nil }, skillName = "Fishing", lastLureID = nil,
     IsHidden = function(v) return v == SECRET end,
     On = function(ev, fn) handlers[ev] = fn end,
@@ -16,6 +16,7 @@ local prof = { rank = 100, max = 150, mod = 10, index = 3 }
 GetProfessions = function() return 1, 2, nil, prof.index end
 GetProfessionInfo = function() return "Fishing", 0, prof.rank, prof.max, 0, 0, 0, prof.mod end
 local sub = ""
+C_Map = { GetAreaInfo = function(id) return id == 7 and "Pond" or nil end }
 GetSubZoneText = function() return sub end
 assert(loadfile(dir .. "/Skill.lua"))("PylosFishing", fm)
 local skill = fm.skill
@@ -44,7 +45,7 @@ sub = "Elsewhere"; is(skill.ZoneNeeds(10), 100, "unknown sub-zone: zone"); sub =
 is(skill.ZoneNeeds(99), nil, "no data"); is(skill.ZoneNeeds(nil), nil, "no map")
 -- NeedsOf: the same by name, without asking the game where you stand
 base, safe = skill.NeedsOf(10, "Pond"); is(base, 150, "by name: sub-zone"); is(safe, 245, "its certain")
-is(skill.NeedsOf(10, "Elsewhere"), 100, "by name: unknown sub-zone falls back"); is(skill.NeedsOf(10), 100, "without sub-zone"); is(skill.NeedsOf(99, "Pond"), nil, "no data")
+is(skill.NeedsOf(10, "Elsewhere"), 100, "by name: unknown sub-zone falls back"); is(skill.NeedsOf(10), 100, "without sub-zone"); is(skill.NeedsOf(99, "Pond"), nil, "no data"); is(skill.SubBase(10, "Pond"), 150, "its own"); is(skill.SubBase(10, ""), nil, "none"); is(skill.SubBase(nil, nil), nil, "nowhere")
 
 -- Odds: 5% at base, 1 point per point, capped (total = 115 here)
 fm.rod.bonus = 0; prof.mod = 0; prof.rank = 99

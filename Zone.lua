@@ -19,8 +19,8 @@ local GAP, AIR = 6, 8 -- under a bar; around the line between the two parts
 function fm.ZoneInfo()
     local _, mapID, zoneName = fm.tally.Zone(true)
     local info = fm.check.Look()
-    local sub, subs = GetSubZoneText(), fm.data.SUBZONE_BASE[mapID]
-    info.title = subs and subs[sub] and sub or zoneName or "?" -- a sub-zone that asks for a skill of its own
+    local sub = GetSubZoneText()
+    info.title = fm.skill.SubBase(mapID, sub) and sub or zoneName or "?" -- a sub-zone that asks for a skill of its own
     info.percent = nil
     if info.poleID and info.need then
         info.lureOn, info.foodOn = fm.supply.Working()

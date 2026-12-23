@@ -573,6 +573,7 @@ local function SkillTile(mapID, sub)
     end
     return { text, SKILL_LABEL, color }
 end
+fm.SkillTile = SkillTile -- also for the waters of the large map (WaterMap.lua)
 
 -- "7 got away (1% of the fish hooked)", nil while none did
 local function Getaways(z)

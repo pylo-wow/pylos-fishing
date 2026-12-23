@@ -9,11 +9,11 @@ GetSubZoneText = function() return sub end
 local opened, tip, inBags = 0, nil, {}
 local ns = {
     tally = { Zone = function() return nil, 1, "Tanaris" end },
-    data = { SUBZONE_BASE = { [1] = { Pond = 330 } } },
+    data = {},
     check = { Hint = function(i) return "Hint " .. i.state, "See Lure below." end, Look = function(place) assert(place == nil, "where you stand"); local t = {}; for k, v in pairs(look) do t[k] = v end; return t end },
     supply = { Working = function() return lureOn, foodOn end, Luremaster = function() return luremaster end, lureID = 1, foodID = 2 },
     Whereabouts = function() return 1, "Tanaris" end, ItemIcon = function(id) return "icon" .. id end,
-    skill = { NextRank = function() return nextRank end, Percent = function(need, total)
+    skill = { SubBase = function(map, name) return map == 1 and name == "Pond" and 330 or nil end, NextRank = function() return nextRank end, Percent = function(need, total)
             return math.max(0, math.min(100, 5 + total - need + 95))
         end, Rank = function() if rank then return rank, maxRank, 0 end end, CatchesFor = function() return 6.7, true end },
     ShortMoney = function(c) return c .. "c" end,

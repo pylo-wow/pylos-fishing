@@ -13,7 +13,7 @@ local ns = { Facing = function() return 1.5 end, line = { IsOut = function() ret
     Listen = function(ev, fn) local prev = handlers["bus:" .. ev]; handlers["bus:" .. ev] = prev and function(...) prev(...); fn(...) end or fn end,
     OnLogin = function(fn) logins[#logins + 1] = fn end, OnInit = function() end,
     Fire = function(name, ...) fired[#fired + 1] = { name, ... } end,
-    data = { ESCAPE_NAMES = { ERR_FISH_ESCAPED = true }, EARLY_NAMES = { ERR_FISH_NOT_HOOKED = true }, ZONE_BASE = { [1434] = 130 }, SUBZONE_BASE = { [1434] = { ["Jaguero Isle"] = 205 } } },
+    data = { ESCAPE_NAMES = { ERR_FISH_ESCAPED = true }, EARLY_NAMES = { ERR_FISH_NOT_HOOKED = true }, ZONE_BASE = { [1434] = 130 }, SUBZONE_BASE = { [1434] = { [297] = 205 } } },
     db = { zoneStats = {}, pace = {}, outcomes = {}, catchPrices = {} }, Whereabouts = function() return 1, "Tanaris" end,
     RunningSession = function() return session end, ItemQuality = function(id) return id == 99 and 0 or 1 end,
     LinkID = function(l) return l and tonumber(l:match("item:(%d+)")) end,
@@ -191,6 +191,7 @@ assert(session.catches == had and #fired == 0, "corpse loot is not counted")
 GetLootSourceInfo = nil
 
 -- zone base: a sub-zone with a base of its own wins, otherwise the zone's
+C_Map.GetAreaInfo = function(id) return id == 297 and "Jaguero Isle" or nil end
 GetSubZoneText = function() return "Jaguero Isle" end
 assert(ns.skill.ZoneNeeds(1434) == 205, "sub-zone base")
 GetSubZoneText = function() return "Booty Bay" end

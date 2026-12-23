@@ -29,10 +29,16 @@ function skill.Total()
     return rank + bonus, rank, max, bonus
 end
 
--- Skill of a zone (and a sub-zone of it by its English name): base, and the skill from which no hooked fish gets away.
+-- The base of a sub-zone (by the name the game gives it) that has one of its own, else nil.
+function skill.SubBase(mapID, sub)
+    for area, base in pairs(sub and fm.data.SUBZONE_BASE[mapID] or {}) do
+        if C_Map.GetAreaInfo(area) == sub then return base end
+    end
+end
+
+-- Skill of a zone (and a sub-zone of it by its name): base, and the skill from which no hooked fish gets away.
 function skill.NeedsOf(mapID, sub)
-    local subs = fm.data.SUBZONE_BASE[mapID]
-    local base = sub and subs and subs[sub] or fm.data.ZONE_BASE[mapID]
+    local base = skill.SubBase(mapID, sub) or fm.data.ZONE_BASE[mapID]
     if base then return base, base + SAFE_ABOVE_BASE end
 end
 

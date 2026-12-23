@@ -12,6 +12,7 @@ local ns = { L = function(s) return s end, LF = function(s, ...) return s:format
 for _, name in ipairs({ "CatchMap", "Waters", "WaterMap" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", ns) end
 local water, spots, db = ns.water, ns.spots, ns.db
 local poolsOf
+ns.SkillTile = function(_, sub) return { sub == "area2" and "330 / 425" or "-", "skill: catch / safe", "" } end -- Journal.lua
 ns.DrawPoolPins = function(_, mapID) poolsOf = mapID end -- PoolMap.lua
 C_Map = { GetAreaInfo = function(id) return "area" .. id end }
 
@@ -130,7 +131,7 @@ row.box.GetLeft = function() return 0 end
 row.box.GetTop = function() return 0 end
 row.box.scripts.OnEnter(); assert(row.watch.shown, "watches")
 row.watch.scripts.OnUpdate()
-assert(pond.red == 1 and shown.title == "area2" and shown[1] == "8 caught" and shown[2] == "|Ticon:16:16|t item5 75%"
+assert(pond.red == 1 and shown.title == "area2" and shown[1] == "skill: catch / safe 330 / 425" and shown[2] == "8 caught" and shown[3] == "|Ticon:16:16|t item5 75%"
     and shown[#shown - 1] == "1 from a pool" and shown[#shown] == "4 from open water", "the pond under the mouse")
 mx = 250; row.watch.scripts.OnUpdate()
 assert(pond.red == 0.27 and shown.title == "area1 (sea)" and shown[1] == "no data" and laid == 11 and sea.red == 1, "a water without catches")

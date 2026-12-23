@@ -87,13 +87,14 @@ for base, maps in pairs(ZONES_BY_BASE) do
 end
 
 -- Sub-zones with a base of their own (vmangos skill_fishing_base_level, 1.12 server data; Forever not checked):
--- uiMapID -> sub-zone name as GetSubZoneText gives it (English client) -> base. Other languages fall back to the zone.
+-- uiMapID -> area id (the game has its name in every language: C_Map.GetAreaInfo) -> base.
 data.CAMP_BUFF_IDS = { [1280341] = true, [1280342] = true } -- Uncommon Fishing, Rare Fishing: other client languages name them differently
 
 data.SUBZONE_BASE = {
-    [1434] = { ["Jaguero Isle"] = 205 },   -- Stranglethorn Vale
-    [1444] = { ["Jademir Lake"] = 330 },   -- Feralas
-    [1447] = { ["Hetaera's Clutch"] = 330, ["Bay of Storms"] = 330, ["Scalebeard's Cave"] = 330 }, -- Azshara
+    [1434] = { [297] = 205 },  -- Stranglethorn Vale: Jaguero Isle
+    [1443] = { [2100] = 205 }, -- Desolace: Maraudon, the caves before the dungeon
+    [1444] = { [1112] = 330 }, -- Feralas: Jademir Lake
+    [1447] = { [1222] = 330, [1227] = 330, [3140] = 330 }, -- Azshara: Hetaera's Clutch, Bay of Storms, Scalebeard's Cave
 }
 
 -- What gives fishing skill besides lures and food (Forever client data, build 1.60.1.71346), the strongest first:

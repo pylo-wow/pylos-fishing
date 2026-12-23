@@ -75,7 +75,7 @@ function water.Of(mapID)
         if area == raw.zone then name = LF(raw[i] < 0 and "%s (sea)" or "%s (inland)", name) end -- no sub-zone of its own
         local pieces = Pieces(raw[i + 1])
         -- the key in the save is its first cell, so it is found again when the shapes were made anew
-        local one = { map = mapID, key = pieces[2] * raw.cols + pieces[1], name = name, pieces = pieces, sea = raw[i] < 0 }
+        local one = { map = mapID, key = pieces[2] * raw.cols + pieces[1], name = name, sub = area ~= raw.zone and name or "", pieces = pieces, sea = raw[i] < 0 }
         one.layers, tile = Tiles(raw[i + 2], tile)
         zone[#zone + 1], zone.byKey[one.key] = one, one
     end
@@ -252,6 +252,8 @@ function water.Tip(owner, anchor, one, mapID)
     local GameTooltip = fm.Tooltip()
     GameTooltip:SetOwner(owner, anchor)
     GameTooltip:SetText(one.name, 1, 1, 1)
+    local needs = fm.SkillTile(mapID, one.sub) -- { "130 / 225", label, colour by your skill }
+    if needs[1] ~= "-" then GameTooltip:AddDoubleLine(L(needs[2]), (needs[3] or "") .. needs[1], 0.8, 0.8, 0.8, 1, 1, 1) end
     local c
     for _, f in ipairs(water.Fished(mapID)) do if f.one == one then c = f end end
     if not c then

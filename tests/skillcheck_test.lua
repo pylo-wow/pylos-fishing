@@ -15,7 +15,7 @@ fm.Whereabouts = function() return 1430, "Deadwind Pass" end
 fm.skill = { Reach = function() return 300 end, NextRank = function() end, Percent = function(need, total)
         return math.max(0, math.min(100, 5 + total - need + 95))
     end, Total = function() if total then return total, rank end end,
-    NeedsOf = function(map, sub) local b = sub and fm.data.SUBZONE_BASE[map][sub] or fm.data.ZONE_BASE[map]; if b then return b, b + 95 end end,
+    NeedsOf = function(map, sub) local b = sub == "Bay of Storms" and 330 or fm.data.ZONE_BASE[map]; if b then return b, b + 95 end end,
     ZoneNeeds = function() if base then return base, base + 95 end end }
 local function has(id) return (counts[id] or 0) > 0 end
 local foodOn, foodPoints = false, nil
@@ -149,9 +149,9 @@ eq(Rows():match("^%b()"), "(Auto: off, none needed here)", "both in the heading"
 
 -- another zone: the list with its search, a pick, back to where you stand
 fm.data.ZONE_BASE = { [1] = -20, [2] = 205, [3] = -70, [4] = -70, [5] = 55 }
-fm.data.SUBZONE_BASE = { [2] = { ["Bay of Storms"] = 330 } }
+fm.data.SUBZONE_BASE = { [2] = { [1227] = 330 } }
 local names = { "Westfall", "Azshara", "Zephras Isle", "Zephras Isle" } -- 5: a map the game does not know
-C_Map = { GetMapInfo = function(id) return names[id] and { name = names[id] } end }
+C_Map = { GetAreaInfo = function(id) return id == 1227 and "Bay of Storms" or nil end, GetMapInfo = function(id) return names[id] and { name = names[id] } end }
 local function Names(q) local s = {} for i, p in ipairs(check.Places(q)) do s[i] = p.name end return table.concat(s, "|") end
 eq(Names(), "Azshara|Azshara: Bay of Storms|Westfall|Zephras Isle", "all by name, each once")
 eq(Names(" STORM "), "Azshara: Bay of Storms", "any part, upper or lower case"); eq(Names("xyz"), "", "nothing found")

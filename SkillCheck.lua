@@ -337,7 +337,10 @@ function check.Places(query)
         local info = C_Map.GetMapInfo(map)
         if info and info.name then
             Add(map, info.name)
-            for sub in pairs(fm.data.SUBZONE_BASE[map] or {}) do Add(map, info.name .. ": " .. sub, sub) end
+            for area in pairs(fm.data.SUBZONE_BASE[map] or {}) do
+                local sub = C_Map.GetAreaInfo(area)
+                if sub then Add(map, info.name .. ": " .. sub, sub) end
+            end
         end
     end
     table.sort(list, function(a, b) return Fold(a.name) < Fold(b.name) end)
