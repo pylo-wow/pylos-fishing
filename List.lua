@@ -206,14 +206,17 @@ local function MakeHead(pane)
     return row
 end
 
-local function DrawRow(row, line, w)
+-- `squeeze`: the row is this much narrower than its table (Book.lua slides a page over it). The cells stay where they were,
+-- past its end; only the first one is pushed along.
+local function DrawRow(row, line, w, squeeze)
     row.line = line
     row.back:SetShown((line.head or line.on) and true or false)
     if row.light then row.light:SetAlpha(line.click and row.strength or 0) end
     local x = PAD + (line.indent or 0)
     row.fold:SetShown(line.arrow ~= nil)
     if line.arrow then
-        row.fold.art:SetAtlas(line.arrow == "open" and "common-button-list-minus" or "common-button-list-plus", true)
+        row.fold.art:SetAtlas(line.arrow == "open" and "common-button-list-minus" or "common-button-list-plus")
+        row.fold.art:SetSize(9, line.arrow == "open" and 3 or 9)
         row.fold:EnableMouse(line.fold ~= nil)
         row.fold:ClearAllPoints()
         if not line.fold then
@@ -224,7 +227,8 @@ local function DrawRow(row, line, w)
     local cells = line.cells or {}
     if type(cells) == "function" then cells = cells(line) end
     local color = line.head and GOLD or line.dim and GREY or line.color or WHITE
-    local right, before = PAD, {}
+    local right, taken, before, first = PAD, PAD, {}, 1
+    while cells[first] and cells[first].left do first = first + 1 end
     for i = #cells, 1, -1 do
         local c, cell = cells[i], row.cells[i] or MakeCell(row, i)
         cell:ClearAllPoints()
@@ -232,7 +236,12 @@ local function DrawRow(row, line, w)
         if c.left then
             before[#before + 1] = i
         else
-            cell:SetPoint("RIGHT", -right, 0)
+            local at = right - squeeze
+            if i == first then
+                at = math.max(at, PAD)
+                taken = at + c.width + GAP
+            end
+            cell:SetPoint("RIGHT", -at, 0)
             right = right + c.width + GAP
         end
         cell.click = c.click
@@ -253,7 +262,10 @@ local function DrawRow(row, line, w)
             cell.arrow:SetAtlas(arrow)
             cell.arrow:SetTexCoord(0, 1, c.sorted == "up" and 1 or 0, c.sorted == "up" and 0 or 1)
             cell.arrow:ClearAllPoints()
-            if c.arrow then cell.arrow:SetPoint("RIGHT") else cell.arrow:SetPoint("BOTTOM", cell, "BOTTOMRIGHT", -5, -2) end
+            local wide = math.min(c.width, cell.text:GetUnboundedStringWidth() or 0) + 3
+            if c.arrow then cell.arrow:SetPoint("RIGHT")
+            elseif c.left then cell.arrow:SetPoint("LEFT", wide, 0)
+            else cell.arrow:SetPoint("RIGHT", -wide, 0) end -- before the head, which stays over its numbers
         end
         cell:Show()
     end
@@ -272,7 +284,7 @@ local function DrawRow(row, line, w)
     end
     row.name:ClearAllPoints()
     row.name:SetPoint("LEFT", x, 0)
-    local room = math.max(10, w - x - right - (line.fold and FOLD + 4 or 0))
+    local room = math.max(10, w - x - taken - (line.fold and FOLD + 4 or 0))
     row.name:SetWidth(room)
     row.name:SetText((line.head or line.name or "") .. (line.count and " |cff999999(" .. line.count .. ")|r" or ""))
     if line.fold then row.fold:SetPoint("LEFT", x + math.min(room, row.name:GetUnboundedStringWidth() or room) + 4, 0) end
@@ -530,7 +542,7 @@ function Pane:Paint()
             f:ClearAllPoints()
             f:SetPoint("TOPLEFT", self.canvas, "TOPLEFT", at.x, -y)
             f:SetSize(at.w, at.h)
-            DRAW[at.class](f, at.line, at.w)
+            DRAW[at.class](f, at.line, at.w, self.squeeze)
             f:Show()
             self.shownLines[#self.shownLines + 1] = f
         end
@@ -554,7 +566,7 @@ end
 
 -- Shows these lines. `reveal`: scroll so far that the chosen one (line.on) can be seen.
 function Pane:Draw(lines, reveal)
-    self.places = {}
+    self.lines, self.places = lines, {}
     self.total = Layout(self, lines, 0, self.wide - BAR_ROOM, 0, self.places)
     if reveal then
         for _, at in ipairs(self.places) do
@@ -584,6 +596,7 @@ function list.New(parent)
     local pane = CreateFrame("Frame", nil, parent)
     for name, fn in pairs(Pane) do pane[name] = fn end
     pane.pool, pane.places, pane.shownLines, pane.offset, pane.total, pane.wide, pane.high = {}, {}, {}, 0, 0, 100, 100
+    pane.squeeze = 0
     pane.canvas = CreateFrame("Frame", nil, pane) -- cuts the lines; the bar stands beside it
     pane.canvas:SetPoint("TOPLEFT")
     pane.canvas:SetPoint("BOTTOMRIGHT", -BAR_ROOM, 0)

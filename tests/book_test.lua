@@ -74,6 +74,11 @@ fm.extra = { NEEDED = 40, TASTY = 90, MACE = 91, RARE = { { fish = 88 } }, Weeks
     Rares = function() return { { fish = 88, reward = 60, caught = 2, bag = 0 } } end }
 fm.settings = { State = function() return nil end, Reopen = function() end }
 local book, db = fm.book, fm.db
+-- a page that slides in is there at once, but for the test of the sliding (raw)
+local raw = { Go = book.Go, Back = book.Back }
+local function Settle() local f = book.Frame(); for _ = 1, 8 do if f and f.shown and f.full.shown and f.detail.shown then f.scripts.OnUpdate(f, 0.05) end end end
+book.Go = function(...) raw.Go(...); Settle() end
+book.Back = function() raw.Back(); Settle() end
 
 -- what is seen: the texts of all lines on screen, a click on one
 local function Plain(text) return (tostring(text or ""):gsub("|T.-|t ", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
@@ -144,6 +149,23 @@ eq(RowText(j.list.shownLines[1]):sub(1, 6), "Fished", "the list begins with its 
 Click("Feralas", j.list); eq(title, "Journal - Feralas", "the next one of the list"); eq(j.detail.offset, 0, "from its top")
 j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back to the table, not through the list")
 Click("Drowned"); eq(Views(), "<Overview> Catches Places", "a zone without a map: neither map nor gear"); j.back.scripts.OnClick()
+
+-- between the table and a page: the page comes from the right edge and pushes the first column into its place
+local function At(cell) return cell.point[2] end
+local function Gold() return Row("Feralas", j.full).cells[1], Row("Feralas", j.full).cells[2] end
+Row("Feralas"); for _, f in ipairs(j.full.shownLines) do for _, c in ipairs(f.cells or {}) do c.SetPoint = function(self, ...) self.point = { ... } end end end
+book.Refresh(); local gold, time = Gold(); local start, timeAt = At(gold), At(time)
+raw.Go({ tab = "zones", entry = 2 }); eq(j.full.shown and j.detail.shown and not j.list.shown, true, "both while it slides"); eq(j.full.wide .. " " .. j.full.squeeze, "816 0", "it begins at the edge")
+eq(Row("Feralas", j.full).line.on, true, "the chosen one is marked"); eq(j.back.alpha, 0, "the buttons fade in")
+local wide, reached = 816, nil
+for _ = 1, 5 do
+    j.scripts.OnUpdate(j, 0.05); assert(j.full.wide < wide, "narrower"); wide = j.full.wide
+    eq(At(time), timeAt + j.full.squeeze, "a covered column stays in its place"); eq(At(gold), math.min(-6, start + j.full.squeeze), "the first one is pushed at the edge")
+    reached = reached or At(gold) == -6
+end
+assert(reached, "pushed"); j.scripts.OnUpdate(j, 0.05); eq(j.full.shown, false, "the table is gone"); eq(j.list.shown and j.detail.shown, true, "the page stands"); eq(j.back.alpha, 1, "clear")
+raw.Back(); eq(j.full.shown and j.detail.shown, true, "back: it slides out"); j.scripts.OnUpdate(j, 0.05); assert(j.full.wide > 244 and j.full.wide < 816, "on its way")
+raw.Go({ tab = "history" }, true); eq(j.full.wide .. " " .. j.full.squeeze, "816 0", "another page ends it"); eq(j.detail.shown, false, "at once"); raw.Go({ tab = "zones" }, true); Has("All zones")
 
 -- catches: groups with sums, folded by a click; the camp buff
 Click("Tanaris"); View("Catches")

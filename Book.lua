@@ -2,6 +2,8 @@
 -- and shows one page at a time. The tabs at its right edge are the parts of the journal; each is a module that adds itself:
 --   fm.book.Add{ key, name, icon, order, Page = function(route, query) return page end,
 --                Leave = function() end (optional: the page is left or the window closes),
+--                slide = true (optional: from its table to a page the page slides in over the table; its lines have an id =
+--                their entry),
 --                home = entry (optional: the tab has no table, it opens on this entry),
 --                TableView = function(entry) return view end (optional: the view of the table this entry is in) }
 -- route = { tab, entry, view }: without an entry the table over the whole width, with one its page: the list of entries at
@@ -21,6 +23,7 @@ local TAB_ROOM = 47                      -- the side tabs stand out this far
 local PAD, TOOL_Y, BODY_Y, FOOT = 12, 32, 66, 12
 local LIST_W, LIST_GAP = 244, 12
 local TAB_Y, TAB_STEP = 32, 58
+local SLIDE = 0.3                         -- seconds
 book.WIDTH, book.HEIGHT = WIDTH - 2 * PAD, HEIGHT - BODY_Y - FOOT -- of the body
 book.DETAIL = book.WIDTH - LIST_W - LIST_GAP
 local MAP_W = math.floor(book.HEIGHT * 1.5) -- a map as high as the body, in its middle
@@ -32,6 +35,7 @@ local stack = {}                         -- the routes Back goes to, the next on
 local last = {}                          -- [tab] = its route when it was left
 local query = {}                         -- [tab] = text of its search line
 local offsets = {}                       -- [table or list] = how far it is scrolled
+local slide                              -- { time, back }: a page slides in, or out again
 local reveal                             -- the chosen entry has to be scrolled into sight
 
 function book.Add(tab)
@@ -68,10 +72,46 @@ local function Keep() -- how far the lists are scrolled
     offsets[OffsetKey(now)] = (now.entry and frame.list or frame.full).offset
 end
 
+-- The table `w` wide, the page with its left edge at x of the body, its buttons as clear as `seen`.
+local function Stand(w, x, seen)
+    frame.full.squeeze = book.WIDTH - w
+    frame.full:Place(PAD, BODY_Y, w, book.HEIGHT)
+    frame.detail:Place(x, 0, book.DETAIL, book.HEIGHT)
+    frame.back:SetAlpha(seen)
+    for _, b in ipairs(frame.views) do b:SetAlpha(seen) end
+end
+
+local function EndSlide()
+    slide = nil
+    Stand(book.WIDTH, LIST_W + LIST_GAP, 1)
+end
+
+local function Slide(elapsed)
+    slide.time = slide.time + math.min(elapsed, 0.05) -- the frame that drew the page may have been a long one
+    local left = 1 - slide.time / SLIDE
+    if left <= 0 then return book.Refresh() end -- ends it
+    left = left ^ 3 -- fast first, then slower
+    local w = LIST_W + (book.WIDTH - LIST_W) * (slide.back and 1 - left or left)
+    Stand(w, w + LIST_GAP, slide.back and left or 1 - left)
+    frame.full:Draw(frame.full.lines)
+end
+
+-- After the new page is drawn: the table is shown until the page stands (or is gone), with the entry marked.
+local function StartSlide(entry, back)
+    slide = { time = 0, back = back }
+    frame.full:Show()
+    frame.list:Hide()
+    frame.detail:Show()
+    for _, line in ipairs(frame.full.lines) do line.on = line.id == entry end
+    Slide(0)
+end
+
 local function Show(route)
     Keep()
     local before = now
     now = route
+    local slides = book.IsShown() and before and before.tab == now.tab and byKey[now.tab].slide
+        and (before.entry == nil) ~= (now.entry == nil) and not frame.map:IsShown()
     if before and not SameEntry(before, now) then
         local tab = byKey[before.tab]
         if tab.Leave then tab.Leave() end
@@ -81,9 +121,11 @@ local function Show(route)
     if frame then
         (now.entry and frame.list or frame.full).offset = offsets[OffsetKey(now)] or 0
         if not (SameEntry(before, now) and before.view == now.view) then frame.detail.offset = 0 end
+        if slides and now.entry then frame.list.offset = frame.full.offset end -- the lines stay at their height
         reveal = now.entry ~= nil
         frame.search:SetText(query[now.tab] or "")
         book.Refresh()
+        if slides and not frame.map:IsShown() then StartSlide(before.entry or now.entry, now.entry == nil) end
     end
 end
 
@@ -249,10 +291,13 @@ local function Build()
     choose:SetPoint("TOPLEFT", PAD, -TOOL_Y - 1)
     frame.choose = choose
 
-    frame.full, frame.list, frame.detail = fm.list.New(frame), fm.list.New(frame), fm.list.New(frame)
-    frame.full:Place(PAD, BODY_Y, book.WIDTH, book.HEIGHT)
+    local body = CreateFrame("Frame", nil, frame) -- cuts the page while it slides
+    body:SetPoint("TOPLEFT", PAD, -BODY_Y)
+    body:SetSize(book.WIDTH, book.HEIGHT)
+    body:SetClipsChildren(true)
+    frame.full, frame.list, frame.detail = fm.list.New(frame), fm.list.New(frame), fm.list.New(body)
     frame.list:Place(PAD, BODY_Y, LIST_W, book.HEIGHT)
-    frame.detail:Place(PAD + LIST_W + LIST_GAP, BODY_Y, book.DETAIL, book.HEIGHT)
+    EndSlide()
     frame.map = CreateFrame("Frame", nil, frame)
     frame.map:SetPoint("TOP", 0, -BODY_Y)
     frame.map:SetSize(MAP_W, book.HEIGHT)
@@ -262,6 +307,7 @@ local function Build()
 
     local since = 0
     frame:SetScript("OnUpdate", function(_, elapsed) -- the running session changes every second
+        if slide then return Slide(elapsed) end
         since = since + elapsed
         if since >= 1 then since = 0; book.Refresh() end
     end)
@@ -295,6 +341,7 @@ end
 -- Draws the page again.
 function book.Refresh()
     if not (frame and frame:IsShown() and now) then return end
+    if slide then EndSlide() end
     local tab = byKey[now.tab]
     local page = tab.Page(now, query[now.tab] or "")
     frame:SetTitle(L("Journal") .. " - " .. (page.title or L(tab.name)))

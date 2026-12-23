@@ -129,7 +129,7 @@ local function ZoneTable(fished, new, query)
     local columns = Columns()
     local function Name(z) return z.name end
     local lines = list.Table({ columns = columns, items = fm.Found(fished, query, Name), state = tableSort, again = book.Refresh,
-        row = function(z) return { name = z.name, click = function() Go(z.id) end } end })
+        row = function(z) return { id = z.id, name = z.name, click = function() Go(z.id) end } end })
     if #fished == 0 then lines[2] = { note = L("No zone has data yet. Cast a line, and this table fills.") } end
     local t = fm.JournalTotals()
     if t.n > 0 and query == "" then
@@ -142,7 +142,7 @@ local function ZoneTable(fished, new, query)
         lines[#lines + 1] = { gap = 8 }
         lines[#lines + 1] = { head = L("Not fished yet"), count = #new, arrow = open and "open" or "closed", click = function() newOpen = not newOpen; book.Refresh() end }
         local more = open and list.Table({ columns = columns, items = new, state = tableSort, again = book.Refresh,
-            row = function(z) return { name = z.name, color = GREY, click = function() Go(z.id) end } end }) or {}
+            row = function(z) return { id = z.id, name = z.name, color = GREY, click = function() Go(z.id) end } end }) or {}
         for i = 2, #more do lines[#lines + 1] = more[i] end
     end
     return lines
@@ -390,7 +390,7 @@ local function Page(route, query)
     return page
 end
 
-book.Add{ key = "zones", name = "Zones", icon = parts.ZONE_ICON, order = 1, Page = Page }
+book.Add{ key = "zones", name = "Zones", icon = parts.ZONE_ICON, order = 1, slide = true, Page = Page }
 
 -- The gear for the water you stand at; a second time closes the journal (the zone block, Zone.lua).
 function fm.OpenSkillCheck()
