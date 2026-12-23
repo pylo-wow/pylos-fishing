@@ -59,7 +59,7 @@ assert(water.Near(barrens, 0.5598, 0.4245, 60).name == "area388" and water.Near(
 assert(water.Near(barrens, 0.6341, 0.3672, 60).name == "area392", "Ratchet")
 assert(water.Near(water.Of(1446), 0.6756, 0.2076, 60).name == "area976" or water.Near(water.Of(1446), 0.6756, 0.2076, 60).name == "area977", "Steamwheedle Port")
 assert(water.Near(water.Of(1434), 0.274, 0.745, 60).name == "area35", "Booty Bay")
-assert(water.Near(water.Of(1454), 0.359, 0.842, 10) and water.Near(water.Of(1455), 0.47, 0.188, 10) and water.Near(water.Of(1453), 0.58, 0.63, 60), "water in buildings: Orgrimmar, Ironforge, the canals of Stormwind")
+assert(water.Near(water.Of(1454), 0.359, 0.842, 10) and water.Near(water.Of(1455), 0.47, 0.188, 10) and water.Near(water.Of(1453), 0.47, 0.6, 10) and water.Near(water.Of(1453), 0.7, 0.64, 10), "water in buildings: Orgrimmar, Ironforge, the canals of Stormwind")
 assert(water.Near(barrens, 0.5, 0.7, 60) == nil, "no water there")
 
 -- a small zone of 100 x 60 cells, one yard each: a pond, a sea without a sub-zone, a pond without catches
