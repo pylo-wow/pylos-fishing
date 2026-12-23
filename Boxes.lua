@@ -81,11 +81,10 @@ end
 
 ---------------------------------------------------------------- they open by themselves
 
--- In fishing mode the addon opens what is in the list, no key needed: in the first seconds of a cast, before anything can
--- bite, and in a pause (in the game on 2026-12-22: the line stays out and catches as ever; the contents are in
+-- In fishing mode the addon opens what is in the list, no key needed: when the time to cast again is over (line.FIRST), before
+-- anything can bite, and in a pause (in the game on 2026-12-22: the line stays out and catches as ever; the contents are in
 -- the bags after about 0.65 s).
-local NEEDS = 0.8     -- seconds an opening takes at most before the first bite
-local SETTLE = 0.25   -- seconds after the line went out before the first one
+local LAST = 4.2      -- seconds after the line went out for the last one: it takes up to 0.8, the earliest of 2170 catches came after 5.7
 local PAUSE = 2       -- seconds without a new cast after which it counts as a pause
 local MIN_FREE = 5    -- free bag slots: the most kinds seen in one trunk
 local ANSWER = 3      -- seconds in which an opened one must leave the bags
@@ -139,7 +138,7 @@ local function Busy()
     local line = fm.line
     if line.IsOut() then
         local age = line.outSince and GetTime() - line.outSince
-        return not age or age < SETTLE or age > line.FIRST - NEEDS
+        return not age or age < line.FIRST or age > LAST
     end
     -- just reeled in: first the catch's own loot window, then most likely the next cast, which would fall into the
     -- container's loot window (never tried in the game)
@@ -176,15 +175,15 @@ end
 
 -- a moment later, not in the event itself: everyone else has counted the last one by then
 local planned = false
-local function Plan(delay)
+local function Plan()
     if planned or not boxes.Auto() then return end
     planned = true
-    C_Timer.After(delay or 0.05, function() planned = false; OpenNext() end)
+    C_Timer.After(0.05, function() planned = false; OpenNext() end)
 end
 
 for _, event in ipairs({ "LOOT_READY", "LOOT_OPENED" }) do fm.On(event, function() lootOpen = true end) end
 fm.On("LOOT_CLOSED", function() lootOpen = false end)
-fm.Listen("LINE_OUT", function() Plan(0.3) end)
+fm.Listen("LINE_OUT", function() C_Timer.After(fm.line.FIRST, function() Plan() end) end) -- not Plan(FIRST): it would hold back all others
 
 function boxes.Update()
     dirty = true

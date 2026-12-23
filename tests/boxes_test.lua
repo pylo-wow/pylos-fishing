@@ -204,7 +204,11 @@ do
     Held("a bank under another addon's window: it would be stored", function() end, function() C_PlayerInteractionManager = nil end)
     Held("the option", function() fm.db.autoOpen = false end, function() fm.db.autoOpen = nil end)
     Held("no auto loot", function() cvar = "0" end, function() cvar = "1" end)
-    Held("line out, a bite can come before it is done", function() out = true; channel = "Fishing"; fm.line.outSince = GetTime() - 2.3 end, function() fm.line.outSince = GetTime() - 0.5 end)
+    Held("line out, a bite can come before it is done", function() out = true; channel = "Fishing"; fm.line.outSince = GetTime() - 4.3 end, function() fm.line.outSince = GetTime() - 4 end)
+    Held("line out, the key casts again", function() out = true; channel = "Fishing"; fm.line.outSince = GetTime() - 2.8 end, function() fm.line.outSince = GetTime() - 3 end)
+    -- a cast alone starts it, right after the time to cast again
+    Fill(); uses = {}; out, fm.line.outSince = true, GetTime(); boxes.Update(); fm.Fire("LINE_OUT"); H.advance(2.9); H.eq(#uses, 0, "not yet"); H.advance(0.2); H.eq(table.concat(uses, " "), "0/1", "after 3 s")
+    bags[0][1], bags[0][2] = nil, nil; Tick("", "")
     out, channel, fm.line.outSince = nil, nil, nil
     Held("reeled in, the loot window of the catch is still to come", function() fm.line.cast = {} end, function() fm.line.cast.result = "catch" end)
     Held("reeled in a second ago: the next cast is about to come", function() fm.line.cast = { result = "catch", stopped = GetTime() - 1 } end, function() fm.line.cast.stopped = GetTime() - 2 end)
