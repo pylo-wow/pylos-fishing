@@ -112,10 +112,12 @@ spots.DrawMap(row, map, 300)
 assert(row.size == 1 and row.zoom.shown and #row.dots == 0, "the whole zone first, no dots")
 local pond, dry = row.waterTiles[1], zone[4]
 local side = 62 * 300 / 1002
-assert(laid == 4 and pond.shown and pond.red == 0.27 and math.abs(pond.x - side) < 1e-6 and math.abs(pond.y + 2 * side) < 1e-6 and math.abs(pond.w - side) < 1e-6, "both fished ponds, fill and rim")
+assert(laid == 9 and pond.shown and pond.red == 0.27 and math.abs(pond.x - side) < 1e-6 and math.abs(pond.y + 2 * side) < 1e-6 and math.abs(pond.w - side) < 1e-6, "every water, fill and rim, the fished ones blue")
 assert(pond.file == "Interface/AddOns/PylosFishing/Media/waters9.blp" and pond.l == 1 / 1024 and pond.o == 1 / 128 and pond.u == 63 / 128 and row.waterTiles[2].l == 65 / 1024, "their tiles in the picture")
-assert(row.waterTiles[3].l == (7 * 64 + 1) / 1024, "the tiles of the waters before it are counted")
-spots.DrawMap(row, map, 300); assert(laid == 4, "not again")
+assert(row.waterTiles[6].l == (7 * 64 + 1) / 1024 and row.waterTiles[6].red == 0.27, "the tiles of the waters before it are counted")
+spots.DrawMap(row, map, 300); assert(laid == 9, "not again")
+local sea = row.waterTiles[3]
+assert(sea.shown and sea.red == 0.85 and row.waterTiles[8].red == 0.85, "nothing caught there yet: faint")
 local mx, my = 36, -40
 GetCursorPosition = function() return mx, my end
 row.box.GetEffectiveScale = function() return 1 end
@@ -126,10 +128,10 @@ row.watch.scripts.OnUpdate()
 assert(pond.red == 1 and shown.title == "area2" and shown[1] == "8 caught" and shown[2] == "|Ticon:16:16|t item5 75%"
     and shown[#shown - 1] == "1 from a pool" and shown[#shown] == "4 from open water", "the pond under the mouse")
 mx = 250; row.watch.scripts.OnUpdate()
-assert(pond.red == 0.27 and shown.title == "area1 (sea)" and shown[1] == "no data" and laid == 9 and row.waterTiles[6].red == 1 and not row.waterTiles[5].shown, "a water without catches shows only under the mouse")
-mx = 290; row.watch.scripts.OnUpdate(); assert(not row.waterTiles[6].shown, "far out, where the sea has faded: nothing")
-mx = 200; row.watch.scripts.OnUpdate(); assert(not row.waterTiles[6].shown and hidden == 1, "beside it: nothing")
-water.Point(zone[1]); assert(pond.red == 1); spots.DrawMap(row, map, 330); assert(pond.red == 1 and row.waterTiles[3].shown, "resized: still golden"); spots.DrawMap(row, map, 300); row.box.scripts.OnLeave(); assert(pond.red == 0.27 and not row.watch.shown, "gone")
+assert(pond.red == 0.27 and shown.title == "area1 (sea)" and shown[1] == "no data" and laid == 11 and sea.red == 1, "a water without catches")
+mx = 290; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85, "far out, where the sea has faded: nothing")
+mx = 200; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85 and hidden == 1, "beside it: nothing")
+water.Point(zone[1]); assert(pond.red == 1); spots.DrawMap(row, map, 330); assert(pond.red == 1 and row.waterTiles[3].shown and row.waterUsed == 10, "resized: still golden"); spots.DrawMap(row, map, 300); row.box.scripts.OnLeave(); assert(pond.red == 0.27 and not row.watch.shown, "gone")
 row.closer.scripts.OnClick(); assert(math.abs(pond.w - 1.5 * side) < 1e-6, "zoomed with the map")
 -- two zones opened, two maps: a water lights up only on its own
 ns.waters[10] = { zone = 1, cols = 100, rows = 60, wide = 100, tall = 60, height = 64, 2, Shape(10, 10, 5, 5), One(1, 2) }
@@ -162,7 +164,7 @@ spots.DrawMap(row, spots.MapOf(9), 300)
 row.enlarge.scripts.OnClick()
 local large
 for _, f in ipairs(ALL_FRAMES) do if f.map and f.map.box then large = f end end
-assert(large.shown and large.map.width == 921 and large.map.size == 1 and #large.map.waterTiles == 4 and poolsOf == 9 and not large.map.enlarge, "large, with the waters, no button to itself")
+assert(large.shown and large.map.width == 921 and large.map.size == 1 and #large.map.waterTiles == 9 and poolsOf == 9 and not large.map.enlarge, "large, with the waters, no button to itself")
 assert(UISpecialFrames[1] == "PylosFishingLargeMap", "Esc closes it")
 assert(not journal.shown and spots.JournalWaits(), "the Journal is closed")
 large.scripts.OnHide(); assert(not journal.shown and spots.JournalWaits(), "the interface hidden with Alt-Z: nothing")

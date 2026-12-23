@@ -174,6 +174,7 @@ end
 
 -- the colours of fill, rim and glow
 local FISHED = { { 0.27, 0.6, 1, 0.4 }, { 0.65, 0.84, 1, 0.65 } }
+local EMPTY = { { 0.85, 0.93, 1, 0.12 }, { 0.85, 0.93, 1, 0.3 } } -- nothing caught there yet: faint
 local POINTED = { { 1, 0.8, 0.24, 0.5 }, { 1, 0.94, 0.67, 0.95 }, { 1, 0.8, 0.24, 0.9 } }
 local TILE, SHEET = 64, 1024 -- pixels: a tile in the picture, the width of the picture
 local EDGE = 3 -- pixels beside a water that still count, a pond is small
@@ -206,9 +207,9 @@ local function Lay(row, one, n)
     return { from, row.waterUsed }
 end
 
--- colours a water; without catches it shows only under the mouse
+-- colours a water: golden under the mouse, blue with catches, else faint
 local function Paint(row, one)
-    local colors = one == pointed and POINTED or row.waterFished[one] and FISHED or {}
+    local colors = one == pointed and POINTED or row.waterFished[one] and FISHED or EMPTY
     local at = row.waterAt[one] or {}
     row.waterAt[one] = at
     for n = 1, LAYERS do
@@ -309,6 +310,5 @@ function water.Draw(row, fished, width)
     maps[row] = fished and true or nil
     if not fished then row.watch:Hide() return end
     for _, c in ipairs(fished) do row.waterFished[c.one] = true end
-    for _, c in ipairs(fished) do Paint(row, c.one) end
-    if pointed and pointed.map == row.map.id then Paint(row, pointed) end -- zoomed under the mouse
+    for _, one in ipairs(water.Of(row.map.id)) do Paint(row, one) end
 end
