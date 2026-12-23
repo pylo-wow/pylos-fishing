@@ -1,5 +1,5 @@
--- ExtraWindow.lua: on a Sunday in Stranglethorn Vale the extra window (Extras.lua) has a page for the Extravaganza: before
--- it a heading with the countdown and the hearthstone check; while it runs the time left, a bar with the Tastyfish
+-- ExtraWindow.lua: on a Sunday in Stranglethorn Vale a notice (Notice.lua) under the fish window for the Extravaganza: before
+-- it the countdown and the hearthstone check; while it runs the time left, a bar with the Tastyfish
 -- counter (x/40 until the Master Angler quest is handed in, then just the fish in the bags) and the three rare fish of
 -- the week as icons. Numbers come from Extravaganza.lua.
 local _, fm = ...
@@ -14,10 +14,10 @@ local BOOTY_BAY = { ["Booty Bay"] = true, ["Beutebucht"] = true } -- the hearths
 local START, END, HAND_IN = 14 * 3600, 16 * 3600, 18 * 3600 -- the fish can be handed in for 2 more hours
 win.END = END
 
-local WIDTH, PAD = 300, 14
-local INNER = WIDTH - 2 * PAD
-local TOP, BAR_H, ROW_H, ICON = 28, 29, 30, 34 -- the blocks start under the label row of the page
-local BUTTON_X, SPACE, BOTTOM = 14, 16, 20 -- left edge of the label; between two rows; under the last row
+local PAD = fm.NOTICE_PAD
+local INNER = fm.NOTICE_W - 2 * PAD
+local TOP, BAR_H, ROW_H, ICON = 34, 29, 30, 34 -- the blocks start under the title
+local SPACE, BOTTOM = 10, PAD -- between two rows; under the last row
 local HEARTHSTONE = "Interface/Icons/INV_Misc_Rune_01"
 
 local function Clock(seconds)
@@ -104,14 +104,22 @@ local function BuildRare(parent)
     return b
 end
 
--- the page: what it is waiting for and the clock, the bar of the Skills and Journal windows (SkillsBarTemplate: blue,
--- green once won), the hearthstone check, the rare fish of the week
-local function Build(content)
+-- closed: until its next phase (before the start, from the start on)
+local function Close()
+    fm.db.extraClosed = true
+    win.Refresh()
+end
+
+-- the title with the clock beside it, the bar of the Skills window (SkillsBarTemplate: blue, green once won), the
+-- hearthstone check, the rare fish of the week
+local function Build(panel)
+    local content = CreateFrame("Frame", "PylosFishingEvent", panel)
+    content:Hide()
     parts.content = content
-    parts.label = Text(content, "GameFontNormal", "LEFT")
-    parts.label:SetPoint("TOPLEFT", BUTTON_X, -4)
-    parts.clock = Text(content, "GameFontHighlightLarge", "RIGHT")
-    parts.clock:SetPoint("TOPRIGHT", -PAD, -2)
+    fm.Hang(content, 2)
+    fm.DressNotice(content, nil, Close)
+    parts.clock = Text(content, "GameFontHighlight", "RIGHT")
+    parts.clock:SetPoint("TOPRIGHT", -PAD - 18, -PAD)
     parts.bar = CreateFrame("StatusBar", nil, content, "SkillsBarTemplate")
     parts.bar:SetWidth(INNER)
     parts.bar:SetPoint("TOPLEFT", PAD, -TOP)
@@ -136,11 +144,11 @@ end
 
 local function Set(shown, ...) for _, f in ipairs({ ... }) do f:SetShown(shown) end end
 
--- fills the page; returns its height
+-- fills it; returns its height
 local function Draw(s)
     local content = parts.content
-    parts.label:SetText(s.label)
-    parts.clock:SetText(s.clock)
+    content.Write(L("Extravaganza"))
+    parts.clock:SetText(s.label .. " " .. s.clock)
     local running = s.bar ~= nil -- running or handing in: bar and rare fish
     Set(running, parts.bar, parts.rareLabel)
     Set(not running, parts.row)
@@ -179,12 +187,29 @@ local function Draw(s)
     return height
 end
 
--- No tab: the page opens by itself on Sundays in Stranglethorn Vale, and once more when the event starts.
-fm.extras.Add{ key = "extravaganza", name = "STV Fishing Extravaganza",
-    visible = function() return win.Status() ~= nil end,
-    autoOpen = function()
-        local s = win.Status()
-        if not s or s.phase == "over" then return nil end
-        return date("%Y-%m-%d", time()) .. (s.phase == "before" and " before" or " on")
-    end,
-    Build = Build, Draw = function() local s = win.Status(); return s and Draw(s) or 0 end }
+-- It comes by itself on Sundays in Stranglethorn Vale, and once more when the event starts. db.extrasAuto.extravaganza = the
+-- day and phase it came for, db.extraClosed = closed since then. When it is over it does not come, it only stays.
+function win.Refresh()
+    local panel = fm.PanelFrame and fm.PanelFrame()
+    if not panel then return end
+    local db, s = fm.db, win.Status()
+    local open = false
+    if s then
+        local token = date("%Y-%m-%d", time()) .. (s.phase == "before" and " before" or " on")
+        db.extrasAuto = db.extrasAuto or {}
+        if s.phase ~= "over" and db.extrasAuto.extravaganza ~= token then
+            db.extrasAuto.extravaganza, db.extraClosed = token, nil
+        end
+        open = db.extrasAuto.extravaganza == token and not db.extraClosed
+    end
+    if not parts.content then
+        if not open then return end
+        Build(panel)
+    end
+    if open then parts.content:SetHeight(Draw(s)) end
+    parts.content:SetShown(open)
+    fm.PlaceHung()
+end
+
+fm.OnTick(win.Refresh)
+fm.On("BAG_UPDATE_DELAYED", win.Refresh)

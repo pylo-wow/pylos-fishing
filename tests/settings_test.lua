@@ -25,7 +25,6 @@ fm.SkillsBackground, fm.HideTooltip = function() end, function() end
 fm.PosField = function(field) return field end
 fm.NewDialog = function(name) local f = CreateFrame("Frame", name); f:Hide(); return f end
 fm.spots = { MakeMap = function() end }
-fm.flyout = { MakeTab = function(f, def) local t = CreateFrame("Frame", nil, f); t.key, t.ApplySide = def.key, function() end; return t end }
 local tipPoint
 fm.Tooltip = function() local t = CreateFrame("Frame"); t.SetPoint = function(_, ...) tipPoint = { ... } end; return t end
 local binds, taken, clash = 0, nil, nil

@@ -115,9 +115,10 @@ end)
 -- Fading the fish window and the cast timer
 --------------------------------------------------------------------
 
--- The fish window and what belongs to it (the journal, the small windows under it): one to the eye, so they fade together
+-- The fish window with what hangs at it (Notice.lua), the journal and its small windows: one to the eye, so they fade together
 -- and the mouse over one keeps all clear. frame(): the window or nil; over(): without it the frame's own rectangle counts.
-local together = { { frame = function() return fm.PanelFrame and fm.PanelFrame() end } }
+local together = { { frame = function() return fm.PanelFrame and fm.PanelFrame() end,
+    over = function(panel) return panel:IsMouseOver() or fm.OverHung ~= nil and fm.OverHung() end } }
 function fm.FadeTogether(frame, over) together[#together + 1] = { frame = frame, over = over } end
 
 local fader

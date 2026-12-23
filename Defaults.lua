@@ -41,7 +41,7 @@ fm.DEFAULTS.account = {
     mountChoice = nil,         -- mount id picked for the mount button (nil = a random favorite)
     ahMinOverVendor = 0,       -- the auction price counts only when it is this many percent above the vendor price (else the vendor price)
     showOnLogin = false,       -- the fish window is shown at login
-    reopen = true,             -- after a /reload the windows are open again as they were (Flyout.lua)
+    reopen = true,             -- after a /reload the windows are open again as they were (Book.lua)
     tsmSource = "chain",      -- TSM price source for the value of catches ("chain" = sale avg, else market, else min buyout)
     windowFolded = false,      -- the fish window shows only the mode and immersion buttons
     useBaganator = true,       -- what is in the bank comes from Baganator when it is there (Bank.lua)
@@ -55,7 +55,7 @@ fm.DEFAULTS.account = {
     theme = "glass",           -- background of the windows (Look.lua): "blizzard" or "glass"
     windowScale = 100,         -- size of the fish window and the cast timer in percent, 60 to 150
     journalScale = 100,        -- size of the journal in percent, 80 to 130
-    extrasPage = nil,          -- the page open in the extra window under the fish window (nil = only the tab)
+    extraClosed = nil,         -- the event window was closed since it last came by itself
     sessionCollapsed = false,
     caughtCollapsed = false,
     zoneCollapsed = false,

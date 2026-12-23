@@ -26,7 +26,6 @@ local ns = { boxes = {},
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Session.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Cards.lua"))("PylosFishing", ns)
-assert(loadfile(dir .. "/Flyout.lua"))("PylosFishing", ns)
 local skillDrawn = 0
 ns.check = { Build = function() end, Draw = function() skillDrawn = skillDrawn + 1 end }
 ns.OnLogin = ns.OnLogin or function() end

@@ -1,6 +1,6 @@
--- Camping.lua: the camping page of the extra window (Extras.lua): a button for each camp item of fishing, campfire,
--- Fishing Rack and Fishing Hut. A click uses the item. The buttons are secure: the macro changes only out of combat,
--- it catches up after.
+-- Camping.lua: the row under the fish window with a button for each camp item of fishing that is in the bags: campfire,
+-- Fishing Rack and Fishing Hut. A click uses the item. The buttons are secure: the row changes only out of combat, it
+-- catches up after. Nothing in the bags: no row.
 local _, fm = ...
 local L = fm.L
 local camp = {}
@@ -16,7 +16,7 @@ local ITEMS = {
 camp.ITEMS = ITEMS
 
 local UNKNOWN = "Interface/Icons/INV_Misc_QuestionMark"
-local TOP, ICON, LABEL_H, BOTTOM = 14, 40, 34, 6 -- the slot art reaches 15 px past the icon
+local HEIGHT, ICON, STEP = 46, 30, 38
 
 -- the item of this entry that is in the bags (the best kit first), and how many; nil when there is none
 local function Pick(entry)
@@ -27,13 +27,19 @@ local function Pick(entry)
 end
 camp.Pick = Pick
 
+local row
 local cells = {}
 
-local function Build(content)
+local function Build(panel)
+    row = CreateFrame("Frame", "PylosFishingCamp", panel)
+    row:SetHeight(HEIGHT)
+    fm.Hang(row, 1, true)
+    row.label = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    row.label:SetPoint("LEFT", fm.NOTICE_PAD, 0)
+    row.label:SetText(L("Camping"))
     for i, entry in ipairs(ITEMS) do
-        local b = CreateFrame("Button", nil, content, "SecureActionButtonTemplate")
+        local b = CreateFrame("Button", nil, row, "SecureActionButtonTemplate")
         b:SetSize(ICON, ICON)
-        b:SetPoint("TOP", content, "TOPLEFT", 0, -TOP) -- explicit frame: a protected frame refuses an implicit anchor
         b:RegisterForClicks("LeftButtonUp")
         b:SetAttribute("useOnKeyDown", false)
         b:SetAttribute("type", "macro")
@@ -41,12 +47,14 @@ local function Build(content)
         b.entry = entry
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetAllPoints()
-        fm.extras.Dress(b, ICON)
+        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local edge = b:CreateTexture(nil, "BACKGROUND")
+        edge:SetColorTexture(0.55, 0.53, 0.48, 1)
+        edge:SetPoint("TOPLEFT", -1, 1)
+        edge:SetPoint("BOTTOMRIGHT", 1, -1)
+        b:SetPushedTexture("Interface/Buttons/UI-Quickslot-Depress")
         b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
         b.count:SetPoint("BOTTOMRIGHT", -2, 2)
-        b.label = content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        b.label:SetPoint("TOP", b, "BOTTOM", 0, -12)
-        b.label:SetText(L(entry.name))
         b:SetScript("OnEnter", function(self)
             local GameTooltip = fm.Tooltip()
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -61,7 +69,7 @@ local function Build(content)
                     GameTooltip:AddLine(line.leftText, c and c.r or 1, c and c.g or 1, c and c.b or 1, true)
                 end
             end
-            GameTooltip:AddLine(self.id and L("Click: use") or L("None in the bags"), 0.6, 0.6, 0.6)
+            GameTooltip:AddLine(L("Click: use"), 0.6, 0.6, 0.6)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() fm.HideTooltip() end)
@@ -73,30 +81,32 @@ local function Build(content)
     end
 end
 
--- icon, count and what a click does; returns the height of the page
-local function Draw(content)
-    local width = content:GetWidth()
-    local column = (type(width) == "number" and width > 0 and width or 300) / #cells
-    for i, b in ipairs(cells) do
+-- the buttons of what is in the bags, from the right edge on
+function camp.Refresh()
+    local panel = fm.PanelFrame and fm.PanelFrame()
+    if not panel or InCombatLockdown() then return end
+    if not row then Build(panel) end
+    local x = -fm.NOTICE_PAD
+    for i = #cells, 1, -1 do
+        local b = cells[i]
         local id, n = Pick(b.entry)
-        b.id = id
-        b.icon:SetTexture(fm.ItemIcon(id or b.entry.ids[#b.entry.ids]) or UNKNOWN)
-        if b.icon.SetDesaturated then b.icon:SetDesaturated(not id) end
-        b.icon:SetAlpha(id and 1 or 0.5)
-        b.count:SetText(n and n > 1 and n or "")
-        if b.column ~= column then
-            b.column = column
-            b:ClearAllPoints()
-            b:SetPoint("TOP", content, "TOPLEFT", column * (i - 0.5), -TOP)
+        b:SetShown(id ~= nil)
+        if id ~= b.id then
+            b.id = id
+            b.icon:SetTexture(id and fm.ItemIcon(id) or UNKNOWN)
+            b:SetAttribute("macrotext", id and "/use item:" .. id or nil)
         end
-        local macro = id and ("/use item:" .. id) or nil
-        if b.macro ~= macro then
-            b.macro = macro
-            b:SetAttribute("macrotext", macro)
+        if id then
+            b.count:SetText(n > 1 and n or "")
+            b:ClearAllPoints()
+            b:SetPoint("RIGHT", row, "RIGHT", x, 0) -- explicit frame: a protected frame refuses an implicit anchor
+            x = x - STEP
         end
     end
-    return TOP + ICON + LABEL_H + BOTTOM
+    row:SetShown(x < -fm.NOTICE_PAD)
+    fm.PlaceHung()
 end
 
-fm.extras.Add{ key = "camping", name = "Camping", icon = "Interface/Icons/Spell_Fire_Fire", visible = function() return true end,
-    Build = Build, Draw = Draw }
+fm.OnTick(function() if not row then camp.Refresh() end end) -- the fish window is there
+fm.On("BAG_UPDATE_DELAYED", camp.Refresh)
+fm.On("PLAYER_REGEN_ENABLED", camp.Refresh)

@@ -170,7 +170,7 @@ local function display()
             { kind = "check", field = "castTimer", label = "Cast timer", changed = function() fm.castBar.Apply() end,
               tip = "Shows what the key does now and next, the chance to land a fish, what works or is missing, and buttons for lure and food, draught and mount." },
             { kind = "check", field = "extraWindow", label = "Event window in Stranglethorn Vale",
-              changed = function() fm.db.extrasAuto = nil; fm.extras.Refresh() end, -- off and on: a closed page opens again
+              changed = function() fm.db.extrasAuto = nil; fm.extraWindow.Refresh() end, -- off and on: a closed one comes again
               tip = "Opens by itself on Sundays under the fish window: countdown, Tastyfish count and rare fish of the Extravaganza." },
             { kind = "slider", field = "catchLines", label = "Rows of the caught list", min = 5, max = 20, changed = redraw,
               tip = "Rows shown at once; the mouse wheel scrolls the rest." },

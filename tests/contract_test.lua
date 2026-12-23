@@ -28,7 +28,7 @@ end
 table.sort(missing)
 assert(#missing == 0, "used but never defined: " .. table.concat(missing, ", "))
 -- the same for the members of the module tables: fm.rod.Held must be set in the file that owns fm.rod
-local owners = { tally = "Tally", boxes = "Boxes", pad = "Gamepad", settings = "Settings", mode = "Mode", line = "Line", keys = "Keys", steps = "Steps", tuning = "Tuning", castBar = "Meter", rod = "Rod", skill = "Skill", supply = "Supplies", worth = "Worth", mapButton = "MapButton", news = "News", flyout = "Flyout" }
+local owners = { tally = "Tally", boxes = "Boxes", pad = "Gamepad", settings = "Settings", mode = "Mode", line = "Line", keys = "Keys", steps = "Steps", tuning = "Tuning", castBar = "Meter", rod = "Rod", skill = "Skill", supply = "Supplies", worth = "Worth", mapButton = "MapButton", news = "News" }
 for module, file in pairs(owners) do
     local handle = assert(io.open(repo .. "/" .. file .. ".lua"))
     local source = handle:read("*a")

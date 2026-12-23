@@ -19,6 +19,7 @@ Zen.lua
 Window.lua
 List.lua
 Pick.lua
+Notice.lua
 Data.lua
 Tuning.lua
 SoundTest.lua
@@ -51,9 +52,7 @@ Zone.lua
 CatchList.lua
 BuffIcons.lua
 Panel.lua
-Flyout.lua
 News.lua
-Extras.lua
 ExtraWindow.lua
 Camping.lua
 SkillCheck.lua

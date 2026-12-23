@@ -1,6 +1,7 @@
 -- Offline check: ExtraWindow.lua: phases of the Sunday window, the counters, the server seconds, showing and hiding
 local dir = arg[1]
 local Frame = dofile(dir .. "/tests/frame_stub.lua")()
+LIVE_FRAMES = LiveFrames()
 local H = dofile(dir .. "/tests/harness.lua")
 local fm = H.newFm()
 local cal = { weekday = 1, hour = 13, minute = 0 }
@@ -20,8 +21,7 @@ panel.GetScale = function() return 0.9 end
 fm.PanelFrame = function() return panel end
 fm.db = { extravaganza = {}, extraDone = {} }
 assert(loadfile(dir .. "/Extravaganza.lua"))("PylosFishing", fm)
-local module
-fm.extras = { Add = function(m) module = m end }
+assert(loadfile(dir .. "/Notice.lua"))("PylosFishing", fm)
 assert(loadfile(dir .. "/ExtraWindow.lua"))("PylosFishing", fm)
 local win, ex = fm.extraWindow, fm.extra
 local function eq(a, b, m) assert(a == b, m .. ": got " .. tostring(a) .. ", wanted " .. tostring(b)) end
@@ -50,25 +50,15 @@ s = win.Status(); eq(s.phase, "over", "over"); eq(s.clock, "|cff33ff33Won|r", "t
 cal.hour, cal.minute, cal.weekday = 14, 30, 2; eq(win.Status(), nil, "Monday: nothing")
 cal.weekday, map = 1, 1; eq(win.Status(), nil, "elsewhere: nothing")
 map = 1434
--- the page of the extra window (Extras.lua): visible only with something to say, when it opens by itself, the heights
-assert(module and module.key == "extravaganza" and module.visible(), "the module is registered and visible in Stranglethorn on a Sunday")
-local content = Frame("content")
-module.Build(content)
+-- what stands on it (when it comes and its height: notice_test.lua)
 local function Seen(text) for _, fr in ipairs(ALL_FRAMES) do if fr.text == text then return fr end end end
+local function Like(text) for _, fr in ipairs(ALL_FRAMES) do if type(fr.text) == "string" and fr.text:find(text) then return fr end end end
 cal.weekday = 1; cal.hour, cal.minute = 14, 30; win.Status(); H.now = H.now + 60
-eq(module.Draw(content), 28 + 29 + 16 + 34 + 20, "running: heading, bar, rare fish")
-assert(Seen("Ends in") and Seen("Tastyfish 3"), "running: heading and bar text")
-eq(module.icon, nil, "no tab")
-local start = module.autoOpen(); assert(start, "it opens by itself when it starts")
+win.Refresh()
+assert(Seen("Extravaganza") and Like("^Ends in 1:%d%d:%d%d$") and Seen("Tastyfish 3"), "running: heading and bar text")
 cal.hour, cal.minute = 13, 0; win.Status(); H.now = H.now + 60
-eq(module.Draw(content), 28 + 30 + 20, "before: heading and the hearthstone row")
-assert(Seen("Starts in") and Seen("|cffffd100Hearthstone: Orgrimmar. Set it to Booty Bay.|r"), "before: heading and the hearthstone note")
-local before = module.autoOpen(); assert(before and before ~= start, "it opens on Sunday before the start too, and again at the start")
-cal.hour, cal.minute = 18, 5; win.Status(); H.now = H.now + 60
-eq(module.autoOpen(), nil, "not when it is over")
-cal.weekday = 2; win.Status(); H.now = H.now + 60
-eq(module.visible(), false, "Monday: no page"); eq(module.autoOpen(), nil, "Monday: does not open")
-cal.weekday, map = 1, 1; eq(module.visible(), false, "Sunday elsewhere: no page"); map = 1434
+win.Refresh()
+assert(Like("^Starts in %d:%d%d:%d%d$") and Seen("|cffffd100Hearthstone: Orgrimmar. Set it to Booty Bay.|r"), "before: heading and the hearthstone note")
 print("page ok")
 
 

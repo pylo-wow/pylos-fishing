@@ -19,7 +19,7 @@ local function literals(src)
                 elseif d == c then break
                 else buf[#buf + 1] = d; j = j + 1 end
             end
-            local call = src:sub(1, i - 1):match("([%w_.:]+)%(%s*$")
+            local call = src:sub(math.max(1, i - 80), i - 1):match("([%w_.:]+)%(%s*$")
             out[#out + 1] = { text = table.concat(buf), call = call }
             i = j + 1
         elseif src:sub(i, i + 1) == "[[" then i = (src:find("]]", i + 2, true) or n) + 2

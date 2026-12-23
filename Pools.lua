@@ -506,11 +506,7 @@ end
 local function BuildPopup()
     popup = fm.NewDialog("PylosFishingPoolAsk", fm.RANK_ASK)
     popup:SetPoint("TOP", UIParent, "TOP", 0, -140)
-    local text = popup:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    text:SetPoint("TOP", 0, -12)
-    text:SetWidth(264) -- the question wraps inside the frame instead of running out of it
-    text:SetJustifyH("CENTER")
-    popup.text = text
+    fm.DressNotice(popup, "Interface/Icons/INV_Fishingpole_02", function() popup:Hide() end)
     popup.buttons = {}
     for index = 1, MAX_BUTTONS do
         local button = CreateFrame("Button", "PylosFishingPoolAnswer" .. index, popup, "UIPanelButtonTemplate")
@@ -524,12 +520,10 @@ local function BuildPopup()
 end
 
 -- Shows the question: specs = { { label, answer, pick }, ... }. Yes / No / Don't know sit side by side, a list of
--- pools one under the other. Small buttons, the frame grows with the text.
-local function Layout(question, specs, vertical)
-    popup.text:SetText(question)
-    local textHeight = popup.text:GetStringHeight() or 14
-    local rows = vertical and #specs or 1
-    popup:SetSize(300, 12 + textHeight + 10 + 22 * rows + 8)
+-- pools one under the other. `why` = what makes it ask.
+local function Layout(question, why, specs, vertical)
+    local pad, top = fm.NOTICE_PAD, popup.Write(question, why) + 10
+    popup:SetHeight(top + 24 * (vertical and #specs or 1) + pad - 2)
     for index, button in ipairs(popup.buttons) do
         local spec = specs[index]
         if spec then
@@ -537,11 +531,11 @@ local function Layout(question, specs, vertical)
             button:SetText(spec[1])
             button:ClearAllPoints()
             if vertical then
-                button:SetSize(240, 20)
-                button:SetPoint("TOP", 0, -(12 + textHeight + 10) - 22 * (index - 1))
+                button:SetSize(fm.NOTICE_W - 2 * pad, 22)
+                button:SetPoint("TOP", 0, -top - 24 * (index - 1))
             else
-                button:SetSize(92, 20)
-                button:SetPoint("TOP", (index - 2) * 94, -(12 + textHeight + 10))
+                button:SetSize(90, 22)
+                button:SetPoint("TOP", (index - 2) * 93, -top)
             end
             button:Show()
         else
@@ -595,25 +589,27 @@ local function Ask(ctx)
         specs[#specs + 1] = { L("No pool"), "no" }
         specs[#specs + 1] = { L("Don't know"), "none" } -- counts for nothing
         local pad = fm.pad and fm.pad.Active()
-        Layout(L("Which pool did you fish?") .. (pad and ("\n" .. LF("%s %s choose, %s answer", fm.keys.Label("PADDUP"), fm.keys.Label("PADDDOWN"), fm.keys.Label("PADDRIGHT"))) or ""), specs, true)
+        Layout(L("Which pool did you fish?"), L("Several are close together.") .. (pad and ("\n" .. LF("%s %s choose, %s answer", fm.keys.Label("PADDUP"), fm.keys.Label("PADDDOWN"), fm.keys.Label("PADDRIGHT"))) or ""), specs, true)
         vertical = specs
     else
-        local question
+        local why
         if ctx.hoverPool then
-            question = Mismatch(ctx) and LF("This catch is not what %s usually gives. Were you fishing in it?", ctx.hoverPool)
-                or LF("Were you fishing in %s?", ctx.hoverPool)
+            why = Mismatch(ctx) and LF("The mouse was on %s, but the catch does not fit.", ctx.hoverPool) or LF("The mouse was on %s.", ctx.hoverPool)
         else
-            question = LF("The loot looks like %s. Did you fish in it?", ctx.lootGuess)
+            why = LF("The catch fits %s.", ctx.lootGuess)
         end
         row = { { L("Yes"), "yes" }, { L("No"), "no" }, { L("Don't know"), "none" } }
-        Layout(question, row)
+        Layout(L("Did that come from a pool?"), why, row)
     end
     popup.token = (popup.token or 0) + 1
     local token = popup.token
     popup:Show()
+    if fm.news then fm.news.Hide() end -- the question goes first, at the same place
     PadBind(vertical or row, vertical ~= nil)
     C_Timer.After(ASK_SECONDS, function() if popup.token == token and popup.ctx then Answer("none") end end)
 end
+
+function fm.PoolAsking() return popup ~= nil and popup:IsShown() end
 
 -- the cast is taken at the catch: 0.3 s later the next one may be out already
 fm.Listen("CATCH", function()

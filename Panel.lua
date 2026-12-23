@@ -82,7 +82,7 @@ function fm.PlacePanel()
     panel:ClearAllPoints()
     if pos then panel:SetPoint(pos[1], UIParent, pos[2], pos[3] / k, pos[4] / k)
     else panel:SetPoint("TOPRIGHT", UIParent, "RIGHT", -60 / k, 150 / k) end
-    if fm.DockJournal then fm.DockJournal() end
+    if fm.PlaceHung then fm.PlaceHung() end
 end
 
 -- The window hangs by its top edge: when its height changes only the bottom moves. Anchors the window to its top
@@ -108,7 +108,7 @@ end
 local function BuildWindow()
     panel = CreateFrame("Frame", "PylosFishingPanel", fm.Root(), "PortraitFrameTemplate")
     panel:SetSize(WIDTH, 400)
-    -- the layer of the bags (MEDIUM); journal and settings inherit it. A click raises the
+    -- the layer of the bags (MEDIUM). A click raises the
     -- window above a bag, a click on the bag raises the bag (both top level). Tried in game with Baganator.
     panel:SetFrameStrata("MEDIUM")
     panel:SetToplevel(true)
@@ -121,7 +121,7 @@ local function BuildWindow()
     panel:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         fm.AnchorPanelTop()
-        if fm.DockJournal then fm.DockJournal() end -- the journal goes to the side with room
+        fm.PlaceHung() -- under it or over it, where there is room
     end)
     panel:SetTitle("Pylos Fishing")
     panel:SetPortraitToAsset("Interface/Icons/Trade_Fishing")

@@ -111,7 +111,7 @@ function fm.SkillsBackground(frame)
     return bg
 end
 
--- The look of the fish window for a window without a title (the page of the extra window, Extras.lua, the cast bar, Meter.lua): the same frame
+-- The look of the fish window for a window without a title (the cast bar, Meter.lua): the same frame
 -- layout as the fish window, so a frame with the same left and right edge has its bars exactly under those of the fish
 -- window. The upper edge is the lower one turned over, as the game's own has the title bar in it; the corners keep the
 -- CORNER px at the bend, the rest of them is side bar and would overlap on a low page. The metal is a frame of its own at

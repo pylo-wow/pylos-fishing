@@ -1,7 +1,8 @@
--- What is new, once after an update: a window beside the fish window, the first time that window is open (login says
--- nothing). It waits for the end of a fight, for the line and for an open journal, and comes again until it was closed.
+-- What is new, once after an update: a notice (Notice.lua) at the top of the screen, the first time the fish window is open
+-- (login says nothing). It waits for the end of a fight, for the line, for an open journal and for the pool question. A
+-- click opens the page in the journal; until that or the X it comes again.
 -- For a release with something to tell: a new `version` and at most 7 points here, the old German texts out of deDE.lua.
--- A release with fixes only leaves this file alone: nobody sees a window.
+-- A release with fixes only leaves this file alone: nobody sees a notice.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local news = {}
@@ -25,56 +26,22 @@ news.points = { -- { icon, title, one sentence }
         "All windows have a dark background now that you can slightly see through. The old look is in the settings under Display, theme Blizzard." },
 }
 
-local TOP, SIDE, ICON, GAP, FOOT = 40, 20, 36, 16, 50
-local win, rows = nil, {}
+local win
 
-local function Seen() fm.db.newsSeen = news.version end
+local function Seen() fm.db.newsSeen = news.version; if win then win:Hide() end end
 
-local function Close() Seen(); win:Hide() end
+function news.Hide() if win then win:Hide() end end -- for now: it comes again
 
--- the texts wrap with the width of the window, so its height follows them
-local function Layout()
-    local y = TOP
-    for _, row in ipairs(rows) do
-        row.text:SetWidth(win.width - 2 * SIDE - ICON - 12)
-        row.icon:SetPoint("TOPLEFT", SIDE, -y)
-        y = y + math.max(ICON, row.title:GetStringHeight() + 4 + row.text:GetStringHeight()) + GAP
-    end
-    win:SetHeight(y + FOOT - GAP)
-end
-
-local function Build(panel)
-    win = fm.flyout.Create({ name = "PylosFishingNews", title = LF("New in %s", news.version), panel = panel, tabs = {},
-        selected = function() end, onDock = Layout })
-    for i, point in ipairs(news.points) do
-        local row = {}
-        row.icon = win:CreateTexture(nil, "ARTWORK")
-        row.icon:SetSize(ICON, ICON)
-        row.icon:SetTexture("Interface/Icons/" .. point[1])
-        row.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
-        row.title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        row.title:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 12, 0)
-        row.title:SetText(L(point[2]))
-        row.text = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        row.text:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -4)
-        row.text:SetJustifyH("LEFT")
-        row.text:SetText(L(point[3]))
-        rows[i] = row
-    end
-    local again = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    again:SetPoint("BOTTOMLEFT", SIDE, 20)
-    again:SetText(L("Read it again: /pf news"))
-    local ok = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-    ok:SetSize(110, 24)
-    ok:SetPoint("BOTTOMRIGHT", -SIDE, 14)
-    ok:SetText(L("Got it"))
-    ok:SetScript("OnClick", Close)
-    win.CloseButton:SetScript("OnClick", Close)
-end
-
-local function Open(panel)
-    if not win then Build(panel) end
-    win:Show()
+local function Build()
+    win = CreateFrame("Button", "PylosFishingNews", fm.Root()) -- stays visible in immersion mode
+    win:Hide()
+    win:SetFrameStrata("DIALOG")
+    win:SetPoint("TOP", 0, -140)
+    fm.ApplyWindowStyle(win)
+    fm.DressNotice(win, "Interface/Icons/INV_Misc_Book_09", Seen)
+    win:SetHeight(win.Write(LF("New in %s", news.version), L("Click to see what has changed.")) + fm.NOTICE_PAD)
+    win:SetScript("OnClick", function() news.Show() end)
+    fm.FadeTogether(function() return win end)
 end
 
 -- the page in the settings (Options.lua)
@@ -100,5 +67,8 @@ end)
 fm.OnTick(function()
     if fm.db.newsSeen == news.version or InCombatLockdown() or fm.line.IsOut() then return end
     local panel = fm.PanelFrame()
-    if panel and panel:IsShown() and not fm.flyout.AnyOpen() and not fm.book.IsShown() then Open(panel) end
+    if panel and panel:IsShown() and not fm.book.IsShown() and not fm.PoolAsking() then
+        if not win then Build() end
+        win:Show()
+    end
 end)

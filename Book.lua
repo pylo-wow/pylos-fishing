@@ -167,6 +167,29 @@ local function MapWidth()
     return math.floor(math.min(WIDEST, root:GetWidth() * SHARE / k, root:GetHeight() * SHARE * 1.5 / k))
 end
 
+-- the game's side tab, made for a right edge
+local function MakeTab(f, def, onTab)
+    local tab = CreateFrame("Frame", nil, f, "LargeSideTabButtonTemplate")
+    tab.key = def.key
+    tab:SetFillToInterior(true)
+    tab.Icon:SetTexture(def.icon)
+    local x = tab.GetFinalIconAnchorOffsets and tab:GetFinalIconAnchorOffsets() or -4
+    tab.Icon:ClearAllPoints()
+    tab.Icon:SetPoint("CENTER", x, 0)
+    tab:SetCustomOnMouseUpHandler(function(_, _, upInside)
+        if upInside == false then return end
+        onTab(def.key)
+    end)
+    tab:SetScript("OnEnter", function(self) -- the template's own tooltip is not shown in immersion mode
+        local GameTooltip = fm.Tooltip()
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(def.name, 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    tab:SetScript("OnLeave", function() fm.HideTooltip() end)
+    return tab
+end
+
 local function MouseOver()
     if frame:IsMouseOver() then return true end
     for _, tab in ipairs(frame.tabs) do if tab:IsMouseOver() then return true end end
@@ -193,8 +216,7 @@ local function Build()
 
     frame.tabs = {}
     for i, def in ipairs(tabs) do
-        local tab = fm.flyout.MakeTab(frame, { key = def.key, name = L(def.name), icon = def.icon }, ClickTab)
-        tab.ApplySide("right")
+        local tab = MakeTab(frame, { key = def.key, name = L(def.name), icon = def.icon }, ClickTab)
         tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", -2, -TAB_Y - (i - 1) * TAB_STEP)
         frame.tabs[i] = tab
     end
@@ -349,6 +371,31 @@ function fm.ReopenJournal(state)
     pane.offset, frame.detail.offset = offsets[OffsetKey(now)] or 0, state.detail or 0
     book.Refresh()
 end
+
+-- char.reopen: what was open at the reload, { panel = the fish window was, journal = its state }. The journal comes back in
+-- a fight too, the fish window after it.
+fm.On("PLAYER_LOGOUT", function()
+    if not fm.char then return end
+    local panel = fm.PanelFrame()
+    fm.char.reopen = fm.db.reopen and { panel = panel ~= nil and panel:IsShown(), journal = fm.JournalState() } or nil
+end)
+
+local waiting -- the fish window, for the end of a fight
+local function ReopenPanel()
+    if not waiting or InCombatLockdown() then return end
+    waiting = nil
+    fm.ShowWindow(true)
+end
+
+fm.On("PLAYER_ENTERING_WORLD", function(_, isReload)
+    local saved = isReload and fm.char.reopen
+    fm.char.reopen = nil
+    if not saved then return end
+    if saved.journal then fm.ReopenJournal(saved.journal) end
+    waiting = saved.panel ~= false
+    ReopenPanel()
+end)
+fm.On("PLAYER_REGEN_ENABLED", ReopenPanel)
 
 fm.On("UI_SCALE_CHANGED", book.Place)
 fm.On("DISPLAY_SIZE_CHANGED", book.Place)

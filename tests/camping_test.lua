@@ -2,6 +2,7 @@
 -- nothing is set in a fight, the tooltip is the item's own lines without anything an addon adds.
 local dir = arg[1]
 local Frame = dofile(dir .. "/tests/frame_stub.lua")()
+LIVE_FRAMES = LiveFrames()
 local H = dofile(dir .. "/tests/harness.lua")
 local fm = H.newFm()
 local counts = {}
@@ -9,12 +10,12 @@ fm.ItemCount = function(id) return counts[id] or 0 end
 fm.ItemName = function() return "Name" end
 fm.ItemIcon = function() return nil end
 fm.HideTooltip = function() end
-local module
-fm.extras = { Add = function(m) module = m end, Dress = function() end }
+fm.ApplyWindowStyle = function() end
+local panel = Frame("panel"); fm.PanelFrame = function() return panel end
+assert(loadfile(dir .. "/Notice.lua"))("PylosFishing", fm)
 assert(loadfile(dir .. "/Camping.lua"))("PylosFishing", fm)
 local function eq(a, b, m) assert(a == b, m .. ": got " .. tostring(a) .. ", wanted " .. tostring(b)) end
 
-assert(module and module.key == "camping" and module.visible(), "registered, always visible")
 local ITEMS = fm.camp.ITEMS
 assert(#ITEMS == 3 and ITEMS[1].name == "Campfire" and ITEMS[2].ids[1] == 279965 and ITEMS[3].ids[1] == 279966, "three items")
 assert(fm.camp.Pick(ITEMS[1]) == nil, "nothing in the bags")
@@ -24,25 +25,21 @@ assert(id == 279974 and n == 1, "the best kit is taken")
 counts[279974] = nil
 id, n = fm.camp.Pick(ITEMS[1]); assert(id == 279981 and n == 3, "else the next one")
 
-local content = Frame("content")
-content.GetWidth = function() return 300 end
-module.Build(content)
+fm.camp.Refresh()
 local cells = {}
 for _, f in ipairs(ALL_FRAMES) do if f.attrs.type == "macro" then cells[#cells + 1] = f end end
 eq(#cells, 3, "one secure button per item")
 
-local height = module.Draw(content)
-assert(type(height) == "number" and height > 40, "the page says its height")
 eq(cells[1].attrs.macrotext, "/use item:279981", "campfire: the kit in the bags")
 assert(cells[2].attrs.macrotext == nil and cells[3].attrs.macrotext == nil, "nothing to use: no macro")
 counts[279965], counts[279966] = 1, 2
-module.Draw(content)
+fm.camp.Refresh()
 assert(cells[2].attrs.macrotext == "/use item:279965" and cells[3].attrs.macrotext == "/use item:279966", "rack and hut")
 
--- the macro follows the bags with the next draw (Extras.lua draws only out of combat)
+-- the macro follows the bags with the next draw
 counts[279974] = 1
 eq(cells[1].attrs.macrotext, "/use item:279981", "unchanged until drawn")
-module.Draw(content)
+fm.camp.Refresh()
 eq(cells[1].attrs.macrotext, "/use item:279974", "the new kit after the draw")
 
 -- a click counts the item as used (when it has left the bags)

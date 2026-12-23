@@ -25,6 +25,7 @@ GameTooltip = GameTooltip or {}
 TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) hoverCall = fn end }
 Enum = { TooltipDataType = { Object = 4 } }
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
+assert(loadfile(dir .. "/Notice.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Pools.lua"))("PylosFishing", ns)
 assert(hoverCall, "the object tooltip hook is registered")
 
@@ -106,7 +107,7 @@ local function Buttons()
     local b, open = {}, false
     for _, fr in ipairs(ALL_FRAMES) do
         if fr.scripts.OnHide and fr.shown then open = true end
-        if fr.scripts.OnClick and fr.shown ~= false then b[#b + 1] = fr end
+        if fr.scripts.OnClick and fr.shown ~= false and fr.text then b[#b + 1] = fr end
     end
     return open and b or {}
 end
@@ -244,7 +245,7 @@ local bound = {}
 InCombatLockdown = function() return false end
 SetOverrideBindingClick = function(_, _, key, name) bound[key] = name end
 ClearOverrideBindings = function() bound = {} end
-ns.NewDialog = function() local fr = CreateFrame("Frame"); fr.IsVisible = function() return true end; return fr end
+ns.NewDialog = function() local fr = CreateFrame("Frame"); fr.shown = false; fr.IsVisible = function() return true end; return fr end
 ns.pad.Active, ns.keys.Label = function() return true end, function(k) return "<" .. k .. ">" end
 ns.db.poolAsk = true
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
