@@ -23,12 +23,6 @@ local function replace() fm.PlaceWindows() end
 local function repin() fm.poolMap.Refresh() end
 local function reprice() fm.worth.Reset(); redraw() end
 
-local function newSession()
-    fm.NewSession()
-    fm.Print("A new session begins.")
-    redraw()
-end
-
 -- where the windows were dragged to is forgotten: they are back in their places
 local function resetPlaces()
     local char = fm.char
@@ -141,8 +135,6 @@ local function fishing()
               tip = "How solid the pool icons on the minimap are." },
         } },
         { name = "Session and data", options = {
-            { kind = "buttons", label = "Session", buttons = { { "New session", 150, newSession } },
-              tip = "Files the running session in the journal and starts at zero." },
             { kind = "step", field = "sessionGapMin", label = "Session ends after a break of", min = 5, max = 60, step = 5, unit = " min",
               tip = "Break: fishing mode off, or on without a cast. Reloads do not count." },
             { kind = "check", field = "chartData", label = "Measured amount in the charts",

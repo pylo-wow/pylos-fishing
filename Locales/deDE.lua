@@ -81,8 +81,6 @@ de["In the journal's column charts a grey column behind each one shows how much 
 de["Chat commands"] = "Chatbefehle"
 de["Ask about pools"] = "Nach Fischgründen fragen"
 de["Asks once when a catch might come from a pool. Your answers improve pool statistics and map pins."] = "Fragt einmal, wenn ein Fang aus einem Fischgrund stammen könnte. Deine Antworten verbessern die Statistik und die Kartenmarkierungen."
-de["New session"] = "Neue Sitzung"
-de["Files the running session in the journal and starts at zero."] = "Legt die laufende Sitzung im Journal ab und beginnt bei null."
 de["Session ends after a break of"] = "Sitzung endet nach einer Pause von"
 de["Break: fishing mode off, or on without a cast. Reloads do not count."] = "Pause: Angelmodus aus, oder an ohne Wurf. Neuladen zählt nicht."
 
