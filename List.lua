@@ -682,7 +682,8 @@ end
 
 -- A table that can be sorted by its heads. columns: { { name, width (nil: the one that takes the room left, the name of
 -- the row), left, get = function(item) -> number or text to sort by (nil: always last), text = function(item) -> text,
--- color }, ... }; state = { by = number of the column, up }, kept by the caller; row(item) -> the line without its cells;
+-- color }, ... }; state = { by = number of the column, up }, kept by the caller; row(item) -> the line without its cells,
+-- `under` = lines that stand below it, whatever the order;
 -- again(): draws the page. Returns the lines: the head and one per item. `items` is not changed.
 function list.Table(spec)
     local columns, state = spec.columns, spec.state
@@ -701,7 +702,7 @@ function list.Table(spec)
         end
     end
     local lines = { head }
-    for i, item in ipairs(list.Sort(spec.items, columns, state)) do
+    for _, item in ipairs(list.Sort(spec.items, columns, state)) do
         local line = spec.row(item)
         line.cells = function()
             local cells = {}
@@ -713,7 +714,8 @@ function list.Table(spec)
             end
             return cells
         end
-        lines[i + 1] = line
+        lines[#lines + 1] = line
+        for _, below in ipairs(line.under or {}) do lines[#lines + 1] = below end
     end
     return lines
 end

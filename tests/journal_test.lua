@@ -59,7 +59,7 @@ assert(db.journal[2].zone == "Tanaris" and db.journal[2].seconds == 1200, "zone 
 
 -- averages: per hour of session time
 local function ZoneTotals(id) for _, z in ipairs(ns.JournalZones()) do if z.mapID == id then return z end end return { n = 0 } end
-local t = ns.JournalTotals()
+local t = ZoneTotals(100)
 assert(t.n == 2 and t.seconds == 1800 and t.value == 1600 and math.abs(t.goldPerHour - 3200) < 1e-6, "total gold per hour: 1600 in 1800 s")
 assert(math.abs(t.catchesPerHour - 24) < 1e-6, "catches per hour")
 assert(ZoneTotals(100).n == 2 and ZoneTotals(999).n == 0, "per zone")
@@ -68,7 +68,7 @@ db.journal[1].seconds, db.journal[2].seconds = 100, 100
 -- the running session counts in the averages and tops the list
 ns.NewSession(); ns.session.casts, ns.session.catches, ns.session.value = 5, 2, 100
 now = now + 400
-assert(ZoneTotals(200).n == 1 and ns.JournalTotals().n == 3, "running session counts for its zone and for all")
+assert(ZoneTotals(200).n == 1, "running session counts for its zone")
 
 -- two zones in one session: one line each, the walk belongs to the zone it led to
 do

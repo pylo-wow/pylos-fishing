@@ -109,21 +109,6 @@ local function GoldRates(t)
     t.goldPerHour = (t.real or 0) >= MIN_RATE_SECONDS and t.realValue / t.real * 3600 or t.fishGoldPerHour
 end
 
--- Sums of all entries and the rates per hour.
-function fm.JournalTotals()
-    local t = { n = 0, seconds = 0, casts = 0, catches = 0, value = 0 }
-    for _, e in ipairs(fm.JournalEntries()) do
-        t.n, t.seconds, t.casts, t.catches, t.value = t.n + 1, t.seconds + e.seconds, t.casts + e.casts,
-            t.catches + e.catches, t.value + e.value
-        AddReal(t, e)
-    end
-    if t.seconds > 0 then
-        GoldRates(t)
-        t.catchesPerHour = t.catches / t.seconds * 3600
-    end
-    return t
-end
-
 --------------------------------------------------------------------
 -- Zones: one entry for each zone there is data from
 --------------------------------------------------------------------

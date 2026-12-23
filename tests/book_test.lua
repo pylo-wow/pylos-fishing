@@ -128,15 +128,16 @@ eq(#j.tabs, 3, "tabs")
 
 -- the table of the zones: gold per hour first, one line each, the others folded; heads sort
 local function Order(...) local at, page = 0, Page(); for _, name in ipairs({ ... }) do local i = page:find("\n" .. name, 1, true); assert(i and i > at, name .. " out of order in" .. page); at = i end end
-Order("Feralas", "Tanaris", "The", "All zones", "Not fished yet")
+Order("Feralas", "Tanaris", "The", "Not fished yet"); HasNot("All zones", "no sum")
 Has("Tanaris | 3600c | 3600s | 30 | 1 | 225", "gold, time, catches per hour, sessions, safe skill"); Has("Feralas | 5415c | 2400s | 20 | 2 | 300", "two sessions")
 Has("Not fished yet (2)"); HasNot("Azshara", "folded")
-Click("Not fished yet"); Has("Azshara | - | - | - | - | 300"); Has("Winterspring"); Click("Not fished yet"); HasNot("Azshara", "folded again")
+Click("Not fished yet"); Has("Azshara | - | - | - | - | 300"); Has("Winterspring"); HasNot("Bay of Storms", "sub-zones are folded"); Row("Azshara").fold.scripts.OnClick(); Has("Bay of Storms |  |  |  |  | 425", "opened by the sign"); eq(title, "Journal - Zones", "no page"); Order("Azshara", "Bay of Storms", "Winterspring")
+Row("Azshara").fold.scripts.OnClick(); HasNot("Bay of Storms", "and closed"); Click("Not fished yet"); HasNot("Azshara", "folded again")
 Row("Zone | Gold/h").scripts.OnClick(Row("Zone | Gold/h")); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City")
 Cell("Zone | Gold/h", "Safe from"); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City") -- no number: last
 Cell("Zone | Gold/h", "Safe from"); Order("The Barrens", "Tanaris", "Feralas", "The Drowned City") -- the other way round, still last
 Cell("Zone | Gold/h", "Gold/h"); Order("Feralas", "Tanaris")
-Search("  TAN "); Has("Tanaris"); HasNot("Feralas", "the search"); HasNot("All zones", "nor the sum"); Search("azsh"); Has("Azshara", "found among the ones not fished"); Search("")
+Search("  TAN "); Has("Tanaris"); HasNot("Feralas", "the search"); Search("azsh"); Has("Azshara", "found among the ones not fished"); Search("")
 
 -- a zone
 eq(j.back.shown, false, "no way back from the table")
@@ -182,7 +183,7 @@ Row("Big Wreckage", j.list).scripts.OnClick(Row("Big Wreckage", j.list)); Settle
 -- the list stands in the order of the table
 raw.Go({ tab = "zones" }, true); Row("Zone | Gold/h").scripts.OnClick(Row("Zone | Gold/h")); eq(Row("Zone | Gold/h").line.sorted, "up", "the head of the names shows it"); Cell("Zone | Gold/h", "Safe from"); Cell("Zone | Gold/h", "Safe from")
 raw.Go({ tab = "zones", entry = 1 }); Settle(); local a, b = Y(j.list, 1), Y(j.list, 2); assert(a < b, "Tanaris (225) before Feralas (300)"); Click("Tanaris", j.list); Settle(); eq(title, "Journal - Zones", "clicked again: closed"); Cell("Zone | Gold/h", "Gold/h")
-raw.Go({ tab = "history" }, true); raw.Go({ tab = "zones" }, true); Has("All zones")
+raw.Go({ tab = "history" }, true); raw.Go({ tab = "zones" }, true); Has("Zone | Gold/h")
 
 -- catches: groups with sums, folded by a click; the camp buff
 Click("Tanaris"); View("Catches")
@@ -203,7 +204,8 @@ Click("The Barrens", j.list); eq(Views():match("<(.-)>"), "Places", "the view st
 View("Gear"); eq(fm.asked.map, 1413, "asked for that zone"); Has("four"); Click("Show all 9"); Has("every lure"); Click("Show all 9")
 Click("Not fished yet", j.list); HasNot("Bay of Storms | Skill", "sub-zones are folded")
 Click("Azshara", j.list); Has("Bay of Storms | Skill 425", "they open with their zone"); local plus = Row("Azshara", j.list).fold; plus.scripts.OnClick(); HasNot("Bay of Storms | Skill", "the button folds them")
-eq(title, "Journal - Azshara", "and leaves the page"); plus.scripts.OnClick(); Click("Tanaris", j.list); HasNot("Bay of Storms | Skill", "another zone closes them"); Row("Azshara", j.list).fold.scripts.OnClick()
+eq(title, "Journal - Azshara", "and leaves the page"); Click("Tanaris", j.list); Click("Azshara", j.list); Has("Bay of Storms | Skill"); Click("Tanaris", j.list); HasNot("Bay of Storms | Skill", "they close with their page")
+Row("Azshara", j.list).fold.scripts.OnClick(); Click("Feralas", j.list); Has("Bay of Storms | Skill", "opened by the sign: they stay")
 Click("Azshara", j.list); Row("Azshara", j.list).fold.scripts.OnClick(); HasNot("Bay of Storms | Skill", "folded"); Click("Azshara", j.list); eq(title, "Journal - Zones", "closed")
 book.Go({ tab = "zones", entry = 3, view = "gear" }); Has("Bay of Storms | Skill 425", "opened again: unfolded")
 Click("Bay of Storms | Skill 425", j.list); eq(fm.asked.sub, "Bay of Storms", "the sub-zone"); eq(title, "Journal - Azshara: Bay of Storms", "title")
