@@ -55,7 +55,7 @@ end
 
 local function SessionList(sessions, key)
     local lines = { { head = L("Zone"), cells = { { text = L("Date"), width = DATE, left = true } } } } -- as the table begins
-    for i, e in ipairs(sessions) do
+    for i, e in ipairs(list.Sort(sessions, COLUMNS, sessionSort)) do
         lines[i + 1] = Line(e, e.key == key)
         lines[i + 1].cells = { { text = e.date or "?", width = DATE, left = true, color = list.GREY } }
     end
@@ -138,7 +138,7 @@ local WEEK_COLUMNS = {
 }
 
 local function WeekLine(w, on)
-    return { name = WeekName(w), on = on, click = function() book.Go({ tab = "history", entry = w.day }) end }
+    return { id = w.day, name = WeekName(w), on = on, click = function() book.Go({ tab = "history", entry = w.day }) end }
 end
 
 local function WeekTable(weeks)
@@ -199,9 +199,9 @@ local function IsWeek(entry) return type(entry) == "string" and entry:find("^%d+
 
 local function Page(route, query)
     if IsWeek(route.entry) then
-        local weeks, lines, chosen = Weeks(), {}, nil
-        for i, w in ipairs(weeks) do
-            lines[i] = WeekLine(w, w.day == route.entry)
+        local lines, chosen = { { head = L("Day") } }, nil
+        for i, w in ipairs(list.Sort(Weeks(), WEEK_COLUMNS, weekSort)) do
+            lines[i + 1] = WeekLine(w, w.day == route.entry)
             if w.day == route.entry then chosen = w end
         end
         if chosen then return { title = WeekName(chosen), search = false, list = lines, detail = WeekPage(chosen) } end
@@ -222,5 +222,4 @@ local function Page(route, query)
 end
 
 book.Add{ key = "history", name = "History", icon = ICON, order = 5, Page = Page,
-    TableView = function(entry) return IsWeek(entry) and "events" or nil end,
-    Slide = function(entry) return not IsWeek(entry) and "cover" or nil end } -- the tournaments have more than a table
+    TableView = function(entry) return IsWeek(entry) and "events" or nil end }

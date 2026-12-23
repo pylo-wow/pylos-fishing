@@ -67,9 +67,9 @@ local function CardTable(cards, query)
 end
 
 local function CardList(cards, id, view, query)
-    local lines = {}
+    local lines = { { head = L(fm.boxes.Is(id) and "Containers" or "Fish"), cells = { { text = L("Caught"), width = 70 } } } }
     for i, c in ipairs(Search(cards, query)) do
-        lines[i] = { name = c.name, icon = c.icon, dim = not c.tier, on = c.id == id, click = function() Go(c.id, view) end,
+        lines[i + 1] = { name = c.name, icon = c.icon, dim = not c.tier, on = c.id == id, click = function() Go(c.id, view) end,
             cells = c.tier and { { text = tostring(c.n), width = 46, color = GREY } } or nil }
     end
     return lines
@@ -192,7 +192,7 @@ local function PoolName(p) return p.name end
 local function PoolTable(pools, query)
     if #pools == 0 then return { { note = L("No pool fished yet (pools are found by hovering them).") } } end
     local lines = list.Table({ columns = POOL_COLUMNS, items = fm.Found(pools, query, PoolName), state = poolSort, again = book.Refresh,
-        row = function(p) return { name = p.name, click = function() Go(p.name) end } end })
+        row = function(p) return { id = p.name, name = p.name, click = function() Go(p.name) end } end })
     local open = pools.open
     if open then
         lines[#lines + 1] = { name = L("Open water, to compare"), color = GREY, cells = { { text = "", width = 90 }, { text = Money(open.goldPerHour), width = 110 },
@@ -254,10 +254,10 @@ local function Page(route, query)
     end
     local pools = fm.JournalPools()
     if type(route.entry) == "string" then
-        local lines, chosen = {}, nil
+        local lines, chosen = { { head = L("Pool"), cells = { { text = L("Catches"), width = 90 } } } }, nil
         for _, p in ipairs(pools) do if p.name == route.entry then chosen = p end end
-        for i, p in ipairs(fm.Found(pools, query, PoolName)) do
-            lines[i] = { name = p.name, on = p == chosen, click = function() Go(p.name) end, cells = { { text = tostring(p.catches), width = 46, color = GREY } } }
+        for i, p in ipairs(list.Sort(fm.Found(pools, query, PoolName), POOL_COLUMNS, poolSort)) do
+            lines[i + 1] = { id = p.name, name = p.name, on = p == chosen, click = function() Go(p.name) end, cells = { { text = tostring(p.catches), width = 46, color = GREY } } }
         end
         if chosen then return { title = chosen.name, list = lines, detail = PoolPage(chosen, pools.open) } end
     end

@@ -170,7 +170,18 @@ Row("Tanaris", j.full).scripts.OnClick(Row("Tanaris", j.full)); raw.Back(); Sett
 for _, f in ipairs(j.full.shownLines) do for _, c in ipairs(f.cells or {}) do c.SetPoint = function(self, ...) self.point = { ... } end end end
 book.Refresh(); local row = Row("Tanaris", j.full); local first = At(row.cells[2]); raw.Go({ tab = "history", entry = row.line.id }); for _ = 1, 4 do j.scripts.OnUpdate(j, 0.05) end
 eq(row.line.on or Row("Tanaris", j.full).line.on, true, "marked"); eq(At(row.cells[2]), first + j.full.squeeze, "no column goes along"); assert(j.full.squeeze > 500, "nearly there"); Settle()
-eq(RowText(j.list.shownLines[1]), "Zone | Date", "the list begins as the table"); raw.Back(); Settle(); raw.Go({ tab = "history", view = "events" }); raw.Go({ tab = "history", entry = "2026-12-20" }); eq(j.full.shown, false, "a tournament: no sliding")
+eq(RowText(j.list.shownLines[1]), "Zone | Date", "the list begins as the table"); raw.Back(); Settle(); raw.Go({ tab = "history", view = "events" }); raw.Go({ tab = "history", entry = "2026-12-20" }); eq(j.full.shown and not j.list.shown, true, "a tournament slides too")
+local function Y(pane, id) for _, at in ipairs(pane.places) do if at.line.id == id then return at.y - pane.offset - pane.shift end end end
+local from, to = Y(j.full, "2026-12-20"), Y(j.list, "2026-12-20"); assert(from > to + 100, "its table begins under tiles and fish"); for _ = 1, 5 do j.scripts.OnUpdate(j, 0.05) end
+assert(math.abs(Y(j.full, "2026-12-20") - to) < 2, "it goes to its height in the list"); Settle(); eq(j.full.shift, 0, "and the table is as it was"); eq(RowText(j.list.shownLines[1]), "Day", "the list has its head")
+-- cards are no lines: they fade into the list; the pools take their first column along
+raw.Go({ tab = "collection" }, true); raw.Go({ tab = "collection", entry = 10 }); j.scripts.OnUpdate(j, 0.05); eq(j.full.shown and j.list.shown, true, "cards: both"); eq(j.full.alpha + j.list.alpha, 1, "one fades into the other")
+Settle(); eq(j.list.alpha .. " " .. j.full.alpha, "1 1", "clear again"); raw.Go({ tab = "collection", view = "pools" }, true); raw.Go({ tab = "collection", entry = "Big Wreckage" }); eq(j.full.push, true, "Catches is in both"); Settle()
+-- the chosen line clicked again closes the page, in every tab
+Row("Big Wreckage", j.list).scripts.OnClick(Row("Big Wreckage", j.list)); Settle(); eq(Views():match("<(.-)>"), "Pools 1", "back in the table of the pools"); eq(j.back.shown, false, "nothing to go back to"); raw.Go({ tab = "collection" }, true)
+-- the list stands in the order of the table
+raw.Go({ tab = "zones" }, true); Row("Zone | Gold/h").scripts.OnClick(Row("Zone | Gold/h")); eq(Row("Zone | Gold/h").line.sorted, "up", "the head of the names shows it"); Cell("Zone | Gold/h", "Safe from"); Cell("Zone | Gold/h", "Safe from")
+raw.Go({ tab = "zones", entry = 1 }); Settle(); local a, b = Y(j.list, 1), Y(j.list, 2); assert(a < b, "Tanaris (225) before Feralas (300)"); Click("Tanaris", j.list); Settle(); eq(title, "Journal - Zones", "clicked again: closed"); Cell("Zone | Gold/h", "Gold/h")
 raw.Go({ tab = "history" }, true); raw.Go({ tab = "zones" }, true); Has("All zones")
 
 -- catches: groups with sums, folded by a click; the camp buff

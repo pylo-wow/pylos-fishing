@@ -3,6 +3,8 @@
 --   row:      { name, icon, cells, indent, arrow = "open" | "closed", on = chosen, dim, click, tip, water, bonus,
 --               fold = function: with it the arrow is a button of its own, behind the name }
 --   head:     { head = text, count = grey behind it, cells, arrow, click, sorted = "up" | "down" }
+-- a line may have an id: the lines of a table and of the list beside a page that stand for the same have the same one
+-- (Book.lua slides one into the other);
 --   tiles:    { tiles = { { value, label, color }, ... } }
 --   title:    { title, sub, icon }          cap:  { cap = small grey line }
 --   note:     { note = grey text, wraps }   advice: { advice = gold text with a bar at its left, wraps }
@@ -202,8 +204,16 @@ local function MakeHead(pane)
     row.back:SetAtlas("common-button-list-collapseExpand")
     row:SetHighlightAtlas("common-button-list-collapseExpand", "ADD")
     row.light, row.strength = row:GetHighlightTexture(), 0.3
+    row.sort = row:CreateTexture(nil, "OVERLAY")
+    row.sort:SetSize(9, 9)
     row.under:Hide()
     return row
+end
+
+-- the arrow of a head the table is sorted by
+local function Sorted(tex, way)
+    tex:SetAtlas("auctionhouse-ui-sortarrow")
+    tex:SetTexCoord(0, 1, way == "up" and 1 or 0, way == "up" and 0 or 1)
 end
 
 -- `squeeze`: the row is this much narrower than its table (Book.lua slides a page over it). The cells stay where they were,
@@ -256,11 +266,14 @@ local function DrawRow(row, line, w, squeeze, push)
         cell.text:SetJustifyH(c.left and "LEFT" or "RIGHT")
         cell.text:SetText(c.text or "")
         Tint(cell.text, line.dim and GREY or c.color or color)
-        local arrow = c.arrow and "common-icon-forwardarrow" or c.sorted and "auctionhouse-ui-sortarrow"
-        cell.arrow:SetShown(arrow and true or false)
-        if arrow then
-            cell.arrow:SetAtlas(arrow)
-            cell.arrow:SetTexCoord(0, 1, c.sorted == "up" and 1 or 0, c.sorted == "up" and 0 or 1)
+        cell.arrow:SetShown((c.arrow or c.sorted) and true or false)
+        if c.arrow or c.sorted then
+            if c.arrow then
+                cell.arrow:SetAtlas("common-icon-forwardarrow")
+                cell.arrow:SetTexCoord(0, 1, 0, 1)
+            else
+                Sorted(cell.arrow, c.sorted)
+            end
             cell.arrow:ClearAllPoints()
             local wide = math.min(c.width, cell.text:GetUnboundedStringWidth() or 0) + 3
             if c.arrow then cell.arrow:SetPoint("RIGHT")
@@ -287,7 +300,13 @@ local function DrawRow(row, line, w, squeeze, push)
     local room = math.max(10, w - x - taken - (line.fold and FOLD + 4 or 0))
     row.name:SetWidth(room)
     row.name:SetText((line.head or line.name or "") .. (line.count and " |cff999999(" .. line.count .. ")|r" or ""))
-    if line.fold then row.fold:SetPoint("LEFT", x + math.min(room, row.name:GetUnboundedStringWidth() or room) + 4, 0) end
+    local after = x + math.min(room, row.name:GetUnboundedStringWidth() or room)
+    if line.fold then row.fold:SetPoint("LEFT", after + 4, 0) end
+    if row.sort then
+        row.sort:SetShown(line.sorted ~= nil)
+        row.sort:SetPoint("LEFT", after + 3, 0)
+        if line.sorted then Sorted(row.sort, line.sorted) end
+    end
     Tint(row.name, color)
 end
 
@@ -522,7 +541,7 @@ function Pane:Paint()
     local taken, hosts = {}, {}
     self.shownLines = {}
     for _, at in ipairs(self.places) do
-        local y = at.y - self.offset
+        local y = at.y - self.offset - self.shift
         if y < height and y + at.h > 0 and at.class == "host" then
             local f, indent = at.line.host, at.line.indent or 0
             if f:GetParent() ~= self.canvas then f:SetParent(self.canvas) end
@@ -541,8 +560,9 @@ function Pane:Paint()
             if not f then f = MAKE[at.class](self); pool[n] = f end
             f:ClearAllPoints()
             f:SetPoint("TOPLEFT", self.canvas, "TOPLEFT", at.x, -y)
-            f:SetSize(at.w, at.h)
-            DRAW[at.class](f, at.line, at.w, self.squeeze, self.push)
+            local w = at.w + ((at.class == "row" or at.class == "head") and 0 or self.squeeze) -- the others do not shrink
+            f:SetSize(w, at.h)
+            DRAW[at.class](f, at.line, w, self.squeeze, self.push)
             f:Show()
             self.shownLines[#self.shownLines + 1] = f
         end
@@ -596,7 +616,7 @@ function list.New(parent)
     local pane = CreateFrame("Frame", nil, parent)
     for name, fn in pairs(Pane) do pane[name] = fn end
     pane.pool, pane.places, pane.shownLines, pane.offset, pane.total, pane.wide, pane.high = {}, {}, {}, 0, 0, 100, 100
-    pane.squeeze = 0
+    pane.squeeze, pane.shift = 0, 0 -- while a page slides over it (Book.lua)
     pane.canvas = CreateFrame("Frame", nil, pane) -- cuts the lines; the bar stands beside it
     pane.canvas:SetPoint("TOPLEFT")
     pane.canvas:SetPoint("BOTTOMRIGHT", -BAR_ROOM, 0)
@@ -644,15 +664,10 @@ end
 -- Tables
 --------------------------------------------------------------------
 
--- A table that can be sorted by its heads. columns: { { name, width (nil: the one that takes the room left, the name of
--- the row), left, get = function(item) -> number or text to sort by (nil: always last), text = function(item) -> text,
--- color }, ... }; state = { by = number of the column, up }, kept by the caller; row(item) -> the line without its cells;
--- again(): draws the page. Returns the lines: the head and one per item. `items` is not changed.
-function list.Table(spec)
-    local columns, state = spec.columns, spec.state
-    local by = columns[state.by] or columns[1]
-    local order = {}
-    for i, item in ipairs(spec.items) do order[i] = { item = item, n = i, value = by.get(item) } end
+-- the items in the order of a table with these columns and this state
+function list.Sort(items, columns, state)
+    local by, order = columns[state.by] or columns[1], {}
+    for i, item in ipairs(items) do order[i] = { item = item, n = i, value = by.get(item) } end
     table.sort(order, function(a, b)
         if a.value ~= b.value then
             if a.value == nil or b.value == nil then return b.value == nil end
@@ -661,6 +676,16 @@ function list.Table(spec)
         end
         return a.n < b.n
     end)
+    for i, at in ipairs(order) do order[i] = at.item end
+    return order
+end
+
+-- A table that can be sorted by its heads. columns: { { name, width (nil: the one that takes the room left, the name of
+-- the row), left, get = function(item) -> number or text to sort by (nil: always last), text = function(item) -> text,
+-- color }, ... }; state = { by = number of the column, up }, kept by the caller; row(item) -> the line without its cells;
+-- again(): draws the page. Returns the lines: the head and one per item. `items` is not changed.
+function list.Table(spec)
+    local columns, state = spec.columns, spec.state
     local head = { head = "", cells = {} }
     for i, column in ipairs(columns) do
         local function Sort()
@@ -672,17 +697,17 @@ function list.Table(spec)
         if column.width then
             head.cells[#head.cells + 1] = { text = L(column.name), width = column.width, left = column.left, click = Sort, sorted = sorted }
         else
-            head.head, head.click = L(column.name), Sort
+            head.head, head.click, head.sorted = L(column.name), Sort, sorted
         end
     end
     local lines = { head }
-    for i, at in ipairs(order) do
-        local line = spec.row(at.item)
+    for i, item in ipairs(list.Sort(spec.items, columns, state)) do
+        local line = spec.row(item)
         line.cells = function()
             local cells = {}
             for _, column in ipairs(columns) do
                 if column.width then
-                    local text, color = column.text(at.item)
+                    local text, color = column.text(item)
                     cells[#cells + 1] = { text = text or "-", width = column.width, left = column.left, color = color or column.color }
                 end
             end

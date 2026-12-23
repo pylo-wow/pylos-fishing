@@ -2,9 +2,6 @@
 -- and shows one page at a time. The tabs at its right edge are the parts of the journal; each is a module that adds itself:
 --   fm.book.Add{ key, name, icon, order, Page = function(route, query) return page end,
 --                Leave = function() end (optional: the page is left or the window closes),
---                Slide = function(entry) return "cover" or "push" end (optional: from the table to this entry the page
---                slides in over the table, "push": the first column goes along; the lines of the table have an id = their
---                entry),
 --                home = entry (optional: the tab has no table, it opens on this entry),
 --                TableView = function(entry) return view end (optional: the view of the table this entry is in) }
 -- route = { tab, entry, view }: without an entry the table over the whole width, with one its page: the list of entries at
@@ -12,6 +9,9 @@
 --   { title, views = { { key, name }, ... } (buttons at the upper right), view = the shown one, search = false (no search
 --     line) or its hint, full = lines, or list = lines and detail = lines (List.lua), or map = a map (CatchMap.lua): in
 --     place of the search line stands the button choose = { text, click(button) } }
+-- From a table to a page of the same tab the page slides in from the right, over the table, and out again on the way back
+-- (StartSlide). So the list beside a page begins with a head, stands in the order of the table (list.Sort) and gives its
+-- lines the ids they have there.
 -- Back goes the way back: from a page to its table, from a jump to where it began. Nothing here is protected, so the
 -- journal opens and closes in a fight too; no use button may ever hang on it.
 local _, fm = ...
@@ -24,6 +24,7 @@ local TAB_ROOM = 47                      -- the side tabs stand out this far
 local PAD, TOOL_Y, BODY_Y, FOOT = 12, 32, 66, 12
 local LIST_W, LIST_GAP = 244, 12
 local TAB_Y, TAB_STEP = 32, 58
+local ROOM = 8                            -- the scroll bar of a page stands out of it by less
 local SLIDE = 0.3                         -- seconds
 book.WIDTH, book.HEIGHT = WIDTH - 2 * PAD, HEIGHT - BODY_Y - FOOT -- of the body
 book.DETAIL = book.WIDTH - LIST_W - LIST_GAP
@@ -36,7 +37,7 @@ local stack = {}                         -- the routes Back goes to, the next on
 local last = {}                          -- [tab] = its route when it was left
 local query = {}                         -- [tab] = text of its search line
 local offsets = {}                       -- [table or list] = how far it is scrolled
-local slide                              -- { time, back }: a page slides in, or out again
+local slide                              -- { time, back, height, fade }: a page slides in, or out again
 local reveal                             -- the chosen entry has to be scrolled into sight
 
 function book.Add(tab)
@@ -77,7 +78,7 @@ end
 local function Stand(w, x, seen)
     frame.full.squeeze = book.WIDTH - w
     frame.full:Place(PAD, BODY_Y, w, book.HEIGHT)
-    frame.detail:Place(x, 0, book.DETAIL, book.HEIGHT)
+    frame.detail:Place(x, ROOM, book.DETAIL, book.HEIGHT)
     frame.back:SetAlpha(seen)
     for _, b in ipairs(frame.views) do b:SetAlpha(seen) end
 end
@@ -85,6 +86,9 @@ end
 local function EndSlide()
     slide = nil
     Stand(book.WIDTH, LIST_W + LIST_GAP, 1)
+    frame.full.shift = 0
+    frame.full:SetAlpha(1)
+    frame.list:SetAlpha(1)
 end
 
 local function Slide(elapsed)
@@ -92,19 +96,44 @@ local function Slide(elapsed)
     local left = 1 - slide.time / SLIDE
     if left <= 0 then return book.Refresh() end -- ends it
     left = left ^ 3 -- fast first, then slower
-    local w = LIST_W + (book.WIDTH - LIST_W) * (slide.back and 1 - left or left)
-    Stand(w, w + LIST_GAP, slide.back and left or 1 - left)
+    local page = slide.back and left or 1 - left -- 0: the table alone, 1: the page stands
+    local w = LIST_W + (book.WIDTH - LIST_W) * (1 - page)
+    Stand(w, w + LIST_GAP, page)
+    frame.full.shift = slide.height * page
+    if slide.fade then
+        frame.full:SetAlpha(1 - page)
+        frame.list:SetAlpha(page)
+    end
     frame.full:Draw(frame.full.lines)
 end
 
--- After the new page is drawn: the table is shown until the page stands (or is gone), with the entry marked.
-local function StartSlide(how, entry, back)
-    slide = { time = 0, back = back }
-    frame.full.push = how == "push"
-    frame.full:Show()
-    frame.list:Hide()
+local function Find(pane, fits) for _, at in ipairs(pane.places) do if fits(at.line) then return at end end end
+
+local function FirstColumn(pane) -- the text over the first column behind the names
+    local at = Find(pane, function(line) return line.head end)
+    for _, cell in ipairs(at and at.line.cells or {}) do if not cell.left then return cell.text end end
+end
+
+-- After the new page is drawn: the table stays until the page stands (or is gone). The chosen line goes to its height in
+-- the list, the first column goes along when the list has it too. A table without that line (cards) fades into the list.
+local function StartSlide(back)
+    local full, side = frame.full, frame.list
+    local chosen = Find(side, function(line) return line.on end)
+    local same = chosen and chosen.line.id and Find(full, function(line) return line.id == chosen.line.id end)
+    local column, height = FirstColumn(side), 0
+    full.push = column ~= nil and column == FirstColumn(full)
+    if same then
+        same.line.on = true
+        if not back then -- as near to that height as the list can be scrolled
+            side.offset = chosen.y - same.y + full.offset
+            side:Paint()
+        end
+        height = same.y - full.offset - chosen.y + side.offset
+    end
+    slide = { time = 0, back = back, height = height, fade = not same }
+    full:Show()
+    side:SetShown(slide.fade)
     frame.detail:Show()
-    for _, line in ipairs(frame.full.lines) do line.on = line.id == entry end
     Slide(0)
 end
 
@@ -112,24 +141,20 @@ local function Show(route)
     Keep()
     local before = now
     now = route
-    local tab, slides = byKey[now.tab], nil
-    if book.IsShown() and before and before.tab == now.tab and tab.Slide and (before.entry == nil) ~= (now.entry == nil) and not frame.map:IsShown() then
-        slides = tab.Slide(before.entry or now.entry)
-    end
+    local slides = book.IsShown() and before and before.tab == now.tab and (before.entry == nil) ~= (now.entry == nil) and not frame.map:IsShown()
     if before and not SameEntry(before, now) then
-        local left = byKey[before.tab]
-        if left.Leave then left.Leave() end
+        local tab = byKey[before.tab]
+        if tab.Leave then tab.Leave() end
     end
     last[now.tab] = now
     fm.db.journalView = { tab = now.tab, entry = now.entry, view = now.view }
     if frame then
         (now.entry and frame.list or frame.full).offset = offsets[OffsetKey(now)] or 0
         if not (SameEntry(before, now) and before.view == now.view) then frame.detail.offset = 0 end
-        if slides and now.entry then frame.list.offset = frame.full.offset end -- the lines stay at their height
         reveal = now.entry ~= nil
         frame.search:SetText(query[now.tab] or "")
         book.Refresh()
-        if slides and not frame.map:IsShown() then StartSlide(slides, before.entry or now.entry, now.entry == nil) end
+        if slides and not frame.map:IsShown() then StartSlide(now.entry == nil) end
     end
 end
 
@@ -153,6 +178,12 @@ end
 function book.Back()
     local route = table.remove(stack)
     if route then Show(route) end
+end
+
+-- the chosen line of the list beside a page, clicked again: the page closes
+local function ToTable()
+    local top = stack[#stack]
+    if top and top.tab == now.tab and not top.entry then book.Back() else Show(Table(now)) end
 end
 
 -- what the search line of the shown tab holds
@@ -295,9 +326,9 @@ local function Build()
     choose:SetPoint("TOPLEFT", PAD, -TOOL_Y - 1)
     frame.choose = choose
 
-    local body = CreateFrame("Frame", nil, frame) -- cuts the page while it slides
-    body:SetPoint("TOPLEFT", PAD, -BODY_Y)
-    body:SetSize(book.WIDTH, book.HEIGHT)
+    local body = CreateFrame("Frame", nil, frame) -- cuts the page while it slides; its scroll bar needs the room around
+    body:SetPoint("TOPLEFT", PAD, -BODY_Y + ROOM)
+    body:SetSize(book.WIDTH + ROOM, book.HEIGHT + 2 * ROOM)
     body:SetClipsChildren(true)
     frame.full, frame.list, frame.detail = fm.list.New(frame), fm.list.New(frame), fm.list.New(body)
     frame.list:Place(PAD, BODY_Y, LIST_W, book.HEIGHT)
@@ -306,8 +337,10 @@ local function Build()
     frame.map:SetPoint("TOP", 0, -BODY_Y)
     frame.map:SetSize(MAP_W, book.HEIGHT)
     fm.spots.MakeMap(frame.map)
-    local ground = fm.list.Solid(frame.list, "BACKGROUND", 0, 1, 1, 1, 0.04)
-    ground:SetAllPoints()
+    local line = fm.list.Solid(frame.detail, "BACKGROUND", 0, 0.36, 0.30, 0.18) -- between list and page, it slides with the page
+    line:SetPoint("TOPLEFT", -4, 0)
+    line:SetPoint("BOTTOMLEFT", -4, 0)
+    line:SetWidth(1)
 
     local since = 0
     frame:SetScript("OnUpdate", function(_, elapsed) -- the running session changes every second
@@ -365,7 +398,10 @@ function book.Refresh()
     end
     if page.map then fm.spots.DrawMap(frame.map, page.map, MAP_W) end
     if page.full then frame.full:Draw(page.full) end
-    if page.list then frame.list:Draw(page.list, reveal) end
+    if page.list then
+        for _, line in ipairs(page.list) do if line.on and not tab.home then line.click = ToTable end end
+        frame.list:Draw(page.list, reveal)
+    end
     if page.detail then frame.detail:Draw(page.detail) end
     reveal = false
 end

@@ -161,13 +161,13 @@ local function ZoneList(fished, new, entry, view, query)
         unfolded = type(entry) == "string" and tonumber(entry:match("^(%d+):%d+$")) or entry
     end
     local function Rows(zones, cell, color)
-        for _, z in ipairs(zones) do
+        for _, z in ipairs(list.Sort(zones, Columns(), tableSort)) do
             local own, open = #z.subs > 0, unfolded == z.id -- sub-zones that ask for a skill of their own
-            lines[#lines + 1] = { name = z.name, color = color, on = entry == z.id, click = function() Go(z.id, view) end, cells = cell and { cell(z) } or nil,
+            lines[#lines + 1] = { id = z.id, name = z.name, color = color, on = entry == z.id, click = function() Go(z.id, view) end, cells = cell and { cell(z) } or nil,
                 arrow = own and (open and "open" or "closed") or nil,
                 fold = own and function() unfolded = not open and z.id or nil; book.Refresh() end or nil }
             for _, sub in ipairs(open and z.subs or {}) do
-                lines[#lines + 1] = { name = sub.name, color = GREY, indent = 14, on = entry == sub.key, click = function() Go(sub.key, "gear") end,
+                lines[#lines + 1] = { id = z.id, name = sub.name, color = GREY, indent = 14, on = entry == sub.key, click = function() Go(sub.key, "gear") end,
                     cells = { { text = LF("Skill %d", Safe(z.id, sub.name) or 0), width = 70, color = GREY } } }
             end
         end
@@ -390,7 +390,7 @@ local function Page(route, query)
     return page
 end
 
-book.Add{ key = "zones", name = "Zones", icon = parts.ZONE_ICON, order = 1, Page = Page, Slide = function() return "push" end }
+book.Add{ key = "zones", name = "Zones", icon = parts.ZONE_ICON, order = 1, Page = Page }
 
 -- The gear for the water you stand at; a second time closes the journal (the zone block, Zone.lua).
 function fm.OpenSkillCheck()
