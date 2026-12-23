@@ -10,8 +10,9 @@ fm.ItemCount = function(id) return counts[id] or 0 end
 fm.ItemName = function() return "Name" end
 fm.ItemIcon = function() return nil end
 fm.HideTooltip = function() end
-fm.ApplyWindowStyle = function() end
-local panel = Frame("panel"); fm.PanelFrame = function() return panel end
+fm.ApplyPanelStyle, fm.db = function() end, {}
+fm.book = { MakeTab = function(parent, def, click) local t = Frame("tab"); t.Icon, t.click = Frame(), click; return t end }
+local panel = Frame("panel"); panel:SetSize(300, 400); fm.PanelFrame = function() return panel end
 assert(loadfile(dir .. "/Notice.lua"))("PylosFishing", fm)
 assert(loadfile(dir .. "/Camping.lua"))("PylosFishing", fm)
 local function eq(a, b, m) assert(a == b, m .. ": got " .. tostring(a) .. ", wanted " .. tostring(b)) end
@@ -63,4 +64,5 @@ end
 C_TooltipInfo = { GetHyperlink = function(link) assert(link == "item:279965", link); return { lines = { { leftText = "Fishing Rack" }, { leftText = "Use: Sets up a rack.", leftColor = { r = 0, g = 1, b = 0 } }, { leftText = "" } } } end }
 cells[2].scripts.OnEnter(cells[2])
 eq(table.concat(added, "|"), "T:Name|Use: Sets up a rack.|Click: use", "tooltip")
+added = {}; cells[2].id = nil; C_TooltipInfo = nil; cells[2].scripts.OnEnter(cells[2]); eq(table.concat(added, "|"), "T:Name|None in the bags", "nothing to use")
 print("camping tests ok")

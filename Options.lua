@@ -158,8 +158,12 @@ end
 local function display()
     return { name = "Display", groups = {
         { name = "Windows", options = {
-            { kind = "choice", field = "theme", label = "Theme", changed = fm.ApplyTheme, options = fm.THEMES,
-              tip = "Background of all windows. Blizzard: the stone of the game's own windows. Blizzard Glass: dark and slightly see-through." },
+            { kind = "choice", field = "theme", label = "Theme: fish window", changed = fm.ApplyTheme, options = fm.THEMES,
+              tip = "Background of the fish window and of all small windows. Blizzard: the stone of the game's own windows. Blizzard Glass: dark and slightly see-through." },
+            { kind = "choice", field = "themeCast", label = "Theme: cast timer", changed = fm.ApplyTheme, options = fm.THEMES,
+              tip = "Background of the cast timer." },
+            { kind = "choice", field = "themeJournal", label = "Theme: journal", changed = fm.ApplyTheme, options = fm.THEMES,
+              tip = "Background of the journal." },
             { kind = "check", field = "showOnLogin", label = "Open the fish window at login",
               tip = "Only on characters who can fish." },
             { kind = "check", field = "reopen", label = "Open windows again after a reload",

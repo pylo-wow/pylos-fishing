@@ -199,7 +199,7 @@ Click("Tanaris"); View("Catches")
 Has("Fish (1) | 40 | 67% |  | 280c"); Has("Junk (1) | 15 | 25%"); Has("Containers (1)"); Has("item10 | 40 | 67% | 7c | 280c")
 Click("Junk"); HasNot("item12", "folded"); Click("Junk"); Has("item12")
 Has("<All catches> | [Uncommon Fishing]")
-Row("All catches").buttons[2].scripts.OnClick(Row("All catches").buttons[2]); Has("4 casts, 50% caught"); Has("item99 | 2"); HasNot("item10")
+Row("All catches").buttons[2].scripts.OnClick(Row("All catches").buttons[2]); HasNot("casts, 50% caught", "no line over the table"); Has("item99 | 2"); HasNot("item10")
 Row("All catches").buttons[1].scripts.OnClick(Row("All catches").buttons[1]); Has("item10")
 eq(tip[1], nil, "no tooltip yet"); local r = Row("item10"); r.scripts.OnEnter(r); eq(tip[1], "item10", "tooltip")
 

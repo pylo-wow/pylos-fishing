@@ -128,6 +128,10 @@ fm.On("ADDON_LOADED", function(name)
     PylosFishingDB = PylosFishingDB or {}
     PylosFishingCharDB = PylosFishingCharDB or {}
     local defaults = fm.DEFAULTS or {}
+    -- there was one theme for all windows
+    for _, field in ipairs({ "themeCast", "themeJournal" }) do
+        if PylosFishingDB[field] == nil then PylosFishingDB[field] = PylosFishingDB.theme end
+    end
     -- containers used to open by the key only: with its help switched off they stay closed
     if not PylosFishingDB.openApart then
         if PylosFishingDB.keyPrepares == false then PylosFishingDB.autoOpen = false end

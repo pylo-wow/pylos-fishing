@@ -263,6 +263,7 @@ local function MakeTab(f, def, onTab)
     tab:SetScript("OnLeave", function() fm.HideTooltip() end)
     return tab
 end
+book.MakeTab = MakeTab -- for Camping.lua
 
 local function MouseOver()
     if frame:IsMouseOver() then return true end
@@ -274,7 +275,7 @@ local function Build()
     frame = CreateFrame("Frame", "PylosFishingJournal", fm.Root(), "PortraitFrameTemplate")
     if frame.SetBorder then frame:SetBorder("ButtonFrameTemplateNoPortrait") end -- no big icon
     if frame.SetPortraitShown then frame:SetPortraitShown(false) end
-    fm.SkillsBackground(frame)
+    fm.SkillsBackground(frame, "themeJournal", true)
     frame:SetSize(WIDTH, HEIGHT)
     frame:SetFrameStrata("HIGH") -- over the fish window
     frame:SetToplevel(true)

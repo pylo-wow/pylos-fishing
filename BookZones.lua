@@ -238,21 +238,17 @@ end
 local CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } }
 
 local function Catches(z)
-    local items, note, switch = z.items, nil, { { name = L("All catches"), on = true, click = function() filter = nil; book.Refresh() end } }
+    local items, switch = z.items, { { name = L("All catches"), on = true, click = function() filter = nil; book.Refresh() end } }
     for _, buff in ipairs(CAMP_BUFFS) do
         local c = At((fm.db.campFishing or {})[buff[1]], z.id)
         if c and (c.casts or 0) > 0 then
             local on = filter == buff[1]
             switch[#switch + 1] = { name = L(buff[2]), on = on, click = function() filter = buff[1]; book.Refresh() end }
-            if on then
-                switch[1].on, items = false, c.items or {}
-                note = LF("%d casts, %s caught", c.casts, Percent(c.catches or 0, c.casts))
-            end
+            if on then switch[1].on, items = false, c.items or {} end
         end
     end
     local lines = {}
     if #switch > 1 then lines[1] = { switch = switch } end
-    if note then lines[#lines + 1] = { note = note } end
     for _, line in ipairs(parts.Loot(items)) do lines[#lines + 1] = line end
     return lines
 end

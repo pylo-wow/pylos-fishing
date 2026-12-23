@@ -139,6 +139,12 @@ do
     for _, how in ipairs(kinds) do Build(how)(true, "built later") end
     ns.db.theme = "blizzard"; ns.ApplyTheme()
     for _, check in ipairs(checks) do check(false, "and back") end
+    do -- the journal and the cast timer have a theme of their own
+        made = {}; ns.SkillsBackground(Host({ Bg = Tex() }), "themeJournal", true); local glass
+        for _, tex in ipairs(made) do if rawget(tex, "color") then glass = tex end end
+        assert(glass.shown == true, "glass while the fish window has the stone"); ns.db.themeJournal = "blizzard"; ns.ApplyTheme(); assert(glass.shown == false, "changed for itself")
+        assert(glass.points[1][2] == 7, "without a portrait the ground begins at the left bar")
+    end
     CreateFrame = keep
     -- no window has a background of its own beside the theme
     for name in io.popen('dir /b "' .. repo:gsub("/", "\\") .. '\\*.lua"'):lines() do

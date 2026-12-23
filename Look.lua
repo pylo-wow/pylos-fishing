@@ -35,15 +35,15 @@ function fm.ShowTip(owner, anchor, lines)
     GameTooltip:Show()
 end
 
--- Themes (option "Theme", db.theme): what is behind the content of every window. "blizzard": the stone and the dark art of
+-- Themes (three options: db.theme for the fish window and all small windows, db.themeCast, db.themeJournal): what is behind the content of every window. "blizzard": the stone and the dark art of
 -- the game's own windows. "glass": the same frames, behind them only a dark, slightly see-through ground. Every window
 -- gets its background from one of the three functions below, so a new one follows the theme by itself.
 fm.THEMES = { { "blizzard", "Blizzard" }, { "glass", "Blizzard Glass" } }
 local GLASS = { 0.04, 0.04, 0.05, 0.75 }
-local grounds = {} -- { art = { textures of "blizzard" }, glass = texture }
+local grounds = {} -- { field of the option, art = { textures of "blizzard" }, glass = texture }
 
 local function Paint(ground)
-    local glass = fm.db ~= nil and fm.db.theme == "glass"
+    local glass = fm.db ~= nil and fm.db[ground.field] == "glass"
     for _, tex in ipairs(ground.art) do tex:SetShown(not glass) end
     ground.glass:SetShown(glass)
 end
@@ -53,12 +53,12 @@ function fm.ApplyTheme()
 end
 
 -- `art` lies between these offsets from the corners of `f`; so does the glass that takes its place
-local function Themed(f, art, left, top, right, bottom)
+local function Themed(f, field, art, left, top, right, bottom)
     local glass = f:CreateTexture(nil, "BACKGROUND", nil, -5)
     glass:SetColorTexture(unpack(GLASS))
     glass:SetPoint("TOPLEFT", left, top)
     glass:SetPoint("BOTTOMRIGHT", right, bottom)
-    grounds[#grounds + 1] = { art = art, glass = glass }
+    grounds[#grounds + 1] = { field = field or "theme", art = art, glass = glass }
     Paint(grounds[#grounds])
 end
 
@@ -76,7 +76,7 @@ function fm.ApplyWindowStyle(f, outset)
     box.bg = box:CreateTexture(nil, "BACKGROUND")
     box.bg:SetPoint("TOPLEFT", 4, -4)
     box.bg:SetPoint("BOTTOMRIGHT", -4, 4)
-    Themed(box, { box.bg }, 4, -4, -4, 4)
+    Themed(box, nil, { box.bg }, 4, -4, -4, 4)
     local function Dress()
         if box.dressed then return end
         box.dressed = true
@@ -101,24 +101,26 @@ function fm.WindowScale() return 0.9 * math.max(0.6, math.min(1.5, (fm.db and fm
 
 -- the look of the game's Skills window, shared by the fish window and the journal:
 -- its dark background on a portrait frame (without the streaks under the title)
-function fm.SkillsBackground(frame)
+function fm.SkillsBackground(frame, field, plain) -- plain: without a portrait the left bar stands 5 px further in
+    local left = plain and 7 or 2
     if frame.TopTileStreaks then frame.TopTileStreaks:Hide() end
     local bg = frame:CreateTexture(nil, "BACKGROUND", nil, -5)
     bg:SetAtlas("UI-Character-Info-General-BG")
-    bg:SetPoint("TOPLEFT", 2, -21)
+    bg:SetPoint("TOPLEFT", left, -21)
+    if plain and frame.Bg then frame.Bg:SetPoint("TOPLEFT", left, -21) end
     bg:SetPoint("BOTTOMRIGHT", -2, 2)
-    Themed(frame, { bg, frame.Bg }, 2, -21, -2, 2) -- Bg: the template's stone, under the art
+    Themed(frame, field, { bg, frame.Bg }, left, -21, -2, 2) -- Bg: the template's stone, under the art
     return bg
 end
 
--- The look of the fish window for a window without a title (the cast bar, Meter.lua): the same frame
+-- The look of the fish window for a window without a title (the cast bar, Meter.lua, the camping window, Camping.lua): the same frame
 -- layout as the fish window, so a frame with the same left and right edge has its bars exactly under those of the fish
 -- window. The upper edge is the lower one turned over, as the game's own has the title bar in it; the corners keep the
 -- CORNER px at the bend, the rest of them is side bar and would overlap on a low page. The metal is a frame of its own at
 -- `level`, so what docks to the page (the tabs) ends under its edge as it does at the fish window. The bars take 5 px of
 -- `f` on every side. Returns the metal.
 local CORNER = 30
-function fm.ApplyPanelStyle(f, level)
+function fm.ApplyPanelStyle(f, level, field)
     local metal = CreateFrame("Frame", nil, f)
     metal:SetAllPoints()
     metal:SetFrameLevel(level)
@@ -148,7 +150,7 @@ function fm.ApplyPanelStyle(f, level)
     bg:SetAtlas("UI-Character-Info-General-BG")
     bg:SetPoint("TOPLEFT", 2, -2) -- to the middle of the bars
     bg:SetPoint("BOTTOMRIGHT", -2, 2)
-    Themed(f, { bg }, 2, -2, -2, 2)
+    Themed(f, field, { bg }, 2, -2, -2, 2)
     return metal
 end
 

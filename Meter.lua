@@ -125,7 +125,7 @@ local function BuildFrame()
     art:SetPoint("TOPLEFT", -PAD, PAD)
     art:SetPoint("BOTTOMRIGHT", PAD, -PAD)
     art:SetFrameLevel(math.max(0, (frame:GetFrameLevel() or 1) - 1))
-    fm.ApplyPanelStyle(art, frame:GetFrameLevel() or 1)
+    fm.ApplyPanelStyle(art, frame:GetFrameLevel() or 1, "themeCast")
 
     -- every phase has the same parts and the same height: title, one value on the right,
     -- the bar, one white line
