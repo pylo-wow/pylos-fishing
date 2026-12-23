@@ -1,6 +1,6 @@
--- What the settings window shows: pages, groups and options. Settings.lua draws them and explains the kinds.
+-- What the settings show: pages, groups and options. Settings.lua draws them and explains the kinds.
 local _, fm = ...
-local LF = fm.LF
+local L, LF = fm.L, fm.LF
 
 local settings = {}
 fm.settings = settings
@@ -48,7 +48,7 @@ local function resetOptions()
     local callbacks, seen = {}, {}
     for _, page in ipairs(settings.Pages()) do
         for _, group in ipairs(page.groups) do
-            for _, option in ipairs(group.options) do
+            for _, option in ipairs(group.options or {}) do
                 if VALUE_KINDS[option.kind] and option.field then
                     fm.db[option.field] = fm.DEFAULTS.account[option.field]
                     if option.changed and not seen[option.changed] then
@@ -69,6 +69,10 @@ local function resetOptions()
     fm.Print("All options are back to the standard.")
 end
 
+local function askOptions(button)
+    fm.Ask({ title = L("Reset all options"), text = L("All options go back to the standard. This cannot be undone."), yes = L("Reset"), run = resetOptions, anchor = button })
+end
+
 local function clearPads()
     for _, slot in ipairs({ "padCast", "padStop", "padMount", "padWalk" }) do fm.pad.Clear(slot) end
 end
@@ -83,7 +87,7 @@ local function haveTSM() return TSM_API ~= nil end
 local function havePrices() return haveTSM() or fm.worth.Auctionator() end
 
 local function fishing()
-    return { name = "Fishing", icon = "Interface/Icons/INV_Fishingpole_01", groups = {
+    return { name = "Fishing", groups = {
         { name = "Casting", options = {
             { kind = "key", label = "Cast key",
               tip = "Throws the line and reels in while fishing mode is on. X clears it." },
@@ -107,7 +111,7 @@ local function fishing()
               tip = "Chests, crates and clams in your bags open by themselves, in the first seconds of a cast and in pauses. Needs auto loot and 5 free bag slots." },
             { kind = "check", field = "autoGear", label = "Wear fishing gear",
               tip = "Puts on your best fishing gear and the pole with the most skill. Your usual pieces return at the end. Rings and trinkets stay." },
-            { kind = "buttons", label = "Fishing pole", idle = bestPole, buttons = { { "Choose a pole", 150, function() fm.rod.Offer(true) end } },
+            { kind = "buttons", label = "Fishing pole", idle = bestPole, buttons = { { "Choose a pole", 150, function(button) fm.rod.Offer(true, button) end } },
               tip = "Which pole the key puts on when you carry several; the one you pick goes on at once. With \"Wear fishing gear\" on it is always the one with the most skill." },
             { kind = "check", field = "fightSwap", label = "Weapon back in a fight", changed = remacro,
               tip = "Attacked: your weapon goes back on, the pole after the fight." },
@@ -118,7 +122,7 @@ local function fishing()
             { kind = "check", field = "quickLoot", label = "Loot without asking", changed = retune,
               tip = "No loot window while fishing; catches go straight to the bags." },
         } },
-        { name = "Sound", options = {
+        { name = "Sound", note = "These volumes count while fishing mode is on. Your own come back afterwards.", options = {
             { kind = "check", field = "loudSplash", label = "Own volumes while fishing", changed = retune,
               tip = "The volumes below count while fishing mode is on. Pet sounds are off, sound in the background is on. Back afterwards." },
             volume("volumeMaster", "Master volume", "For everything together. Your own volume until you move it."),
@@ -155,14 +159,14 @@ local function fishing()
 end
 
 local function display()
-    return { name = "Display", icon = "Interface/Icons/INV_Misc_Spyglass_02", groups = {
+    return { name = "Display", groups = {
         { name = "Windows", options = {
             { kind = "choice", field = "theme", label = "Theme", changed = fm.ApplyTheme, options = fm.THEMES,
               tip = "Background of all windows. Blizzard: the stone of the game's own windows. Blizzard Glass: dark and slightly see-through." },
             { kind = "check", field = "showOnLogin", label = "Open the fish window at login",
               tip = "Only on characters who can fish." },
             { kind = "check", field = "reopen", label = "Open windows again after a reload",
-              tip = "After /reload the fish window, the journal and the settings are open again on the same page." },
+              tip = "After /reload the fish window and the journal are open again on the same page." },
             { kind = "check", field = "castTimer", label = "Cast timer", changed = function() fm.castBar.Apply() end,
               tip = "Shows what the key does now and next, the chance to land a fish, what works or is missing, and buttons for lure and food, draught and mount." },
             { kind = "check", field = "extraWindow", label = "Event window in Stranglethorn Vale",
@@ -177,7 +181,7 @@ local function display()
             { kind = "check", field = "minimapButton", label = "Minimap button", changed = function() fm.mapButton.Refresh() end,
               tip = "Left: fish window. Middle: fishing mode. Right: settings." },
         } },
-        { name = "Prices", options = {
+        { name = "Prices", empty = "With the addon TradeSkillMaster or Auctionator your catches count at their auction price, and the options for it stand here. Without one they count at what a vendor pays.", options = {
             { kind = "choice", field = "tsmSource", label = "TSM price source", changed = reprice, options = fm.worth.SOURCES, visible = haveTSM,
               tip = "Values your catches. Default: sale average, then market value, then cheapest offer. Auctionator prices come first if installed." },
             { kind = "slider", field = "ahMinOverVendor", label = "Auction must beat vendor by", min = 0, max = 100, unit = "%", changed = reprice, visible = havePrices,
@@ -201,18 +205,25 @@ local function display()
             { kind = "check", field = "zenFade", label = "Fade the windows",
               tip = "Windows stay faint until the mouse is over them." },
         } },
-        { name = "Help", options = {
-            { kind = "buttons", label = "What is new", buttons = { { "What is new", 150, function() fm.news.Show() end } },
-              tip = "What the last update brought. Comes by itself once after an update." },
-            { kind = "buttons", label = "Chat commands", buttons = { { "Chat commands", 150, function() SlashCmdList.PYLOSFISHING("help") end } },
-              tip = "Lists the /pf commands in the chat." },
-        } },
+    } }
+end
+
+local function commandLines()
+    local lines = {}
+    for i, text in ipairs(fm.HELP) do lines[i] = { note = L(text) } end
+    return lines
+end
+
+local function help()
+    return { name = "Help", groups = {
+        { name = "New in this version", lines = fm.news.Lines },
+        { name = "Chat commands", lines = commandLines },
         { name = "Reset", options = {
             { kind = "buttons", label = "Windows", buttons = { { "Reset window places", 170, resetPlaces } },
               tip = "Fish window, cast timer and journal back to their standard places, also in immersion mode." },
-            { kind = "buttons", label = "Options", buttons = { { "Reset all options", 150, resetOptions, confirm = true } },
+            { kind = "buttons", label = "Options", buttons = { { "Reset all options", 170, askOptions } },
               tip = "All options back to standard. Keys, controller buttons, picked pole and mount, the order of the caught list and records stay." },
-            { kind = "buttons", label = "Everything", buttons = { { "Erase all records", 150, function() SlashCmdList.PYLOSFISHING("wipe yes") end, confirm = true } },
+            { kind = "buttons", label = "Everything", buttons = { { "Erase all records", 170, fm.AskWipe } },
               tip = "Deletes catches, zones, journal and logs for good. Options stay." },
         } },
     } }
@@ -220,7 +231,7 @@ end
 
 local function controller()
     local function slot(field, title, label, tip) return { kind = "pad", field = field, title = title, label = label, tip = tip } end
-    return { name = "Controller", icon = "Interface/Icons/INV_Misc_Gear_01", groups = {
+    return { name = "Controller", groups = {
         { name = "Targeting and buttons", options = {
             { kind = "check", field = "noSoftEnemy", label = "Ignore mobs and players", changed = retune,
               tip = "While fishing, the game's controller targeting skips mobs and players." },
@@ -239,5 +250,5 @@ local function controller()
 end
 
 function settings.Pages()
-    return { fishing(), display(), controller() }
+    return { fishing(), display(), controller(), help() }
 end

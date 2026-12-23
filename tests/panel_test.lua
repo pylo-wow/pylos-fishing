@@ -150,7 +150,7 @@ ns.mapButton.Refresh = function() end
 ns.keys.Label = tostring
 SlashCmdList = {}
 wipe = function(t) for k in pairs(t) do t[k] = nil end end
-ns.db.zoneStats, ns.db.pace = { a = 1 }, { b = 1 }
+ns.db.zoneStats, ns.db.pace = { a = { casts = 7 } }, { b = 1 }
 assert(loadfile(dir .. "/Commands.lua"))("PylosFishing", ns)
 local cmd = SlashCmdList.PYLOSFISHING
 cmd("config"); assert(calls.settings)
@@ -174,8 +174,9 @@ cmd("key off"); assert(ns.db.castKey == nil)
 combat = true; ns.db.castKey = "F"; cmd("key off"); assert(ns.db.castKey == "F", "key unchanged in combat"); combat = false
 ns.db.extravaganza, ns.db.extraDone, ns.db.biteTimes = { [1] = {} }, { [2] = true }, { 5 }
 ns.db.boxContents, ns.db.containerHits, ns.db.catchHours = { [1] = { opened = 2 } }, { [1] = { opens = 2 } }, { [0] = {} }
-cmd("wipe"); assert(next(ns.db.zoneStats), "wipe needs yes")
-cmd("wipe yes"); assert(not next(ns.db.zoneStats) and not next(ns.db.pace), "wiped")
+local ask; ns.Ask = function(spec) ask = spec end
+cmd("wipe"); assert(next(ns.db.zoneStats) and ask.text:find("7 "), "a question first, with what is lost")
+ask.run(); assert(not next(ns.db.zoneStats) and not next(ns.db.pace), "wiped")
 assert(not next(ns.db.boxContents) and not next(ns.db.containerHits) and not next(ns.db.catchHours), "container statistics and catch hours wiped too")
 assert(not next(ns.db.extravaganza) and not next(ns.db.extraDone) and not next(ns.db.biteTimes), "the Extravaganza and the bite times too")
 -- /pf pad: a name the game does not know is refused, a valid one is assigned

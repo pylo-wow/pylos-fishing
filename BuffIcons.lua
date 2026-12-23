@@ -6,102 +6,7 @@ local _, fm = ...
 local L = fm.L
 
 local SIZE = 26
-local MENU_SIZE, MENU_GAP, MENU_PAD = 40, 10, 8
 local MOUNT_FALLBACK = "Interface/Icons/Ability_Mount_RidingHorse"
-local MOUNT_MENU_MAX, MOUNT_MENU_COLUMN = 40, 10 -- entries in the mount menu, entries per column
-
---------------------------------------------------------------------
--- Pick menu of the mounts: columns of icons above or below the clicked icon (above when it sits in the lower half of
--- the screen). The first entry is a random favorite; the picked one glows.
--- A click anywhere else closes it.
---------------------------------------------------------------------
-
-local menu
-
-local function MenuButton(i)
-    local b = menu.buttons[i]
-    if b then return b end
-    b = CreateFrame("Button", nil, menu)
-    b:SetSize(MENU_SIZE, MENU_SIZE)
-    b:RegisterForClicks("LeftButtonUp")
-    b:SetHighlightTexture("Interface/Buttons/ButtonHilight-Square", "ADD")
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetAllPoints()
-    b.glow = b:CreateTexture(nil, "OVERLAY")
-    b.glow:SetTexture("Interface/Buttons/UI-ActionButton-Border")
-    b.glow:SetBlendMode("ADD")
-    b.glow:SetPoint("CENTER")
-    b.glow:SetSize(MENU_SIZE * 1.6, MENU_SIZE * 1.6)
-    b.glow:SetVertexColor(1, 0.82, 0.2)
-    b.label = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-    b.label:SetPoint("BOTTOM", 0, 2)
-    b:SetScript("OnClick", function(self)
-        fm.db.mountChoice = self.pick -- nil = a random favorite
-        menu:Hide()
-        fm.keys.Refresh()
-        fm.Redraw()
-        fm.UpdateQuickBar()
-    end)
-    b:SetScript("OnEnter", function(self)
-        local GameTooltip = fm.Tooltip()
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        local name = self.pick and fm.MountInfo(self.pick)
-        GameTooltip:SetText(name or L("Random favorite"), 1, 1, 1)
-        if not self.pick then GameTooltip:AddLine(L("Calls one of the mounts you marked as favorite in the collection."), 1, 0.82, 0, true) end
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() fm.HideTooltip() end)
-    menu.buttons[i] = b
-    return b
-end
-
-local function CreateMenu()
-    -- on fm.Root(), else invisible in immersion mode
-    menu = CreateFrame("Frame", "PylosFishingBuffFlyout", fm.Root(), BackdropTemplateMixin and "BackdropTemplate" or nil)
-    menu:SetFrameStrata("FULLSCREEN_DIALOG")
-    menu:SetClampedToScreen(true)
-    menu:EnableMouse(true)
-    fm.ApplyWindowStyle(menu, 4)
-    menu.buttons = {}
-    menu:SetScript("OnEvent", function(self) -- a mouse press outside the menu and its owner closes it
-        if self:IsShown() and not self:IsMouseOver() and not (self.owner and self.owner:IsMouseOver()) then self:Hide() end
-    end)
-    menu:SetScript("OnShow", function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
-    menu:SetScript("OnHide", function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN"); self.owner = nil end)
-    menu:Hide()
-    fm.AddWindow(menu, fm.RANK_PICK)
-end
-
--- ids() lists the mounts to offer; the choice is saved in db.mountChoice.
-local function ToggleMenu(owner, ids)
-    if not menu then CreateMenu() end
-    if menu:IsShown() and menu.owner == owner then menu:Hide() return end
-    menu.owner = owner
-    local list = ids()
-    local n = #list + 1
-    local up = owner:GetBottom() and
-        owner:GetBottom() * owner:GetEffectiveScale() < UIParent:GetHeight() * UIParent:GetEffectiveScale() / 2
-    for i = 1, n do
-        local b, id = MenuButton(i), list[i - 1] -- entry 1 is the random one
-        b.pick = id
-        b.icon:SetTexture(id and select(3, fm.MountInfo(id)) or MOUNT_FALLBACK)
-        b.label:SetText(id and "" or L("Random"))
-        b.glow:SetShown(fm.db.mountChoice == id)
-        b:ClearAllPoints()
-        -- a long list wraps into columns of MOUNT_MENU_COLUMN
-        local column, row = math.floor((i - 1) / MOUNT_MENU_COLUMN), (i - 1) % MOUNT_MENU_COLUMN
-        local step, across = row * (MENU_SIZE + MENU_GAP), MENU_PAD + column * (MENU_SIZE + MENU_GAP)
-        if up then b:SetPoint("BOTTOMLEFT", menu, "BOTTOMLEFT", across, MENU_PAD + step)
-        else b:SetPoint("TOPLEFT", menu, "TOPLEFT", across, -MENU_PAD - step) end
-        b:Show()
-    end
-    for i = n + 1, #menu.buttons do menu.buttons[i]:Hide() end
-    local columns, rows = math.ceil(n / MOUNT_MENU_COLUMN), math.min(n, MOUNT_MENU_COLUMN)
-    menu:SetSize(columns * MENU_SIZE + (columns - 1) * MENU_GAP + 2 * MENU_PAD, rows * MENU_SIZE + (rows - 1) * MENU_GAP + 2 * MENU_PAD)
-    menu:ClearAllPoints()
-    if up then menu:SetPoint("BOTTOM", owner, "TOP", 0, 4) else menu:SetPoint("TOP", owner, "BOTTOM", 0, -4) end
-    menu:Show()
-end
 
 --------------------------------------------------------------------
 -- Icons
@@ -227,7 +132,7 @@ function fm.MountInfo(mountID)
     if ok and name then return name, spellID, icon, active, favorite end
 end
 
--- Collected mounts of this character, favorites first, then by name; at most MOUNT_MENU_MAX.
+-- Forms, then the collected mounts of this character, favorites first, then by name.
 local function MountList()
     local out = {}
     if not (C_MountJournal and C_MountJournal.GetMountIDs) then return out end
@@ -241,8 +146,24 @@ local function MountList()
     end)
     local ids = {}
     for _, key in ipairs(FORM_ORDER) do if FormSpell(key) then ids[#ids + 1] = key end end
-    for i = 1, math.min(#out, MOUNT_MENU_MAX) do ids[#ids + 1] = out[i].id end
+    for i = 1, #out do ids[#ids + 1] = out[i].id end
     return ids
+end
+
+-- The list to pick a mount from; without a key: a random favorite.
+local function PickMount(owner)
+    if InCombatLockdown() then fm.Print(L("Not possible in combat.")) return end
+    local items = { { name = L("Random favorite mount"), icon = MOUNT_FALLBACK } }
+    for i, id in ipairs(MountList()) do
+        local name, _, icon = fm.MountInfo(id)
+        items[i + 1] = { key = id, name = name, icon = icon }
+    end
+    fm.Pick({ title = L("Choose your mount"), items = items, chosen = fm.db.mountChoice, anchor = owner, pick = function(item)
+        fm.db.mountChoice = item.key
+        fm.keys.Refresh()
+        fm.Redraw()
+        fm.UpdateQuickBar()
+    end })
 end
 
 -- The mount button: left click calls the chosen mount (db.mountChoice), without a choice a random favorite
@@ -279,7 +200,7 @@ local function MountButton(parent)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
     b:HookScript("PostClick", function(self, button)
-        if button == "RightButton" then ToggleMenu(self, MountList) else fm.ToggleMount() end
+        if button == "RightButton" then PickMount(self) else fm.ToggleMount() end
     end)
     b:SetScript("OnEnter", function(self)
         local name = fm.db.mountChoice and fm.MountInfo(fm.db.mountChoice)

@@ -145,7 +145,8 @@ function pad.Catch(onDone, slot)
     return pad.catching
 end
 
-fm.On("PLAYER_REGEN_DISABLED", function() stop(nil) end)
+function pad.Stop() stop(nil) end
+fm.On("PLAYER_REGEN_DISABLED", pad.Stop)
 
 ---------------------------------------------------------------- is a controller in use?
 

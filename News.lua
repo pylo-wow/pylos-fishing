@@ -77,9 +77,20 @@ local function Open(panel)
     win:Show()
 end
 
--- by hand: /pf news and the button in the settings; ShowWindow refuses in a fight, where nothing can be docked
+-- the page in the settings (Options.lua)
+function news.Lines()
+    local lines = { { cap = "Pylos Fishing " .. news.version } }
+    for _, point in ipairs(news.points) do
+        lines[#lines + 1] = { name = L(point[2]), icon = "Interface/Icons/" .. point[1], color = fm.list.GOLD }
+        lines[#lines + 1] = { note = L(point[3]) }
+        lines[#lines + 1] = { gap = 6 }
+    end
+    return lines
+end
+
 function news.Show()
-    if fm.ShowWindow(true) then Open(fm.PanelFrame()) end
+    Seen()
+    fm.book.Open({ tab = "settings", entry = "New in this version" })
 end
 
 fm.OnInit(function()

@@ -146,31 +146,20 @@ combat = false; bags = {}; handlers.BAG_UPDATE_DELAYED(); rod.Offer(); is(#print
 bags = { POLE_A }; handlers.BAG_UPDATE_DELAYED(); rod.Offer(); is(worn[16], POLE_A, "only pole worn")
 reset(); bags = { POLE_A }; handlers.BAG_UPDATE_DELAYED(); rod.Offer(true); is(worn[16], POLE_A, "always with one pole: worn")
 reset(); bags = { POLE_A, POLE_B }; fm.char.poleID = POLE_B; handlers.BAG_UPDATE_DELAYED()
-rod.Offer(); is(worn[16], POLE_B, "favourite worn"); is(frame_PylosFishingRodChooser, nil, "no chooser needed")
+rod.Offer(); is(worn[16], POLE_B, "favourite worn"); is(pick, nil, "no choice needed")
 
--- chooser: best bonus first, "+n", gold border on the chosen, click wears
+-- the choice: best bonus first, "+n", the worn one chosen, a click wears
 reset(); bags = { POLE_A, POLE_B }; fm.char.poleID = POLE_A; handlers.BAG_UPDATE_DELAYED()
 stats["[" .. POLE_A .. "]"] = { ITEM_MOD_FISHING_SHORT = 5 }; stats["[" .. POLE_B .. "]"] = { ITEM_MOD_FISHING_SHORT = 20 }
-rod.Offer(true)
-local dlg = frame_PylosFishingRodChooser
-assert(dlg and dlg.shown, "chooser open")
-local btns = {}
-for _, f in ipairs(ALL_FRAMES) do if f.id then btns[#btns + 1] = f end end
-is(#btns, 2, "two buttons"); is(btns[1].id, POLE_B, "best bonus first"); is(btns[1].label.text, "+20", "bonus shown")
-is(btns[2].label.text, "+5", "second bonus"); is(btns[1].border.shown, false, "no border on the other"); is(btns[2].border.shown, true, "chosen has border")
-btns[1].scripts.OnEnter(btns[1]); is(tip.link, "item:" .. POLE_B, "tooltip of the item")
-printed = {}; btns[1].scripts.OnClick(btns[1])
-is(worn[16], POLE_B, "click wears"); is(fm.char.poleID, POLE_B, "and chooses"); is(dlg.shown, false, "chooser closed")
+local pick; fm.Pick = function(spec) pick = spec end
+fm.ItemName = fm.ItemName or function(id) return "item" .. id end
+rod.Offer(true, "button")
+is(#pick.items, 2, "two poles"); is(pick.items[1].key, POLE_B, "best bonus first"); is(pick.items[1].note, "+20", "bonus shown"); is(pick.items[2].note, "+5", "second bonus")
+is(pick.chosen, POLE_A, "the chosen one"); is(pick.anchor, "button", "at the button that asked"); is(pick.items[1].tip.item, POLE_B, "tooltip of the item")
+printed = {}; pick.pick(pick.items[1])
+is(worn[16], POLE_B, "click wears"); is(fm.char.poleID, POLE_B, "and chooses")
 assert(printed[1] and printed[1]:find("/pf pole", 1, true), "chat hint about /pf pole")
-combat = true; printed = {}; dlg:Show(); btns[2].scripts.OnClick(btns[2]); is(dlg.shown, true, "refused in combat: stays open")
-combat = false; classes[7000] = { 2, 20 }; bags = { POLE_A, POLE_B, 7000 }; handlers.BAG_UPDATE_DELAYED(); rod.Offer(true)
-local shown = 0
-for _, f in ipairs(ALL_FRAMES) do if f.id and f.shown then shown = shown + 1 end end
-is(shown, 3, "three buttons for three poles")
-bags = { POLE_A, POLE_B }; handlers.BAG_UPDATE_DELAYED(); rod.Offer(true)
-shown = 0
-for _, f in ipairs(ALL_FRAMES) do if f.id and f.shown then shown = shown + 1 end end
-is(shown, 2, "unused button hidden")
+combat = true; printed = {}; pick.pick(pick.items[2]); is(worn[16], POLE_B, "refused in combat"); combat = false
 
 -- CountBonus
 reset(); worn = { [1] = 101, [16] = POLE_A, [18] = 102, [19] = 103 }

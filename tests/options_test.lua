@@ -20,10 +20,14 @@ fm.ShowWindow = function() end
 fm.char = { windowPos = { 1 }, zenWindowPos = { 1 }, timerPos = { 1 }, zenTimerPos = { 1 } }
 fm.db = {}
 for k, v in pairs(fm.DEFAULTS.account) do fm.db[k] = v end
+fm.news = { Lines = function() return { { note = "x" } } end }
+fm.HELP = { "/pf" }
+local asked
+fm.Ask = function(spec) asked = spec end
 loadfile(dir .. "/Options.lua")("PylosFishing", fm)
 local pages = fm.settings.Pages()
 local function option(field, label)
-    for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(group.options) do
+    for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(group.options or {}) do
         if (field and o.field == field) or (label and o.label == label) then return o, group, page end
     end end end
 end
@@ -32,7 +36,7 @@ end
 local kinds = { check = true, slider = true, choice = true, step = true, key = true, pad = true, buttons = true, text = true }
 local VALUE = { check = true, slider = true, choice = true, step = true }
 local count, fields = 0, {}
-for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(group.options) do
+for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(group.options or {}) do
     count = count + 1
     assert(kinds[o.kind], "known kind: " .. tostring(o.kind))
     assert(o.label or o.title, "named")
@@ -45,8 +49,11 @@ for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o 
 end end end
 for field, n in pairs(fields) do assert(n == 1, "one option per field: " .. field) end
 assert(count > 30, "all pages there")
+local names = {}
 for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do
-    assert(#group.options >= 2, "no group with one option: " .. group.name)
+    assert(group.lines or #group.options >= 2, "no group with one option: " .. group.name)
+    assert(not names[group.name], "a group is found by its name: " .. group.name); names[group.name] = true
+    if group.lines then assert(#group.lines() > 0, "a page of text: " .. group.name) end
 end end
 
 -- what the audit brought in: nothing is only a command or only a button of the fish window
@@ -80,7 +87,7 @@ fm.db.castTimer = false
 fm.db.chartData, fm.db.poolMapSize, fm.db.volumeMusic = false, 40, 80
 fm.db.cardReveal, fm.db.windowScale, fm.db.castKey, fm.db.zoneStats = false, 130, "F", { a = 1 }
 local reset = option(nil, "Options").buttons[1]
-reset[3]()
+reset[3](); assert(asked.title and asked.text and fm.db.windowScale == 130, "a question first"); asked.run()
 assert(fm.db.cardReveal == true and fm.db.windowScale == 100, "options back to the standard")
 assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
 assert(fm.db.castTimer == true, "the cast timer is back on")

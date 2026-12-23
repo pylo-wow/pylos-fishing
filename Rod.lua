@@ -8,11 +8,9 @@ rod.bonus = 0
 local MAIN, OFF = fm.MAIN_HAND, fm.OFF_HAND
 local STAT = "ITEM_MOD_FISHING_SHORT"
 local CHECKS, CHECK_GAP = 4, 0.5 -- look again every half second for two seconds
-local BUTTON, GAP, PAD = 40, 6, 16
 
 local owned, dirty = {}, true
 local generation = 0 -- a newer swap raises it, which retires the timers of the older one
-local chooser, buttons = nil, {}
 
 local function isPole(id)
     local class, subclass = fm.ItemClass(id)
@@ -308,65 +306,26 @@ function rod.CountBonus()
     return sum
 end
 
-local function newButton()
-    local b = CreateFrame("Button", nil, chooser)
-    b:SetSize(BUTTON, BUTTON)
-    b.border = b:CreateTexture(nil, "BACKGROUND")
-    b.border:SetPoint("TOPLEFT", -2, 2)
-    b.border:SetPoint("BOTTOMRIGHT", 2, -2)
-    b.border:SetColorTexture(1, 0.82, 0, 1)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetAllPoints()
-    b.label = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    b.label:SetPoint("BOTTOMRIGHT", -2, 2)
-    b:SetScript("OnEnter", function(self)
-        local tip = fm.Tooltip()
-        tip:SetOwner(self, "ANCHOR_BOTTOM")
-        tip:SetHyperlink("item:" .. self.id)
-        tip:Show()
-    end)
-    b:SetScript("OnLeave", function() fm.HideTooltip() end)
-    b:SetScript("OnClick", function(self)
-        if rod.Wear(self.id) then
-            fm.Print(LF("Using %s. Type /pf pole to choose another pole.", fm.ItemLink(self.id)))
-            chooser:Hide()
-        end
-    end)
-    return b
-end
-
-local function openChooser(list)
+local function openChooser(list, anchor)
     local entries = {}
     for i, id in ipairs(list) do entries[i] = { id = id, bonus = statOf(fm.ItemLink(id)) } end
     table.sort(entries, function(a, b)
         if a.bonus ~= b.bonus then return a.bonus > b.bonus end
         return a.id < b.id
     end)
-    if not chooser then
-        chooser = fm.NewDialog("PylosFishingRodChooser", fm.RANK_PICK)
-        chooser:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
-        local title = chooser:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        title:SetPoint("TOP", 0, -10)
-        title:SetText(L("Choose your fishing pole"))
-        CreateFrame("Button", nil, chooser, "UIPanelCloseButton"):SetPoint("TOPRIGHT", 2, 2)
-    end
-    local strip = #entries * (BUTTON + GAP) - GAP
-    chooser:SetSize(math.max(220, 2 * PAD + strip), 96)
+    local items = {}
     for i, entry in ipairs(entries) do
-        buttons[i] = buttons[i] or newButton()
-        local b = buttons[i]
-        b.id = entry.id
-        b:SetPoint("TOPLEFT", chooser, "TOP", (i - 1) * (BUTTON + GAP) - strip / 2, -36)
-        b.icon:SetTexture(fm.ItemIcon(entry.id))
-        b.label:SetText(entry.bonus > 0 and "+" .. entry.bonus or "")
-        b.border:SetShown(entry.id == fm.char.poleID)
-        b:Show()
+        items[i] = { key = entry.id, name = fm.ItemName(entry.id), icon = fm.ItemIcon(entry.id), note = entry.bonus > 0 and "+" .. entry.bonus or nil,
+            tip = { item = entry.id } }
     end
-    for i = #entries + 1, #buttons do buttons[i]:Hide() end
-    chooser:Show()
+    fm.Pick({ title = L("Choose your fishing pole"), items = items, chosen = fm.char.poleID, anchor = anchor, pick = function(item)
+        if rod.Wear(item.key) then
+            fm.Print(LF("Using %s. Type /pf pole to choose another pole.", fm.ItemLink(item.key)))
+        end
+    end })
 end
 
-function rod.Offer(always)
+function rod.Offer(always, anchor)
     if InCombatLockdown() then return end
     local favourite, list = rod.Favourite()
     if #list == 0 then
@@ -374,7 +333,7 @@ function rod.Offer(always)
     elseif favourite and (not always or #list == 1) then
         return rod.Wear(favourite) -- true: the pole is on its way
     else
-        openChooser(list)
+        openChooser(list, anchor)
     end
 end
 

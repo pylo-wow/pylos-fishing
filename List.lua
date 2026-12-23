@@ -9,6 +9,7 @@
 --   switch:   { switch = { { name, on, click }, ... } }: buttons in a row
 --   prizes:   { prizes = { { id, reward, name, icon, got }, ... } }: icons, each with its name
 --   pair:     { pair = { lines, lines } }: two columns
+--   host:     { host = frame, height, indent }: a frame of the caller, for lines with controls of their own (Settings.lua)
 -- cells stand at the right end of a row, the last one outermost: { text, width, color, bar = 0..1 (a bar instead of a
 -- text), click, sorted, arrow = true (an arrow behind it) }; `left = true` puts one before the name. `cells` may be a
 -- function: it is asked only for rows in sight. Colors are { r, g, b }.
@@ -87,6 +88,23 @@ function list.Button(parent, text, click, height)
     b.click = click
     b.Mark(false)
     b.Write(text or "")
+    return b
+end
+
+-- A button that opens a list (fm.Pick): the text at the left, an arrow at the right.
+function list.Dropdown(parent, click)
+    local b = list.Button(parent, "", click)
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", 12, 0)
+    b.arrow = b:CreateTexture(nil, "OVERLAY")
+    b.arrow:SetSize(12, 8)
+    b.arrow:SetPoint("RIGHT", -10, -1)
+    b.arrow:SetAtlas("auctionhouse-ui-dropdown-arrow-up") -- not pressed; it points down
+    local Write = b.Write
+    function b.Write(what)
+        Write(what)
+        b:SetWidth(b.wide + 16)
+    end
     return b
 end
 
@@ -437,6 +455,7 @@ end
 
 local function Class(line)
     if line.head then return "head" end
+    if line.host then return "host" end
     for _, key in ipairs({ "tiles", "title", "cap", "progress", "switch", "prizes", "chart", "cards", "check" }) do
         if line[key] then return key end
     end
@@ -474,11 +493,20 @@ function Pane:Paint()
     local height = self.high
     self.max = math.max(0, self.total - height)
     self.offset = math.max(0, math.min(self.offset, self.max))
-    local taken = {}
+    local taken, hosts = {}, {}
     self.shownLines = {}
     for _, at in ipairs(self.places) do
         local y = at.y - self.offset
-        if y < height and y + at.h > 0 then
+        if y < height and y + at.h > 0 and at.class == "host" then
+            local f, indent = at.line.host, at.line.indent or 0
+            if f:GetParent() ~= self.canvas then f:SetParent(self.canvas) end
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", self.canvas, "TOPLEFT", at.x + indent, -y)
+            f:SetSize(at.w - indent, at.h)
+            f:Show()
+            hosts[f] = true
+            self.shownLines[#self.shownLines + 1] = f
+        elseif y < height and y + at.h > 0 then
             local pool = self.pool[at.class]
             if not pool then pool = {}; self.pool[at.class] = pool end
             local n = (taken[at.class] or 0) + 1
@@ -497,6 +525,8 @@ function Pane:Paint()
     for class, pool in pairs(self.pool) do
         for i = (taken[class] or 0) + 1, #pool do pool[i]:Hide() end
     end
+    for f in pairs(self.hosts or {}) do if not hosts[f] then f:Hide() end end
+    self.hosts = hosts
     local bar = self.bar
     bar:SetShown(self.max > 0)
     if self.max > 0 and bar.SetVisibleExtentPercentage then

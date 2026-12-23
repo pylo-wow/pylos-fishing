@@ -50,9 +50,10 @@ win.shown = false; H.eq(Tick(), true, "comes again until it was closed")
 win.CloseButton.scripts.OnClick(); H.eq(win.shown, false, "closed"); H.eq(fm.db.newsSeen, news.version, "seen, for all characters")
 H.eq(Tick(), false, "once")
 -- by hand, any time
-panel.shown = false; news.Show(); H.eq(panel.shown and win.shown, true, "opens the fish window with it")
-panel.shown, win.shown, refused = false, false, true; news.Show(); H.eq(win.shown, false, "in a fight the fish window stays closed")
-panel.shown = true; news.Show(); H.eq(win.shown, false, "nor beside an open one: it could not be docked"); refused = false
+local route
+fm.book.Open, fm.db.newsSeen = function(r) route = r end, nil
+panel.shown = false; news.Show(); H.eq(route.tab .. "/" .. route.entry, "settings/New in this version", "its page in the journal"); H.eq(fm.db.newsSeen, news.version, "read there: seen")
+fm.list = { GOLD = {} }; H.eq(#news.Lines(), 1 + 3 * #news.points, "all points on it")
 -- the next update; a new player
 panel.shown = true; news.version = "9.9.9"; H.eq(Tick(), true, "the next version"); win.shown = false
 fm.db, fm.newPlayer = {}, true; H.runAll(init); H.eq(Tick(), false, "new player: nothing is new")

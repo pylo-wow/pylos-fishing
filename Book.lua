@@ -109,6 +109,12 @@ function book.Back()
     if route then Show(route) end
 end
 
+-- what the search line of the shown tab holds
+function book.Search(text)
+    query[now.tab] = text
+    frame.search:SetText(text)
+end
+
 local function ClickTab(key)
     local tab = byKey[key]
     if now.tab == key then
@@ -218,20 +224,15 @@ local function Build()
         if not now or text == (query[now.tab] or "") then return end -- also reported when nothing changed
         query[now.tab] = text
         frame.full.offset, frame.list.offset = 0, 0
+        if byKey[now.tab].home then frame.detail.offset = 0 end -- there the right side shows what is found
         book.Refresh()
     end)
     search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
     search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     frame.search = search
     frame.views = {}
-    local choose = fm.list.Button(frame, "", function(self) if self.pick then self.pick(self) end end)
+    local choose = fm.list.Dropdown(frame, function(self) self.pick(self) end)
     choose:SetPoint("TOPLEFT", PAD, -TOOL_Y - 2)
-    choose.label:ClearAllPoints()
-    choose.label:SetPoint("LEFT", 12, 0)
-    choose.arrow = choose:CreateTexture(nil, "OVERLAY")
-    choose.arrow:SetSize(12, 8)
-    choose.arrow:SetPoint("RIGHT", -10, -1)
-    choose.arrow:SetAtlas("auctionhouse-ui-dropdown-arrow-up") -- not pressed; it points down
     frame.choose = choose
 
     frame.full, frame.list, frame.detail = fm.list.New(frame), fm.list.New(frame), fm.list.New(frame)
@@ -294,7 +295,6 @@ function book.Refresh()
     frame.choose:SetShown(page.choose ~= nil)
     if page.choose then
         frame.choose.Write(page.choose.text)
-        frame.choose:SetWidth(frame.choose.wide + 16) -- the arrow
         frame.choose.pick = page.choose.click
     end
     if page.map then
@@ -322,6 +322,9 @@ function book.Open(route)
     if route or not now then book.Go(route or fm.db.journalView, true) end
     frame:Show()
 end
+
+-- on the page this tab was left on
+function book.OpenTab(key) book.Open(last[key] or { tab = key }) end
 
 function fm.ToggleJournal()
     if book.IsShown() then frame:Hide() else book.Open() end

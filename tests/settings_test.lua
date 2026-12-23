@@ -1,79 +1,47 @@
+-- Offline check: Settings.lua as a tab of the journal (Book.lua): rows, keys, buttons, questions, search
 local dir = arg[1] or "."
 local H = dofile(dir .. "/tests/harness.lua")
 dofile(dir .. "/tests/frame_stub.lua")()
-
--- the frames the settings window asks for, with the few extras the tests look at
+LIVE_FRAMES = LiveFrames()
 local makeFrame = CreateFrame
 local made = {}
 CreateFrame = function(ftype, name, parent, template)
     local f = makeFrame(ftype, name, parent, template)
-    f.ftype, f.template = ftype, template
-    f.SetPoint = function(self, ...) self.point = { ... } end -- the last place, to see the indent
-    if ftype == "EditBox" then f.GetText = function(self) return self.text end end
+    f.shown, f.ftype, f.template, f.parent = true, ftype, template, parent
     if template == "UICheckButtonTemplate" then f.SetChecked = function(self, v) self.checked = v end end
-    if template == "MinimalScrollBar" then
-        f.RegisterCallback = function(self, _, fn) self.cb = fn end
-        f.SetScrollPercentage = function(self, p) self.pct = p; if self.cb then self.cb(self, p) end end -- like the game: fires OnScroll
-    end
-    if name == "PylosFishingSettings" then
-        f.SetHeight = function(self, h) self.h = h end
-        f.SetWidth = function(self, w) self.w = w end
-    end
+    f.SetParent, f.GetParent = function(self, p) self.parent = p end, function(self) return self.parent end
     f.SetNormalAtlas = function(self, atlas) self.atlas = atlas end
+    f.EnableKeyboard = function(self, on) self.keyboard = on end
     made[#made + 1] = f
     return f
 end
-ScrollBarMixin = { Event = { OnScroll = "OnScroll" } }
 UISpecialFrames = {}
-local function byText(text) -- font strings too: the stub makes them without CreateFrame
-    for i = #ALL_FRAMES, 1, -1 do if ALL_FRAMES[i].text == text then return ALL_FRAMES[i] end end
-end
-local function byTemplate(template)
-    for i = #made, 1, -1 do if made[i].template == template then return made[i] end end
-end
-local function click(frame) frame.scripts.OnClick(frame) end
-local function visible(text) local f = byText(text); return f ~= nil and f.shown end -- placed by the page
-local function has(text) return byText(text) ~= nil end              -- inside a row
-
+local root = CreateFrame("Frame"); root.w, root.h = 1820, 1024
 local fm = H.newFm()
+fm.Root = function() return root end
 fm.db = { volume = 1, size = 3, style = "zzz" }
-local panel = CreateFrame("Frame", "Panel")
-panel.GetWidth = function() return 400 end
-panel.GetHeight = function() return 300 end
-panel.GetEffectiveScale = function() return 1 end
-panel.GetRight = function() return 400 end
-panel.GetLeft = function() return 600 end
-UIParent.GetEffectiveScale = function() return 1 end
-UIParent.GetWidth = function() return 1920 end
-UIParent.GetHeight = function() return 334 end -- a small screen: 300 high
-local panelCalls, docked, redraws, binds = 0, nil, 0, 0
-function fm.PanelFrame() return panel end
-function fm.ShowWindow(on) panelCalls = panelCalls + 1; panel:Show() end
-function fm.SkillsBackground() end
-function fm.StretchArt() end
-function fm.Redraw() redraws = redraws + 1 end
-function fm.Tooltip() return CreateFrame("Frame") end
-function fm.HideTooltip() end
-local taken
-fm.keys = { Label = function(k) return "<" .. k .. ">" end, Bind = function() binds = binds + 1 end,
-    Taken = function() return taken end, Clash = function() end }
-local catchResult, catchArgs = true, nil
-local padCleared
-fm.pad = { Clear = function(field) padCleared = field end, Catch = function(cb, field) catchArgs = { cb, field }; return catchResult end }
-
-local deferredRuns = 0
+fm.Redraw = function() fm.settings.Refresh() end
+fm.SkillsBackground, fm.HideTooltip = function() end, function() end
+fm.PosField = function(field) return field end
+fm.NewDialog = function(name) local f = CreateFrame("Frame", name); f:Hide(); return f end
+fm.spots = { MakeMap = function() end }
+fm.flyout = { MakeTab = function(f, def) local t = CreateFrame("Frame", nil, f); t.key, t.ApplySide = def.key, function() end; return t end }
+local tipPoint
+fm.Tooltip = function() local t = CreateFrame("Frame"); t.SetPoint = function(_, ...) tipPoint = { ... } end; return t end
+local binds, taken, clash = 0, nil, nil
+fm.keys = { Label = function(k) return "<" .. k .. ">" end, Bind = function() binds = binds + 1 end, Taken = function() return taken end, Clash = function() return clash end }
+local catchResult, catchArgs, padCleared, padStops = true, nil, nil, 0
+fm.pad = { Clear = function(field) padCleared = field end, Stop = function() padStops = padStops + 1; catchArgs[1]() end,
+    Catch = function(cb, field) if catchArgs then catchArgs[1]() end; catchArgs = { cb, field }; return catchResult end }
 local sounds = { stops = 0 }
 fm.soundTest = { Playing = function() return sounds.on end, Toggle = function(field) sounds.on = sounds.on ~= field and field or nil end,
     Stop = function() sounds.on = nil; sounds.stops = sounds.stops + 1 end }
-local deny, changes, wiped, pagesCalls = false, {}, 0, 0
+local deny, changes, wiped, pagesCalls, deferredRuns = false, {}, 0, 0, 0
 fm.settings = { Pages = function()
     pagesCalls = pagesCalls + 1
     return {
-        { name = "General", groups = {
-            { name = "Nothing here", options = {
-                { kind = "check", field = "hiddenOpt2", label = "Also hidden", visible = function() return false end },
-            } },
-            { name = "Basics", options = {
+        { name = "Fishing", groups = {
+            { name = "Casting", note = "A note.", options = {
                 { kind = "check", field = "depOpt", label = "Dependent option", dep = "quickLoot" },
                 { kind = "check", field = "idleOpt", label = "Waiting switch", idle = function() return fm.db.volume == 0 and "needs more" or nil end },
                 { kind = "check", field = "hiddenOpt", label = "Hidden option", visible = function() return false end },
@@ -88,254 +56,135 @@ fm.settings = { Pages = function()
             { name = "Keys", options = {
                 { kind = "key", field = "castKey", label = "Cast key" },
                 { kind = "pad", field = "padCast", title = "Cast button" },
+                { kind = "pad", field = "padStop", title = "Stop button" },
+                { kind = "text", label = "Only a text" },
             } },
         } },
-        { name = "Data", groups = { { name = "Danger", options = {
-            { kind = "buttons", buttons = { { "Wipe everything", 120, function() wiped = wiped + 1 end, confirm = true } } },
-        } } } },
+        { name = "Data", groups = {
+            { name = "Danger", options = { { kind = "buttons", label = "Everything", buttons = {
+                { "Wipe everything", 120, function(b) fm.Ask({ title = "Wipe", text = "All?", yes = "Wipe", anchor = b, run = function() wiped = wiped + 1 end }) end } } } } },
+            { name = "Prices", empty = "No prices.", options = { { kind = "check", field = "hiddenOpt2", label = "Also hidden", visible = function() return false end } } },
+            { name = "Reading", lines = function() return { { note = "A page of text." } } end },
+        } },
     }
 end }
-loadfile(dir .. "/Flyout.lua")("PylosFishing", fm)
-local journal = fm.flyout.Create({ name = "OtherFlyout", title = "Other", panel = panel, tabs = {}, selected = function() end })
-journal:Show()
-loadfile(dir .. "/Settings.lua")("PylosFishing", fm)
-local settings = fm.settings
+for _, name in ipairs({ "List", "Pick", "Book", "Settings" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm) end
+fm.book.Add({ key = "zones", name = "Zones", order = 1, Page = function() return { full = { { name = "a zone" } } } end })
+local settings, book = fm.settings, fm.book
+local win, title
 
--- nothing before the window exists
-H.eq(settings.Frame(), nil, "no window yet")
-settings.Dock()
-
--- opening: fish window first, journal hidden, window docked and sized
-panel:Hide()
-settings.Toggle()
-local win = settings.Frame()
-win.scripts.OnShow() -- the game runs it on Show: the other flyout goes
-H.eq(win.name, "PylosFishingSettings", "name")
-H.eq(panelCalls, 1, "fish window shown first")
-H.eq(journal.shown, false, "journal hidden")
-H.eq(win.shown, true, "shown")
-H.eq(win.w, 600, "docked 1.5 times as wide as the fish window")
-H.eq(win.h, 300, "fixed height, 90% of a small screen")
-H.eq(fm.windows[1].frame, win, "Esc closes it")
-H.eq(pagesCalls, 1, "Pages once")
-local bar = byTemplate("MinimalScrollBar")
-H.eq(bar.shown, true, "long page: scroll bar")
-
--- dependent and conditional options: dim while the other is off, left out (and a group with nothing to show) when not visible
-H.eq(visible("Dependent option") or has("Dependent option"), true, "dependent option is there")
-H.eq(visible("Hidden option"), false, "an option that says no is left out")
-H.eq(visible("Nothing here"), false, "a group without a visible option has no heading")
-local depRow
-for _, entry in ipairs(made) do if entry.alpha == 0.45 then depRow = entry end end
-H.eq(depRow ~= nil, true, "quickLoot is off: the dependent row is dim")
-
--- a dependent row hangs 18 pixels further in; the tip stands left of the window
-local depPlace, plainPlace
-for _, entry in ipairs(made) do
-    if entry.alpha == 0.45 and entry.point then depPlace = entry.point[4] end
-    if entry.alpha ~= 0.45 and entry.point and entry.ftype == "Frame" and entry.scripts.OnMouseUp then plainPlace = plainPlace or entry.point[4] end
+local function click(frame) frame.scripts.OnClick(frame) end
+local function ofRow(row, test) for _, f in ipairs(ALL_FRAMES) do if f.parent == row and test(f) then return f end end end
+local function find(pane, text) -- a drawn line by one of its texts
+    for _, f in ipairs(pane.shownLines) do
+        for _, t in ipairs({ f.name or false, f.text or false, f.title or false }) do if type(t) == "table" and t.text and t.text:find(text, 1, true) then return f end end
+    end
 end
-H.eq(depPlace ~= nil and plainPlace ~= nil and depPlace - plainPlace, 18, "dependent option is indented")
-local tipPoint
-fm.Tooltip = function() local t = CreateFrame("Frame"); t.SetPoint = function(_, ...) tipPoint = { ... } end; return t end
-local anyCheck = byTemplate("UICheckButtonTemplate")
-local side = win.side
-win.side = "left" -- settings left of the fish window, the tabs on their left edge: the tip stands left of the tabs
-anyCheck.scripts.OnEnter(anyCheck)
-H.eq(tipPoint[1] == "TOPRIGHT" and tipPoint[2] == win and tipPoint[3] == "TOPLEFT" and tipPoint[4] < -56, true, "tip: left of the settings and their tabs")
-win.side = "right" -- settings right of the fish window: the tip stands left of the fish window when there is room
-anyCheck.scripts.OnEnter(anyCheck)
-H.eq(tipPoint[2] == panel and tipPoint[4] == -4, true, "tip: left of the fish window")
-panel.GetLeft = function() return 100 end
-anyCheck.scripts.OnEnter(anyCheck)
-H.eq(tipPoint[2] == win, true, "tip: no room left of the fish window: left of the settings")
-panel.GetLeft = function() return 600 end
-win.side = side
+local function hosts() local out = {}; for _, f in ipairs(win.detail.shownLines) do if f.ftype == "Frame" and f.parent == win.detail.canvas and not f.edge and not f.back then out[#out + 1] = f end end; return out end
+local function group(text) for _, f in ipairs(win.list.shownLines) do if f.name.text == text then click(f) return end end error("no group " .. text) end
+local function control(row, template) return ofRow(row, function(f) return f.template == template end) end
+local function button(row, text) return ofRow(row, function(f) return f.template == "UIPanelButtonTemplate" and f.text == text end) end
 
--- check box: change, refused change, text click
-local checkRow
-for _, f in ipairs(made) do if f.scripts.OnMouseUp then checkRow = f end end
-local check = byTemplate("UICheckButtonTemplate")
-click(check)
-H.eq(fm.db.quickLoot, true, "checked")
-H.eq(check.checked, true, "shows the value")
-deny = true
-checkRow.scripts.OnMouseUp(checkRow, "LeftButton")
-H.eq(fm.db.quickLoot, true, "refused: value goes back")
-H.eq(check.checked, true, "refused: box too")
-deny = false
-checkRow.scripts.OnMouseUp(checkRow, "RightButton")
-H.eq(fm.db.quickLoot, true, "right click does nothing")
-checkRow.scripts.OnMouseUp(checkRow, "LeftButton")
-H.eq(fm.db.quickLoot, false, "text click toggles")
+-- opening: the journal on its fourth tab, the first group; nothing before
+H.eq(pagesCalls, 0, "nothing is built before")
+settings.Refresh()
+settings.Toggle()
+win = book.Frame(); win.SetTitle = function(_, text) title = text end; book.Refresh()
+H.eq(title, "Journal - Settings: Casting", "title"); H.eq(win.back.shown, false, "no table: nothing to go back to")
+H.eq(win.search.hint.text, "Search all options", "search")
+local names = {}; for i, f in ipairs(win.list.shownLines) do names[i] = f.name.text end
+H.eq(table.concat(names, ","), "Fishing,Casting,Keys,Data,Danger,Prices,Reading", "pages and groups")
+local rows = hosts()
+H.eq(#rows, 8, "one row for each option that is shown"); H.eq(find(win.detail, "A note.") ~= nil, true, "the note under them")
+local dep, idle, quick, step, bar, scale, loud, style = unpack(rows)
+H.eq(dep.alpha, 0.45, "dim while the other is off"); H.eq(quick.alpha, 1, "not dim"); H.eq(dep.w, quick.w - 20, "it hangs under the other")
+
+-- check box: change, refused change, a click on the row
+local check = control(quick, "UICheckButtonTemplate")
+click(check); H.eq(fm.db.quickLoot, true, "checked"); H.eq(check.checked, true, "shows the value"); H.eq(dep.alpha, 1, "the one under it wakes up")
+deny = true; quick.scripts.OnMouseUp(quick, "LeftButton"); H.eq(fm.db.quickLoot, true, "refused: value goes back"); H.eq(check.checked, true, "refused: box too"); deny = false
+quick.scripts.OnMouseUp(quick, "RightButton"); H.eq(fm.db.quickLoot, true, "right click does nothing")
+quick.scripts.OnMouseUp(quick, "LeftButton"); H.eq(fm.db.quickLoot, false, "a click on the row toggles")
+fm.db.quickLoot = true; settings.Refresh(); H.eq(check.checked, true, "changed elsewhere: it follows"); fm.db.quickLoot = false
+
+-- the tip: right of the journal, left of it without room
+win.GetRight = function() return 1330 end; check.scripts.OnEnter(check); H.eq(tipPoint[1] .. tipPoint[4], "TOPLEFT52", "right of the tabs")
+win.GetRight = function() return 1700 end; check.scripts.OnEnter(check); H.eq(tipPoint[1] .. tipPoint[4], "TOPRIGHT-4", "no room: left")
 
 -- step
-local plus, minus = byText("+"), byText("-")
-click(plus); click(plus); click(plus); click(plus)
-H.eq(fm.db.volume, 3, "clamped at max")
-H.eq(has("3%"), true, "value shown with unit")
-for _ = 1, 5 do click(minus) end
-H.eq(fm.db.volume, 0, "clamped at min")
-H.eq(has("Waiting switch (needs more)"), true, "an option that does nothing now says why")
-click(plus); H.eq(has("Waiting switch"), true, "and stops saying it"); click(minus)
+for _ = 1, 4 do click(button(step, "+")) end; H.eq(fm.db.volume, 3, "clamped at max")
+for _ = 1, 5 do click(button(step, "-")) end; H.eq(fm.db.volume, 0, "clamped at min")
+H.eq(idle.alpha, 0.45, "an option that does nothing now is dim")
 
--- slider: change, no change while refreshing
-local slider
-for _, f in ipairs(made) do if f.template == "MinimalSliderWithSteppersTemplate" and not slider then slider = f end end
-slider.callbacks.OnValueChanged(6.4)
-H.eq(fm.db.size, 6, "whole steps")
-H.eq(slider.value, 6, "the game's slider shows it")
--- deferred: while the mouse is down only the value moves, the change comes when it is let go
-local scaleSlider
-for _, f in ipairs(made) do if f.template == "MinimalSliderWithSteppersTemplate" and f ~= slider and not scaleSlider then scaleSlider = f end end
-scaleSlider.callbacks.OnInteractStart()
-scaleSlider.callbacks.OnValueChanged(4); scaleSlider.callbacks.OnValueChanged(5)
-H.eq(fm.db.scale, 5, "dragging sets the value")
-H.eq(deferredRuns, 0, "but changes nothing yet")
-scaleSlider.callbacks.OnInteractEnd()
-H.eq(deferredRuns, 1, "let go: once")
-scaleSlider.callbacks.OnValueChanged(7)
-H.eq(deferredRuns, 2, "a stepper click is not a drag: at once")
+-- slider: whole steps; deferred: only when the mouse is let go
+local s = control(bar, "MinimalSliderWithSteppersTemplate"); s.callbacks.OnValueChanged(6.4); H.eq(fm.db.size, 6, "whole steps"); H.eq(s.value, 6, "shown")
+s = control(scale, "MinimalSliderWithSteppersTemplate"); s.callbacks.OnInteractStart(); s.callbacks.OnValueChanged(4); s.callbacks.OnValueChanged(5)
+H.eq(fm.db.scale, 5, "dragging sets the value"); H.eq(deferredRuns, 0, "but changes nothing yet"); s.callbacks.OnInteractEnd(); H.eq(deferredRuns, 1, "let go: once")
+s.callbacks.OnValueChanged(7); H.eq(deferredRuns, 2, "a stepper click is not a drag: at once")
+H.eq(control(loud, "MinimalSliderWithSteppersTemplate").value, 30, "a volume nobody picked shows the standard")
+local play = ofRow(loud, function(f) return f.atlas ~= nil end)
+click(play); H.eq(sounds.on, "loud", "plays"); H.eq(play.atlas:find("pause", 1, true) ~= nil, true, "now a pause button"); click(play); H.eq(sounds.on, nil, "stopped")
 
--- a volume: nothing picked shows the standard; its button plays and stops the examples
-local loudSlider, playButton
-for _, f in ipairs(made) do if f.template == "MinimalSliderWithSteppersTemplate" then loudSlider = f end end
-H.eq(loudSlider.value, 30, "the standard")
-for _, f in ipairs(made) do if f.atlas and tostring(f.atlas):find("buttons-play", 1, true) then playButton = f end end
-click(playButton); H.eq(sounds.on, "loud", "plays"); H.eq(playButton.atlas:find("pause", 1, true) ~= nil, true, "now a pause button")
-click(playButton); H.eq(sounds.on, nil, "stopped"); H.eq(playButton.atlas:find("play", 1, true) ~= nil, true, "a play button again")
+-- choice: opens the list, an unknown value counts as the first
+local drop = ofRow(style, function(f) return f.Write ~= nil end)
+drop.IsVisible, drop.GetBottom = function() return true end, function() return 500 end
+H.eq(drop.label.text, "Alpha", "unknown shown as the first"); click(drop)
+local pick = frame_PylosFishingPick
+H.eq(pick.shown, true, "the list"); H.eq(pick.list.shownLines[1].line.on, true, "the chosen one"); click(pick.list.shownLines[2])
+H.eq(fm.db.style, "b", "picked"); H.eq(drop.label.text, "Beta", "shown"); H.eq(pick.shown, false, "closed")
 
--- choice: a dropdown; an unknown value counts as the first, picking an entry sets it
-local dd
-for _, f in ipairs(made) do if f.template == "WowStyle1DropdownTemplate" and f.radios and f.radios[1].text == "Alpha" then dd = f end end
-H.eq(dd.radios[1].selected, true, "unknown shown as first")
-dd.radios[2].pick()
-H.eq(fm.db.style, "b", "picked")
-H.eq(dd.radios[2].selected and not dd.radios[1].selected, true, "shows the new one")
-
--- cast key
-local binds_ = {}
-for _, f in ipairs(made) do if f.text == "Bind" then binds_[#binds_ + 1] = f end end
-local keyBind, padBind = binds_[1], binds_[2]
-H.eq(has("Cast key: |cffffd200not bound|r"), true, "not bound")
-H.combat = true
-click(keyBind)
-H.eq(keyBind.text, "Bind", "no binding in combat")
-H.combat = false
-click(keyBind)
-H.eq(keyBind.text, "Which key?", "asking")
-local binder = made[#made]
+-- binding a key
+group("Keys"); H.eq(title, "Journal - Settings: Keys", "another group"); H.eq(quick.shown, false, "the other rows are gone")
+local key, pad, pad2 = unpack(hosts())
+local bind = button(key, "Bind")
+H.combat = true; click(bind); H.eq(bind.text, "Bind", "no binding in combat"); H.combat = false
+click(bind); H.eq(bind.text, "Which key?", "asking")
+local binder; for _, f in ipairs(made) do if f.scripts.OnKeyDown then binder = f end end
+H.eq(binder.keyboard, true, "listening")
 local mods = {}
-IsAltKeyDown = function() return mods.alt end
-IsControlKeyDown = function() return mods.ctrl end
-IsShiftKeyDown = function() return mods.shift end
-binder.scripts.OnKeyDown(binder, "LSHIFT")
-H.eq(fm.db.castKey, nil, "lone modifier")
-mods.ctrl, mods.shift = true, true
-taken = "Jump"
-fm.texts = {}
-local before = binds
-binder.scripts.OnKeyDown(binder, "F")
-H.eq(fm.db.castKey, "CTRL-SHIFT-F", "key with modifiers in order")
-H.eq(binds, before + 1, "bound")
-H.eq(keyBind.text, "Bind", "asking ended")
-H.eq(has("Cast key: |cffffd200<CTRL-SHIFT-F>|r"), true, "shown")
-mods = {}
-click(keyBind)
-binder.scripts.OnKeyDown(binder, "ESCAPE")
-H.eq(fm.db.castKey, "CTRL-SHIFT-F", "Esc keeps it")
-H.eq(keyBind.text, "Bind", "Esc stops")
-click(keyBind)
-binder.scripts.OnEvent(binder, "GLOBAL_MOUSE_DOWN", "LeftButton")
-binder.scripts.OnEvent(binder, "GLOBAL_MOUSE_DOWN", "RightButton")
-H.eq(fm.db.castKey, "CTRL-SHIFT-F", "left and right do nothing")
-binder.scripts.OnEvent(binder, "GLOBAL_MOUSE_DOWN", "Button4")
-H.eq(fm.db.castKey, "BUTTON4", "mouse button 4")
-click(keyBind)
-binder.scripts.OnEvent(binder, "GLOBAL_MOUSE_DOWN", "MiddleButton")
-H.eq(fm.db.castKey, "BUTTON3", "middle button")
-click(keyBind); click(keyBind)
-H.eq(keyBind.text, "Bind", "second click stops")
-click(keyBind)
-win.scripts.OnHide(win)
-H.eq(keyBind.text, "Bind", "hiding stops")
-local crosses = {}
-for _, f in ipairs(made) do if f.text == "X" then crosses[#crosses + 1] = f end end
-for _, cross in ipairs(crosses) do click(cross) end
-H.eq(#crosses, 2, "one for the key, one for the controller button")
-H.eq(fm.db.castKey, nil, "cleared")
-H.eq(padCleared, "padCast", "the controller button too")
+IsAltKeyDown, IsControlKeyDown, IsShiftKeyDown = function() return mods.alt end, function() return mods.ctrl end, function() return mods.shift end
+binder.scripts.OnKeyDown(binder, "LSHIFT"); H.eq(fm.db.castKey, nil, "lone modifier")
+mods.ctrl, mods.shift, taken = true, true, "Jump"; binder.scripts.OnKeyDown(binder, "F")
+H.eq(fm.db.castKey, "CTRL-SHIFT-F", "key with modifiers in order"); H.eq(binds, 1, "bound"); H.eq(binder.keyboard, false, "asking ended"); mods, taken = {}, nil
+H.eq(bind.text, "Bind", "and the button says so")
+click(bind); binder.scripts.OnKeyDown(binder, "ESCAPE"); H.eq(fm.db.castKey .. bind.text, "CTRL-SHIFT-FBind", "Esc stops and keeps it")
+clash = "Mount key"; click(bind); binder.scripts.OnKeyDown(binder, "G"); H.eq(fm.db.castKey, "CTRL-SHIFT-F", "taken by another one"); clash = nil
+click(bind); for _, b in ipairs({ "LeftButton", "RightButton" }) do binder.scripts.OnEvent(binder, "GLOBAL_MOUSE_DOWN", b) end; H.eq(fm.db.castKey, "CTRL-SHIFT-F", "left and right do nothing")
+binder.scripts.OnEvent(binder, "GLOBAL_MOUSE_DOWN", "Button4"); H.eq(fm.db.castKey, "BUTTON4", "mouse button 4")
+click(bind); binder.scripts.OnEvent(binder, "GLOBAL_MOUSE_DOWN", "MiddleButton"); H.eq(fm.db.castKey, "BUTTON3", "middle button")
+click(bind); click(bind); H.eq(bind.text, "Bind", "a second click stops")
+click(bind); H.emit(fm, "PLAYER_REGEN_DISABLED"); H.eq(binder.keyboard, false, "a fight stops it")
+-- whatever takes the row away stops it: another group, another tab, the search, closing
+click(bind); group("Danger"); H.eq(binder.keyboard, false, "another group"); group("Keys"); H.eq(bind.text, "Bind", "back: not asking")
+click(bind); book.Go({ tab = "zones" }, true); H.eq(binder.keyboard, false, "another tab"); settings.Toggle(); H.eq(title, "Journal - Settings: Keys", "back on the same group")
+click(bind); win.search:SetText("key"); win.search.scripts.OnTextChanged(win.search); H.eq(binder.keyboard, false, "the search"); group("Keys"); H.eq(win.search.text, "", "a group ends the search")
+click(bind); settings.Toggle(); H.eq(win.shown, false, "a second click closes"); H.eq(binder.keyboard, false, "closing"); settings.Toggle()
+click(button(key, "X")); H.eq(fm.db.castKey, nil, "cleared"); click(button(pad, "X")); H.eq(padCleared, "padCast", "the controller button too")
 
--- controller button
-click(padBind)
-H.eq(catchArgs[2], "padCast", "slot named")
-H.eq(padBind.text, "Which button?", "waiting")
-fm.db.padCast = "PAD1"
-catchArgs[1]("PAD1")
-H.eq(padBind.text, "Bind", "done")
-H.eq(has("Cast button: |cffffd200<PAD1>|r"), true, "label")
-catchResult = false
-click(padBind)
-H.eq(padBind.text, "Bind", "Catch refused")
+-- a controller button; asking for the next one ends the first
+local b1, b2 = button(pad, "Bind"), button(pad2, "Bind")
+click(b1); H.eq(catchArgs[2] .. b1.text, "padCastWhich button?", "waiting")
+click(b2); H.eq(b1.text .. "|" .. b2.text, "Bind|Which button?", "only one waits")
+fm.db.padStop = "PAD1"; catchArgs[1]("PAD1"); H.eq(b2.text, "Bind", "done")
+catchResult = false; click(b1); H.eq(b1.text, "Bind", "refused"); catchResult = true
+click(b1); group("Danger"); H.eq(padStops, 1, "another group ends the wait")
 
--- buttons with confirmation
-local pageTabs = {} -- the side tabs: General is 1, Data is 2
-for _, f in ipairs(made) do if f.key == 1 then pageTabs.General = f elseif f.key == 2 then pageTabs.Data = f end end
-click(pageTabs.Data)
-H.eq(bar.shown, false, "short page: no scroll bar")
-local wipe = byText("Wipe everything")
-click(wipe)
-H.eq(wiped, 0, "first click only asks")
-H.eq(wipe.text, "Click again to confirm", "says so")
-H.advance(4.1)
-H.eq(wipe.text, "Wipe everything", "asking runs out")
-click(wipe); H.advance(2); click(wipe)
-H.eq(wiped, 1, "second click within 4 s")
-H.eq(wipe.text, "Wipe everything", "text back")
+-- buttons with a question; a group without options; a page of text
+local wipe = button(hosts()[1], "Wipe everything"); wipe.IsVisible, wipe.GetBottom = function() return true end, function() return 500 end
+click(wipe); H.eq(pick.shown and wiped, 0, "it asks first"); click(pick.no); H.eq(wiped, 0, "no"); click(wipe); click(pick.yes); H.eq(wiped, 1, "yes")
+group("Prices"); H.eq(find(win.detail, "No prices.") ~= nil, true, "says why it is empty")
+group("Reading"); H.eq(find(win.detail, "A page of text.") ~= nil, true, "text")
 
--- search
-local box = made[1]
-for _, f in ipairs(made) do if f.name == "PylosFishingSettingsSearch" then box = f end end
-local function search(text) box.text = text; box.scripts.OnTextChanged(box, true) end
-search("  |cff00ff00LOOT|r ")
-H.eq(visible("1 found"), true, "label and tip match")
-H.eq(visible("General > Basics"), true, "page and group named")
-search("wipe")
-H.eq(visible("1 found") and visible("Data > Danger"), true, "button text")
-search("general")
-H.eq(visible("10 found"), true, "page name: the hidden options do not count")
-search("zzz")
-H.eq(visible("Nothing found."), true, "nothing")
-box.scripts.OnEscapePressed(box)
-H.eq(box.text, "", "Esc empties the box")
-H.eq(visible("Data"), true, "back to the last page")
-search("loot")
-click(pageTabs.General)
-H.eq(box.text, "", "page button clears the search")
-H.eq(visible("General"), true, "page title")
-
--- scrolling: the wheel moves it, the bar follows without scrolling in a circle
-local pct
-bar.SetScrollPercentage = function(self, p) pct = p; self.cb(self, p) end
-win.scripts.OnMouseWheel(win, -1)
-H.eq(pct ~= nil and pct > 0, true, "bar follows the wheel")
-local first = pct
-bar.cb(bar, 0.5)
-H.eq(pct, first, "scrolling by the bar does not set the bar again")
-
--- closing
-redraws = 0
-settings.Toggle()
-H.eq(win.shown, false, "closed")
-win.scripts.OnHide(win)
-H.eq(redraws > 0, true, "redrawn")
-
--- the state for the time after a reload: closed nothing, else page and place in it
-H.eq(settings.State(), nil, "closed: nothing to save")
-settings.Reopen({ page = 2, offset = 0 })
-H.eq(win.shown, true, "open again")
-H.eq(settings.State().page, 2, "on the page")
-win:Hide()
+-- search: over all groups, each with its place; a hit of a page of text leads there
+local function search(text) win.search:SetText(text); win.search.scripts.OnTextChanged(win.search) end
+search("  LOOT "); H.eq(find(win.detail, "1 found") ~= nil, true, "label and tip"); H.eq(find(win.detail, "Fishing > Casting") ~= nil, true, "where it is"); H.eq(hosts()[1], quick, "the option itself"); H.eq(title, "Journal - Settings", "title")
+search("wipe"); H.eq(find(win.detail, "Data > Danger") ~= nil, true, "button text")
+search("fishing"); H.eq(find(win.detail, "12 found") ~= nil, true, "page name: hidden options do not count")
+search("zzz"); H.eq(find(win.detail, "Nothing found.") ~= nil, true, "nothing")
+search("reading"); for _, f in ipairs(win.detail.shownLines) do if f.name and f.name.text == "Reading" then click(f) break end end; H.eq(title, "Journal - Settings: Reading", "to the page"); H.eq(win.search.text, "", "search over")
+sounds.stops = 0; search("loud"); H.eq(sounds.stops, 1, "a playing example stops: its button may be gone")
+search(""); H.eq(pagesCalls, 1, "the pages are made once")
+book.Go({ tab = "settings", entry = "gone" }, true); H.eq(title, "Journal - Settings: Casting", "an unknown group: the first")
 
 -- the entry in the game's settings; missing or throwing functions do not matter
 H.runAll(fm.logins)
@@ -346,5 +195,4 @@ H.runAll(fm.logins)
 H.eq(table.concat(registered, ","), "Pylos Fishing,added", "category")
 Settings.RegisterAddOnCategory = function() error("x") end
 H.runAll(fm.logins)
-
 print("settings tests ok")

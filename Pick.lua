@@ -1,6 +1,6 @@
 -- Pick.lua: the small window to choose one thing from a list, or to confirm one. It opens at the button that called it,
 -- else above the middle of the screen, and closes with the choice, Escape or a click beside it. One at a time.
---   fm.Pick{ title, items = { { key, name, icon, note = grey text at the right, indent }, ... }, chosen = key, pick = function(item), anchor }
+--   fm.Pick{ title, items = { { key, name, icon, note = grey text at the right, indent, tip (List.lua) }, ... }, chosen = key, pick = function(item), anchor }
 --   fm.Ask{ title, text, yes = text of the button, run = function(), anchor }
 local _, fm = ...
 local L = fm.L
@@ -22,7 +22,7 @@ end
 local function DrawList()
     local found, lines = fm.Found(spec.items, win.search:IsShown() and win.search:GetText() or "", function(item) return item.name end), {}
     for i, item in ipairs(found) do
-        lines[i] = { name = item.name, icon = item.icon, indent = item.indent, on = item.key == spec.chosen, click = function() Choose(item) end,
+        lines[i] = { name = item.name, icon = item.icon, indent = item.indent, on = item.key == spec.chosen, tip = item.tip, click = function() Choose(item) end,
             cells = item.note and { { text = item.note, width = 90, color = fm.list.GREY } } or nil }
     end
     win.found = found

@@ -3,7 +3,7 @@
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
-local HELP = {
+local HELP = { -- also in the settings, under Help
     "/pf opens or closes the fish window. With a word behind it:",
     "mode: start or stop fishing. config: all settings. journal: your sessions. immersion: nothing but water.",
     "key F (or SHIFT-F, BUTTON4, off): the key that casts and reels in.",
@@ -13,8 +13,9 @@ local HELP = {
     "minimap: the button on the minimap.",
     "news: what the last update brought.",
     "chart: the journal's column charts with or without how much was measured behind each column.",
-    "wipe yes: erase every record.",
+    "wipe: erase every record, after a question.",
 }
+fm.HELP = HELP
 
 -- Key and controller commands change protected bindings: not in combat.
 local function OutOfCombat()
@@ -74,11 +75,7 @@ end
 local OLD_LOGS = { "castLog", "castLogFormat", "catchLog", "catchLogFormat", "openLog", "openTrace", "skillLog", "auraCatches", "itemInfo",
     "priceLog", "poolAnswers", "poolAnswersFormat", "itemUses" }
 
-local function Wipe(rest)
-    if rest ~= "yes" then
-        fm.Print("Every catch and session would be gone for good. If you mean it: /pf wipe yes")
-        return
-    end
+local function Wipe()
     wipe(fm.db.zoneStats)
     fm.db.pace = {}
     fm.db.journal = {}
@@ -97,6 +94,15 @@ local function Wipe(rest)
     fm.session = nil -- not into the journal: it was just emptied
     fm.NewSession()
     fm.Print("Everything erased, you start from zero.")
+    fm.Redraw()
+end
+
+-- `anchor`: the button that asks for it
+function fm.AskWipe(anchor)
+    local casts = 0
+    for _, zone in pairs(fm.db.zoneStats) do casts = casts + (zone.casts or 0) end
+    fm.Ask({ title = L("Erase all records"), anchor = anchor, yes = L("Erase"), run = Wipe,
+        text = LF("%d sessions, %d casts and all cards are lost. This cannot be undone.", #(fm.db.journal or {}), casts) })
 end
 
 local COMMANDS = {
@@ -123,7 +129,7 @@ local COMMANDS = {
         fm.db.chartData = fm.db.chartData == false
         fm.Print(L("charts: how much was measured") .. ": " .. L(fm.db.chartData and "on" or "off")) -- the journal redraws every second
     end,
-    wipe = Wipe,
+    wipe = function() fm.AskWipe() end,
 }
 COMMANDS.settings, COMMANDS.options, COMMANDS.o, COMMANDS.gear = COMMANDS.config, COMMANDS.config, COMMANDS.config, COMMANDS.pole
 
