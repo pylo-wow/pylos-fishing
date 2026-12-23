@@ -56,6 +56,7 @@ fm.DEFAULTS.account = {
     windowScale = 100,         -- size of the fish window and the cast timer in percent, 60 to 150
     extrasPage = nil,          -- the page open in the extra window under the fish window (nil = only the tab)
     sessionCollapsed = false,
+    caughtCollapsed = false,
     zoneCollapsed = false,
     boxContents = {},        -- [container id] = { opened, [item id] = amount }
     containerHits = {},        -- [container id] = { opens, [item id] = openings it came out in }

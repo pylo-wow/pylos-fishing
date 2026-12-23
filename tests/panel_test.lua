@@ -106,6 +106,12 @@ combat, rank = false, 267; ns.Redraw(); assert(panel.h == full, "after it: all o
 ns.session = nil; ns.Redraw(); assert(panel.h < full, "no session: shorter")
 ns.session = { catches = 3, casts = 9, items = { [6291] = 2 }, segSince = 90 }
 ns.Redraw(); assert(panel.h == full, "session back: full height")
+-- session and caught fold each on their own
+ns.db.sessionCollapsed = true; ns.Redraw(); local figures = full - panel.h
+assert(figures > 0 and frame_PylosFishingCaughtList.shown, "session folded: the list stays")
+ns.db.caughtCollapsed = true; ns.Redraw(); assert(panel.h < full - figures and not frame_PylosFishingCaughtList.shown and not ns.CaughtTarget(6291), "both folded")
+ns.db.sessionCollapsed = false; ns.Redraw(); assert(panel.h < full and not frame_PylosFishingCaughtList.shown, "only the list folded")
+ns.db.caughtCollapsed = false; ns.Redraw(); assert(panel.h == full, "both back")
 -- combat: a refresh must not touch the layout
 combat = true
 ns.db.itemsCollapsed = true
@@ -265,15 +271,16 @@ do -- the grouped list: heads, chips under the Open button, a click on a head fo
     ns.session = { catches = 3, casts = 9, items = { [6291] = 2 }, segSince = 90 }
     ns.Redraw()
 end
-do -- the session: gold per hour in the bar, the share of the time spent fishing (75 of 90 s) in the last figure
-    local bar, share
+do -- the bars: gold per hour, effective time / total time (active); the share of the time spent fishing (75 of 90 s) in the last figure
+    local bar, share, times
     for _, f in ipairs(ALL_FRAMES) do
         if type(f.text) == "string" then
             bar = bar or f.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%d.* %(%d.*/h%)")
             share = share or f.text == "83%"
+            times = times or f.text:find("1:15/1:30 (83%)", 1, true)
         end
     end
-    assert(bar and share, "gold per hour and fishing share: " .. tostring(bar) .. " " .. tostring(share))
+    assert(bar and share and times, "gold per hour and fishing share: " .. tostring(bar) .. " " .. tostring(share))
 end
 do -- the tooltip of the session bar: utilization = line in the water / fishing time
     local lines = ns.SessionTip({})
