@@ -271,20 +271,20 @@ do -- the grouped list: heads, chips under the Open button, a click on a head fo
     ns.session = { catches = 3, casts = 9, items = { [6291] = 2 }, segSince = 90 }
     ns.Redraw()
 end
-do -- the bars: gold per hour, effective time / total time (active); the share of the time spent fishing (75 of 90 s) in the last figure
-    local bar, share, times
+do -- the bars: gold per hour, effective time / total time (active): 75 of 90 s
+    local bar, times
     for _, f in ipairs(ALL_FRAMES) do
         if type(f.text) == "string" then
             bar = bar or f.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%d.* %(%d.*/h%)")
-            share = share or f.text == "83%"
             times = times or f.text:find("1:15/1:30 (83%)", 1, true)
         end
     end
     ns.session.escapes, ns.session.early, ns.session.missed = 20, 11, 6; ns.Redraw()
-    local misses
-    for _, f in ipairs(ALL_FRAMES) do misses = misses or tostring(f.text) == "37" end
-    assert(misses, "misses: got away, too early and no catch together")
-    assert(bar and share and times, "gold per hour and fishing share: " .. tostring(bar) .. " " .. tostring(share))
+    local misses, rate
+    for _, f in ipairs(ALL_FRAMES) do misses = misses or tostring(f.text) == "37"; rate = rate or f.text == "93%" end
+    assert(misses and rate, "misses: got away, too early and no catch together; 37 of 40 are 93%")
+    ns.session.catches, ns.session.escapes, ns.session.early, ns.session.missed = 0, 0, 0, 0; ns.Redraw() -- nothing yet: no division by 0
+    assert(bar and times, "gold per hour and the times: " .. tostring(bar))
 end
 do -- the tooltip of the session bar: utilization = line in the water / fishing time
     local lines = ns.SessionTip({})

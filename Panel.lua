@@ -295,11 +295,11 @@ local function BuildWindow()
     parts.sessionTime:SetPoint("LEFT", parts.sessionHead.Name, "RIGHT", 8, 0)
     parts.sessionTime:SetPoint("RIGHT", parts.sessionHead, "RIGHT", -46, 0) -- up to the reset button
     parts.sessionTime:SetWordWrap(false) -- one line, the bar is not higher
-    -- the figures of the session: caught, misses, what the supplies cost, and under them the total time, the time really
-    -- spent fishing and its share of the total
-    for i, label in ipairs({ "Caught", "Misses", "Used up", "Total time", "Effective time", "Active" }) do
+    -- the figures of the session: caught, misses and their share of both; under them at the right what the supplies cost
+    -- (two places are free)
+    for i, label in ipairs({ "Caught", "Misses", "Miss rate", "", "", "Used up" }) do
         parts["statLabel" .. i] = Text(STAT_W, "CENTER")
-        parts["statLabel" .. i]:SetText(GREY .. L(label) .. "|r")
+        parts["statLabel" .. i]:SetText(label ~= "" and GREY .. L(label) .. "|r" or "")
         parts["statLabel" .. i]:SetWordWrap(false)
         local value = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         value:SetSize(STAT_W, 16)
@@ -646,14 +646,13 @@ local function UpdateSession(s)
         -- the bar of the list: the gold caught in the session (containers by what was inside), in brackets per hour
         parts.caughtValue:SetText(("%s (%s/h)"):format(fm.ShortMoney(value, true), fm.ShortMoney(parts.perHour, true)))
         local cost = fm.worth and fm.worth.Spent(s) or 0
-        parts.statValue1:SetText(s.catches)
-        parts.statValue2:SetText((s.escapes or 0) + (s.early or 0) + (s.missed or 0)) -- a cancelled cast is none
-        parts.statValue3:SetText(cost > 0 and fm.ShortMoney(cost, true) or "-") -- costs of lures, food, potions
+        local caught, misses = s.catches or 0, (s.escapes or 0) + (s.early or 0) + (s.missed or 0) -- a cancelled cast is none
+        parts.statValue1:SetText(caught)
+        parts.statValue2:SetText(misses)
+        parts.statValue3:SetText(caught + misses > 0 and math.floor(misses / (caught + misses) * 100 + 0.5) .. "%" or "-")
+        parts.statValue6:SetText(cost > 0 and fm.ShortMoney(cost, true) or "-") -- costs of lures, food, potions
         local total, fishing = fm.RealSeconds(s), fm.FishingTime(s) -- fishing: casts and the gaps between them (Session.lua)
-        parts.statValue4:SetText(Clock(total))
-        parts.statValue5:SetText(Clock(fishing))
         local active = total > 0 and math.min(100, math.floor(fishing / total * 100 + 0.5)) .. "%" or "-"
-        parts.statValue6:SetText(active)
         -- the bar of the session: effective time / total time (active), and whether it is paused
         parts.sessionTime:SetText(("%s/%s (%s)"):format(Clock(fishing), Clock(total), active) .. (s.realSince and "" or (" |cffff9933" .. L("paused") .. "|r")))
     end
