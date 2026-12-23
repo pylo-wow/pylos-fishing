@@ -280,9 +280,11 @@ do -- the bars: gold per hour, effective time / total time (active): 75 of 90 s
         end
     end
     ns.session.escapes, ns.session.early, ns.session.missed = 20, 11, 6; ns.Redraw()
-    local misses, rate
-    for _, f in ipairs(ALL_FRAMES) do misses = misses or tostring(f.text) == "37"; rate = rate or f.text == "93%" end
+    local misses, rate, pace, each
+    local mean = ns.ShortMoney(ns.worth.PerHour() / 3, true)
+    for _, f in ipairs(ALL_FRAMES) do misses = misses or tostring(f.text) == "37"; rate = rate or f.text == "93%"; pace = pace or tostring(f.text) == "144"; each = each or f.text == mean end
     assert(misses and rate, "misses: got away, too early and no catch together; 37 of 40 are 93%")
+    assert(pace and each, "3 catches in 75 s: 144 per hour; the value of one catch " .. mean)
     ns.session.catches, ns.session.escapes, ns.session.early, ns.session.missed = 0, 0, 0, 0; ns.Redraw() -- nothing yet: no division by 0
     assert(bar and times, "gold per hour and the times: " .. tostring(bar))
 end

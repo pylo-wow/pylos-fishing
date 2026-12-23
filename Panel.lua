@@ -295,11 +295,11 @@ local function BuildWindow()
     parts.sessionTime:SetPoint("LEFT", parts.sessionHead.Name, "RIGHT", 8, 0)
     parts.sessionTime:SetPoint("RIGHT", parts.sessionHead, "RIGHT", -46, 0) -- up to the reset button
     parts.sessionTime:SetWordWrap(false) -- one line, the bar is not higher
-    -- the figures of the session: caught, misses and their share of both; under them at the right what the supplies cost
-    -- (two places are free)
-    for i, label in ipairs({ "Caught", "Misses", "Miss rate", "", "", "Used up" }) do
+    -- the figures of the session: caught, misses and their share of both; under them the catches per hour of
+    -- fishing, what a catch was worth on average and what the supplies cost
+    for i, label in ipairs({ "Caught", "Misses", "Miss rate", "Catches/h", "Value/catch", "Used up" }) do
         parts["statLabel" .. i] = Text(STAT_W, "CENTER")
-        parts["statLabel" .. i]:SetText(label ~= "" and GREY .. L(label) .. "|r" or "")
+        parts["statLabel" .. i]:SetText(GREY .. L(label) .. "|r")
         parts["statLabel" .. i]:SetWordWrap(false)
         local value = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         value:SetSize(STAT_W, 16)
@@ -630,6 +630,7 @@ function fm.SessionTip(s)
     lines[#lines + 1] = { "Total: the whole time fishing mode was on.", 0.7, 0.7, 0.7, true }
     lines[#lines + 1] = { "Active: effective time of the total time.", 0.7, 0.7, 0.7, true }
     lines[#lines + 1] = { "Misses: got away, too early or no catch. Cancelled casts do not count.", 0.7, 0.7, 0.7, true }
+    lines[#lines + 1] = { "Catches/h: per hour of effective time.", 0.7, 0.7, 0.7, true }
     return lines
 end
 
@@ -652,6 +653,8 @@ local function UpdateSession(s)
         parts.statValue3:SetText(caught + misses > 0 and math.floor(misses / (caught + misses) * 100 + 0.5) .. "%" or "-")
         parts.statValue6:SetText(cost > 0 and fm.ShortMoney(cost, true) or "-") -- costs of lures, food, potions
         local total, fishing = fm.RealSeconds(s), fm.FishingTime(s) -- fishing: casts and the gaps between them (Session.lua)
+        parts.statValue4:SetText(math.floor(caught * 3600 / math.max(60, fishing) + 0.5)) -- effective time, like the journal
+        parts.statValue5:SetText(caught > 0 and fm.ShortMoney(value / caught, true) or "-")
         local active = total > 0 and math.min(100, math.floor(fishing / total * 100 + 0.5)) .. "%" or "-"
         -- the bar of the session: effective time / total time (active), and whether it is paused
         parts.sessionTime:SetText(("%s/%s (%s)"):format(Clock(fishing), Clock(total), active) .. (s.realSince and "" or (" |cffff9933" .. L("paused") .. "|r")))
