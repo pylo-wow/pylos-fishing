@@ -29,8 +29,9 @@ end
 local function ZoneOf(e) return e.zone or "?" end
 local function Loss(copper) return copper < 0 and "|cffff4040-|r" .. Money(-copper) or Money(copper) end
 
+local DATE = 92
 local COLUMNS = {
-    { name = "Date", width = 92, left = true, get = function(e) return e.at end, text = function(e) return e.date or "?" end, color = list.GREY },
+    { name = "Date", width = DATE, left = true, get = function(e) return e.at end, text = function(e) return e.date or "?" end, color = list.GREY },
     { name = "Zone", get = ZoneOf },
     { name = "Duration", width = 84, get = function(e) return e.took end, text = function(e) return fm.Duration(e.took) end },
     { name = "Value", width = 84, get = function(e) return e.value end, text = function(e) return Money(e.value) end },
@@ -43,7 +44,7 @@ local COLUMNS = {
 local sessionSort, weekSort = { by = 1 }, { by = 1 }
 
 local function Line(e, on)
-    return { name = ZoneOf(e), color = e.running and list.GREEN or nil, on = on,
+    return { id = e.key, name = ZoneOf(e), color = e.running and list.GREEN or nil, on = on,
         click = function() book.Go({ tab = "history", entry = e.key, view = book.Route().entry and book.Route().view or nil }) end }
 end
 
@@ -53,10 +54,10 @@ local function SessionTable(sessions)
 end
 
 local function SessionList(sessions, key)
-    local lines = {}
+    local lines = { { head = L("Zone"), cells = { { text = L("Date"), width = DATE, left = true } } } } -- as the table begins
     for i, e in ipairs(sessions) do
-        lines[i] = Line(e, e.key == key)
-        lines[i].cells = { { text = e.date or "?", width = 86, color = list.GREY } }
+        lines[i + 1] = Line(e, e.key == key)
+        lines[i + 1].cells = { { text = e.date or "?", width = DATE, left = true, color = list.GREY } }
     end
     return lines
 end
@@ -221,4 +222,5 @@ local function Page(route, query)
 end
 
 book.Add{ key = "history", name = "History", icon = ICON, order = 5, Page = Page,
-    TableView = function(entry) return IsWeek(entry) and "events" or nil end }
+    TableView = function(entry) return IsWeek(entry) and "events" or nil end,
+    Slide = function(entry) return not IsWeek(entry) and "cover" or nil end } -- the tournaments have more than a table

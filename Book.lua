@@ -2,8 +2,9 @@
 -- and shows one page at a time. The tabs at its right edge are the parts of the journal; each is a module that adds itself:
 --   fm.book.Add{ key, name, icon, order, Page = function(route, query) return page end,
 --                Leave = function() end (optional: the page is left or the window closes),
---                slide = true (optional: from its table to a page the page slides in over the table; its lines have an id =
---                their entry),
+--                Slide = function(entry) return "cover" or "push" end (optional: from the table to this entry the page
+--                slides in over the table, "push": the first column goes along; the lines of the table have an id = their
+--                entry),
 --                home = entry (optional: the tab has no table, it opens on this entry),
 --                TableView = function(entry) return view end (optional: the view of the table this entry is in) }
 -- route = { tab, entry, view }: without an entry the table over the whole width, with one its page: the list of entries at
@@ -97,8 +98,9 @@ local function Slide(elapsed)
 end
 
 -- After the new page is drawn: the table is shown until the page stands (or is gone), with the entry marked.
-local function StartSlide(entry, back)
+local function StartSlide(how, entry, back)
     slide = { time = 0, back = back }
+    frame.full.push = how == "push"
     frame.full:Show()
     frame.list:Hide()
     frame.detail:Show()
@@ -110,11 +112,13 @@ local function Show(route)
     Keep()
     local before = now
     now = route
-    local slides = book.IsShown() and before and before.tab == now.tab and byKey[now.tab].slide
-        and (before.entry == nil) ~= (now.entry == nil) and not frame.map:IsShown()
+    local tab, slides = byKey[now.tab], nil
+    if book.IsShown() and before and before.tab == now.tab and tab.Slide and (before.entry == nil) ~= (now.entry == nil) and not frame.map:IsShown() then
+        slides = tab.Slide(before.entry or now.entry)
+    end
     if before and not SameEntry(before, now) then
-        local tab = byKey[before.tab]
-        if tab.Leave then tab.Leave() end
+        local left = byKey[before.tab]
+        if left.Leave then left.Leave() end
     end
     last[now.tab] = now
     fm.db.journalView = { tab = now.tab, entry = now.entry, view = now.view }
@@ -125,7 +129,7 @@ local function Show(route)
         reveal = now.entry ~= nil
         frame.search:SetText(query[now.tab] or "")
         book.Refresh()
-        if slides and not frame.map:IsShown() then StartSlide(before.entry or now.entry, now.entry == nil) end
+        if slides and not frame.map:IsShown() then StartSlide(slides, before.entry or now.entry, now.entry == nil) end
     end
 end
 

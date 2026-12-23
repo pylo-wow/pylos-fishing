@@ -207,8 +207,8 @@ local function MakeHead(pane)
 end
 
 -- `squeeze`: the row is this much narrower than its table (Book.lua slides a page over it). The cells stay where they were,
--- past its end; only the first one is pushed along.
-local function DrawRow(row, line, w, squeeze)
+-- past its end; `push`: the first one is taken along.
+local function DrawRow(row, line, w, squeeze, push)
     row.line = line
     row.back:SetShown((line.head or line.on) and true or false)
     if row.light then row.light:SetAlpha(line.click and row.strength or 0) end
@@ -238,8 +238,8 @@ local function DrawRow(row, line, w, squeeze)
         else
             local at = right - squeeze
             if i == first then
-                at = math.max(at, PAD)
-                taken = at + c.width + GAP
+                if push then at = math.max(at, PAD) end
+                taken = math.max(PAD, at + c.width + GAP)
             end
             cell:SetPoint("RIGHT", -at, 0)
             right = right + c.width + GAP
@@ -542,7 +542,7 @@ function Pane:Paint()
             f:ClearAllPoints()
             f:SetPoint("TOPLEFT", self.canvas, "TOPLEFT", at.x, -y)
             f:SetSize(at.w, at.h)
-            DRAW[at.class](f, at.line, at.w, self.squeeze)
+            DRAW[at.class](f, at.line, at.w, self.squeeze, self.push)
             f:Show()
             self.shownLines[#self.shownLines + 1] = f
         end

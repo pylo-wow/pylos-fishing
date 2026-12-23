@@ -390,7 +390,7 @@ local function Page(route, query)
     return page
 end
 
-book.Add{ key = "zones", name = "Zones", icon = parts.ZONE_ICON, order = 1, slide = true, Page = Page }
+book.Add{ key = "zones", name = "Zones", icon = parts.ZONE_ICON, order = 1, Page = Page, Slide = function() return "push" end }
 
 -- The gear for the water you stand at; a second time closes the journal (the zone block, Zone.lua).
 function fm.OpenSkillCheck()

@@ -165,7 +165,13 @@ for _ = 1, 5 do
 end
 assert(reached, "pushed"); j.scripts.OnUpdate(j, 0.05); eq(j.full.shown, false, "the table is gone"); eq(j.list.shown and j.detail.shown, true, "the page stands"); eq(j.back.alpha, 1, "clear")
 raw.Back(); eq(j.full.shown and j.detail.shown, true, "back: it slides out"); j.scripts.OnUpdate(j, 0.05); assert(j.full.wide > 244 and j.full.wide < 816, "on its way")
-raw.Go({ tab = "history" }, true); eq(j.full.wide .. " " .. j.full.squeeze, "816 0", "another page ends it"); eq(j.detail.shown, false, "at once"); raw.Go({ tab = "zones" }, true); Has("All zones")
+raw.Go({ tab = "history" }, true); eq(j.full.wide .. " " .. j.full.squeeze, "816 0", "another page ends it"); eq(j.detail.shown, false, "at once"); -- the sessions: all but date and zone is covered; the tournaments change at once
+Row("Tanaris", j.full).scripts.OnClick(Row("Tanaris", j.full)); raw.Back(); Settle()
+for _, f in ipairs(j.full.shownLines) do for _, c in ipairs(f.cells or {}) do c.SetPoint = function(self, ...) self.point = { ... } end end end
+book.Refresh(); local row = Row("Tanaris", j.full); local first = At(row.cells[2]); raw.Go({ tab = "history", entry = row.line.id }); for _ = 1, 4 do j.scripts.OnUpdate(j, 0.05) end
+eq(row.line.on or Row("Tanaris", j.full).line.on, true, "marked"); eq(At(row.cells[2]), first + j.full.squeeze, "no column goes along"); assert(j.full.squeeze > 500, "nearly there"); Settle()
+eq(RowText(j.list.shownLines[1]), "Zone | Date", "the list begins as the table"); raw.Back(); Settle(); raw.Go({ tab = "history", view = "events" }); raw.Go({ tab = "history", entry = "2026-12-20" }); eq(j.full.shown, false, "a tournament: no sliding")
+raw.Go({ tab = "history" }, true); raw.Go({ tab = "zones" }, true); Has("All zones")
 
 -- catches: groups with sums, folded by a click; the camp buff
 Click("Tanaris"); View("Catches")
