@@ -15,7 +15,7 @@ local L, LF = fm.L, fm.LF
 local GOLD = "|cffffd200"
 local INDENT, EDGE = 20, 8
 local TIP_ROOM, TAB_ROOM = 330, 52 -- the tooltip is about this wide; the tabs stand out this far
-local HOME = "Casting"
+local HOME = "Keybinds"
 
 local pages
 local rows = {}      -- option -> { frame, height, refresh }

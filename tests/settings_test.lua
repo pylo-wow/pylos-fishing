@@ -41,7 +41,7 @@ fm.settings = { Pages = function()
     pagesCalls = pagesCalls + 1
     return {
         { name = "Fishing", groups = {
-            { name = "Casting", note = "A note.", options = {
+            { name = "Keybinds", note = "A note.", options = {
                 { kind = "check", field = "depOpt", label = "Dependent option", dep = "quickLoot" },
                 { kind = "check", field = "idleOpt", label = "Waiting switch", idle = function() return fm.db.volume == 0 and "needs more" or nil end },
                 { kind = "check", field = "hiddenOpt", label = "Hidden option", visible = function() return false end },
@@ -91,10 +91,10 @@ H.eq(pagesCalls, 0, "nothing is built before")
 settings.Refresh()
 settings.Toggle()
 win = book.Frame(); win.SetTitle = function(_, text) title = text end; book.Refresh()
-H.eq(title, "Journal - Settings: Casting", "title"); H.eq(win.back.shown, false, "no table: nothing to go back to")
+H.eq(title, "Journal - Settings: Keybinds", "title"); H.eq(win.back.shown, false, "no table: nothing to go back to")
 H.eq(win.search.hint.text, "Search all options", "search")
 local names = {}; for i, f in ipairs(win.list.shownLines) do names[i] = f.name.text end
-H.eq(table.concat(names, ","), "Fishing,Casting,Keys,Data,Danger,Prices,Reading", "pages and groups")
+H.eq(table.concat(names, ","), "Fishing,Keybinds,Keys,Data,Danger,Prices,Reading", "pages and groups")
 local rows = hosts()
 H.eq(#rows, 8, "one row for each option that is shown"); H.eq(find(win.detail, "A note.") ~= nil, true, "the note"); H.eq(find(win.detail, "A note."), win.detail.shownLines[2], "right under the title")
 local dep, idle, quick, step, bar, scale, loud, style = unpack(rows)
@@ -178,7 +178,7 @@ group("Reading"); H.eq(find(win.detail, "A page of text.") ~= nil, true, "text")
 
 -- search: over all groups, each with its place; a hit of a page of text leads there
 local function search(text) win.search:SetText(text); win.search.scripts.OnTextChanged(win.search) end
-search("  LOOT "); H.eq(find(win.detail, "1 found") ~= nil, true, "label and tip"); H.eq(find(win.detail, "Fishing > Casting") ~= nil, true, "where it is"); H.eq(hosts()[1], quick, "the option itself"); H.eq(title, "Journal - Settings", "title")
+search("  LOOT "); H.eq(find(win.detail, "1 found") ~= nil, true, "label and tip"); H.eq(find(win.detail, "Fishing > Keybinds") ~= nil, true, "where it is"); H.eq(hosts()[1], quick, "the option itself"); H.eq(title, "Journal - Settings", "title")
 search("wipe"); H.eq(find(win.detail, "Data > Danger") ~= nil, true, "button text")
 search("fishing"); H.eq(find(win.detail, "13 found") ~= nil, true, "page name: hidden options do not count")
 -- several on/off values in one row
@@ -188,7 +188,7 @@ search("zzz"); H.eq(find(win.detail, "Nothing found.") ~= nil, true, "nothing")
 search("reading"); for _, f in ipairs(win.detail.shownLines) do if f.name and f.name.text == "Reading" then click(f) break end end; H.eq(title, "Journal - Settings: Reading", "to the page"); H.eq(win.search.text, "", "search over")
 sounds.stops = 0; search("loud"); H.eq(sounds.stops, 1, "a playing example stops: its button may be gone")
 search(""); H.eq(pagesCalls, 1, "the pages are made once")
-book.Go({ tab = "settings", entry = "gone" }, true); H.eq(title, "Journal - Settings: Casting", "an unknown group: the first")
+book.Go({ tab = "settings", entry = "gone" }, true); H.eq(title, "Journal - Settings: Keybinds", "an unknown group: the first")
 
 -- the entry in the game's settings; missing or throwing functions do not matter
 H.runAll(fm.logins)
