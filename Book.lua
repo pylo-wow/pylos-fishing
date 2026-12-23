@@ -103,8 +103,10 @@ local function Slide(elapsed)
     if slide.fade then
         frame.full:SetAlpha(1 - page)
         frame.list:SetAlpha(page)
+        return frame.full:Draw(frame.full.lines)
     end
-    frame.full:Draw(frame.full.lines)
+    frame.full:Lay(frame.full.lines)
+    frame.full:Between(frame.list.places, frame.list.total, 1 - page) -- what is folded out in one of them only glides
 end
 
 local function Find(pane, fits) for _, at in ipairs(pane.places) do if fits(at.line) then return at end end end
@@ -114,8 +116,8 @@ local function FirstColumn(pane) -- the text over the first column behind the na
     for _, cell in ipairs(at and at.line.cells or {}) do if not cell.left then return cell.text end end
 end
 
--- After the new page is drawn: the table stays until the page stands (or is gone). The chosen line goes to its height in
--- the list, the first column goes along when the list has it too. A table without that line (cards) fades into the list.
+-- After the new page is drawn: the table stays until the page stands (or is gone). Its lines go to their height in the
+-- list, the first column goes along when the list has it too. A table without that line (cards) fades into the list.
 local function StartSlide(back)
     local full, side = frame.full, frame.list
     local chosen = Find(side, function(line) return line.on end)
@@ -128,7 +130,7 @@ local function StartSlide(back)
             side.offset = chosen.y - math.max(0, math.min(side.high - chosen.h, same.y - full.offset))
             side:Paint()
         end
-        height = same.y - full.offset - chosen.y + side.offset
+        height = side.offset - full.offset
     end
     slide = { time = 0, back = back, height = height, fade = not same }
     full:Show()
@@ -152,8 +154,10 @@ local function Show(route)
         (now.entry and frame.list or frame.full).offset = offsets[OffsetKey(now)] or 0
         if not (SameEntry(before, now) and before.view == now.view) then frame.detail.offset = 0 end
         reveal = now.entry ~= nil
+        frame.list.smooth = before and before.tab == now.tab and before.entry and now.entry and not SameEntry(before, now) and frame.list:IsShown()
         frame.search:SetText(query[now.tab] or "")
         book.Refresh()
+        frame.list.smooth = nil
         if slides and not frame.map:IsShown() then StartSlide(now.entry == nil) end
     end
 end
@@ -345,6 +349,7 @@ local function Build()
     local since = 0
     frame:SetScript("OnUpdate", function(_, elapsed) -- the running session changes every second
         if slide then return Slide(elapsed) end
+        if frame.full.glide or frame.list.glide or frame.detail.glide then return end -- a new drawing would end it
         since = since + elapsed
         if since >= 1 then since = 0; book.Refresh() end
     end)

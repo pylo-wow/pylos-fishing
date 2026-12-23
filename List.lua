@@ -27,6 +27,7 @@ local PAD, GAP = 6, 6     -- at both ends of a row; between two cells
 local PAIR_GAP = 12
 local BAR_ROOM = 14       -- right of the lines, for the scroll bar; always kept free, so nothing moves
 local WHEEL = 52          -- pixels per turn of the wheel
+local GLIDE = 0.22        -- seconds: lines fold in and out
 list.ROW, list.BAR_ROOM = ROW, BAR_ROOM
 
 local GOLD, GREY, WHITE = { 1, 0.82, 0 }, { 0.6, 0.6, 0.6 }, { 1, 1, 1 }
@@ -186,13 +187,21 @@ local function MakeRow(pane)
     row.fold:SetSize(FOLD, FOLD)
     row.fold.art = row.fold:CreateTexture(nil, "ARTWORK")
     row.fold.art:SetPoint("CENTER")
-    row.fold:SetScript("OnClick", function() if row.line and row.line.fold then row.line.fold() end end)
+    local function Do(click, folds) -- what a fold changes glides: the pane is drawn again by the click
+        pane.smooth = folds
+        click(row)
+        pane.smooth = nil
+    end
+    row.fold:SetScript("OnClick", function() if row.line and row.line.fold then Do(row.line.fold, true) end end)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(ICON, ICON)
     row.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
     row.name = Text(row)
     row.cells = {}
-    row:SetScript("OnClick", function(self) if self.line and self.line.click then self.line.click(self) end end)
+    row:SetScript("OnClick", function(self)
+        local line = self.line
+        if line and line.click then Do(line.click, line.arrow ~= nil and not line.fold) end
+    end)
     row:SetScript("OnEnter", RowTip)
     row:SetScript("OnLeave", function() fm.HideTooltip() end)
     return row
@@ -532,32 +541,113 @@ local function Layout(pane, lines, x, w, y, out)
     return y
 end
 
+-- What a line is known by in two drawings of a pane, or in a table and the list beside its page: its id or text and the
+-- line with an arrow it stands under.
+local function Keys(places)
+    local keys, seen, above = {}, {}, ""
+    for i, at in ipairs(places) do
+        local line = at.line
+        local key = tostring(line.id or line.head or line.name or line.note or at.class)
+        if line.arrow then above = key else key = above .. "\n" .. key end
+        seen[key] = (seen[key] or 0) + 1
+        keys[i] = seen[key] > 1 and key .. "\n" .. seen[key] or key
+    end
+    return keys
+end
+
+-- The places between two layouts, t = 0: `a`, 1: `b`. A line of both goes from one place to the other, as `b` has it. Lines
+-- of only one come out from under the line above them, or go back there: they stand in a slot { y, h } that cuts them.
+local function Blend(a, b, t)
+    local out, was, stays, gone, keysA, keysB = {}, {}, {}, {}, Keys(a), Keys(b)
+    local function Slot(run, above, open)
+        if not run then return end
+        local first, last = run[1], run[#run]
+        local high = last.y + last.h - first.y
+        above = above and above.x == first.x and above or nil
+        local top = above and above.y + above.h or first.y
+        local slot = { y = top, h = high * open }
+        for _, at in ipairs(run) do
+            out[#out + 1] = { line = at.line, class = at.class, x = at.x, y = top + at.y - first.y - high * (1 - open), w = above and above.w or at.w, h = at.h, slot = slot }
+        end
+    end
+    for _, key in ipairs(keysB) do stays[key] = true end
+    local behind = ""
+    for i, at in ipairs(a) do
+        local key = keysA[i]
+        was[key] = at
+        if stays[key] then behind = key
+        else
+            gone[behind] = gone[behind] or {}
+            table.insert(gone[behind], at)
+        end
+    end
+    Slot(gone[""], nil, 1 - t)
+    local above, run
+    for i, at in ipairs(b) do
+        local old = was[keysB[i]]
+        if old then
+            Slot(run, above, t)
+            run, above = nil, { line = at.line, class = at.class, x = at.x, y = old.y + (at.y - old.y) * t, w = at.w, h = at.h }
+            out[#out + 1] = above
+            Slot(gone[keysB[i]], above, 1 - t)
+        else
+            run = run or {}
+            run[#run + 1] = at
+        end
+    end
+    Slot(run, above, t)
+    return out
+end
+
 local Pane = {}
 
 function Pane:Paint()
-    local height = self.high
-    self.max = math.max(0, self.total - height)
-    self.offset = math.max(0, math.min(self.offset, self.max))
-    local taken, hosts = {}, {}
+    local height, blend = self.high, self.blend
+    local total = blend and blend.total or self.total
+    self.max = math.max(0, total - height)
+    if not blend then self.offset = math.max(0, math.min(self.offset, self.max)) end
+    local taken, hosts, slots, cuts = {}, {}, {}, 0
+    -- the frame a line stands in: the canvas, or the slot that cuts it
+    local function Holder(slot)
+        if not slot then return self.canvas end
+        if not slots[slot] then
+            cuts = cuts + 1
+            local f = self.cuts[cuts]
+            if not f then
+                f = CreateFrame("Frame", nil, self.canvas)
+                f:SetClipsChildren(true)
+                self.cuts[cuts] = f
+            end
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", self.canvas, "TOPLEFT", 0, -(slot.y - self.offset - self.shift))
+            f:SetSize(self.wide, slot.h)
+            f:Show()
+            slots[slot] = f
+        end
+        return slots[slot]
+    end
     self.shownLines = {}
-    for _, at in ipairs(self.places) do
-        local y = at.y - self.offset - self.shift
-        if y < height and y + at.h > 0 and at.class == "host" then
-            local f, indent = at.line.host, at.line.indent or 0
-            if f:GetParent() ~= self.canvas then f:SetParent(self.canvas) end
+    for _, at in ipairs(blend or self.places) do
+        local y, slot = at.y - self.offset - self.shift, at.slot
+        local seen = y < height and y + at.h > 0 and (not slot or slot.h >= 1 and at.y < slot.y + slot.h and at.y + at.h > slot.y)
+        if seen and at.class == "host" then
+            local f, indent, holder = at.line.host, at.line.indent or 0, Holder(slot)
+            if f:GetParent() ~= holder then f:SetParent(holder) end
             f:ClearAllPoints()
             f:SetPoint("TOPLEFT", self.canvas, "TOPLEFT", at.x + indent, -y)
             f:SetSize(at.w - indent, at.h)
             f:Show()
             hosts[f] = true
             self.shownLines[#self.shownLines + 1] = f
-        elseif y < height and y + at.h > 0 then
+        elseif seen then
             local pool = self.pool[at.class]
             if not pool then pool = {}; self.pool[at.class] = pool end
             local n = (taken[at.class] or 0) + 1
             taken[at.class] = n
             local f = pool[n]
-            if not f then f = MAKE[at.class](self); pool[n] = f end
+            if not f then f = MAKE[at.class](self); f.holder = self.canvas; pool[n] = f end
+            local holder = Holder(slot)
+            if f.holder ~= holder then f:SetParent(holder); f.holder = holder end
             f:ClearAllPoints()
             f:SetPoint("TOPLEFT", self.canvas, "TOPLEFT", at.x, -y)
             local w = at.w + ((at.class == "row" or at.class == "head") and 0 or self.squeeze) -- the others do not shrink
@@ -573,21 +663,48 @@ function Pane:Paint()
     end
     for f in pairs(self.hosts or {}) do if not hosts[f] then f:Hide() end end
     self.hosts = hosts
+    for i = cuts + 1, #self.cuts do self.cuts[i]:Hide() end
     local bar = self.bar
     bar:SetShown(self.max > 0)
     if self.max > 0 and bar.SetVisibleExtentPercentage then
         self.syncing = true -- setting the bar reports a scroll of its own
-        bar:SetVisibleExtentPercentage(height / self.total)
+        bar:SetVisibleExtentPercentage(height / total)
         bar:SetPanExtentPercentage(math.min(1, WHEEL / self.max))
-        bar:SetScrollPercentage(self.offset / self.max)
+        bar:SetScrollPercentage(math.max(0, math.min(1, self.offset / self.max)))
         self.syncing = false
     end
 end
 
--- Shows these lines. `reveal`: scroll so far that the chosen one (line.on) can be seen.
-function Pane:Draw(lines, reveal)
-    self.lines, self.places = lines, {}
+-- Finds the places of these lines, without showing them.
+function Pane:Lay(lines)
+    self.lines, self.places, self.blend, self.glide = lines, {}, nil, nil
+    self:SetScript("OnUpdate", nil)
     self.total = Layout(self, lines, 0, self.wide - BAR_ROOM, 0, self.places)
+end
+
+-- Shows the lines on their way from another layout, t = 0: still there, 1: in their places.
+function Pane:Between(places, total, t)
+    self.blend = Blend(places, self.places, t)
+    self.blend.total = total + (self.total - total) * t
+    self:Paint()
+end
+
+local function Glide(self, elapsed)
+    local g = self.glide
+    g.time = g.time + math.min(elapsed, 0.05)
+    local left = 1 - g.time / GLIDE
+    if g.to then self.offset = left > 0 and g.to + (g.from - g.to) * left ^ 3 or g.to end
+    if left > 0 then return self:Between(g.places, g.total, 1 - left ^ 3) end
+    self.blend, self.glide = nil, nil
+    self:SetScript("OnUpdate", nil)
+    self:Paint()
+end
+
+-- Shows these lines. `reveal`: scroll so far that the chosen one (line.on) can be seen. With pane.smooth set by the caller
+-- lines that are new or gone since the last drawing glide in and out.
+function Pane:Draw(lines, reveal)
+    local g = self.smooth and #self.places > 0 and { time = 0, places = self.places, total = self.total, from = self.offset } or nil
+    self:Lay(lines)
     if reveal then
         for _, at in ipairs(self.places) do
             if at.line.on then
@@ -596,6 +713,12 @@ function Pane:Draw(lines, reveal)
                 break
             end
         end
+    end
+    if g and table.concat(Keys(g.places), "\r") ~= table.concat(Keys(self.places), "\r") then
+        g.to = math.max(0, math.min(self.offset, self.total - self.high))
+        self.glide = g
+        self:SetScript("OnUpdate", Glide)
+        return Glide(self, 0)
     end
     self:Paint()
 end
@@ -608,7 +731,8 @@ function Pane:Place(x, y, w, h)
 end
 
 function Pane:ScrollBy(delta)
-    self.offset = self.offset + delta
+    self.offset = math.max(0, math.min(self.offset + delta, self.max or 0))
+    if self.glide then self.glide.to = nil end -- the hand goes first
     self:Paint()
 end
 
@@ -616,6 +740,7 @@ function list.New(parent)
     local pane = CreateFrame("Frame", nil, parent)
     for name, fn in pairs(Pane) do pane[name] = fn end
     pane.pool, pane.places, pane.shownLines, pane.offset, pane.total, pane.wide, pane.high = {}, {}, {}, 0, 0, 100, 100
+    pane.cuts = {}
     pane.squeeze, pane.shift = 0, 0 -- while a page slides over it (Book.lua)
     pane.canvas = CreateFrame("Frame", nil, pane) -- cuts the lines; the bar stands beside it
     pane.canvas:SetPoint("TOPLEFT")
@@ -632,6 +757,7 @@ function list.New(parent)
         pane.bar:RegisterCallback(ScrollBarMixin.Event.OnScroll, function(_, percent)
             if pane.syncing then return end
             pane.offset = math.floor(percent * (pane.max or 0) + 0.5)
+            if pane.glide then pane.glide.to = nil end
             pane:Paint()
         end, pane)
     end

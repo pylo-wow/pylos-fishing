@@ -84,6 +84,7 @@ book.Back = function() raw.Back(); Settle() end
 local function Plain(text) return (tostring(text or ""):gsub("|T.-|t ", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local j
 local function Panes() return { j.full, j.list, j.detail } end
+local function Rest() for _, p in ipairs({ j.full, j.list, j.detail }) do while p.shown and p.glide do p.scripts.OnUpdate(p, 0.05) end end end -- what folds has stopped
 local function RowText(f)
     local out = {}
     if f.name and f.name.text then out[1] = Plain(f.name.text) end
@@ -96,6 +97,7 @@ local function RowText(f)
     return table.concat(out, " | ")
 end
 local function Page()
+    Rest()
     local out = {}
     for _, pane in ipairs(Panes()) do
         if pane.shown then for _, f in ipairs(pane.shownLines) do assert(f.shown, "a drawn line is seen"); out[#out + 1] = RowText(f) end end
@@ -105,6 +107,7 @@ end
 local function Has(text, what) assert(Page():find(text, 1, true), (what or "") .. ": no '" .. text .. "' in" .. Page()) end
 local function HasNot(text, what) assert(not Page():find(text, 1, true), (what or "") .. ": '" .. text .. "' in" .. Page()) end
 local function Row(text, pane)
+    Rest()
     for _, p in ipairs(pane and { pane } or Panes()) do
         if p.shown then for _, f in ipairs(p.shownLines) do if RowText(f):find(text, 1, true) then return f end end end
     end
@@ -178,7 +181,7 @@ local function Same(what) -- the heads and lines of the list are those of the ta
     eq(table.concat(b, "\n"), table.concat(a, "\n"), what)
 end
 Same("sessions"); eq(RowText(j.list.shownLines[1]), "Zone | Date", "the list begins as the table"); raw.Back(); local clear = j.views[1].alpha; eq(clear, 0, "back: the buttons of the table begin unseen"); j.scripts.OnUpdate(j, 0.05); assert(j.views[1].alpha > clear, "and fade in"); Settle(); eq(j.views[1].alpha, 1, "clear"); raw.Go({ tab = "history", view = "events" }); raw.Go({ tab = "history", entry = "2026-12-20" }); eq(j.full.shown and not j.list.shown, true, "a tournament slides too")
-local function Y(pane, id) for _, at in ipairs(pane.places) do if at.line.id == id then return at.y - pane.offset - pane.shift end end end
+local function Y(pane, id) for _, at in ipairs(pane.blend or pane.places) do if at.line.id == id then return at.y - pane.offset - pane.shift end end end
 local from, to = Y(j.full, "2026-12-20"), Y(j.list, "2026-12-20"); assert(from > to + 100, "its table begins under tiles and fish"); for _ = 1, 5 do j.scripts.OnUpdate(j, 0.05) end
 assert(math.abs(Y(j.full, "2026-12-20") - to) < 2, "it goes to its height in the list"); Settle(); eq(j.full.shift, 0, "and the table is as it was"); Same("tournaments")
 -- cards are no lines: they fade into the list; the pools take their first column along
@@ -214,6 +217,26 @@ eq(title, "Journal - Azshara", "and leaves the page"); Click("Tanaris", j.list);
 Row("Azshara", j.list).fold.scripts.OnClick(); Click("Feralas", j.list); Has("Bay of Storms | Skill", "opened by the sign: they stay")
 Click("Azshara", j.list); Row("Azshara", j.list).fold.scripts.OnClick(); HasNot("Bay of Storms | Skill", "folded"); Click("Azshara", j.list); eq(title, "Journal - Zones", "closed")
 book.Go({ tab = "zones", entry = 3, view = "gear" }); Has("Bay of Storms | Skill 425", "opened again: unfolded")
+-- folding glides: the lines come out from under theirs, cut by a slot, and the ones below make room; back the same way
+do
+    local pane = j.list
+    local function Slots() local n = 0; for _, at in ipairs(pane.blend or {}) do if at.slot then n = n + 1 end end return n end
+    local low, sub, all = Y(pane, 4), Y(pane, "3:1") or Y(pane, Row("Bay of Storms | Skill", pane).line.id), pane.total
+    local id = Row("Bay of Storms | Skill", pane).line.id
+    local n = #pane.places
+    Row("Azshara", pane).fold.scripts.OnClick(); assert(pane.glide, "it closes slowly"); eq(#pane.places, n - 1, "the new layout"); eq(Slots(), 1, "one line on its way"); eq(Y(pane, 4), low, "it begins where it was"); eq(Y(pane, id), sub, "the sub-zone too")
+    local before = low
+    for _ = 1, 4 do pane.scripts.OnUpdate(pane, 0.05); assert(Y(pane, 4) < before, "up"); before = Y(pane, 4) end
+    for _, f in ipairs(pane.shownLines) do if f.line and f.line.id == id then assert(f.holder ~= pane.canvas, "cut by its slot") end end
+    j.scripts.OnUpdate(j, 5); assert(pane.glide, "the drawing of every second waits")
+    pane.scripts.OnUpdate(pane, 0.05); eq(pane.glide, nil, "done"); eq(pane.scripts.OnUpdate, nil, "nothing runs on"); eq(Y(pane, 4), low - 26, "one line higher"); eq(pane.total, all - 26, "shorter")
+    Row("Azshara", pane).fold.scripts.OnClick(); eq(Y(pane, 4), low - 26, "open: from there"); Rest(); eq(Y(pane, 4), low, "down again")
+    for _, f in ipairs(pane.shownLines) do eq(f.holder, pane.canvas, "all in the canvas again") end
+    -- a page slides in: its sub-zones come out on the way, nothing jumps at the end
+    raw.Go({ tab = "zones" }, true); Row("Azshara").fold.scripts.OnClick(); Rest(); raw.Go({ tab = "zones", entry = 3 }); eq(Slots(), 0, "the list is not shown"); pane = j.full
+    eq(Y(pane, 4), Y(j.full, 3) + 26, "folded in the table"); for _ = 1, 5 do j.scripts.OnUpdate(j, 0.05) end
+    eq(Slots(), 1, "on its way"); assert(math.abs(Y(pane, 4) - Y(j.list, 4)) < 2, "in its place before the end"); Settle()
+end
 Click("Bay of Storms | Skill 425", j.list); eq(fm.asked.sub, "Bay of Storms", "the sub-zone"); eq(title, "Journal - Azshara: Bay of Storms", "title")
 j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back")
 fm.ToggleJournal(); eq(j.shown, false, "closed")
