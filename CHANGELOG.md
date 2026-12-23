@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.3.0
+
+Restart the game once after this update: a /reload does not load the new pictures.
+
+### Journal
+- Rebuilt as one window: every tab is a table, a click slides a page in beside it. With a search, a way back and one Escape for each window.
+- Settings and help are a tab of the journal, with a search over all options.
+- Maps of the waters of every zone, also in caves and cities. Each lake, river and stretch of coast shows what you caught in it; known pools are on the map. Size and opacity of the icons can be set right there.
+- Sub-zones with a fishing skill of their own can be chosen in the gear view.
+- Sessions show the way you covered.
+- New option "Journal like the game's windows": it opens at the left and moves aside for other windows. Off by default.
+
+### Fish window
+- New zone block: your chance to land a fish on one bar, the skill the water asks for and one piece of advice.
+- Session figures: catches per hour, share of misses, value of a catch. The gold per hour counts from the first cast on.
+- The caught list can show the price of one instead of the whole pile.
+- Shift-click on the fishing button starts a new session.
+
+### Fishing mode
+- Hide parts of the game's interface while fishing, each with its own option (Display, Game UI): player, target and group frames, action bars by number, experience bar, micro menu, bags, minimap, buffs, damage meter, chat, cast bar, names in the world and more. In a fight all of it is back.
+- Immersion mode hides everything at once and is only started by hand now. The option to start it with fishing mode is gone.
+- Volume sliders for fishing mode with example sounds.
+- Containers open about 3 to 4 seconds into a cast, after the time in which a press casts again.
+- The pole with the most skill is always taken, the choice of a pole is gone.
+
+### Pools
+- Pools you have fished are on the minimap too, with size and opacity of their own.
+- New pool icon with a large fish. Icons can be made as small as 8 px.
+
+### Windows
+- A theme each for the fish window, the cast timer and the journal.
+- Event, pool question and news are small notices with the same frame.
+
+### Removed
+- `/pf fx`, `/pf pools` and the button on the world map. Size and opacity of the pool icons are in the settings.
+
+### Fixes
+- Escape works again after a fight that began in immersion mode.
+- Controller buttons work even when the controller wakes up later.
+- Erasing all records clears the bite times too.
+
 ## 1.2.0
 
 ### Journal

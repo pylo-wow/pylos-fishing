@@ -8,22 +8,22 @@ local L, LF = fm.L, fm.LF
 local news = {}
 fm.news = news
 
-news.version = "1.2.0"
+news.version = "1.3.0"
 news.points = { -- { icon, title, one sentence }
-    { "INV_Crate_01", "Containers open by themselves",
-        "Chests, crates and clams open at the start of a cast and in pauses, without a key press. Needs auto loot and 5 free bag slots." },
-    { "INV_Misc_Map_01", "Map of your catches",
-        "Click a fish in the collection of the journal: a map shows where you caught it, in a pool or in open water. It fills from this version on." },
-    { "INV_Misc_Book_09", "Skill check in the journal",
-        "Pick a zone: your chance to land a fish there, and which pole, gear, lure and food would raise it." },
-    { "Trade_Fishing", "New cast timer",
-        "Shows what your key does next and what is missing, with buttons for lure and food, water walking and your mount." },
-    { "INV_Misc_Coin_01", "Every catch with its own total",
-        "Name and value of each item, the total under it. A new catch moves the older ones up." },
-    { "INV_Misc_Orb_03", "Lure and food without waste",
-        "The key takes the weakest pair with which no fish gets away, else the strongest." },
-    { "INV_Misc_Gem_Crystal_02", "See-through windows",
-        "All windows have a dark background now that you can slightly see through. The old look is in the settings under Display, theme Blizzard." },
+    { "INV_Misc_Book_09", "A new journal",
+        "All in one window: tables that open into pages, a side list, a search and a way back. Settings and help are a tab of it." },
+    { "INV_Misc_Map_01", "Maps of all waters",
+        "The journal draws the lakes, rivers and coasts of every zone. Each one shows what you caught in it and the pools you know." },
+    { "INV_Misc_Spyglass_02", "Hide the game interface while fishing",
+        "Choose what goes: action bars, chat, minimap, buffs, names and more. In a fight all of it is back. Settings, Display, Game UI." },
+    { "Trade_Fishing", "New zone block",
+        "The fish window shows your chance to land a fish here on one bar and says what raises it." },
+    { "INV_Misc_Fish_02", "Pools on the minimap",
+        "The pools you have fished before are on the minimap too. Their new icon stays clear when it is small." },
+    { "INV_Misc_Bell_01", "Your own volumes while fishing",
+        "A slider each for master, effects, music, ambience and dialog, with example sounds." },
+    { "INV_Misc_Coin_01", "Clearer session figures",
+        "Catches per hour, share of misses, value of a catch and the way you covered." },
 }
 
 local win
