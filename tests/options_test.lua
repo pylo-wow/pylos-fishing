@@ -72,13 +72,12 @@ TSM_API = {}
 assert(option("tsmSource").visible() == true, "TSM: its source too")
 TSM_API = nil
 
--- what an option waits for: containers open only with auto loot, the pole is picked by hand only without the best gear
+-- what an option waits for: containers open only with auto loot
 local loot = "0"; fm.GetCVar = function() return loot end
-local open, pole = option("autoOpen"), option(nil, "Fishing pole")
+local open = option("autoOpen")
 assert(open.idle() == nil, "loots without asking: fine")
 fm.db.quickLoot = false; assert(open.idle() == "needs auto loot", "no auto loot at all"); loot = "1"; assert(open.idle() == nil, "the game's own auto loot will do")
 loot = "0"; fm.db.autoOpen = false; assert(open.idle() == nil, "off: nothing to say"); fm.db.autoOpen, fm.db.quickLoot = true, true
-assert(pole.idle()); fm.db.autoGear = false; assert(not pole.idle(), "choosing counts"); fm.db.autoGear = true
 
 -- the follow-ups of a shared function run once on reset
 local runs = 0

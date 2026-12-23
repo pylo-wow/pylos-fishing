@@ -133,7 +133,7 @@ function keys.Macro()
     end
     lines[#lines + 1] = "/cleartarget [nocombat]" -- a selected NPC would take the interact key
     local actions
-    if step == "choose" or step == "eating" then
+    if step == "eating" then
         actions = {}
     elseif step == "pole" then
         local name = fm.ItemName(item)
@@ -254,9 +254,6 @@ local function hookClicks(button)
         local steps = fm.steps
         if steps.step == "pole" then
             fm.rod.KeepWeapons()
-            fm.char.poleID = steps.item
-        elseif steps.step == "choose" then
-            fm.rod.Offer(true)
         end
     end)
     button:HookScript("PostClick", function(_, _, down)

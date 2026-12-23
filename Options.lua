@@ -81,7 +81,6 @@ end
 local function noAutoLoot()
     return fm.db.autoOpen and not fm.db.quickLoot and fm.GetCVar("autoLootDefault") ~= "1" and "needs auto loot" or nil
 end
-local function bestPole() return fm.db.autoGear and "" or nil end
 
 local function haveTSM() return TSM_API ~= nil end
 local function havePrices() return haveTSM() or fm.worth.Auctionator() end
@@ -98,7 +97,7 @@ local function fishing()
             { kind = "key", field = "keyWalk", label = "Water walking key",
               tip = "Drinks the draught when it is due; otherwise the game keeps the key. X clears it." },
         } },
-        { name = "The key does the rest", options = {
+        { name = "One key to use them all", options = {
             { kind = "check", field = "autoSupplies", label = "Use lure and food", changed = remacro,
               tip = "Lure and food when they are needed: the weakest pair from your bags with which no fish gets away, else the strongest. With the talent Luremaster there is always a lure. Nothing is used when every fish would get away anyway." },
             { kind = "check", field = "autoWalk", label = "Drink the water walking draught", changed = remacro,
@@ -111,8 +110,6 @@ local function fishing()
               tip = "Chests, crates and clams in your bags open by themselves, in the first seconds of a cast and in pauses. Needs auto loot and 5 free bag slots." },
             { kind = "check", field = "autoGear", label = "Wear fishing gear",
               tip = "Puts on your best fishing gear and the pole with the most skill. Your usual pieces return at the end. Rings and trinkets stay." },
-            { kind = "buttons", label = "Fishing pole", idle = bestPole, buttons = { { "Choose a pole", 150, function(button) fm.rod.Offer(true, button) end } },
-              tip = "Which pole the key puts on when you carry several; the one you pick goes on at once. With \"Wear fishing gear\" on it is always the one with the most skill." },
             { kind = "check", field = "fightSwap", label = "Weapon back in a fight", changed = remacro,
               tip = "Attacked: your weapon goes back on, the pole after the fight." },
             { kind = "check", field = "hideQuests", label = "Hide the quest tracker", changed = retune,
@@ -222,7 +219,7 @@ local function help()
             { kind = "buttons", label = "Windows", buttons = { { "Reset window places", 170, resetPlaces } },
               tip = "Fish window, cast timer and journal back to their standard places, also in immersion mode." },
             { kind = "buttons", label = "Options", buttons = { { "Reset all options", 170, askOptions } },
-              tip = "All options back to standard. Keys, controller buttons, picked pole and mount, the order of the caught list and records stay." },
+              tip = "All options back to standard. Keys, controller buttons, picked mount, the order of the caught list and records stay." },
             { kind = "buttons", label = "Everything", buttons = { { "Erase all records", 170, fm.AskWipe } },
               tip = "Deletes catches, zones, journal and logs for good. Options stay." },
         } },

@@ -51,9 +51,8 @@ end
 
 function steps.Now()
     if not fm.rod.Held() then
-        local favourite, poles = fm.rod.Favourite()
-        if favourite then return "pole", favourite end
-        if poles and #poles > 1 then return "choose" end
+        local pole = fm.rod.Best()
+        if pole then return "pole", pole end
         return nil
     end
     if not fm.mode.on then return nil end

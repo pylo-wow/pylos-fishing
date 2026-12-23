@@ -140,7 +140,6 @@ for _, fn in ipairs(ticks) do fn() end -- tick refresh does not fail
 -- commands
 local calls = {}
 ns.settings.Toggle = function() calls.settings = true end
-ns.rod.Offer = function() calls.pole = true end
 ns.NewSession = function() calls.session = true end
 ns.keys.Valid = function(k) return k:match("^[%w%-]+$") ~= nil end
 ns.keys.Taken = function() end
@@ -154,7 +153,6 @@ ns.db.zoneStats, ns.db.pace = { a = { casts = 7 } }, { b = 1 }
 assert(loadfile(dir .. "/Commands.lua"))("PylosFishing", ns)
 local cmd = SlashCmdList.PYLOSFISHING
 cmd("config"); assert(calls.settings)
-cmd("gear"); assert(calls.pole)
 cmd("reset"); assert(calls.session)
 do -- the button at the top: a click starts or stops, with shift a new session and the mode stays
     local button, toggles, oldToggle, oldShift = nil, 0, ns.mode.Toggle, IsShiftKeyDown

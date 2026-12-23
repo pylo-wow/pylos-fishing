@@ -20,7 +20,7 @@ function mode.Set(on)
     fm.char.fishing = on
     if on then
         fm.tuning.Apply()
-        if not fm.rod.Held() then fm.rod.Offer() else fm.rod.WearGear() end
+        if not fm.rod.Held() then fm.rod.PutOn() else fm.rod.WearGear() end
         fm.ExpireSession()
         if fm.session then fm.StartClock() else fm.NewSession() end
         fm.StartReal()
@@ -115,9 +115,9 @@ fm.On("PLAYER_REGEN_ENABLED", function()
     end
     if mode.on and fm.db.fightSwap and not fm.rod.Held() then
         C_Timer.After(0.5, function()
-            -- the fight also ends with death: a dead character equips nothing (the key offers the pole later)
+            -- the fight also ends with death: a dead character equips nothing (the key puts the pole on later)
             if mode.on and fm.db.fightSwap and not fm.rod.Held() and not InCombatLockdown() and not UnitIsDeadOrGhost("player")
-                and fm.rod.Offer() then
+                and fm.rod.PutOn() then
                 fm.Print("Your fishing pole is back in your hand.")
             end
         end)

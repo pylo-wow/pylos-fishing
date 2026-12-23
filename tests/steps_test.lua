@@ -7,7 +7,7 @@ local S -- what the fake neighbours report; reset per case
 local used, refreshes = {}, 0
 local casting, enchant = nil, { false, 0 }
 local function reset()
-    S = { held = true, favourite = nil, poles = {}, lure = nil, lureSecs = nil, food = nil, foodOn = nil,
+    S = { held = true, pole = nil, lure = nil, lureSecs = nil, food = nil, foodOn = nil,
         foodTimer = nil, eating = false, container = nil, containers = {}, counts = {}, walk = nil, caught = {}, locked = {} }
     fm.db = {}
     fm.char = {}
@@ -17,7 +17,7 @@ local function reset()
     used, refreshes, casting, enchant = {}, 0, nil, { false, 0 }
     H.combat = false
 end
-fm.rod = { Held = function() return S.held end, Favourite = function() return S.favourite, S.poles end }
+fm.rod = { Held = function() return S.held end, Best = function() return S.pole end }
 fm.supply = {}
 local function wire()
     local s = fm.supply
@@ -64,13 +64,11 @@ end
 
 -- ---- pole
 reset()
-S.held, S.favourite, S.lure = false, 7, 3
+S.held, S.pole, S.lure = false, 7, 3
 fm.mode.on = false
-expect("pole", 7, "favourite pole, mode off")
-S.favourite, S.poles = nil, { 1, 2 }
-expect("choose", nil, "several poles")
-S.poles = { 1 }
-expect(nil, nil, "one pole and no favourite: nothing")
+expect("pole", 7, "the best pole, mode off")
+S.pole = nil
+expect(nil, nil, "no pole: nothing")
 S.held = true
 S.lure = 3
 expect(nil, nil, "pole held, mode off")
@@ -163,9 +161,8 @@ eq(steps.After(nil), nil, "and none is announced")
 reset()
 H.combat = true; steps.step, steps.item = "food", 5; steps.Pressed(); H.combat = false
 eq(#used, 0, "nothing in combat")
-steps.step, steps.item = "choose", nil; steps.Pressed()
 steps.step, steps.item = nil, nil; steps.Pressed()
-eq(#used, 0, "choose and cast count nothing")
+eq(#used, 0, "a cast counts nothing")
 steps.step, steps.item = "food", 4
 H.now = 99500
 S.counts[4] = 5

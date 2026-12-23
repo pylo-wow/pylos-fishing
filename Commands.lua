@@ -8,7 +8,7 @@ local HELP = { -- also in the settings, under Help
     "mode: start or stop fishing. config: all settings. journal: your sessions. immersion: nothing but water.",
     "key F (or SHIFT-F, BUTTON4, off): the key that casts and reels in.",
     "pad, padexit, padmount, padwalk: controller buttons to fish, give up a cast, mount, drink the water walking draught. Alone: press the button next; or a name like PAD1, or off.",
-    "pole: pick the pole. reset: a new session.",
+    "reset: a new session.",
     "meter: cast timer on or off. meter reset: back to its place.",
     "minimap: the button on the minimap.",
     "news: what the last update brought.",
@@ -117,7 +117,6 @@ local COMMANDS = {
     news = function() fm.news.Show() end,
     immersion = function() fm.SwitchImmersion() end,
     config = function() fm.settings.Toggle() end,
-    pole = function() fm.rod.Offer(true) end,
     reset = function() fm.NewSession(); fm.Print("A new session begins.") end,
     meter = function(rest) fm.castBar.Toggle(rest:lower()) end,
     minimap = function()
@@ -131,7 +130,7 @@ local COMMANDS = {
     end,
     wipe = function() fm.AskWipe() end,
 }
-COMMANDS.settings, COMMANDS.options, COMMANDS.o, COMMANDS.gear = COMMANDS.config, COMMANDS.config, COMMANDS.config, COMMANDS.pole
+COMMANDS.settings, COMMANDS.options, COMMANDS.o = COMMANDS.config, COMMANDS.config, COMMANDS.config
 
 for index, word in ipairs({ "/pf", "/pylosfishing" }) do _G["SLASH_PYLOSFISHING" .. index] = word end
 

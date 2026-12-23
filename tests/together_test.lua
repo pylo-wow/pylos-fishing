@@ -21,7 +21,7 @@ fm.db = { castKey = "F", equipMode = true, autoSupplies = false,
     biteTimes = { 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 } }
 fm.data = { FISHING_SPELLS = { [1] = true }, LURE_SPELLS = {}, BOBBER_ENTRY = "35591" }
 fm.char.usualGear = {}
-fm.rod = { Held = function() return held end, Favourite = function() return nil, {} end, Offer = function() end, WearGear = function() end,
+fm.rod = { Held = function() return held end, Best = function() end, PutOn = function() end, WearGear = function() end,
     Stop = function() end, SwapBack = function() held = false end }
 fm.supply = { WaterWalk = function() end }
 for _, name in ipairs({ "ExpireSession", "NewSession", "StartReal", "StopClock", "StopReal", "ModeChanged",

@@ -351,7 +351,7 @@ local function ItemIcon(id) return id and fm.ItemIcon(id) end
 local function ItemName(id) return id and fm.ItemName and fm.ItemName(id) end
 
 -- what the key does now, as the line under the bar (Steps.lua)
-local STEPS = { pole = "Equip %s", choose = "Choose a pole", lure = "Apply %s", food = "Eat %s",
+local STEPS = { pole = "Equip %s", lure = "Apply %s", food = "Eat %s",
     walk = "Drink %s", eating = "Eating" }
 local function StepText()
     if not ((fm.keys and fm.keys.Names()) or fm.db.rightClickCast) then return "No cast key set" end

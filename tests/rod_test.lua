@@ -7,6 +7,7 @@ local worn, bags, stats = {}, {}, {}
 local combat, ignore, throws = false, 0, false -- ignore: how many equip orders the "game" drops
 local rank, level = 300, 60
 UnitLevel = function() return level end
+GetTime = GetTime or function() return 0 end
 local orders, timers, printed, handlers, scans = {}, {}, {}, {}, 0
 
 local function count(id)
@@ -60,28 +61,16 @@ is(rod.Held(), false, "empty hand holds no pole")
 worn[16] = SWORD; is(rod.Held(), false, "sword is no pole")
 worn[16] = POLE_A; is(rod.Held(), true, "pole held")
 
--- Owned: cached until an event
-reset(); worn[16] = POLE_A; bags = { POLE_A, POLE_B, SWORD }
-local list = rod.Owned()
-is(#list, 2, "worn pole and bag pole, no duplicate, no sword")
-local before = scans
-rod.Owned(); rod.Owned(); is(scans, before, "no rescan without event")
-bags = { POLE_B }; rod.Owned(); is(scans, before, "still cached")
-handlers.PLAYER_EQUIPMENT_CHANGED(); is(#rod.Owned(), 2, "rescan after equipment change")
-worn[16] = nil; handlers.BAG_UPDATE_DELAYED(); is(#rod.Owned(), 1, "rescan after bag update")
-
--- Favourite
-reset(); bags = { POLE_A, POLE_B }; handlers.BAG_UPDATE_DELAYED()
-local fav, l2 = rod.Favourite(); is(fav, nil, "two poles, no choice"); is(#l2, 2, "list returned anyway")
-fm.char.poleID = POLE_B; is(rod.Favourite(), POLE_B, "chosen pole")
-fm.char.poleID = 999; is(rod.Favourite(), nil, "chosen but not owned, two owned")
-bags = { POLE_A }; handlers.BAG_UPDATE_DELAYED()
-local f3, l3 = rod.Favourite(); is(f3, POLE_A, "only pole"); is(#l3, 1, "list with one")
+-- Best: the most skill, the one in hand before an equal one, only what can be worn
+local function Best(...) bags = { ... }; handlers.BAG_UPDATE_DELAYED(); return rod.Best() end
+reset(); is(Best(POLE_A, POLE_B), POLE_A, "equal: the first"); worn[16] = POLE_B; is(Best(POLE_A), POLE_B, "equal: the one in hand"); worn[16] = nil
+stats["[" .. POLE_B .. "]"] = { ITEM_MOD_FISHING_SHORT = 20 }; is(Best(POLE_A, POLE_B), POLE_B, "more skill"); stats["[" .. POLE_B .. "]"] = nil
+local before = scans; rod.Best(); is(scans, before, "no rescan without event"); handlers.PLAYER_EQUIPMENT_CHANGED(); rod.Best(); is(scans, before + 1, "rescan after a change")
 fm.data.GEAR_NEEDS[POLE_A] = { skill = 100, level = 25 }; rank = 99
-is(rod.Favourite(), nil, "it asks for more skill"); rank = 100; is(rod.Favourite(), POLE_A, "enough skill")
-level = 24; is(rod.Favourite(), nil, "it asks for a higher level"); worn[16] = POLE_A; handlers.BAG_UPDATE_DELAYED(); is(rod.Favourite(), POLE_A, "worn already")
+is(Best(POLE_A), nil, "it asks for more skill"); rank = 100; is(Best(POLE_A), POLE_A, "enough skill")
+level = 24; is(Best(POLE_A), nil, "it asks for a higher level"); worn[16] = POLE_A; is(Best(), POLE_A, "worn already")
 worn[16], level, fm.data.GEAR_NEEDS[POLE_A] = nil, 60, nil
-bags = {}; handlers.BAG_UPDATE_DELAYED(); is(rod.Favourite(), nil, "none")
+is(Best(SWORD), nil, "none")
 
 -- KeepWeapons
 reset(); worn[16], worn[17] = SWORD, SHIELD; rod.KeepWeapons()
@@ -102,10 +91,10 @@ throws = false
 
 -- Wear
 reset(); worn[16], worn[17] = SWORD, SHIELD; bags = { POLE_A, SWORD }; combat = true
-rod.Wear(POLE_A); is(#orders, 0, "no swap in combat"); is(#printed, 1, "message in combat"); is(fm.char.poleID, nil, "not chosen")
+rod.Wear(POLE_A); is(#orders, 0, "no swap in combat"); is(#printed, 1, "message in combat");
 combat = false; printed = {}
 rod.Wear(POLE_A)
-is(#orders, 1, "sent at once"); is(worn[16], POLE_A, "pole in hand"); is(fm.char.poleID, POLE_A, "pole remembered")
+is(#orders, 1, "sent at once"); is(worn[16], POLE_A, "pole in hand");
 is(fm.char.usualGear[16], SWORD, "weapons noted before the swap"); is(fm.char.usualGear[17], SHIELD, "off hand noted")
 step(); is(#orders, 1, "all worn: no resend"); is(#timers, 0, "stopped early"); is(#printed, 0, "no message")
 rod.Wear(POLE_A); is(#orders, 1, "held already: nothing"); is(fm.char.usualGear[16], SWORD, "gear still the sword")
@@ -140,26 +129,10 @@ rod.SwapBack(); is(orders[1], SWORD .. "@16", "main first"); is(orders[2], SHIEL
 combat = true; worn[16], worn[17] = POLE_A, nil; orders = {}; rod.SwapBack(); is(#orders, 2, "hands change in combat")
 reset(); worn[16] = POLE_A; bags = { SWORD }; fm.char.usualGear = { [16] = SWORD }; rod.SwapBack(); is(#orders, 1, "no off hand noted")
 
--- Offer
-reset(); combat = true; bags = { POLE_A }; handlers.BAG_UPDATE_DELAYED(); rod.Offer(); is(#orders + #printed, 0, "combat: nothing")
-combat = false; bags = {}; handlers.BAG_UPDATE_DELAYED(); rod.Offer(); is(#printed, 1, "no pole: message")
-bags = { POLE_A }; handlers.BAG_UPDATE_DELAYED(); rod.Offer(); is(worn[16], POLE_A, "only pole worn")
-reset(); bags = { POLE_A }; handlers.BAG_UPDATE_DELAYED(); rod.Offer(true); is(worn[16], POLE_A, "always with one pole: worn")
-reset(); bags = { POLE_A, POLE_B }; fm.char.poleID = POLE_B; handlers.BAG_UPDATE_DELAYED()
-rod.Offer(); is(worn[16], POLE_B, "favourite worn"); is(pick, nil, "no choice needed")
-
--- the choice: best bonus first, "+n", the worn one chosen, a click wears
-reset(); bags = { POLE_A, POLE_B }; fm.char.poleID = POLE_A; handlers.BAG_UPDATE_DELAYED()
-stats["[" .. POLE_A .. "]"] = { ITEM_MOD_FISHING_SHORT = 5 }; stats["[" .. POLE_B .. "]"] = { ITEM_MOD_FISHING_SHORT = 20 }
-local pick; fm.Pick = function(spec) pick = spec end
-fm.ItemName = fm.ItemName or function(id) return "item" .. id end
-rod.Offer(true, "button")
-is(#pick.items, 2, "two poles"); is(pick.items[1].key, POLE_B, "best bonus first"); is(pick.items[1].note, "+20", "bonus shown"); is(pick.items[2].note, "+5", "second bonus")
-is(pick.chosen, POLE_A, "the chosen one"); is(pick.anchor, "button", "at the button that asked"); is(pick.items[1].tip.item, POLE_B, "tooltip of the item")
-printed = {}; pick.pick(pick.items[1])
-is(worn[16], POLE_B, "click wears"); is(fm.char.poleID, POLE_B, "and chooses")
-assert(printed[1] and printed[1]:find("/pf pole", 1, true), "chat hint about /pf pole")
-combat = true; printed = {}; pick.pick(pick.items[2]); is(worn[16], POLE_B, "refused in combat"); combat = false
+-- PutOn
+reset(); combat = true; bags = { POLE_A }; handlers.BAG_UPDATE_DELAYED(); rod.PutOn(); is(#orders + #printed, 0, "combat: nothing")
+combat = false; bags = {}; handlers.BAG_UPDATE_DELAYED(); rod.PutOn(); is(#printed, 1, "no pole: message")
+bags = { POLE_A }; handlers.BAG_UPDATE_DELAYED(); is(rod.PutOn(), true, "on its way"); is(worn[16], POLE_A, "worn")
 
 -- CountBonus
 reset(); worn = { [1] = 101, [16] = POLE_A, [18] = 102, [19] = 103 }
@@ -216,9 +189,8 @@ is(worn[1], 19972, "lucky hat"); is(worn[8], 19969, "boots"); is(worn[13] .. "/"
 is(worn[10], GLOVES_E, "enchanted gloves"); is(fm.char.usualArmor[10], GLOVES, "plain gloves noted"); is(worn[16], POLE_B, "better pole")
 orders = {}; bags = { POLE_A, HOOK }; rod.WearGear(); is(#orders, 0, "all on: nothing more")
 reset(); bags = { HOOK }; rod.WearGear(); is(worn[14], nil, "not into an empty trinket slot either")
-reset(); bags = { POLE_A, POLE_B }; handlers.BAG_UPDATE_DELAYED(); is((rod.Favourite()), POLE_B, "best pole is the favourite")
-fm.db.autoGear = false; fm.char.poleID = POLE_A; is((rod.Favourite()), POLE_A, "option off: own choice")
-GetTime = GetTime or function() return 0 end
+reset(); bags = { POLE_A, POLE_B }; handlers.BAG_UPDATE_DELAYED(); is(rod.Best(), POLE_B, "best pole")
+fm.db.autoGear = false; is(rod.Best(), POLE_B, "option off: the best too"); fm.db.autoGear = true
 -- every pole and piece of gear with fishing skill, worn and in the bags
 local enchanted = links["0:4"]; links["0:4"] = nil
 reset(); bonus(HAT, 5); bonus(CAP, 0); stats["[" .. POLE_A .. "]"] = { ITEM_MOD_FISHING_SHORT = 5 }; stats["[" .. POLE_B .. "]"] = { ITEM_MOD_FISHING_SHORT = 20 }

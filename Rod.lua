@@ -1,4 +1,4 @@
--- Rod.lua: finds and chooses the fishing pole, swaps it in and out of the hands, sums the fishing bonus of worn gear.
+-- Rod.lua: finds the fishing pole with the most skill, swaps it in and out of the hands, sums the fishing bonus of worn gear.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local rod = {}
@@ -9,7 +9,6 @@ local MAIN, OFF = fm.MAIN_HAND, fm.OFF_HAND
 local STAT = "ITEM_MOD_FISHING_SHORT"
 local CHECKS, CHECK_GAP = 4, 0.5 -- look again every half second for two seconds
 
-local owned, dirty = {}, true
 local generation = 0 -- a newer swap raises it, which retires the timers of the older one
 
 local function isPole(id)
@@ -27,9 +26,8 @@ local function statOf(link)
 end
 
 local itemsAt = -1000 -- when rod.FishingItems last looked; a bag or equipment change resets it
-fm.On("BAG_UPDATE_DELAYED", function() dirty = true; itemsAt = -1000 end)
+fm.On("BAG_UPDATE_DELAYED", function() itemsAt = -1000 end)
 fm.On("PLAYER_EQUIPMENT_CHANGED", function()
-    dirty = true
     itemsAt = -1000
     rod.CountBonus()
 end)
@@ -40,49 +38,12 @@ function rod.Held()
     return id ~= nil and isPole(id)
 end
 
-function rod.Owned()
-    if dirty then
-        dirty = false
-        local list, seen = {}, {}
-        local function add(id)
-            if id and not seen[id] and isPole(id) then
-                seen[id] = true
-                list[#list + 1] = id
-            end
-        end
-        add(worn(MAIN))
-        fm.EachBagItem(add)
-        owned = list
-    end
-    return owned
-end
-
 -- Whether your fishing skill and level are enough to wear it.
 function rod.Usable(id)
     local needs = fm.data.GEAR_NEEDS[id]
     if not needs then return true end
     local rank = fm.skill.Rank()
     return (not rank or rank >= (needs.skill or 0)) and UnitLevel("player") >= (needs.level or 0)
-end
-
-function rod.Favourite()
-    local list = {}
-    for _, id in ipairs(rod.Owned()) do
-        if id == worn(MAIN) or rod.Usable(id) then list[#list + 1] = id end
-    end
-    if fm.db and fm.db.autoGear and #list > 0 then -- the pole with the most fishing skill
-        local best, top
-        for _, id in ipairs(list) do
-            local bonus = statOf(fm.ItemLink(id))
-            if not top or bonus > top or (bonus == top and id == fm.char.poleID) then best, top = id, bonus end
-        end
-        return best, list
-    end
-    for _, id in ipairs(list) do
-        if id == fm.char.poleID then return id, list end
-    end
-    if #list == 1 then return list[1], list end
-    return nil, list
 end
 
 function rod.KeepWeapons()
@@ -195,10 +156,8 @@ function rod.GearWants(keepPole)
     end
     table.sort(wants, function(a, b) return a.slot < b.slot end)
     if not keepPole and rod.Held() then
-        local top = rod.Favourite()
-        if top and top ~= worn(MAIN) and statOf(fm.ItemLink(top)) > statOf(GetInventoryItemLink("player", MAIN)) then
-            table.insert(wants, 1, { slot = MAIN, id = top })
-        end
+        local top = rod.Best()
+        if top and top ~= worn(MAIN) then table.insert(wants, 1, { slot = MAIN, id = top }) end
     end
     return wants
 end
@@ -248,6 +207,11 @@ function rod.Plan()
     return sum, best[MAIN]
 end
 
+function rod.Best() -- id of the pole with the most skill, the one in hand before an equal one; nil without one
+    local _, best = rod.Plan()
+    return best and best.id
+end
+
 function rod.WearGear()
     local wants = rod.GearWants()
     if #wants > 0 then swap(wants) end
@@ -258,7 +222,6 @@ function rod.Wear(id)
         fm.Print("The pole cannot be changed in combat.")
         return
     end
-    fm.char.poleID = id
     local wants = {}
     if worn(MAIN) ~= id then
         rod.KeepWeapons()
@@ -306,35 +269,11 @@ function rod.CountBonus()
     return sum
 end
 
-local function openChooser(list, anchor)
-    local entries = {}
-    for i, id in ipairs(list) do entries[i] = { id = id, bonus = statOf(fm.ItemLink(id)) } end
-    table.sort(entries, function(a, b)
-        if a.bonus ~= b.bonus then return a.bonus > b.bonus end
-        return a.id < b.id
-    end)
-    local items = {}
-    for i, entry in ipairs(entries) do
-        items[i] = { key = entry.id, name = fm.ItemName(entry.id), icon = fm.ItemIcon(entry.id), note = entry.bonus > 0 and "+" .. entry.bonus or nil,
-            tip = { item = entry.id } }
-    end
-    fm.Pick({ title = L("Choose your fishing pole"), items = items, chosen = fm.char.poleID, anchor = anchor, pick = function(item)
-        if rod.Wear(item.key) then
-            fm.Print(LF("Using %s. Type /pf pole to choose another pole.", fm.ItemLink(item.key)))
-        end
-    end })
-end
-
-function rod.Offer(always, anchor)
+function rod.PutOn() -- true: the pole is on its way
     if InCombatLockdown() then return end
-    local favourite, list = rod.Favourite()
-    if #list == 0 then
-        fm.Print("You carry no fishing pole.")
-    elseif favourite and (not always or #list == 1) then
-        return rod.Wear(favourite) -- true: the pole is on its way
-    else
-        openChooser(list, anchor)
-    end
+    local id = rod.Best()
+    if id then return rod.Wear(id) end
+    fm.Print("You carry no fishing pole.")
 end
 
 -- fishing stopped in a fight: the weapons came back, the armor waited; it comes back now unless the pole is in hand
