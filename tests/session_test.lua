@@ -62,7 +62,7 @@ do
     ns.mode.on = true; ns.NewSession(); s = ns.session
     local function Go(x, y, seconds) px, py, now = x, y, now + (seconds or 1); ticks[2]() end
     Go(5000, 0); assert(s.walked == 0, "the first place"); Go(5003, 4); assert(s.walked == 5, "5 yards")
-    Go(5103, 4); assert(s.walked == 5, "100 yards in a second: a jump"); Go(5103, 14); assert(s.walked == 15, "goes on from there")
+    Go(5103, 4); assert(s.walked == 5, "100 yards in a second: a jump"); Go(5103, 14); assert(s.walked == 15, "goes on from there"); Go(5133, 14); assert(s.walked == 15, "a ship"); Go(5103, 14, 0.5)
     Go(5203, 14, 10); assert(s.walked == 115, "100 in ten seconds: a long frame")
     continent = 0; Go(5203, 15); assert(s.walked == 115, "another continent"); taxi = true; Go(5203, 40); taxi = false; Go(5203, 60); Go(5203, 61); assert(s.walked == 116, "not the taxi")
     handlers.UNIT_SPELLCAST_CHANNEL_START("player"); handlers.UNIT_SPELLCAST_CHANNEL_STOP("player"); Go(5203, 71); assert(s.walked == 126 and s.walkedAtCast == 116, "as it was at the last cast")

@@ -176,8 +176,8 @@ end
 fm.OnTick(fm.ExpireSession)
 
 -- The way covered with fishing mode on, on foot, mounted or swimming: once a second the straight line from the last place.
--- Not counted: a taxi, and what is too far for a second (a hearthstone, a portal).
-local TOO_FAST = 40 -- yards a second; the fastest mount makes 14
+-- Not counted: a taxi, and what is too far for a second (a hearthstone, a portal, a ship with its about 40 yards).
+local TOO_FAST = 20 -- yards a second; the fastest mount makes 14
 local lastX, lastY, lastMap, lastAt
 local function Walk()
     local s = fm.session
