@@ -39,7 +39,7 @@ local function Silence()
     serial = serial + 1
     for channel, handle in pairs(handles) do
         handles[channel] = nil
-        if StopSound then pcall(StopSound, handle, 200) end
+        if StopSound then pcall(StopSound, handle) end -- no fade: the player's own volumes come back at once
     end
     if music then music = false; pcall(StopMusic) end
 end

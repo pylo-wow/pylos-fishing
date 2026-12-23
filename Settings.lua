@@ -166,7 +166,7 @@ function builders.slider(option, row)
         play:SetPoint("LEFT", row, "LEFT", 0, 0)
         play:SetHighlightTexture("Interface/Buttons/UI-Common-MouseHilight", "ADD")
         play:SetScript("OnClick", function() fm.soundTest.Toggle(option.field); allRefresh() end)
-        attachTip(play, "Example sounds", "Plays examples at the volumes of fishing mode until you click again.")
+        attachTip(play, "Example sounds", "Plays examples at the volumes of fishing mode until you click again. At 0% there is nothing to hear: move the slider up.")
     end
     local unit = option.unit or ""
     local Label = MinimalSliderWithSteppersMixin.Label
