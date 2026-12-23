@@ -326,7 +326,7 @@ local function Build()
     frame:SetMovable(true)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", function() if not Fixed() then frame:StartMoving() end end)
-    for name, value in pairs({ defined = true, area = "left", pushable = 1, whileDead = 1, extraWidth = TAB_ROOM }) do -- for ShowUIPanel
+    for name, value in pairs({ defined = true, area = "left", pushable = 1, whileDead = 1, width = WIDTH, extraWidth = TAB_ROOM }) do -- for ShowUIPanel
         frame:SetAttribute("UIPanelLayout-" .. name, value)
     end
     frame:SetScript("OnDragStop", Dragged)

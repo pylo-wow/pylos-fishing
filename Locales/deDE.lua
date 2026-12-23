@@ -698,7 +698,7 @@ de["All windows are back in their places."] = "Alle Fenster sind wieder an ihren
 de["The view Gear in the journal takes what is in your bank from Baganator. Off, or when Baganator has not seen this bank: what this addon found at your last visit."] = "Die Ansicht Ausrüstung im Journal nimmt den Bankinhalt aus Baganator. Aus, oder wenn Baganator diese Bank noch nicht gesehen hat: was dieses Addon bei deinem letzten Besuch gefunden hat."
 de["Journal size"] = "Größe des Journals"
 de["Journal like the game's windows"] = "Journal wie ein Spielfenster"
-de["The journal opens at the left edge like the character window, moves aside for other windows and cannot be dragged. Off: it stands where you put it."] = "Das Journal öffnet sich links wie das Charakterfenster, rückt für andere Fenster zur Seite und lässt sich nicht verschieben. Aus: Es steht, wo du es hinschiebst."
+de["The journal opens at the left edge like the character window, moves aside for other windows, closes when there is no room and cannot be dragged. Off: it stands where you put it."] = "Das Journal öffnet sich links wie das Charakterfenster, rückt für andere Fenster zur Seite, schließt sich, wenn kein Platz ist, und lässt sich nicht verschieben. Aus: Es steht, wo du es hinschiebst."
 de["Scales the journal, as far as the screen has room."] = "Skaliert das Journal, soweit der Bildschirm Platz hat."
 de["Fish window, cast timer and journal back to their standard places, also in immersion mode."] = "Angelfenster, Wurfzeitanzeige und Journal zurück an ihre Standardplätze, auch im Immersionsmodus."
 

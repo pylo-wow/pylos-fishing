@@ -336,7 +336,7 @@ do
     UpdateUIPanelPositions = function() log[#log + 1] = "update" end
     local function Log() local s = table.concat(log, " "); log = {}; return s end
     book.Close(); eq(Log(), "", "option off: not the game's"); book.Open()
-    db.journalDock = true; book.Dock(); eq(Log(), "show", "option on: joins"); eq(j.shown, true, "still open"); eq(j.attrs["UIPanelLayout-area"], "left", "at the left")
+    db.journalDock = true; book.Dock(); eq(Log(), "show", "option on: joins"); eq(j.shown, true, "still open"); eq(j.attrs["UIPanelLayout-area"], "left", "at the left"); eq(j.attrs["UIPanelLayout-width"], 840, "its own width counts")
     book.Place(); eq(Log(), "update", "a new size: the game places it"); j.scripts.OnDragStop(); eq(fm.char.journalPos, nil, "not dragged")
     fm.ToggleJournal(); eq(Log(), "hide", "closed by the game"); fm.ToggleJournal(); eq(Log(), "show", "and opened")
     H.combat = true; fm.ToggleJournal(); eq(j.shown, false, "closed in a fight"); fm.ToggleJournal(); eq(j.shown, true, "opened in a fight"); eq(Log(), "", "without the game"); eq(point, "TOPLEFT 16 -116", "at the same place")
