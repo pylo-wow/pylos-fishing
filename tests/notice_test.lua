@@ -47,7 +47,7 @@ eq(row.parent, panel, "hangs at the fish window"); eq(tab.parent, panel, "its ta
 local page; for _, f in ipairs(ALL_FRAMES) do if rawget(f, "close") and f.close.scripts.OnClick == tab.click then page = f end end
 tab.click(); eq(fm.db.campOpen, true, "remembered"); eq(tab.checked, true, "pressed"); eq(row.shown, true, "there"); eq(At(row), "TOPLEFT Panel -6", "under the fish window"); assert(page.point[5] > 120, "still behind it")
 local y, frames = page.point[5], 0; while row.scripts.OnUpdate do row.scripts.OnUpdate(row, 0.0167); frames = frames + 1; assert(y - page.point[5] < 17, "smooth"); y = page.point[5] end
-assert(frames < 20, "done in time"); eq(y, -6, "out"); eq(row.h, 126, "its height"); eq(page.w, 300, "as wide as the fish window")
+assert(frames < 20, "done in time"); eq(y, -12, "out"); eq(row.h, 132, "its height"); eq(page.w, 300, "as wide as the fish window")
 counts[279981], counts[279966] = 3, 1; Bags()
 local cells = {}; for _, f in ipairs(ALL_FRAMES) do if f.attrs.type == "macro" then cells[#cells + 1] = f end end
 eq(cells[1].point[4] .. " " .. cells[2].point[4] .. " " .. cells[3].point[4], "50 150 250", "three columns"); eq(cells[1].count.text .. "|" .. cells[3].count.text, "3|", "how many, from two on")
@@ -64,7 +64,7 @@ event.close.scripts.OnClick(); eq(event.shown, false, "closed"); Tick(); eq(even
 clock = 14 * 3600 + 60; Tick(); eq(event.shown, true, "it starts: once more"); eq(event.h, 34 + 29 + 10 + 34 + 12, "bar and rare fish")
 tab.click(); Slide(row); eq(row.shown, false, "it closes"); eq(At(event), "TOPLEFT Panel -6", "the event moves up")
 -- over the fish window without room; in a fight only what is not secure moves
-tab.click(); Slide(row); bottom = 100; fm.PlaceHung(); eq(At(row), "BOTTOMLEFT Panel 6", "no room: over it"); eq(page.point[1] .. " " .. page.point[5], "BOTTOMLEFT 6", "the page too"); eq(At(event), "BOTTOMLEFT PylosFishingCamp 6", "over the row")
+tab.click(); Slide(row); bottom = 100; fm.PlaceHung(); eq(At(row), "BOTTOMLEFT Panel 6", "no room: over it"); eq(page.point[1] .. " " .. page.point[5], "BOTTOMLEFT 12", "the page too"); eq(At(event), "BOTTOMLEFT PylosFishingCamp 6", "over the row")
 H.combat = true; bottom = 600; row.point = "locked"; fm.PlaceHung(); eq(row.point, "locked", "the window stays in a fight"); eq(event.point[1], "BOTTOMLEFT", "and the event beside it"); H.combat = false; fm.PlaceHung(); eq(At(row), "TOPLEFT Panel -6", "after it")
 -- over: it stays if it was open, and does not come
 clock = 18 * 3600 + 60; Tick(); eq(event.shown, true, "the result stays")

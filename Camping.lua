@@ -21,6 +21,7 @@ local HEAD, FOOT = 29, 3 -- over the buttons (title and X) and under them, with 
 local HEIGHT = HEAD + TOP + ICON + LABEL_H + BOTTOM + FOOT
 local TAB_SCALE, TAB_LOW, TAB_IN = 0.75, 10, 2 -- of the side tabs of the journal; over the lower edge of the fish window; under its metal
 local DURATION = 0.25    -- seconds for the slide
+local GAP = 12           -- to the fish window; `holder` begins at fm.NOTICE_GAP as all that hangs there
 local MARGIN = 20        -- what the slot leaves free around the window
 
 -- the item of this entry that is in the bags (the best kit first), and how many; nil when there is none
@@ -119,11 +120,11 @@ local progress, below = 0, true -- of the slide: 0 = closed, 1 = open
 
 -- puts the page where it is at this point of the slide, slow at both ends
 local function Slide()
-    local panel, gap = holder:GetParent(), fm.NOTICE_GAP
-    local hidden = (1 - progress * progress * (3 - 2 * progress)) * (gap + HEIGHT + MARGIN)
+    local panel = holder:GetParent()
+    local hidden = (1 - progress * progress * (3 - 2 * progress)) * (GAP + HEIGHT + MARGIN)
     page:ClearAllPoints()
-    page:SetPoint(below and "TOPLEFT" or "BOTTOMLEFT", panel, below and "BOTTOMLEFT" or "TOPLEFT", 0, below and hidden - gap or gap - hidden)
-    holder:SetHeight(math.max(1, HEIGHT - hidden)) -- what hangs under it goes along
+    page:SetPoint(below and "TOPLEFT" or "BOTTOMLEFT", panel, below and "BOTTOMLEFT" or "TOPLEFT", 0, below and hidden - GAP or GAP - hidden)
+    holder:SetHeight(math.max(1, GAP - fm.NOTICE_GAP + HEIGHT - hidden)) -- what hangs under it goes along
 end
 
 local function Step(_, elapsed) -- a long frame (the first drawing) does not jump
@@ -141,7 +142,7 @@ end
 
 local function Build(panel)
     holder = CreateFrame("Frame", "PylosFishingCamp", panel)
-    holder.full = HEIGHT
+    holder.full = GAP - fm.NOTICE_GAP + HEIGHT
     function holder.Placed(under)
         below = under
         slot:ClearAllPoints()
@@ -183,7 +184,7 @@ function camp.Refresh()
     local there = progress == (open and 1 or 0)
     local width = panel:GetWidth()
     holder:SetWidth(width)
-    slot:SetSize(width + 2 * MARGIN, fm.NOTICE_GAP + HEIGHT + MARGIN)
+    slot:SetSize(width + 2 * MARGIN, GAP + HEIGHT + MARGIN)
     page:SetWidth(width)
     Draw(width)
     holder:SetScript("OnUpdate", not there and Step or nil)

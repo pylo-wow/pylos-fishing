@@ -237,6 +237,10 @@ do
     eq(Y(pane, 4), Y(j.full, 3) + 26, "folded in the table"); for _ = 1, 5 do j.scripts.OnUpdate(j, 0.05) end
     eq(Slots(), 1, "on its way"); assert(math.abs(Y(pane, 4) - Y(j.list, 4)) < 2, "in its place before the end"); Settle()
 end
+-- closed while the list still glides: the drawing of every second goes on
+raw.Go({ tab = "zones", entry = 1 }, true); Rest(); raw.Go({ tab = "zones", entry = 3 }); assert(j.list.glide, "glides"); raw.Back(); Settle(); eq(j.list.shown, false, "hidden on its way")
+do local lines = j.full.lines; j.scripts.OnUpdate(j, 1.1); assert(j.full.lines ~= lines, "drawn again") end
+book.Go({ tab = "zones", entry = 3, view = "gear" })
 Click("Bay of Storms | Skill 425", j.list); eq(fm.asked.sub, "Bay of Storms", "the sub-zone"); eq(title, "Journal - Azshara: Bay of Storms", "title")
 j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back")
 fm.ToggleJournal(); eq(j.shown, false, "closed")
