@@ -206,23 +206,6 @@ end
 -- Overview
 --------------------------------------------------------------------
 
--- the skill of each cast a fish got away at, with how many got away then, all sub-zones together (db.outcomes, kept
--- since later than the zone's count)
-local function GetawaySkills(id)
-    local by, skills, out = {}, {}, {}
-    for _, bySkill in pairs(At(fm.db.outcomes, id) or {}) do
-        for skill, o in pairs(bySkill) do
-            if type(skill) == "number" and type(o) == "table" and (o[2] or 0) > 0 then
-                if not by[skill] then by[skill] = 0; skills[#skills + 1] = skill end
-                by[skill] = by[skill] + o[2]
-            end
-        end
-    end
-    table.sort(skills)
-    for i, skill in ipairs(skills) do out[i] = ("%d (%d)"):format(skill, by[skill]) end
-    return #out > 0 and table.concat(out, ", ") or nil
-end
-
 local function SubZones(id)
     local subs = {}
     for name, s in pairs(At(fm.db.subFishing, id) or {}) do
@@ -271,8 +254,6 @@ local function Overview(z, sub, place, rank, of)
     if type(z.id) == "number" then Add({ advice = (fm.check.Hint(fm.check.Look(place))) }) end
     if z.casts > 0 then
         Add({ pair = { parts.Most(z.items, VISITED, function() Go(z.id, "loot") end), MostVisited(z) } })
-        local skills = GetawaySkills(z.id)
-        if skills then Add({ note = LF("Got away at skill: %s", skills) }) end
     end
     return lines
 end
