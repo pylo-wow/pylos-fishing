@@ -343,7 +343,7 @@ function spots.MakeMap(row, large)
             Zoom(row, delta > 0 and 1 / STEP or STEP, (x - row.left) / row.size, (y - row.top) / row.size)
         end)
     else
-        row.enlarge = Button(110, "TOPLEFT", 4, -4, L("Large map"), function() spots.SwitchLarge(row.map) end)
+        row.enlarge = Button(110, "TOPLEFT", 4, -4, L("Large map"), function() spots.OpenLarge(row.map) end)
     end
     -- dragging moves the part shown
     row.box:EnableMouse(true)
@@ -441,6 +441,12 @@ local function BuildLarge()
     window:SetPoint("CENTER")
     window:Hide()
     window.CloseButton:SetScript("OnClick", function() window:Hide() end)
+    window:HookScript("OnHide", function()
+        if window:IsShown() then return end -- only the whole interface is hidden
+        local journal = window.journal
+        window.journal = nil
+        if journal and not fm.flyout.AnyOpen() then journal:Show() end -- where it was
+    end)
     if UISpecialFrames then table.insert(UISpecialFrames, "PylosFishingLargeMap") end -- Esc
     window.map = CreateFrame("Frame", nil, window)
     window.map:SetPoint("TOPLEFT", EDGE, -HEAD)
@@ -452,12 +458,20 @@ local function BuildLarge()
     end)
 end
 
--- Opens a map of the Journal in the large window; the same one a second time closes it.
-function spots.SwitchLarge(map)
+-- Opens a map of the Journal in the large window. The Journal makes room and comes back when the map is closed.
+function spots.OpenLarge(map)
     if not window then BuildLarge() end
-    local same = window.shows and window.shows.id == map.id and window.shows.item == map.item
-    if same and window:IsShown() then window:Hide() return end
     window.shows = map
+    local journal = fm.JournalFrame()
+    if journal and journal:IsShown() then
+        window.journal = journal
+        journal:Hide()
+    end
     DrawLarge()
     window:Show()
 end
+
+function spots.CloseLarge() if window then window:Hide() end end
+
+-- Whether the Journal waits for the large map to close (it counts as open at a reload).
+function spots.JournalWaits() return window ~= nil and window.journal ~= nil end

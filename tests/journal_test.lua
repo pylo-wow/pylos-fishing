@@ -670,7 +670,7 @@ do
     card.scripts.OnClick(card)
     db.catchSpots, C_Map = nil, keep
 end
--- the waters of a zone: a section of the zone page with a button for the large map; a line and its water light up together
+-- the waters of a zone: a section of the zone page with a button for the large map, a line with a tooltip per water
 do
     local stats, keep, tip, noTip = db.zoneStats, C_Map, ns.Tooltip, ns.HideTooltip
     ns.Tooltip, ns.HideTooltip = function() return Frame() end, function() end
@@ -687,17 +687,14 @@ do
         assert(row.class ~= "map", "no small map in the list")
         if row.class == "button" and row.shown then button = row end
     end
-    local switch = ns.spots.SwitchLarge
-    ns.spots.SwitchLarge = function(m) opened = m end
+    local switch = ns.spots.OpenLarge
+    ns.spots.OpenLarge = function(m) opened = m end
     assert(button.text == "Open map"); button.scripts.OnClick(button)
-    ns.spots.SwitchLarge = switch
+    ns.spots.OpenLarge = switch
     assert(opened.id == 1413 and opened.item == nil, "the button opens the map of the waters")
     local pond, coast = Shown("^area388$"), Shown("^area392$")
-    assert(pond and coast and pond.water and not pond.marked, "the waters under the map")
-    pond.scripts.OnEnter(pond)
-    assert(ns.water.IsPointed(pond.water[1]) and pond.marked and not coast.marked, "the line under the mouse marks its water")
-    pond.scripts.OnLeave(pond); assert(not pond.marked, "and lets go")
-    ns.water.Point(coast.water[1]); assert(coast.marked, "pointed at on the map: its line lights up"); ns.water.Point(nil)
+    assert(pond and coast and pond.water and coast.water, "the waters under the button")
+    pond.scripts.OnEnter(pond); pond.scripts.OnLeave(pond)
     for _ = 1, 20 do list.scripts.OnMouseWheel(list, 1) end
     Click("^Waters"); Click("^Barrens$")
     db.zoneStats, db.catchSpots, db.waterCatches, C_Map = stats, nil, nil, keep

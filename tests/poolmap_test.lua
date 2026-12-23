@@ -80,6 +80,7 @@ assert(#row.poolPins == 2 and row.poolPins[1].shown and row.poolPins[1].cluster.
 assert(math.abs(at[row.poolPins[1]][1] - 450) < 1e-6 and math.abs(at[row.poolPins[1]][2] + 120) < 1e-6, "at its place")
 local first = row.poolPins[1].cluster
 ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolPins[1].cluster == first, "not again")
+ns.db.poolSpots[7][1].n = 9; ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolPins[1].cluster.pools["Sagefish School"].n == 9, "a new catch"); ns.db.poolSpots[7][1].n = 3
 ns.DrawPoolPins(row, 7, 1800, 1200); assert(#row.poolPins == 2 and at[row.poolPins[1]][1] == 900, "zoomed: moved, not more")
 local tip = {}
 ns.Tooltip = function() return { SetOwner = function() end, SetText = function() end, AddLine = function(_, s) tip[#tip + 1] = s end, Show = function() end } end

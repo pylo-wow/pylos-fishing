@@ -32,7 +32,7 @@ for mapID, raw in pairs(ns.waters) do
             assert(one.layers[n][2] == tile and #one.layers[n] % 2 == 0, "one tile after the other")
             tile = tile + (#one.layers[n] - 2) / 2
         end
-        assert(#one.layers[1] > 2 or one.name:find("area"), "drawn")
+        assert(#one.layers[1] > 2 and #one.layers[2] > 2 and #one.layers[3] > 2, "drawn: " .. mapID .. " " .. one.name)
     end
     assert(tile <= 16 * raw.height / 64 and tile > 16 * raw.height / 128, "it holds them, and not half of it is empty")
     for _, one in ipairs(zone) do
@@ -121,17 +121,15 @@ GetCursorPosition = function() return mx, my end
 row.box.GetEffectiveScale = function() return 1 end
 row.box.GetLeft = function() return 0 end
 row.box.GetTop = function() return 0 end
-local told = 0
-water.onPoint = function() told = told + 1 end
 row.box.scripts.OnEnter(); assert(row.watch.shown, "watches")
 row.watch.scripts.OnUpdate()
-assert(water.IsPointed(zone[1]) and pond.red == 1 and told == 1 and shown.title == "area2" and shown[1] == "8 caught" and shown[2] == "|Ticon:16:16|t item5 75%"
+assert(pond.red == 1 and shown.title == "area2" and shown[1] == "8 caught" and shown[2] == "|Ticon:16:16|t item5 75%"
     and shown[#shown - 1] == "1 from a pool" and shown[#shown] == "4 from open water", "the pond under the mouse")
 mx = 250; row.watch.scripts.OnUpdate()
 assert(pond.red == 0.27 and shown.title == "area1 (sea)" and shown[1] == "no data" and laid == 9 and row.waterTiles[6].red == 1 and not row.waterTiles[5].shown, "a water without catches shows only under the mouse")
-mx = 290; row.watch.scripts.OnUpdate(); assert(not water.IsPointed(zone[2]), "far out, where the sea has faded: nothing")
-mx = 200; row.watch.scripts.OnUpdate(); assert(not row.waterTiles[6].shown and hidden == 1 and not water.IsPointed(zone[2]), "beside it: nothing")
-water.Point(zone[1]); assert(pond.red == 1, "from the list"); row.box.scripts.OnLeave(); assert(pond.red == 0.27 and not row.watch.shown, "gone")
+mx = 290; row.watch.scripts.OnUpdate(); assert(not row.waterTiles[6].shown, "far out, where the sea has faded: nothing")
+mx = 200; row.watch.scripts.OnUpdate(); assert(not row.waterTiles[6].shown and hidden == 1, "beside it: nothing")
+water.Point(zone[1]); assert(pond.red == 1); spots.DrawMap(row, map, 330); assert(pond.red == 1 and row.waterTiles[3].shown, "resized: still golden"); spots.DrawMap(row, map, 300); row.box.scripts.OnLeave(); assert(pond.red == 0.27 and not row.watch.shown, "gone")
 row.closer.scripts.OnClick(); assert(math.abs(pond.w - 1.5 * side) < 1e-6, "zoomed with the map")
 -- two zones opened, two maps: a water lights up only on its own
 ns.waters[10] = { zone = 1, cols = 100, rows = 60, wide = 100, tall = 60, height = 64, 2, Shape(10, 10, 5, 5), One(1, 2) }
@@ -155,6 +153,10 @@ local root = Frame()
 root.GetWidth, root.GetHeight = function() return 1366 end, function() return 768 end
 ns.Root, ns.SkillsBackground, ns.MakeDraggable = function() return root end, function() end, function() end
 UISpecialFrames = {}
+local journal, busy = Frame(), false -- it makes room for the map and comes back
+journal.shown = true
+ns.JournalFrame, ns.flyout = function() return journal end, { AnyOpen = function() return busy end }
+assert(not spots.JournalWaits(), 'no large map yet'); spots.CloseLarge()
 C_Map.GetMapInfo = function(id) return { name = "zone" .. id } end
 spots.DrawMap(row, spots.MapOf(9), 300)
 row.enlarge.scripts.OnClick()
@@ -162,6 +164,13 @@ local large
 for _, f in ipairs(ALL_FRAMES) do if f.map and f.map.box then large = f end end
 assert(large.shown and large.map.width == 921 and large.map.size == 1 and #large.map.waterTiles == 4 and poolsOf == 9 and not large.map.enlarge, "large, with the waters, no button to itself")
 assert(UISpecialFrames[1] == "PylosFishingLargeMap", "Esc closes it")
+assert(not journal.shown and spots.JournalWaits(), "the Journal is closed")
+large.scripts.OnHide(); assert(not journal.shown and spots.JournalWaits(), "the interface hidden with Alt-Z: nothing")
+spots.CloseLarge(); assert(not large.shown); large.scripts.OnHide(); assert(journal.shown and not spots.JournalWaits(), "and open again after it")
+row.enlarge.scripts.OnClick(); busy = true; spots.CloseLarge(); large.scripts.OnHide()
+assert(not journal.shown and not spots.JournalWaits(), "the settings are open in its place: it stays closed"); busy = false
+row.enlarge.scripts.OnClick(); spots.CloseLarge(); large.scripts.OnHide(); assert(not journal.shown, "it was not open before: it stays closed")
+row.enlarge.scripts.OnClick()
 large.map.box.GetEffectiveScale, large.map.box.GetLeft, large.map.box.GetTop = function() return 1 end, function() return 0 end, function() return 0 end
 mx, my = 921 / 4, -614 / 4
 large.map.box.scripts.OnMouseWheel(large.map.box, 1)
@@ -174,5 +183,4 @@ large.map.waterTiles[1].SetVertexColor = function(self, r) self.red = r end
 water.Point(zone[1]); assert(row.waterTiles[1].red == 1 and large.map.waterTiles[1].red == 1, "both maps light up"); water.Point(nil)
 spots.DrawMap(row, spots.MapOf(9, 5), 300); row.enlarge.scripts.OnClick()
 assert(large.shown and large.map.dots[1].shown and poolsOf == nil, "another map takes its place")
-row.enlarge.scripts.OnClick(); assert(not large.shown, "the same again: closed")
 print("ok")

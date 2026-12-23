@@ -104,11 +104,16 @@ end
 
 -- The pools of a map on a row of CatchMap.lua (nil: none), its canvas is `width` x `height`; the pins move with it.
 function fm.DrawPoolPins(row, mapID, width, height)
-    local count = #(mapID and fm.db.poolSpots and fm.db.poolSpots[mapID] or {})
-    local shows = table.concat({ mapID or 0, width, count, fm.db.poolMapSize, fm.db.poolMapOpacity }, ":")
+    local spots = mapID and fm.db.poolSpots and fm.db.poolSpots[mapID] or {}
+    local count, named = 0, 0 -- new catches change the tooltip, a spot gets its name later
+    for _, spot in ipairs(spots) do
+        count = count + (spot.n or 0) + (spot.visits or 0)
+        if spot.name then named = named + 1 end
+    end
+    local shows = table.concat({ mapID or 0, width, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity }, ":")
     if row.poolShows == shows then return end
     row.poolShows, row.poolPins = shows, row.poolPins or {}
-    local clusters = count > 0 and Clusters(mapID) or {}
+    local clusters = #spots > 0 and Clusters(mapID) or {}
     for i, c in ipairs(clusters) do
         local pin = row.poolPins[i]
         if not pin then

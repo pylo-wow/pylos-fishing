@@ -671,7 +671,7 @@ local function WaterSection(key, mapID)
     if not fm.water.Of(mapID) then return nil end
     local fished = fm.water.Fished(mapID)
     return { key = key, name = Counted(L("Waters"), LF("%d fished", #fished)), detail = function()
-        local rows = { { button = "Open map", click = function() fm.spots.SwitchLarge({ id = mapID }) end } }
+        local rows = { { button = "Open map", click = function() fm.spots.OpenLarge({ id = mapID }) end } }
         for _, c in ipairs(fished) do
             rows[#rows + 1] = { name = c.one.name, text = tostring(c.n), fill = c.n / fished[1].n, water = { c.one, mapID } }
         end
@@ -1079,10 +1079,7 @@ local function CutTexts(row)
 end
 
 local function LineTip(row)
-    if row.water then
-        fm.water.Point(row.water[1])
-        return fm.water.Tip(row, "ANCHOR_LEFT", unpack(row.water))
-    end
+    if row.water then return fm.water.Tip(row, "ANCHOR_LEFT", unpack(row.water)) end
     local tip, cut = row.tip, CutTexts(row)
     if not tip and #cut == 0 then return end
     local GameTooltip = fm.Tooltip()
@@ -1377,14 +1374,11 @@ local function MakeLine(pane, class)
         row.name, row.bar = row.Content.Name, row.Content.SkillsBar
         row.icon = row.Content:CreateTexture(nil, "ARTWORK")
         row.icon:SetSize(20, 20)
-        row.IsSelected = function(self) return self.marked end -- the template's highlight asks for this
+        row.IsSelected = function() return false end -- the template's highlight asks for this
         if class == "sub" then row.ToggleCollapseButton:SetScript("OnClick", function() Click(row) end) end
     end
     row:HookScript("OnEnter", LineTip)
-    row:HookScript("OnLeave", function()
-        if row.water then fm.water.Point(nil) end
-        fm.HideTooltip()
-    end)
+    row:HookScript("OnLeave", function() fm.HideTooltip() end)
     return row
 end
 
@@ -1445,7 +1439,6 @@ end
 local function DrawLine(row, line, width)
     local w = width - line.indent
     row.click, row.tip, row.open, row.water = line.click, line.tip, line.open, line.water
-    row.marked = line.water and fm.water.IsPointed(line.water[1])
     if row.class == "text" then return DrawText(row, line, w) end
     if row.class == "sep" then row.line:SetWidth(w) return end
     if row.class == "chart" then return DrawChart(row, line.cols, w) end
@@ -1616,16 +1609,6 @@ Refresh = function()
     frame.PlaceTabs()
 end
 
--- the water under the mouse on the map: its line in the list lights up
-fm.water.onPoint = function()
-    for _, row in ipairs(frame and frame.panes[1].rows or {}) do
-        if row.water then
-            row.marked = fm.water.IsPointed(row.water[1])
-            row:RefreshHighlightVisuals()
-        end
-    end
-end
-
 local function MakePane(x)
     local pane = CreateFrame("Frame", nil, frame)
     pane:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -HEAD_TOP)
@@ -1669,7 +1652,10 @@ local function Build(panel)
             ScrollToTop()
             Refresh()
         end,
-        onShow = function() Refresh() end,
+        onShow = function()
+            fm.spots.CloseLarge() -- one of the two at a time
+            Refresh()
+        end,
     })
     frame.empty = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     frame.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -HEAD_TOP)
@@ -1729,7 +1715,7 @@ end
 
 -- What is open in the journal, to have it again after a reload (Flyout.lua); nil while it is closed.
 function fm.JournalState()
-    if not (frame and frame:IsShown()) then return nil end
+    if not (frame and (frame:IsShown() or fm.spots.JournalWaits())) then return nil end
     return { view = View(), offset = frame.panes[1].offset, open = open, selected = selected, search = frame.search:GetText(),
         place = fm.check.place, spot = fm.flyout.Spot(frame) }
 end

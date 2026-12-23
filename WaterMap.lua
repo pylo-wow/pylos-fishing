@@ -61,7 +61,7 @@ local function Tiles(text, first)
     return out, first
 end
 
-local read = {} -- [map id] = its waters: { { map, key, name, pieces, layers }, ... } with cols, rows, wide, tall and byKey
+local read = {} -- [map id] = its waters: { { map, key, name, pieces, layers, sea }, ... } with cols, rows, wide, tall and byKey
 
 -- The waters of a zone map, or nil when the addon has none for it.
 function water.Of(mapID)
@@ -75,7 +75,7 @@ function water.Of(mapID)
         if area == raw.zone then name = LF(raw[i] < 0 and "%s (sea)" or "%s (inland)", name) end -- no sub-zone of its own
         local pieces = Pieces(raw[i + 1])
         -- the key in the save is its first cell, so it is found again when the shapes were made anew
-        local one = { map = mapID, key = pieces[2] * raw.cols + pieces[1], name = name, pieces = pieces }
+        local one = { map = mapID, key = pieces[2] * raw.cols + pieces[1], name = name, pieces = pieces, sea = raw[i] < 0 }
         one.layers, tile = Tiles(raw[i + 2], tile)
         zone[#zone + 1], zone.byKey[one.key] = one, one
     end
@@ -178,10 +178,8 @@ local POINTED = { { 1, 0.8, 0.24, 0.5 }, { 1, 0.94, 0.67, 0.95 }, { 1, 0.8, 0.24
 local TILE, SHEET = 64, 1024 -- pixels: a tile in the picture, the width of the picture
 local EDGE = 3 -- pixels beside a water that still count, a pond is small
 
-local pointed -- the water under the mouse, on the map or in the list under it
+local pointed -- the water under the mouse
 local maps = {} -- [row of CatchMap.lua] = true: the maps that show waters
-
-function water.IsPointed(one) return one ~= nil and one == pointed end
 
 -- the tiles of one layer of a water, put on the map: { from, to } in row.waterTiles
 local function Lay(row, one, n)
@@ -238,7 +236,7 @@ local function Drawn(one, x, y)
     return false
 end
 
--- Marks a water on the map and in the list (nil: none).
+-- Marks a water on the map (nil: none).
 function water.Point(one)
     if one == pointed then return end
     local before = pointed
@@ -247,7 +245,6 @@ function water.Point(one)
         if before and before.map == row.map.id then Paint(row, before) end
         if one and one.map == row.map.id then Paint(row, one) end
     end
-    if water.onPoint then water.onPoint() end -- Journal.lua: the line in the list
 end
 
 function water.Tip(owner, anchor, one, mapID)
@@ -280,7 +277,7 @@ local function Follow(row)
     row.mouseX, row.mouseY = x, y
     local zone = water.Of(row.map.id)
     local one = water.Near(zone, x, y, EDGE / row.waterWidth * zone.wide)
-    if one and not Drawn(one, x, y) then one = nil end
+    if one and one.sea and not Drawn(one, x, y) then one = nil end
     if one == pointed then return end
     water.Point(one)
     if one then water.Tip(row.box, "ANCHOR_CURSOR_RIGHT", one, row.map.id) else fm.HideTooltip() end
@@ -313,4 +310,5 @@ function water.Draw(row, fished, width)
     if not fished then row.watch:Hide() return end
     for _, c in ipairs(fished) do row.waterFished[c.one] = true end
     for _, c in ipairs(fished) do Paint(row, c.one) end
+    if pointed and pointed.map == row.map.id then Paint(row, pointed) end -- zoomed under the mouse
 end
