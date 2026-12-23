@@ -247,7 +247,7 @@ do -- the grouped list: heads, chips under the Open button, a click on a head fo
     assert(Count("Fish") >= 1 and Count("Other") >= 1, "group heads shown")
     local chips = 0
     for _, f in ipairs(ALL_FRAMES) do if f.shown and f.back and f.label then chips = chips + 1 end end
-    assert(chips == 4, "four chips: " .. chips)
+    assert(chips == 5, "five chips: " .. chips)
     local tip
     ns.ShowTip = function(_, _, lines) tip = lines end
     ns.CatchRowClick(1) -- the Fish head folds

@@ -158,5 +158,11 @@ assert(sum == 12660 + 250, "total adds up: " .. sum)
 db.catchSort = "price"
 local ranked = rowsOf({ [5000] = 1, [6291] = 1 }, { [5000] = { [13758] = 2 } }, { [5000] = 1 })
 assert(ranked[1].id == 5000, "a container worth 24690 ranks first")
+-- the price of one: what the rows show, their order and bars; the values below stay those of the pile
+local one, _, all, top = rowsOf({ [6291] = 60, [13758] = 1, [5000] = 3 }, { [5000] = { [6291] = 4 } }, { [5000] = 2 }, { [5000] = 100 }, { groups = true, each = true })
+local by = {}; for _, r in ipairs(one) do by[r.kind .. (r.id or r.key or "")] = r end
+assert(one[1].kind == "group" and one[1].value == 27345 and one[2].id == 13758 and one[3].id == 6291 and one[3].shown == 250 and one[3].value == 15000, "one: 12345 before 250, the head counts all")
+assert(by.item5000.shown == 550 and by.inner6291.shown == 250 and by.coins.value == 100 and all == 28445 and top == 12345, "a container: what one opening brought")
+assert(strip(select(2, ns.CatchCells(one[3]))) == strip(ns.ShortMoney(250)), "the list says the price of one")
 db.catchSort = nil
 print("fishwin tests ok")

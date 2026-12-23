@@ -20,7 +20,7 @@ local BUTTON_X = 64                -- the mode and immersion buttons start besid
 local HALF = math.floor((WIDTH - BUTTON_X - PAD - 4) / 2)
 local GREY = "|cff999999"
 local PLUS, MINUS = "Interface/Buttons/UI-PlusButton-Up", "Interface/Buttons/UI-MinusButton-Up"
-local SORT_X, SORT_W, TOGGLE_W = 32, 54, 62 -- the row above the list: "Sort", three joined chips, a check box at the right end
+local SORT_W, GROUPS_W, EACH_W = 47, 62, 50 -- the row above the list: three joined chips, two check boxes at the right end
 local SESSION_H = 76                 -- the session figures: two rows of three columns (label over figure)
 local STAT_W = math.floor(BODY / 3)           -- the three figures share the width evenly, each centred in its third
 local CHIP_H = 16                    -- height of the chips above the caught list
@@ -377,22 +377,17 @@ local function BuildWindow()
     end
     parts.FitCells()
     parts.open = fm.boxes.CreateButton(panel, 0, 0, BODY) -- only shown when there is something to open
-    -- the chips above the list: the order (value, amount, name) and the groups
+    -- the chips above the list: the order (value, amount, name), the groups, and the price of one
     parts.chips = {}
-    parts.sortLabel = Text(SORT_X - 4)
-    parts.sortLabel:SetText(GREY .. L("Sort") .. "|r")
-    parts.sortLabel:SetWordWrap(false)
-    parts.sortLabel:SetHeight(CHIP_H)
-    parts.sortLabel:SetJustifyV("MIDDLE")
     parts.rule = panel:CreateTexture(nil, "ARTWORK") -- a hairline between the chips and the list
     parts.rule:SetSize(BODY, 1)
     parts.rule:SetColorTexture(1, 0.82, 0, 0.18)
-    local function Chip(label, tip, isOn, onClick, toggle)
+    local function Chip(label, tip, isOn, onClick, x, toggle) -- toggle: the width of a check box
         local b = CreateFrame("Button", nil, panel)
-        b.toggle = toggle
+        b.toggle, b.x = toggle, x
         b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         if toggle then -- a check box with its text: it is no sort order
-            b:SetSize(TOGGLE_W, CHIP_H)
+            b:SetSize(toggle, CHIP_H)
             b.back = b:CreateTexture(nil, "BACKGROUND") -- the frame of the box
             b.back:SetSize(12, 12)
             b.back:SetPoint("LEFT")
@@ -423,11 +418,13 @@ local function BuildWindow()
         parts.chips[#parts.chips + 1] = b
     end
     local function Sort(key) return function() fm.db.catchSort = key end end
-    Chip("Value", "Most valuable pile first (price times amount).", function() return fm.db.catchSort == "price" end, Sort("price"))
-    Chip("Amount", "Biggest pile first.", function() return fm.db.catchSort == "count" or fm.db.catchSort == nil end, Sort("count"))
-    Chip("Name", "A to Z.", function() return fm.db.catchSort == "name" end, Sort("name"))
+    Chip("Value", "Highest value shown first.", function() return fm.db.catchSort == "price" end, Sort("price"), 0)
+    Chip("Amount", "Biggest pile first.", function() return fm.db.catchSort == "count" or fm.db.catchSort == nil end, Sort("count"), SORT_W + 1)
+    Chip("Name", "A to Z.", function() return fm.db.catchSort == "name" end, Sort("name"), 2 * (SORT_W + 1))
     Chip("Groups", "Fish, containers and other catches under their own heads.", function() return fm.db.catchGroups and true or false end,
-        function() fm.db.catchGroups = not fm.db.catchGroups end, true)
+        function() fm.db.catchGroups = not fm.db.catchGroups end, BODY - EACH_W - GROUPS_W, GROUPS_W)
+    Chip("Each", "The price of one instead of all of them together.", function() return fm.db.catchEach and true or false end,
+        function() fm.db.catchEach = not fm.db.catchEach end, BODY - EACH_W, EACH_W)
 
     panel:SetScript("OnShow", function() fm.Redraw() end)
     parts.built = true
@@ -570,14 +567,12 @@ local function Layout(session)
     end
     -- the chips sit under the Open button, only for a list with items
     local chips = not folded and parts.hasItems and true or false
-    for i, chip in ipairs(parts.chips) do
+    for _, chip in ipairs(parts.chips) do
         chip:SetShown(chips)
-        if chips then Place(chip, top, PAD + INSET + (chip.toggle and BODY - TOGGLE_W or SORT_X + (i - 1) * (SORT_W + 1))) end
+        if chips then Place(chip, top, PAD + INSET + chip.x) end
     end
-    parts.sortLabel:SetShown(chips)
     parts.rule:SetShown(chips)
     if chips then
-        Place(parts.sortLabel, top)
         Place(parts.rule, top + CHIP_H + 3)
         bottom = top + CHIP_H + 4
         top = top + CHIP_H + 8
@@ -736,7 +731,7 @@ local function UpdateCaught(s)
     local rows, rowOf, sum, biggest = {}, nil, 0, 0
     if s and next(s.items) then
         rows, rowOf, sum, biggest = fm.CatchRows(s.items, s.opened, s.openedN, s.openedCopper,
-            { groups = fm.db.catchGroups, collapsed = parts.collapsed })
+            { groups = fm.db.catchGroups, each = fm.db.catchEach, collapsed = parts.collapsed })
     end
     local n = #rows
     parts.hasItems, parts.rowData, parts.sessionValue = n > 0, rows, sum
@@ -750,8 +745,8 @@ local function UpdateCaught(s)
         if row then
             name, value, count = fm.CatchCells(row)
             if row.kind == "group" then share = 1 -- a head has a band over the whole width
-            elseif row.kind == "item" and biggest > 0 and row.value > 0 then
-                share = row.value / biggest
+            elseif row.kind == "item" and biggest > 0 and row.shown > 0 then
+                share = row.shown / biggest
                 local quality = select(3, fm.GetItemInfo(row.id))
                 local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
                 if color then r, g, b = color.r, color.g, color.b end
