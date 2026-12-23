@@ -80,7 +80,8 @@ end
 -- In a fight they are back. The tag cannot be changed then.
 local TAG = "alwaysBlocked"
 local FRAMES = {
-    hideUnits = { "PlayerFrame", "TargetFrame" },
+    hideUnits = { "PlayerFrame", "PetFrame", "PetCastingBarFrame", "PersonalResourceDisplayFrame", "TargetFrame", "ComboFrame",
+        "FocusFrame", "BossTargetFrameContainer", "PartyFrame", "CompactRaidFrameContainer", "CompactRaidFrameManager" },
     hideBars = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight", "MultiBar5",
         "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar", "MultiCastActionBarFrame", "GamepadMainActionBarFrame" },
     hideHealKit = { "HealKitAnchor", "HealKitBuffButton", "HealKitFocusAnchor", "HealKitFocusTotAnchor", "HealKitSpotAnchor" },

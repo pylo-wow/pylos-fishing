@@ -316,14 +316,15 @@ do
             Is = function() return table.concat(names, " ") end }
     end
     local function Fight(on) if on then H.emit(fm, "PLAYER_REGEN_DISABLED"); H.combat = true else H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED") end end
+    FocusFrame, PartyFrame = Named("unitFrames"), Named("unitFrames")
     PlayerFrame, TargetFrame, MainActionBar = Named("unitFrames"), Named("unitFrames", "alwaysBlocked"), Named("actionBars")
     fm.db = { hideUnits = true, hideBars = true, hideHealKit = true }
-    fm.mode.on = true; tuning.Apply(); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "gone"); eq(MainActionBar.Is(), "actionBars alwaysBlocked", "the bar too"); eq(TargetFrame.Is(), "unitFrames alwaysBlocked", "hidden by another addon: once")
+    fm.mode.on = true; tuning.Apply(); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "gone"); eq(FocusFrame.Is(), "unitFrames alwaysBlocked", "focus"); eq(PartyFrame.Is(), "unitFrames alwaysBlocked", "group"); eq(MainActionBar.Is(), "actionBars alwaysBlocked", "the bar too"); eq(TargetFrame.Is(), "unitFrames alwaysBlocked", "hidden by another addon: once")
     Fight(true); eq(PlayerFrame.Is(), "unitFrames", "back in a fight"); Fight(false); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "gone after it")
     fm.db.hideBars = false; tuning.Reapply(); eq(MainActionBar.Is(), "actionBars", "option off"); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "the other stays")
     fm.mode.on = false; tuning.Restore(); eq(PlayerFrame.Is(), "unitFrames", "mode off: back"); eq(TargetFrame.Is(), "unitFrames alwaysBlocked", "theirs stays")
     H.combat = true; fm.mode.on = true; tuning.Apply(); eq(PlayerFrame.Is(), "unitFrames", "begun in a fight: not yet"); Fight(false); eq(PlayerFrame.Is(), "unitFrames alwaysBlocked", "after it")
-    fm.mode.on = false; tuning.Restore(); PlayerFrame, TargetFrame, MainActionBar = nil, nil, nil
+    fm.mode.on = false; tuning.Restore(); PlayerFrame, TargetFrame, MainActionBar, FocusFrame, PartyFrame = nil, nil, nil, nil, nil
 end
 
 print("tuning tests ok")
