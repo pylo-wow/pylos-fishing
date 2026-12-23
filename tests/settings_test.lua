@@ -64,7 +64,7 @@ fm.settings = { Pages = function()
         { name = "Data", groups = {
             { name = "Danger", options = { { kind = "buttons", label = "Everything", buttons = {
                 { "Wipe everything", 120, function(b) fm.Ask({ title = "Wipe", text = "All?", yes = "Wipe", anchor = b, run = function() wiped = wiped + 1 end }) end } } } } },
-            { name = "Prices", empty = "No prices.", options = { { kind = "check", field = "hiddenOpt2", label = "Also hidden", visible = function() return false end } } },
+            { name = "Prices", empty = { "Auction", "No prices." }, options = { { kind = "check", field = "hiddenOpt2", label = "Also hidden", visible = function() return false end } } },
             { name = "Reading", lines = function() return { { note = "A page of text." } } end },
         } },
     }

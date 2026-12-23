@@ -134,13 +134,17 @@ local function fishing()
             { kind = "slider", field = "poolMiniOpacity", label = "Minimap: icon opacity", min = 10, max = 100, unit = "%", dep = "poolMinimap", changed = repin,
               tip = "How solid the pool icons on the minimap are." },
         } },
-        { name = "Session and data", options = {
+        { name = "Session and data", empty = { "Prices", "With the addon TradeSkillMaster or Auctionator your catches count at their auction price, and the options for it stand here. Without one they count at what a vendor pays." }, options = {
             { kind = "step", field = "sessionGapMin", label = "Session ends after a break of", min = 5, max = 60, step = 5, unit = " min",
               tip = "Break: fishing mode off, or on without a cast. Reloads do not count." },
             { kind = "check", field = "chartData", label = "Measured amount in the charts",
               tip = "In the journal's column charts a grey column behind each one shows how much was measured." },
             { kind = "check", field = "useBaganator", label = "Use the bank data of Baganator", visible = fm.HasBaganator,
               tip = "The view Gear in the journal takes what is in your bank from Baganator. Off, or when Baganator has not seen this bank: what this addon found at your last visit." },
+            { kind = "choice", section = "Prices", field = "tsmSource", label = "TSM price source", changed = reprice, options = fm.worth.SOURCES, visible = haveTSM,
+              tip = "Values your catches. Default: sale average, then market value, then cheapest offer. Auctionator prices come first if installed." },
+            { kind = "slider", section = "Prices", field = "ahMinOverVendor", label = "Auction must beat vendor by", min = 0, max = 100, unit = "%", changed = reprice, visible = havePrices,
+              tip = "A catch counts at its auction price only when that beats the vendor price by this much." },
         } },
     } }
 end
@@ -215,12 +219,6 @@ local function display()
               tip = "Windows moved in immersion mode keep that place only there." },
             { kind = "check", section = "Immersion mode", field = "zenFade", label = "Fade the windows",
               tip = "Windows stay faint until the mouse is over them." },
-        } },
-        { name = "Prices", empty = "With the addon TradeSkillMaster or Auctionator your catches count at their auction price, and the options for it stand here. Without one they count at what a vendor pays.", options = {
-            { kind = "choice", field = "tsmSource", label = "TSM price source", changed = reprice, options = fm.worth.SOURCES, visible = haveTSM,
-              tip = "Values your catches. Default: sale average, then market value, then cheapest offer. Auctionator prices come first if installed." },
-            { kind = "slider", field = "ahMinOverVendor", label = "Auction must beat vendor by", min = 0, max = 100, unit = "%", changed = reprice, visible = havePrices,
-              tip = "A catch counts at its auction price only when that beats the vendor price by this much." },
         } },
         { name = "Effects", options = {
             { kind = "check", field = "catchEffects", label = "Catch display and skill-up light",
