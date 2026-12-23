@@ -307,6 +307,26 @@ fm.db.hideQuests = true; tuning.Apply(); H.combat = true; fm.mode.on = false; tu
 eq(shown, false, "not touched in a fight"); H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(shown, true, "back after the fight")
 ObjectiveTrackerFrame = nil
 
+-- ---- the line to type in: gone with the chat while nobody writes in it, it opens as always
+do
+    local active, box = nil, { shown = true }
+    function box:IsShown() return self.shown end
+    function box:Show() self.shown = true end
+    function box:Hide() self.shown = false end
+    function box:Deactivate() active = nil end -- style "IM": it stays shown
+    ChatFrameUtil = { GetActiveWindow = function() return active end, GetLastActiveWindow = function() return box end }
+    local before = hooksecurefunc
+    hooksecurefunc = function(t, name, fn) local old = t[name]; t[name] = function(...) old(...); fn(...) end end
+    ChatFrame1EditBox = box
+    fm.db = { hideChat = true }; fm.mode.on = true; tuning.Frames(); eq(box.shown, false, "gone with the chat")
+    active = box; box:Show(); tuning.Frames(); eq(box.shown, true, "opened to write"); box:Deactivate(); eq(box.shown, false, "sent: gone again")
+    H.emit(fm, "PLAYER_REGEN_DISABLED"); eq(box.shown, true, "back in a fight"); box:Deactivate(); eq(box.shown, true, "and it stays")
+    H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(box.shown, false, "gone after it")
+    active = box; box:Show(); fm.mode.on = false; tuning.Frames(); eq(box.shown, true, "the mode ends while writing"); box:Deactivate(); eq(box.shown, true, "back for good")
+    box:Hide(); fm.mode.on = true; tuning.Frames(); fm.mode.on = false; tuning.Frames(); eq(box.shown, false, "style classic: was hidden, stays hidden")
+    ChatFrameUtil, ChatFrame1EditBox, hooksecurefunc = nil, nil, before
+end
+
 -- ---- frames that are gone in fishing mode, but not in a fight
 do
     local function Named(...)

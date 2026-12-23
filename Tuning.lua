@@ -100,7 +100,7 @@ local FRAMES = {
     hideBuffs = { "BuffFrame", "DebuffFrame" },
     hideMeter = { "DamageMeter" }, -- its windows hang under it
     hideChat = { "GeneralDockManager", "QuickJoinToastButton", "TextToSpeechButtonFrame", "ChatFrameToggleVoiceDeafenButton",
-        "ChatFrameToggleVoiceMuteButton" }, -- the line to type in is not under a chat window: it still opens
+        "ChatFrameToggleVoiceMuteButton" }, -- the line to type in: see ChatLine
     hideHealKit = { "HealKitAnchor", "HealKitBuffButton", "HealKitFocusAnchor", "HealKitFocusTotAnchor", "HealKitSpotAnchor" },
 }
 for i = 1, 10 do
@@ -115,8 +115,34 @@ local function Tagged(frame) -- by another addon (HealKit does it to the target 
     return false
 end
 
+-- The line to type in stays on screen, faint, in the chat style "IM" of the game. It must not get the tag: it would not open.
+-- So it is only hidden while nobody writes in it (the game shows it itself when it opens).
+local lineGone, lineHidden = false, false
+local lines = {} -- [i] = true: hooked
+local function HideLine(box)
+    if lineGone and box:IsShown() then lineHidden = true; box:Hide() end
+end
+local function ChatLine(gone)
+    if gone == lineGone or not ChatFrameUtil then return end
+    lineGone = gone
+    if gone then
+        for i = 1, 10 do
+            local box = _G["ChatFrame" .. i .. "EditBox"]
+            if box then
+                if not lines[i] then lines[i] = true; hooksecurefunc(box, "Deactivate", HideLine) end
+                if box ~= ChatFrameUtil.GetActiveWindow() then HideLine(box) end
+            end
+        end
+    elseif lineHidden then
+        lineHidden = false
+        local box = ChatFrameUtil.GetLastActiveWindow()
+        if box then box:Show() end
+    end
+end
+
 function tuning.Frames()
     if InCombatLockdown() then tuning.waiting = true return end
+    ChatLine(fm.mode.on and fm.db.hideChat and not fighting and not editing or false)
     for field, names in pairs(FRAMES) do
         local want = fm.mode.on and fm.db[field] and (fm.db.hideBars or not field:find("^hideBar")) and not fighting and not editing
         for _, name in ipairs(names) do
