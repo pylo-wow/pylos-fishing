@@ -220,17 +220,57 @@ local function Scale()
     return k
 end
 
+-- The option journalDock: the journal stands where the game's own windows stand. The game places it: opened with its
+-- ShowUIPanel the journal takes a place at the left, moves aside for others and closes when there is no room. Addons may not
+-- do that in a fight, and in immersion mode the game's windows are hidden: then it opens on its own, at the left as well in a
+-- fight, and joins the others afterwards (Dock).
+local docked = false -- the game places it now
+local function Fixed() return fm.db.journalDock and not fm.zenActive and true or false end
+
 -- At its saved place (its middle, from the middle of the screen, in units of the screen), else in the middle.
 function book.Place()
     if not frame then return end
     local k = Scale()
+    if docked then
+        frame:SetScale(k)
+        if frame:IsShown() and not InCombatLockdown() then UpdateUIPanelPositions(frame) end
+        return
+    end
     local pos = fm.char[fm.PosField("journalPos")] or fm.char.journalPos
     frame:SetScale(k)
     frame:ClearAllPoints()
+    if Fixed() then frame:SetPoint("TOPLEFT", fm.Root(), "TOPLEFT", 16 / k, -116 / k) return end -- the game's own numbers
     frame:SetPoint("CENTER", fm.Root(), "CENTER", pos and pos[1] / k or 0, pos and pos[2] / k or 0)
 end
 
+local function Reveal()
+    if frame:IsShown() then return end
+    docked = Fixed() and not InCombatLockdown()
+    book.Place()
+    if docked then
+        ShowUIPanel(frame)
+        if frame:IsShown() then return end
+        docked = false -- the game has no room for it now (a window of its own that allows no other)
+        book.Place()
+    end
+    frame:Show()
+end
+
+function book.Close()
+    if not book.IsShown() then return end
+    if docked and not InCombatLockdown() then HideUIPanel(frame) else frame:Hide() end -- after a plain Hide the game tidies up itself
+end
+
+-- The open journal joins the game's windows or leaves them, when that has changed (the option, a fight, immersion mode).
+function book.Dock()
+    if not book.IsShown() or InCombatLockdown() or docked == Fixed() then return end
+    book.Close()
+    Reveal()
+end
+fm.On("PLAYER_REGEN_ENABLED", book.Dock)
+
 local function Dragged()
+    if Fixed() then return end
     frame:StopMovingOrSizing()
     local x, y = frame:GetCenter()
     local rootX, rootY = fm.Root():GetCenter()
@@ -285,10 +325,13 @@ local function Build()
     frame:EnableMouse(true)
     frame:SetMovable(true)
     frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStart", function() if not Fixed() then frame:StartMoving() end end)
+    for name, value in pairs({ defined = true, area = "left", pushable = 1, whileDead = 1, extraWidth = TAB_ROOM }) do -- for ShowUIPanel
+        frame:SetAttribute("UIPanelLayout-" .. name, value)
+    end
     frame:SetScript("OnDragStop", Dragged)
     frame:Hide()
-    frame.CloseButton:SetScript("OnClick", function() frame:Hide() end)
+    frame.CloseButton:SetScript("OnClick", book.Close)
 
     frame.tabs = {}
     for i, def in ipairs(tabs) do
@@ -360,10 +403,11 @@ local function Build()
     frame:SetScript("OnShow", function() book.Refresh() end)
     frame:SetScript("OnHide", function()
         if frame:IsShown() then return end -- only the whole interface is hidden
+        docked = false
         local tab = byKey[now.tab]
         if tab.Leave then tab.Leave() end
     end)
-    fm.AddWindow(frame, fm.RANK_BOOK)
+    fm.AddWindow(frame, fm.RANK_BOOK, book.Close)
     fm.FadeTogether(book.Frame, MouseOver)
     book.Place()
 end
@@ -423,14 +467,14 @@ end
 function book.Open(route)
     if not frame then Build() end
     if route or not now then book.Go(route or fm.db.journalView, true) end
-    frame:Show()
+    Reveal()
 end
 
 -- on the page this tab was left on
 function book.OpenTab(key) book.Open(last[key] or { tab = key }) end
 
 function fm.ToggleJournal()
-    if book.IsShown() then frame:Hide() else book.Open() end
+    if book.IsShown() then book.Close() else book.Open() end
 end
 
 function fm.JournalFrame() return frame end

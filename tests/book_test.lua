@@ -328,6 +328,25 @@ db.journalScale = 130; book.Place(); eq(j.scale, 1.3, "the option"); root.w, roo
 book.Place(); j.GetCenter = function() return 1000, 500 end; j.scripts.OnDragStop(); eq(fm.char.journalPos[1] .. " " .. fm.char.journalPos[2], "-110 -112", "saved: the middle, in units of the screen"); eq(point, "CENTER -137.5 -140", "in its own units")
 fm.char.journalPos = nil; book.Place(); eq(point, "CENTER 0 0", "forgotten: the middle"); db.journalScale = nil; book.Place()
 
+-- the option journalDock: the game places the journal, in a fight and in immersion mode it stands on its own
+do
+    local log, room = {}, true
+    ShowUIPanel = function(f) assert(not H.combat, "blocked"); log[#log + 1] = "show"; if room then f:Show() end end
+    HideUIPanel = function(f) assert(not H.combat, "blocked"); log[#log + 1] = "hide"; f:Hide() end
+    UpdateUIPanelPositions = function() log[#log + 1] = "update" end
+    local function Log() local s = table.concat(log, " "); log = {}; return s end
+    book.Close(); eq(Log(), "", "option off: not the game's"); book.Open()
+    db.journalDock = true; book.Dock(); eq(Log(), "show", "option on: joins"); eq(j.shown, true, "still open"); eq(j.attrs["UIPanelLayout-area"], "left", "at the left")
+    book.Place(); eq(Log(), "update", "a new size: the game places it"); j.scripts.OnDragStop(); eq(fm.char.journalPos, nil, "not dragged")
+    fm.ToggleJournal(); eq(Log(), "hide", "closed by the game"); fm.ToggleJournal(); eq(Log(), "show", "and opened")
+    H.combat = true; fm.ToggleJournal(); eq(j.shown, false, "closed in a fight"); fm.ToggleJournal(); eq(j.shown, true, "opened in a fight"); eq(Log(), "", "without the game"); eq(point, "TOPLEFT 16 -116", "at the same place")
+    H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(Log(), "show", "joins after it")
+    j:Hide(); fm.zenActive = true; book.Open(); eq(Log() .. point, "CENTER 0 0", "immersion: on its own"); fm.zenActive = false; book.Dock(); eq(Log(), "show", "back")
+    book.Close(); room = false; Log(); book.Open(); eq(j.shown, true, "the game refuses: on its own"); room = true; book.Dock(); Log()
+    db.journalDock = nil; book.Dock(); eq(Log() .. " " .. point, "hide CENTER 0 0", "option off: leaves"); eq(j.shown, true, "still open")
+    ShowUIPanel, HideUIPanel, UpdateUIPanelPositions = nil, nil, nil
+end
+
 -- open again after a reload: also in a fight, also without the fish window
 local panel, shows = CreateFrame("Frame"), 0
 panel.shown = false; fm.PanelFrame = function() return panel end; fm.ShowWindow = function() shows = shows + 1; panel.shown = true; return true end

@@ -491,7 +491,7 @@ local function IsOpen() return fm.book.IsShown() and fm.book.Route().tab == "set
 function settings.Refresh() if IsOpen() then fm.book.Refresh() end end
 
 function settings.Toggle()
-    if IsOpen() then fm.book.Frame():Hide() else fm.book.OpenTab("settings") end
+    if IsOpen() then fm.book.Close() else fm.book.OpenTab("settings") end
 end
 
 ---------------------------------------------------------------- entry in the game's settings

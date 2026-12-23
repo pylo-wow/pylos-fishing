@@ -74,6 +74,7 @@ fm.DEFAULTS.account = {
     campOpen = false,          -- the camping window under the fish window is open
     windowScale = 100,         -- size of the fish window and the cast timer in percent, 60 to 150
     journalScale = 100,        -- size of the journal in percent, 80 to 130
+    journalDock = false,       -- the journal stands among the game's own windows at the left (Book.lua)
     extraClosed = nil,         -- the event window was closed since it last came by itself
     sessionCollapsed = false,
     caughtCollapsed = false,

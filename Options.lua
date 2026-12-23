@@ -173,6 +173,8 @@ local function display()
               tip = "Scales the fish window and the cast timer. Waits in a fight." },
             { kind = "slider", field = "journalScale", label = "Journal size", min = 80, max = 130, unit = "%", deferred = true,
               changed = function() fm.book.Place(); fm.book.Refresh() end, tip = "Scales the journal, as far as the screen has room." },
+            { kind = "check", field = "journalDock", label = "Journal like the game's windows", changed = function() fm.book.Dock() end,
+              tip = "The journal opens at the left edge like the character window, moves aside for other windows and cannot be dragged. Off: it stands where you put it." },
             { kind = "check", field = "minimapButton", label = "Minimap button", changed = function() fm.mapButton.Refresh() end,
               tip = "Left: fish window. Middle: fishing mode. Right: settings." },
         } },

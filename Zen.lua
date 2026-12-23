@@ -230,6 +230,7 @@ function fm.ZenEnded()
     FollowUIParent()
     if fm.tuning then fm.tuning.HideNames(false) end
     if fm.db.zenOwnPos then fm.PlaceWindows() end
+    if fm.book then C_Timer.After(0, fm.book.Dock) end -- back among the game's windows
     if fm.Redraw then fm.Redraw() end
 end
 
@@ -259,10 +260,12 @@ function fm.Immerse(on)
     if fm.tuning then fm.tuning.HideNames(true) end
     if fm.db.zenOwnPos then fm.PlaceWindows() end
     -- what the Alt+Z key does: close menus and windows first (not ours), then hide
+    local journal = fm.book and fm.book.IsShown()
     fm.keepWindows = true
     securecall("CloseMenus")
     securecall("CloseAllWindows")
     fm.keepWindows = false
+    if journal then fm.book.Open() end -- the game closed it when it stood among its windows
     pcall(SetUIVisibility, false)
     StartFade()
     C_Timer.After(0.3, function() -- the game refused (the only way to know)
