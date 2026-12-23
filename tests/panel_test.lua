@@ -280,6 +280,10 @@ do -- the bars: gold per hour, effective time / total time (active); the share o
             times = times or f.text:find("1:15/1:30 (83%)", 1, true)
         end
     end
+    ns.session.escapes, ns.session.early, ns.session.missed = 20, 11, 6; ns.Redraw()
+    local misses
+    for _, f in ipairs(ALL_FRAMES) do misses = misses or tostring(f.text) == "37" end
+    assert(misses, "misses: got away, too early and no catch together")
     assert(bar and share and times, "gold per hour and fishing share: " .. tostring(bar) .. " " .. tostring(share))
 end
 do -- the tooltip of the session bar: utilization = line in the water / fishing time

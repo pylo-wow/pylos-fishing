@@ -295,9 +295,9 @@ local function BuildWindow()
     parts.sessionTime:SetPoint("LEFT", parts.sessionHead.Name, "RIGHT", 8, 0)
     parts.sessionTime:SetPoint("RIGHT", parts.sessionHead, "RIGHT", -46, 0) -- up to the reset button
     parts.sessionTime:SetWordWrap(false) -- one line, the bar is not higher
-    -- the figures of the session: caught, casts, what the supplies cost, and under them the total time, the time really
+    -- the figures of the session: caught, misses, what the supplies cost, and under them the total time, the time really
     -- spent fishing and its share of the total
-    for i, label in ipairs({ "Caught", "Casts", "Used up", "Total time", "Effective time", "Active" }) do
+    for i, label in ipairs({ "Caught", "Misses", "Used up", "Total time", "Effective time", "Active" }) do
         parts["statLabel" .. i] = Text(STAT_W, "CENTER")
         parts["statLabel" .. i]:SetText(GREY .. L(label) .. "|r")
         parts["statLabel" .. i]:SetWordWrap(false)
@@ -629,6 +629,7 @@ function fm.SessionTip(s)
     if fishing >= 60 then lines[#lines + 1] = LF("Utilization: %d%%", math.floor(cast / fishing * 100 + 0.5)) end
     lines[#lines + 1] = { "Total: the whole time fishing mode was on.", 0.7, 0.7, 0.7, true }
     lines[#lines + 1] = { "Active: effective time of the total time.", 0.7, 0.7, 0.7, true }
+    lines[#lines + 1] = { "Misses: got away, too early or no catch. Cancelled casts do not count.", 0.7, 0.7, 0.7, true }
     return lines
 end
 
@@ -646,7 +647,7 @@ local function UpdateSession(s)
         parts.caughtValue:SetText(("%s (%s/h)"):format(fm.ShortMoney(value, true), fm.ShortMoney(parts.perHour, true)))
         local cost = fm.worth and fm.worth.Spent(s) or 0
         parts.statValue1:SetText(s.catches)
-        parts.statValue2:SetText(s.casts)
+        parts.statValue2:SetText((s.escapes or 0) + (s.early or 0) + (s.missed or 0)) -- a cancelled cast is none
         parts.statValue3:SetText(cost > 0 and fm.ShortMoney(cost, true) or "-") -- costs of lures, food, potions
         local total, fishing = fm.RealSeconds(s), fm.FishingTime(s) -- fishing: casts and the gaps between them (Session.lua)
         parts.statValue4:SetText(Clock(total))
