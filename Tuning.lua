@@ -93,6 +93,9 @@ local FRAMES = {
     hideBar8 = { "MultiBar7" },
     hideBarStance = { "StanceBar", "MultiCastActionBarFrame" },
     hideBarPet = { "PetActionBar" },
+    hideXP = { "StatusTrackingBarManager" }, -- experience and reputation
+    hideMenu = { "MicroMenuContainer" },
+    hideBags = { "BagsBar" },
     hideHealKit = { "HealKitAnchor", "HealKitBuffButton", "HealKitFocusAnchor", "HealKitFocusTotAnchor", "HealKitSpotAnchor" },
 }
 local tagged = {} -- [frame] = true: by us

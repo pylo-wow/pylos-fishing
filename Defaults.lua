@@ -22,6 +22,9 @@ fm.DEFAULTS.account = {
     hideBars = false,          -- the action bars too, these of them:
     hideBar1 = true, hideBar2 = true, hideBar3 = true, hideBar4 = true, hideBar5 = true, hideBar6 = true, hideBar7 = true,
     hideBar8 = true, hideBarStance = true, hideBarPet = true,
+    hideXP = false,            -- the bars of experience and reputation too
+    hideMenu = false,          -- the micro menu too
+    hideBags = false,          -- the bag buttons too
     hideHealKit = false,       -- the frames of the addon HealKit too
     hideCooldowns = false,     -- the game's cooldown manager is off while fishing mode is on
     noSoftEnemy = true,        -- no controller soft targeting of mobs and players while fishing mode is on
