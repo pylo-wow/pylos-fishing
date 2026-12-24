@@ -151,7 +151,7 @@ Search("  TAN "); Has("Tanaris"); HasNot("Feralas", "the search"); Search("azsh"
 eq(j.back.shown, false, "no way back from the table")
 Click("Tanaris")
 eq(title, "Journal - Tanaris", "title"); eq(j.back.shown, true, "back"); eq(Views(), "<Overview> Catches Places Map Gear", "views")
-Has("\nTanaris/\n", "the name alone"); Has("3600c gold per hour | 3600s fished | 30 catches per hour | 3600c value of the catches")
+Has("\nTanaris/\n", "the name alone"); Has("3600c gold per hour | 3600s fished | 30 catches per hour | 120c value per catch")
 Has("From all 100 casts"); Has("60 catches | 8% got away, last 100 casts | 130 / 225 skill: catch / safe"); HasNot("chance now")
 Has("Get a lure."); Has("item10 | 40 | 67%"); HasNot("item12", "no junk among the most caught"); Has("Port | 60 | 67%"); Has("(no sub-zone) | 40 | 50%"); HasNot("180 (1)", "not at which skill they got away")
 eq(RowText(j.list.shownLines[1]), "Zone | Gold/h", "the list begins as the table"); Has("Not fished yet (2)")

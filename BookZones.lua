@@ -191,7 +191,7 @@ local function Overview(z, sub, place)
     if j then
         Add({ cap = j.n == 1 and L("From 1 session") or LF("From %d sessions", j.n) })
         Add({ tiles = { { Money(j.goldPerHour), "gold per hour" }, { fm.Duration(j.seconds), "fished" }, { ("%.0f"):format(j.catchesPerHour or 0), "catches per hour" },
-            { Money(j.value), "value of the catches" } } })
+            { j.catches > 0 and Money(j.value / j.catches) or "-", "value per catch" } } })
     end
     if z.casts > 0 then
         Add({ cap = LF("From all %d casts", z.casts) })
