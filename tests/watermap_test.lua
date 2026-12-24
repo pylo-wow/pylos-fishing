@@ -4,7 +4,7 @@ local Frame = dofile(dir .. "/tests/frame_stub.lua")()
 local shown = {}
 local tip = { SetOwner = function() shown = {} end, SetText = function(_, s) shown.title = s end, AddLine = function(_, s) shown[#shown + 1] = s end,
     AddDoubleLine = function(_, a, b) shown[#shown + 1] = a .. " " .. b end, Show = function() end }
-local ns = { list = { Dropdown = function() local b = Frame(); b.Write = function(text, menu) b.text, b.menu = text, menu end; return b end }, L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function() end,
+local ns = { CloseButton = function() return Frame() end, list = { Dropdown = function() local b = Frame(); b.Write = function(text, menu) b.text, b.menu = text, menu end; return b end }, L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function() end,
     data = { IS_FISH = { [5] = true, [9] = true }, TROPHY = {} }, boxes = { Is = function(id) return id == 7 end },
     ItemIcon = function() return "icon" end, ItemName = function(id) return "item" .. id end,
     Tooltip = function() return tip end, db = { catchSpots = {}, waterCatches = {} } }

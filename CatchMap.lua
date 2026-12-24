@@ -237,8 +237,9 @@ function spots.Cursor(row)
         row.top + (row.box:GetTop() - y) / spots.Height(row.width) * row.size
 end
 
--- open: for a small map that only shows the whole zone, the click on the button in its corner; else one to move and zoom in, with tooltips
-function spots.MakeMap(row, open)
+-- open: for a small map that only shows the whole zone, the click on the button in its corner; else one to move
+-- and zoom in, with tooltips, and close = the click on its cross
+function spots.MakeMap(row, open, close)
     row.pieces = {}
     row.box = CreateFrame("Frame", nil, row) -- the window on the map
     row.box:SetPoint("TOPLEFT")
@@ -275,7 +276,8 @@ function spots.MakeMap(row, open)
         b:SetScript("OnClick", click)
         return b
     end
-    row.zoom = Button(110, "TOPRIGHT", -4, -4, L("Whole zone"), function() Look(row, 0, 0, 1) end)
+    row.cross = fm.CloseButton(row.box, close)
+    row.zoom = Button(110, "TOPRIGHT", -30, -6, L("Whole zone"), function() Look(row, 0, 0, 1) end)
     row.closer = Button(24, "BOTTOMRIGHT", -4, 26, "+", function() Zoom(row, 1 / STEP) end)
     row.wider = Button(24, "BOTTOMRIGHT", -4, 4, "-", function() Zoom(row, STEP) end)
     row.filter = fm.list.Dropdown(row.box)
@@ -323,7 +325,7 @@ function spots.DrawMap(row, map, width)
         row.wider:SetEnabled(size < 1)
         row.filter:SetShown(map.filter ~= nil)
         if map.filter then row.filter.Write(map.filter.text, map.filter.menu) end
-        for _, b in ipairs({ row.zoom, row.closer, row.wider, row.filter }) do b:SetFrameLevel(row.box:GetFrameLevel() + 10) end -- over the pool icons
+        for _, b in ipairs({ row.zoom, row.closer, row.wider, row.filter, row.cross }) do b:SetFrameLevel(row.box:GetFrameLevel() + 10) end -- over the pool icons
     end
     local mapW, mapH = width / size, height / size
     row.box:SetSize(width, height)

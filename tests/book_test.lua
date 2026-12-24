@@ -253,24 +253,27 @@ whereID, whereName, subText = 1, "Tanaris", ""; book.Refresh(); eq(title, "Journ
 View("Overview"); Has("From all 100 casts", "and has the numbers of the zone"); View("Gear")
 fm.OpenSkillCheck(); eq(j.shown, false, "a second click closes"); fm.OpenSkillCheck(); j.back.scripts.OnClick(); eq(title, "Journal - Zones", "back leads to the table")
 
--- the map: as high as the body, a choice of zones in place of the search
+-- the map lies over the page: as high as the body, a choice of zones in place of the search; its cross or Escape takes it off
+local function Cross() j.map.cross.scripts.OnClick() end
 Click("The Barrens"); View("Map")
-eq(j.map.shown, true, "map"); eq(j.map.width .. "x" .. j.map.h, "783x522", "as high as the body"); eq(j.w .. "x" .. j.h, "840x600", "the window stays as it is"); eq(j.search.shown, false, "no search"); eq(j.list.shown or j.detail.shown or j.full.shown, false, "no lists")
+eq(j.map.shown, true, "map"); eq(j.map.width .. "x" .. j.map.h, "783x522", "as high as the body"); eq(j.w .. "x" .. j.h, "840x600", "the window stays as it is"); eq(j.search.shown, false, "no search"); eq(j.back.shown, false, "no way back, a cross"); eq(j.list.shown or j.detail.shown or j.full.shown, false, "no lists")
 eq(j.choose.text, "The Barrens", "the choice"); assert(j.map.map.waters, "its waters")
 j.choose:GenerateMenu(); eq(#j.choose.radios .. "/" .. j.choose.columns, "5/1", "list of the zones")
 for _, r in ipairs(j.choose.radios) do eq(r.selected, r.text == "The Barrens", "the shown one is marked: " .. r.text) end
 j.choose:Choose("Winterspring"); eq(title, "Journal - Winterspring", "another zone"); eq(j.map.map.waters ~= nil, fm.water.Of(4) ~= nil, "a zone without shapes has a map too")
-View("Overview"); Has("Winterspring/"); HasNot("casts", "nothing counted")
-View("Map"); j.back.scripts.OnClick(); eq(Views():match("<(.-)>"), "Overview", "back from the map: where it was opened")
-View("Map"); View("Overview")
--- the fish to look for: those with a card; it stays with another zone that has it, and does not cost the way back
+Cross(); eq(title, "Journal - The Barrens", "closed: the page is as it was"); eq(j.back.shown, true, "with its way back")
+View("Catches"); View("Map"); eq(fm.CloseTopWindow() and j.shown, true, "Escape takes off the map"); eq(j.map.shown, false, "only that"); eq(Views():match("<(.-)>"), "Catches", "the same view")
+View("Map"); Tab("zones"); eq(j.map.shown, false, "its own tab closes it too"); eq(title, "Journal - The Barrens", "on the same page")
+View("Map"); j:Hide(); book.Open(); eq(j.map.shown, false, "not there when the journal opens again")
+book.Go({ tab = "zones", entry = 4 }, true); Has("Winterspring/"); HasNot("casts", "nothing counted")
+-- the fish to look for: those with a card; it stays with another zone that has it
 View("Map"); eq(j.map.filter.shown, true, "the choice"); eq(j.map.filter.text, "All fish", "all of them first"); eq(j.map.map.item, nil, "nothing stands out")
 local function Names() j.map.filter:GenerateMenu(); local names = {}; for i, r in ipairs(j.map.filter.radios) do names[i] = Plain(r.text) end return table.concat(names, ", ") end
 eq(Names(), "All fish, item10", "one without a card is not named"); j.map.filter:Choose("item10")
 eq(j.map.map.item, 10, "chosen"); eq(Plain(j.map.filter.text), "item10", "it says so"); eq(j.map.map.id, 4, "the same zone")
 j.choose:Choose("Tanaris"); eq(j.map.map.id .. "/" .. j.map.map.item, "1/10", "goes along")
 eq(Names(), "All fish, item10  40 caught, item50  5 caught", "the most caught first, containers too")
-j.map.filter:Choose("All fish"); eq(j.map.map.item, nil, "all again"); j.back.scripts.OnClick(); eq(title .. " " .. Views():match("<(.-)>"), "Journal - Tanaris Overview", "back: where the map was opened")
+j.map.filter:Choose("All fish"); eq(j.map.map.item, nil, "all again"); Cross(); eq(title .. " " .. Views():match("<(.-)>"), "Journal - Winterspring Overview", "closed: the zone it was opened from")
 book.Go({ tab = "zones", entry = 4 }, true)
 
 -- the collection
@@ -294,12 +297,12 @@ Click("Feralas | 9"); eq(Small().map.id, 2, "a click on another zone"); eq(Row("
 eq(title .. Views(), "Journal - Collection<Fish 3> Containers 1 Pools 1", "the same page"); Has("item10=57/75 | ???= | ???=", "with its cards"); eq(j.list.shown or j.detail.shown, false, "nothing beside it"); eq(j.back.shown, false, "nothing to go back to")
 local function Sign() local f = Row("Tanaris | 40").folder; f.scripts.OnClick(f) end
 Click("Tanaris | 40"); HasNot("Port", "a click on the line does not fold"); Sign(); Has("Port | 30"); Has("(no sub-zone) | 10"); eq(Row("Port").folder == nil or not Row("Port").folder.shown, true, "nothing to fold there"); Sign(); HasNot("Port")
-Click("Winterspring"); Small().open.scripts.OnClick(); eq(title, "Journal - Winterspring", "the map of the zone"); eq(Views():match("<(.-)>"), "Map", "its map"); eq(j.map.map.item, 10, "with the fish chosen"); j.back.scripts.OnClick(); Has("Zones 3/4")
+Click("Winterspring"); Small().open.scripts.OnClick(); eq(title, "Journal - Winterspring", "the map of the zone"); eq(book.Route().tab, "collection", "over the collection"); eq(j.map.map.item, 10, "with the fish chosen"); Cross(); Has("Zones 3/4")
 Click("Feralas | 9"); Small().open.scripts.OnClick(); eq(j.map.map.item, 10, "the fish is chosen"); eq(j.map.map.id, 2, "in that zone");
-j.back.scripts.OnClick(); Has("Zones 3/4", nil);
+Cross(); Has("Zones 3/4", nil);
 cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2]); Has("Catch this fish once to unlock its card."); HasNot("Map", "nothing else to see")
 cards[2].scripts.OnClick(cards[2]); HasNot("Catch this fish once", "a second click closes it"); View("Containers"); Has("item50=5/25"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75%")
-Cell("Tanaris | 5", "Map"); eq(j.map.map.item, 50, "a container is chosen too"); j.back.scripts.OnClick(); Has("Inside | 4 opened")
+Cell("Tanaris | 5", "Map"); eq(j.map.map.item, 50, "a container is chosen too"); Cross(); Has("Inside | 4 opened")
 eq(Views(), "Fish 3 <Containers 1> Pools 1", "among the containers")
 do -- the box has two sides, each scrolls for itself, the head of the left one stays
     local real, hold = fm.ContainerContents, { opens = 4, list = {} }
@@ -330,7 +333,7 @@ do -- 14 cards in three rows, the details under the row
     j.full:ScrollBy(1e6); local at = j.full.offset; Press(160); Rest(); eq(j.full.offset, select(2, Panel()).y, "the last row too"); Press(160); Rest(); eq(j.full.offset, at, "the card itself closes it too")
     j.full:ScrollBy(-1e6); j.full:ScrollBy(30); Press(10); Rest(); panel, row = Panel(); eq(j.full.offset, 0, "the first row: the tiles stay"); eq(panel.y + panel.h, j.full.high, "less room under it")
     eq(j.full.inner[1].high, panel.h - 44, "its own room to scroll")
-    Small().open.scripts.OnClick(); eq(j.full.shown, false, "the map"); j.back.scripts.OnClick(); eq(j.full.offset .. " " .. Panel().line.of, "0 10", "back from the map: still open")
+    Small().open.scripts.OnClick(); eq(j.full.shown, false, "the map"); Cross(); eq(j.full.offset .. " " .. Panel().line.of, "0 10", "closed: the box is still open")
     fm.ReopenJournal(fm.JournalState()); eq(Panel().line.of, 10, "after a reload too"); Press(10); Rest(); eq(j.full.offset, 30, "and closed as it was before")
     Tab("zones"); Tab("collection"); eq(j.full.offset, 30, "another tab between")
     for i = #many, 15, -1 do many[i] = nil end; for i = 1, 14 do many[i].n = 60 - i end; book.Refresh(); Press(10); Rest()
@@ -449,7 +452,8 @@ panel.shown = false; fm.PanelFrame = function() return panel end; fm.ShowWindow 
 local function Reload(isReload) j:Hide(); H.emit(fm, "PLAYER_ENTERING_WORLD", not isReload, isReload) end
 book.Open({ tab = "zones", entry = 1, view = "places" }); H.emit(fm, "PLAYER_LOGOUT"); book.Open({ tab = "history" })
 H.combat = true; Reload(true); eq(j.shown, true, "in a fight"); eq(title, "Journal - Tanaris", "the page"); eq(j.back.shown, true, "with its way back"); eq(shows, 0, "the fish window was closed"); eq(fm.char.reopen, nil, "once"); H.combat = false
-panel.shown = true; H.emit(fm, "PLAYER_LOGOUT"); panel.shown = false; H.combat = true; Reload(true); eq(shows, 0, "the fish window waits for the end of the fight"); H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(shows, 1, "then it comes")
+book.OpenMap(4, 10); H.emit(fm, "PLAYER_LOGOUT"); Reload(true); eq(j.map.shown and j.map.map.id, 4, "the map over it too"); Cross(); eq(title, "Journal - Tanaris", "and the page under it")
+panel.shown, shows = true, 0; H.emit(fm, "PLAYER_LOGOUT"); panel.shown = false; H.combat = true; Reload(true); eq(shows, 0, "the fish window waits for the end of the fight"); H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(shows, 1, "then it comes")
 H.emit(fm, "PLAYER_LOGOUT"); eq(db.journalView ~= nil, true, "a page is kept"); H.emit(fm, "PLAYER_ENTERING_WORLD", false, false); eq(db.journalView ~= nil, true, "a loading screen changes nothing"); Reload(false); eq(j.shown, false, "not after a login"); eq(db.journalView, nil, "which begins with the first tab")
 fm.char.reopen = { journal = { view = "zones", offset = 3 } }; Reload(true); eq(j.shown, false, "a page saved by an older version is dropped")
 db.reopen = false; book.Open(); H.emit(fm, "PLAYER_LOGOUT"); eq(fm.char.reopen, nil, "switched off")

@@ -4,15 +4,16 @@
 --                Leave = function() end (optional: the page is left or the window closes),
 --                home = entry (optional: the tab has no table, it opens on this entry),
 --                TableView = function(entry) return view end (optional: the view of the table this entry is in) }
--- route = { tab, entry, view, fish = the one a map shows, or the open card of the collection }: without an entry the table over the whole width, with one its page: the list of entries at
+-- route = { tab, entry, view, fish = the open card of the collection }: without an entry the table over the whole width, with one its page: the list of entries at
 -- the left, the entry at the right. book.Go(route) opens it. A page is a table made anew with every draw:
---   { title, views = { { key, name }, ... } (buttons at the upper right), view = the shown one, search = false (no search
+--   { title, views = { { key, name, click (optional: it is no view, the button does this) }, ... } (buttons at the upper right), view = the shown one, search = false (no search
 --     line) or its hint, full = lines, or list = lines and detail = lines (List.lua), or map = a map (CatchMap.lua): in
 --     place of the search line stands the button choose = { text, menu (list.Dropdown) } }
+-- The big map of a zone lies over whatever page is shown (book.OpenMap): the cross on it or Escape takes it off, and the page is as it was.
 -- From a table to a page of the same tab the page slides in from the right, over the table, and out again on the way back
 -- (StartSlide). So the list beside a page is the same table made narrow (list.Table with `beside`), and its lines
 -- have ids.
--- Back goes the way back: from a page to its table, from a jump to where it began. Nothing here is protected, so the
+-- Back goes from a page to its table. Nothing here is protected, so the
 -- journal opens and closes in a fight too; no use button may ever hang on it.
 local _, fm = ...
 local L = fm.L
@@ -34,6 +35,7 @@ local frame
 local now                                -- the route shown
 local stack = {}                         -- the routes Back goes to, the next one at the end
 local last = {}                          -- [tab] = its route when it was left
+local over                               -- { zone, fish }: the map over the page (BookZones.lua), nil: none
 local query = {}                         -- [tab] = text of its search line
 local offsets = {}                       -- [table or list] = how far it is scrolled
 local slide                              -- { time, back, height, fade }: a page slides in, or out again
@@ -148,7 +150,7 @@ end
 local function Show(route)
     Keep()
     local before = now
-    now = route
+    now, over = route, nil
     local slides = book.IsShown() and before and before.tab == now.tab and (before.entry == nil) ~= (now.entry == nil) and not frame.map:IsShown()
     if before and not SameEntry(before, now) then
         local tab = byKey[before.tab]
@@ -177,9 +179,7 @@ function book.Go(route, fresh)
     local top = stack[#stack]
     if fresh or not now then
         stack = route.entry and not byKey[route.tab].home and { Table(route) } or {}
-    elseif SameEntry(now, route) and now.entry then -- another view; the map comes back to the one before it
-        if route.view == "map" and now.view ~= "map" then stack[#stack + 1] = now
-        elseif now.view == "map" and route.view ~= "map" and SameEntry(top, route) then stack[#stack] = nil end
+    elseif SameEntry(now, route) and now.entry then -- another view: the way back stays
     elseif now.tab == route.tab and now.entry and route.entry then -- another one of the list takes its place
         if SameEntry(top, now) then stack[#stack] = { tab = top.tab, entry = route.entry, view = top.view } end
     elseif now.tab ~= route.tab or route.entry then
@@ -191,6 +191,17 @@ end
 function book.Back()
     local route = table.remove(stack)
     if route then Show(route) end
+end
+
+-- The map of a zone over the page, with a fish or container chosen or none.
+function book.OpenMap(zone, fish)
+    over = { zone = zone, fish = fish }
+    book.Refresh()
+end
+
+function book.CloseMap()
+    over = nil
+    book.Refresh()
 end
 
 -- the chosen line of the list beside a page, clicked again: the page closes
@@ -207,6 +218,7 @@ end
 
 local function ClickTab(key)
     local tab = byKey[key]
+    if over and now.tab == key then return book.CloseMap() end
     if now.tab == key then
         if not tab.home then book.Go({ tab = key }, true) end
     else
@@ -273,7 +285,9 @@ end
 -- The open journal joins the game's windows or leaves them, when that has changed (the option, a fight, immersion mode).
 function book.Dock()
     if not book.IsShown() or InCombatLockdown() or docked == Fixed() then return end
+    local map = over
     book.Close()
+    over = map
     Reveal()
 end
 fm.On("PLAYER_REGEN_ENABLED", book.Dock)
@@ -393,7 +407,7 @@ local function Build()
     frame.map = CreateFrame("Frame", nil, frame)
     frame.map:SetPoint("TOP", 0, -BODY_Y)
     frame.map:SetSize(MAP_W, book.HEIGHT)
-    fm.spots.MakeMap(frame.map)
+    fm.spots.MakeMap(frame.map, nil, book.CloseMap)
     local line = fm.list.Solid(frame.detail, "BACKGROUND", 0, 0.36, 0.30, 0.18) -- between list and page, it slides with the page
     line:SetPoint("TOPLEFT", -4, 0)
     line:SetPoint("BOTTOMLEFT", -4, 0)
@@ -414,11 +428,11 @@ local function Build()
     frame:SetScript("OnShow", function() book.Refresh() end)
     frame:SetScript("OnHide", function()
         if frame:IsShown() then return end -- only the whole interface is hidden
-        docked = false
+        docked, over = false, nil
         local tab = byKey[now.tab]
         if tab.Leave then tab.Leave() end
     end)
-    fm.AddWindow(frame, fm.RANK_BOOK, book.Close)
+    fm.AddWindow(frame, fm.RANK_BOOK, function() if over then book.CloseMap() else book.Close() end end)
     fm.FadeTogether(book.Frame, MouseOver)
     book.Place()
 end
@@ -427,7 +441,7 @@ local function PlaceViews(page)
     local specs = {}
     for i, view in ipairs(page.views or {}) do
         specs[i] = { key = view[1], name = view[2], on = view[1] == page.view,
-            click = function() book.Go({ tab = now.tab, entry = now.entry, view = view[1] }) end }
+            click = view[3] or function() book.Go({ tab = now.tab, entry = now.entry, view = view[1] }) end }
     end
     fm.list.Buttons(frame, frame.views, specs)
     local x = PAD
@@ -444,10 +458,10 @@ function book.Refresh()
     if not (frame and frame:IsShown() and now) then return end
     if slide then EndSlide() end
     local tab = byKey[now.tab]
-    local page = tab.Page(now, query[now.tab] or "")
+    local page = over and byKey.zones.Map(over) or tab.Page(now, query[now.tab] or "")
     frame:SetTitle(L("Journal") .. " - " .. (page.title or L(tab.name)))
     for _, side in ipairs(frame.tabs) do side:SetChecked(side.key == now.tab) end
-    frame.back:SetShown(#stack > 0)
+    frame.back:SetShown(#stack > 0 and not page.map)
     frame.search:SetShown(page.search ~= false and not page.map)
     frame.search.hint:SetText(L(page.search or "Search"))
     PlaceViews(page)
@@ -494,7 +508,7 @@ end
 function fm.JournalState()
     if not book.IsShown() then return nil end
     Keep()
-    return { route = now, stack = stack, offsets = offsets, detail = frame.detail.offset }
+    return { route = now, over = over, stack = stack, offsets = offsets, detail = frame.detail.offset }
 end
 
 function fm.ReopenJournal(state)
@@ -502,7 +516,7 @@ function fm.ReopenJournal(state)
     book.Open(state.route)
     stack = {}
     for i, route in ipairs(state.stack or {}) do stack[i] = Clean(route) end
-    offsets = state.offsets or {}
+    offsets, over = state.offsets or {}, state.over
     Scrolled()
     frame.detail.offset = state.detail or 0
     book.Refresh()

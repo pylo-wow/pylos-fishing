@@ -127,12 +127,10 @@ local function Pools(id, map)
     return { text = n and LF(own and "%d own" or n == 1 and "%d place" or "%d places", n) or "-", width = WIDE.pools, color = not n and GREY or nil }
 end
 
-local function BigMap(id, map) book.Go({ tab = "zones", entry = map, view = "map", fish = id }) end
-
 -- the map of a zone with this container chosen; none where it could not show it
 local function MapCell(id, map)
     if not (map and fm.spots.OnMap(map)[id]) then return { text = "", width = WIDE.map } end
-    return { text = L("Map"), width = WIDE.map, arrow = true, color = list.GOLD, click = function() BigMap(id, map) end }
+    return { text = L("Map"), width = WIDE.map, arrow = true, color = list.GOLD, click = function() book.OpenMap(map, id) end }
 end
 
 -- the small map: the zone with the waters and pools of this fish, `width` wide; if none are known for it (the trophy fish), with all of them
@@ -140,7 +138,7 @@ local small
 local function SmallMap(id, map, width)
     if not small then
         small = CreateFrame("Frame", nil, book.Frame())
-        fm.spots.MakeMap(small, function() BigMap(small.map.item, small.map.id) end)
+        fm.spots.MakeMap(small, function() book.OpenMap(small.map.id, small.map.item) end)
     end
     fm.spots.DrawMap(small, fm.spots.MapOf(map, fm.spots.OnMap(map)[id] and id or nil), width)
     return { host = small, height = fm.spots.Height(width) }

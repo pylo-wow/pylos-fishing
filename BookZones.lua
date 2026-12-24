@@ -345,15 +345,21 @@ local function ToFind(z)
     return out
 end
 
-local function Map(z, route)
+-- The map of a zone over the page shown (book.OpenMap); over = { zone, fish = what stands out on it }. nil: no such zone.
+local function Map(over)
+    local fished, new, by = Zones()
+    local z = Resolve(over.zone, by)
+    if not z then return nil end
     local items, shown = ToFind(z), nil
-    for _, item in ipairs(items) do if item.key == route.fish then shown = item end end
+    for _, item in ipairs(items) do if item.key == over.fish then shown = item end end
     table.insert(items, 1, { key = 0, name = L("All fish") })
     local map = fm.spots.MapOf(z.id, shown and shown.key)
     map.filter = { text = shown and ("|T%s:16:16|t %s"):format(shown.icon, shown.name) or L("All fish"), menu = function()
-        return items, shown and shown.key or 0, function(item) book.Go({ tab = "zones", entry = route.entry, view = "map", fish = item.key }) end
+        return items, shown and shown.key or 0, function(item) book.OpenMap(z.id, item.key) end
     end }
-    return map
+    return { title = z.name, map = map, choose = { text = z.name, menu = function()
+        return Choices(fished, new), z.id, function(item) book.OpenMap(item.key, over.fish) end
+    end } }
 end
 
 local function Toggle(name) showAll[name] = not showAll[name] or nil; book.Refresh() end
@@ -381,19 +387,12 @@ local function Page(route, query)
     end
     local views = { { "overview", L("Overview") }, { "loot", L("Catches") }, { "places", L("Places") } }
     if type(z.id) == "number" then
-        views[4], views[5] = { "map", L("Map") }, { "gear", L("Gear") }
+        views[4], views[5] = { "map", L("Map"), function() book.OpenMap(z.id) end }, { "gear", L("Gear") }
     end
     local view = "overview"
-    for _, v in ipairs(views) do if v[1] == route.view then view = route.view end end
+    for _, v in ipairs(views) do if v[1] == route.view and not v[3] then view = route.view end end
     local page = { title = (view == "gear" or route.entry == HERE) and sub and z.name .. ": " .. sub or z.name, views = views, view = view, search = "Search a zone" }
     if view ~= "gear" and route.entry ~= HERE then sub, place = nil, { map = z.id } end -- the others are about the whole zone
-    if view == "map" then
-        page.map = Map(z, route)
-        page.choose = { text = z.name, menu = function()
-            return Choices(fished, new), z.id, function(item) book.Go({ tab = "zones", entry = item.key, view = "map", fish = route.fish }) end
-        end }
-        return page
-    end
     page.list = ZoneTable(fished, new, query, z.id, route.view)
     if view == "loot" then page.detail = Catches(z)
     elseif view == "places" then page.detail = Places(z)
@@ -404,7 +403,7 @@ local function Page(route, query)
     return page
 end
 
-book.Add{ key = "zones", name = "Zones", icon = parts.ZONE_ICON, order = 2, Page = Page }
+book.Add{ key = "zones", name = "Zones", icon = parts.ZONE_ICON, order = 2, Page = Page, Map = Map }
 
 -- The gear for the water you stand at; a second time closes the journal (the zone block, Zone.lua).
 function fm.OpenSkillCheck()
