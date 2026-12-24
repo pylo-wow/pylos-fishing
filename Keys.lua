@@ -49,7 +49,7 @@ local heldCount                 -- bindCount right after a double right click bo
 local lastRight                 -- time of the last single right press
 
 -- the keyboard keys of the addon: a key can only have one job
-local KEY_FIELDS = { castKey = "cast key", keyMount = "mount key", keyWalk = "water walking key" }
+local KEY_FIELDS = { castKey = "cast key", castKey2 = "second cast key", keyMount = "mount key", keyWalk = "water walking key" }
 function keys.Clash(field, combo)
     for other, name in pairs(KEY_FIELDS) do
         if other ~= field and fm.db[other] == combo then return name end
@@ -75,8 +75,10 @@ end
 -- (many wired ones do) must work with that very press, and without a controller nothing presses it.
 function keys.Bound()
     local list, db = {}, fm.db
-    if db.castKey and db.castKey ~= "" then list[1] = db.castKey end
-    if db.padCast and db.padCast ~= "" and db.padCast ~= db.castKey then list[#list + 1] = db.padCast end
+    for _, field in ipairs({ "castKey", "castKey2", "padCast" }) do
+        local key = db[field]
+        if key and key ~= "" and key ~= list[1] and key ~= list[2] then list[#list + 1] = key end
+    end
     return list
 end
 
@@ -193,9 +195,8 @@ function keys.Bind()
     local function click(key, button) SetOverrideBindingClick(owner, true, key, button) end
     local function action(key, name) SetOverrideBinding(owner, true, key, name) end
 
-    local function free(key)
-        return key and key ~= "" and key ~= db.padCast and key ~= db.padStop and key ~= db.castKey
-    end
+    local function keyFree(key) return key and key ~= "" and key ~= db.castKey and key ~= db.castKey2 end
+    local function free(key) return keyFree(key) and key ~= db.padCast and key ~= db.padStop end
     local mount, walk = db.padMount, db.padWalk
     if db.padStop and db.padStop ~= "" and db.padStop ~= db.padCast and (out or applying) then
         click(db.padStop, "PylosFishingCancel")
@@ -207,7 +208,6 @@ function keys.Bind()
     end
 
     -- the mount and the draught on keys of the keyboard, as on the controller
-    local function keyFree(key) return key and key ~= "" and key ~= db.castKey end
     if keyFree(db.keyMount) then click(db.keyMount, "PylosFishingMount") end
     if keyFree(db.keyWalk) and db.keyWalk ~= db.keyMount and fm.steps.WalkDue() then click(db.keyWalk, "PylosFishingWalk") end
 

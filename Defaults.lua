@@ -7,6 +7,7 @@ fm.DEFAULTS.account = {
     minimapButton = true,
     castTimer = true,          -- the cast timer is shown while fishing mode is on
     castKey = nil,                 -- cast and hook key
+    castKey2 = nil,             -- another key for the same
     padCast = nil,              -- controller button for the same
     padStop = nil,          -- controller button that cancels the running cast
     padMount = nil,         -- controller buttons for the mount and the water walking draught

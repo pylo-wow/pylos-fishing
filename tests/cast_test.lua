@@ -71,6 +71,11 @@ walkLeft = 61; ns.keys.Bind(); assert(binds.M and binds.N == nil, "draught not d
 ns.db.keyMount = "F"; ns.keys.Bind(); assert(binds.F ~= "click:PylosFishingMount", "the cast key is not taken for the mount")
 ns.db.keyMount, ns.db.keyWalk = nil, nil
 assert(ns.keys.Clash("keyMount", "F") == "cast key" and ns.keys.Clash("castKey", "F") == nil, "a key has one job")
+-- a second cast key does the same; it is not taken for the mount, and the same key twice is one
+ns.db.castKey2, ns.db.keyMount = "G", "G"; ns.keys.Bind(); assert(binds.F == "click:PylosFishingKey" and binds.G == binds.F and table.concat(ns.keys.Bound(), " ") == "F G PAD1", "both cast")
+ns.db.keyMount = nil; assert(ns.keys.Clash("castKey", "G") == "second cast key" and ns.keys.Clash("castKey2", "F") == "cast key", "each its own")
+ns.db.castKey = nil; ns.keys.Bind(); assert(binds.G == "click:PylosFishingKey" and not binds.F, "the second one alone")
+ns.db.castKey, ns.db.castKey2 = "F", "F"; assert(table.concat(ns.keys.Bound(), " ") == "F PAD1", "twice the same"); ns.db.castKey2 = nil; ns.keys.Bind()
 
 -- B also cancels the lure being applied
 ns.db.padStop = "PAD2"; ns.pad.Active = function() return true end

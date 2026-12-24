@@ -96,6 +96,8 @@ local function fishing()
         { name = "Keybinds", options = {
             { kind = "key", field = "castKey", label = "Cast key",
               tip = "Throws the line and reels in while fishing mode is on. X clears it." },
+            { kind = "key", field = "castKey2", label = "Second cast key",
+              tip = "Another key that does the same as the cast key. X clears it." },
             { kind = "check", field = "rightClickCast", label = "Cast with the right mouse button", changed = function() rebind(); retune() end,
               tip = "Double right click throws the line, one right click reels in. The game's right click move is off while fishing." },
             { kind = "key", field = "keyMount", label = "Mount key",
