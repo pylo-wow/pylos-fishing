@@ -47,7 +47,7 @@ end
 
 -- What it brought at pools and in open water, each beside what is usual in the zone; nil before their time was counted.
 local function Split(e)
-    if (e.poolSecs or 0) + (e.openSecs or 0) <= 0 then return {} end
+    if e.contest or (e.poolSecs or 0) + (e.openSecs or 0) <= 0 then return {} end
     local pool, open = fm.SessionSplit(e)
     local usualOpen, usualPool = fm.rates.Zone(tonumber(e.mapID))
     local lines = { { head = L("This session"), cells = { { text = L("Time"), width = 56 }, { text = L("Catches"), width = 50 }, { text = L("Gold/h"), width = 64 }, { text = L("usual here"), width = 74 } } } }
@@ -75,8 +75,43 @@ local COLUMNS = {
 }
 local sessionSort, weekSort = { by = 1 }, { by = 1 }
 
-local function SessionTable(sessions, chosen)
-    if #sessions == 0 then return { { note = L("No session yet. Every session with a cast is kept here.") } } end
+-- The choice over the table: what is ticked holds together; pools and open water rule each other out.
+local LONG = 20 * 60
+local FILTERS = {
+    { key = "long", name = "Over 20 minutes", fits = function(e) return e.took > LONG end },
+    { key = "pools", name = "Mainly pools", other = "open", fits = function(e) local share = PoolShare(e); return share and share >= 0.5 end },
+    { key = "open", name = "Mainly open water", other = "pools", fits = function(e) local share = PoolShare(e); return share and share < 0.5 end },
+}
+local ticked = {}
+local function Filtered(sessions)
+    local out = {}
+    for _, e in ipairs(sessions) do
+        local fits = true
+        for _, f in ipairs(FILTERS) do if ticked[f.key] and not f.fits(e) then fits = false end end
+        if fits then out[#out + 1] = e end
+    end
+    return out
+end
+local function Choice()
+    local names, items = {}, {}
+    for i, f in ipairs(FILTERS) do
+        items[i] = { key = f.key, name = L(f.name), other = f.other }
+        if ticked[f.key] then names[#names + 1] = L(f.name) end
+    end
+    return { text = names[1] and table.concat(names, ", ") or L("All sessions"), menu = function()
+        return items, ticked, function(item)
+            ticked[item.key] = not ticked[item.key] or nil
+            if item.other then ticked[item.other] = nil end
+            book.Refresh()
+        end
+    end }
+end
+
+local function SessionTable(sessions, chosen, all)
+    if all == 0 then return { { note = L("No session yet. Every session with a cast is kept here.") } } end
+    if #sessions == 0 then
+        return { { note = L("No session fits.") }, (ticked.pools or ticked.open) and { note = L("Where the fish came from is not known for every older session.") } or nil }
+    end
     return list.Table({ columns = COLUMNS, items = sessions, state = sessionSort, again = book.Refresh, row = function(e)
         return { id = e.key, name = ZoneOf(e), color = e.running and list.GREEN or nil, on = e.key == chosen, tip = PoolTip(e), click = function() book.Toggle(e.key) end }
     end })
@@ -220,8 +255,8 @@ local function Page(route, query)
     local sessions, weeks = Sessions(), Weeks()
     local events = route.view == "events"
     local page = { views = { { "sessions", L("Sessions") .. " " .. #sessions }, { "events", L("Tournaments") .. " " .. #weeks } }, view = events and "events" or "sessions",
-        search = not events and "Search a zone",
-        full = events and WeekTable(weeks, route.entry) or SessionTable(fm.Found(sessions, query, ZoneOf), route.entry) }
+        search = not events and "Search a zone", choose = not events and #sessions > 0 and Choice() or nil,
+        full = events and WeekTable(weeks, route.entry) or SessionTable(Filtered(fm.Found(sessions, query, ZoneOf)), route.entry, #sessions) }
     if events then
         for _, w in ipairs(weeks) do if w.day == route.entry then page.title, page.box = WeekName(w), WeekBox(w) end end
     else

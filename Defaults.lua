@@ -53,8 +53,6 @@ fm.DEFAULTS.account = {
     catchEffects = true,         -- catch icons after a catch and the light of a skill-up
     cardReveal = true,           -- a new card or tier of the collection is shown big (else a chat line)
     catchSound = true,           -- a sound with a valuable catch, by its worth
-    catchStep2 = 4, catchStep3 = 15, catchStep4 = 60, -- so many times the usual catch of the zone make a line special (Worth.lua)
-    boxStep2 = 1, boxStep3 = 2, boxStep4 = 4, -- the same for what is in a container: times what it gives on average
     cardSound = true,            -- the sounds of that reveal
     alertSound = true,           -- the warning sound of the announcements (Core.lua Alert)
     extraWindow = true,          -- the STV Fishing Extravaganza window under the fish window on Sundays

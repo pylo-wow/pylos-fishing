@@ -280,7 +280,7 @@ end
 local function Pools(id) -- catches per pool name (Pools.lua saves the spots by zone)
     local by, out = {}, {}
     for _, spot in ipairs(At(fm.db.poolSpots, id) or {}) do
-        if spot.name and fm.IsPoolName(spot.name) then -- older spots may carry "Fishing Bobber"
+        if spot.name and fm.IsPoolName(spot.name) and not fm.poolMap.Tournament(spot.name) then -- older spots may carry "Fishing Bobber"
             local p = by[spot.name]
             if not p then p = { key = spot.name, name = spot.name, n = 0 }; by[spot.name], out[#out + 1] = p, p end
             p.n = p.n + (spot.n or 0)

@@ -116,13 +116,24 @@ local function KindsOf(letters)
     return out
 end
 
+local function KindOf(name)
+    local low, found = name:lower(), nil
+    for _, kind in ipairs(KINDS) do if name == kind[1] then found = kind end end
+    for _, kind in ipairs(KINDS) do found = found or kind[2] and low:find(kind[2]) and kind end
+    return found
+end
+
+-- a school of the tournament, by its name
+function fm.poolMap.Tournament(name)
+    local kind = KindOf(name)
+    return kind ~= nil and kind[3] == TOURNAMENT
+end
+
 -- the kinds that were fished at a place: { [kind] = true }
 local function Fished(c)
     local out = {}
     for name in pairs(c.pools) do
-        local low, found = name:lower(), nil
-        for _, kind in ipairs(KINDS) do if name == kind[1] then found = kind end end
-        for _, kind in ipairs(KINDS) do found = found or kind[2] and low:find(kind[2]) and kind end
+        local found = KindOf(name)
         if found then out[found] = true end
     end
     return out

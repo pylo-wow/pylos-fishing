@@ -73,6 +73,7 @@ fm.check = { Hint = function() return "Get a lure." end, Look = function(place) 
 end }
 fm.zoneFish, fm.areaFish = { [1] = { 10, 99, 88 }, [4] = { 10 } }, {} -- Tanaris, Winterspring
 fm.poolMap = { Fish = function(map) return map == 1 and { [10] = 3 } or map == 4 and { [10] = 1, [88] = 2 } or map == 2 and { [10] = 6 } or {}, map == 2 end }
+fm.poolMap.Tournament = function(name) return name == "School of Tastyfish" end
 fm.poolMap.Held = function(map, out) for id in pairs(fm.poolMap.Fish(map)) do out[id] = true end; if map == 1 then out[50] = true end end
 for _, name in ipairs({ "Window", "List", "Pick", "Skill", "Cards", "CatchMap", "Waters", "WaterMap", "Book", "BookParts", "Journal", "Rates", "BookPools", "BookZones", "BookCollection", "BookHistory" }) do
     if name == "Window" then fm.FadeTogether = function() end; fm.NewDialog = function(n, r) local f = CreateFrame("Frame", n); f:Hide(); fm.AddWindow(f, r); return f end end
@@ -345,6 +346,16 @@ Tab("zones"); View("Pools"); Has("Pool | per pool | Catches/pool | Gold/h | Pool
 do -- not counted with its time yet: what there ever was, from ten pools on
     local rates, spots = fm.db.fishRates, fm.db.poolSpots; fm.db.fishRates = {}; book.Refresh(); Has("Big Wreckage | - | 3.5 | - | 2"); Has("Tanaris | - | 2"); Has("Too few of them fished yet.")
     fm.db.poolSpots = { [1] = { { name = "Big Wreckage", n = 40, visits = 10 } } }; book.Refresh(); Has("Big Wreckage | 5c | 4.0 | - | 10"); Has("item10 | 4c | 0.6"); fm.db.fishRates, fm.db.poolSpots = rates, spots
+end
+
+-- the choice over the history: what is ticked holds together, pools or open water
+do
+    Tab("history"); Tab("history"); local J, C = fm.db.journal, j.choose; eq(C.shown and C.text, "All sessions", "nothing ticked"); eq(j.search.shown, true, "beside the search")
+    J[1].poolCatches, J[1].openCatches, J[3].openCatches = 20, 10, 12; C:GenerateMenu(); eq(C.radios[1].kind .. #C.radios, "check3", "to tick")
+    C:Choose("Over 20"); eq(C.text, "Over 20 minutes", "its name"); Has("Tanaris | 01.12"); Has("Feralas | 02.12 10:00"); HasNot("Feralas | 02.12 11:00", "ten minutes")
+    C:Choose("Mainly pools"); eq(C.text, "Over 20 minutes, Mainly pools", "both"); Has("Tanaris | 01.12"); HasNot("Feralas |", "not known"); C:Choose("Mainly open"); eq(C.text, "Over 20 minutes, Mainly open water", "not both"); Has("No session fits.")
+    Has("not known for every older session"); C:Choose("Over 20"); Has("Feralas | 02.12 11:00"); HasNot("Tanaris |"); C:GenerateMenu(); eq(C.radios[3].selected and not C.radios[1].selected and not C.radios[2].selected, true, "marked")
+    View("Tournaments"); eq(C.shown, false, "not for these"); View("Sessions"); C:Choose("Mainly open"); eq(C.text, "All sessions", "none again"); Has("Tanaris | 01.12"); J[1].poolCatches, J[1].openCatches, J[3].openCatches = nil, nil, nil; Tab("zones")
 end
 
 -- the history: every session, its page; the tournaments

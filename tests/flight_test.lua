@@ -339,7 +339,6 @@ do
     assert(Card("icon600").y > five.y and five.y > four.y and four.y > Card("icon2").y and four.y > y4 + 20, "in the order of their value")
     Run(8); assert(not stage.shown)
 end
-do local old, heard = PlaySound, {}; PlaySound = function(id) heard[#heard + 1] = id end; for i = 1, 3 do ns.flight.PlayStep(i) end; PlaySound = old; assert(table.concat(heard, " ") == "31578 118238 63971", "the sounds of the steps") end
 -- a caught container shows what one gave on average; one sound per catch, by the worth of all of it, a container by what it gives on average
 do
     local played = {}

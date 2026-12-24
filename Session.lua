@@ -187,18 +187,25 @@ fm.On("PLAYER_FLAGS_CHANGED", function(unit)
     if fm.Redraw then fm.Redraw() end
 end)
 
--- The way covered with fishing mode on, on foot, mounted or swimming: once a second the straight line from the last place.
+-- The way covered, on foot, mounted or swimming: once a second the straight line from the last place. The yards count for the session
+-- with fishing mode on; the seconds on the way always (Rates.lua), standing around is not one.
 -- Not counted: a taxi, and what is too far for a second (a hearthstone, a portal, a ship with its about 40 yards).
 local TOO_FAST = 20 -- yards a second; the fastest mount makes 14
+local STEP = 1       -- yards a second; less is standing
 local lastX, lastY, lastMap, lastAt
+local moved = 0
+function fm.MovedSeconds() return moved end
 local function Walk()
     local s = fm.session
     local x, y, map, _
-    if s and s.realSince and not UnitOnTaxi("player") then x, y, _, map = UnitPosition("player") end -- none in an instance
+    if not UnitOnTaxi("player") then x, y, _, map = UnitPosition("player") end -- none in an instance
     local now = GetTime()
     if x and lastX and map == lastMap then
         local d = math.sqrt((x - lastX) ^ 2 + (y - lastY) ^ 2)
-        if d <= TOO_FAST * (now - lastAt) then s.walked = (s.walked or 0) + d end
+        if d <= TOO_FAST * (now - lastAt) then
+            if s and s.realSince then s.walked = (s.walked or 0) + d end
+            if d >= STEP * (now - lastAt) then moved = moved + now - lastAt end
+        end
     end
     lastX, lastY, lastMap, lastAt = x, y, map, now
 end

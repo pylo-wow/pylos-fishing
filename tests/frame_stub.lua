@@ -78,9 +78,10 @@ local TEMPLATES = {
         f.OverrideText = function(self, text) self.text = text end
         f.GenerateMenu = function(self)
             self.radios, self.columns = {}, 1
-            self.menuFn(self, { SetGridMode = function(_, _, columns) self.columns = columns end, CreateRadio = function(_, text, isSelected, setSelected, data)
-                self.radios[#self.radios + 1] = { text = text, selected = isSelected(data), isSelected = isSelected, pick = function() setSelected(data) end }
-            end })
+            local function Entry(kind) return function(_, text, isSelected, setSelected, data)
+                self.radios[#self.radios + 1] = { text = text, kind = kind, selected = isSelected(data), isSelected = isSelected, pick = function() setSelected(data) end }
+            end end
+            self.menuFn(self, { SetGridMode = function(_, _, columns) self.columns = columns end, CreateRadio = Entry("radio"), CreateCheckbox = Entry("check") })
         end
         f.Choose = function(self, text) -- opens it and takes the first entry with this text
             self:GenerateMenu()

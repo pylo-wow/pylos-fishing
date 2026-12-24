@@ -127,45 +127,6 @@ function builders.toggles(option, row)
     return function() for i, b in ipairs(buttons) do b.Mark(fm.db[option.toggles[i][1]]) end end
 end
 
--- several numbers to type in one row: option.fields = { field, ... }; anything above 0 counts at once, the rest is put back.
--- option.play(i): right of each one a button that plays its sound. option.now(): a value of the moment, behind the label
-function builders.numbers(option, row)
-    local boxes, before = {}, nil -- before: the control right of the next one
-    local function put(control, gap)
-        if before then control:SetPoint("RIGHT", before, "LEFT", -gap, 0) else control:SetPoint("RIGHT", -EDGE, 0) end
-        before = control
-    end
-    for i = #option.fields, 1, -1 do -- from the right edge
-        local field = option.fields[i]
-        if option.play then
-            local play = makePlay(row, function() option.play(i) end)
-            put(play, 14)
-            attachTip(play, LF("Step %d", i), "Plays the sound of this step.")
-        end
-        local box = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
-        box:SetSize(44, 20)
-        box:SetAutoFocus(false)
-        box:SetMaxLetters(5)
-        box:SetJustifyH("CENTER")
-        put(box, option.play and 4 or 12)
-        function box.Write() box:SetText(tostring(fm.db[field])) end
-        box:SetScript("OnTextChanged", function(self)
-            local value = tonumber(((self:GetText() or ""):gsub(",", ".")))
-            if value and value > 0 and value < math.huge then fm.db[field] = value end
-        end)
-        box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-        box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-        box:SetScript("OnEditFocusLost", box.Write)
-        attachTip(box, option.label, option.tip)
-        boxes[i] = box
-    end
-    local label = makeLabel(row, boxes[1])
-    return function()
-        label:SetText(L(option.label) .. (option.now and " |cff999999(" .. option.now() .. ")|r" or ""))
-        for _, box in ipairs(boxes) do if not box:HasFocus() then box.Write() end end
-    end
-end
-
 function builders.step(option, row)
     local function move(direction)
         local value = (tonumber(fm.db[option.field]) or option.min) + direction * option.step

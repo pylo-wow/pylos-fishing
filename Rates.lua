@@ -1,11 +1,11 @@
--- Rates.lua: what open water and pools bring, kept apart, per zone and per kind of pool. A catch counts with the time since the one
--- before it, so the way to a pool belongs to the pool. A container counts with what is in it on average: a lucky trunk changes nothing.
+-- Rates.lua: what open water and pools bring, kept apart, per zone and per kind of pool. A catch counts with the fishing and the way
+-- since the one before it, so the way to a pool belongs to the pool; standing around counts for nothing. A container counts with what is in it on average: a lucky trunk changes nothing.
 local _, fm = ...
 local rates = {}
 fm.rates = rates
 
 local OPEN = "~open"            -- as a kind, beside the names of the pools
-local BREAK = 600               -- a longer time between two catches is a break, not a way
+local BREAK = 600               -- more seconds between two catches are no way to a pool but a journey
 local FIRST = 20                -- seconds a catch counts without one before it
 local LEAST_SECS, LEAST_POOLS = 1200, 10 -- less says nothing: no number
 local SURE_SECS = 3600          -- less than that is still mostly luck: shown grey
@@ -30,23 +30,33 @@ end
 -- Counting
 --------------------------------------------------------------------
 
-local last -- the catch before: { at, session, map }
+local last -- the catch before: { at, session, map, fished, moved }
 
--- Seconds since the catch before on the clock of the session, which stands while you are away.
+-- Seconds since the catch before: the casts with the short gaps between them (the fishing time of the session) and the time on the move.
 local function Took(ctx)
-    local s = fm.session
-    local clock = s and s.realSince and s or nil
-    local at = clock and fm.RealSeconds(s) or GetTime()
-    local before = last
-    last = { at = at, session = clock, map = ctx.map }
+    local s, before = fm.RunningSession(), last
+    last = { at = GetTime(), session = s, map = ctx.map, fished = s and fm.FishingTime(s) or 0, moved = fm.MovedSeconds() }
     local cast = ctx.seconds or FIRST
-    if not before or before.session ~= clock or before.map ~= ctx.map or at - before.at > BREAK then return cast end
-    return math.max(cast, at - before.at)
+    if not before or before.session ~= s or before.map ~= ctx.map then return cast end
+    -- a walk begins inside a gap that counts already: never more than the time that went by
+    local took = math.min(last.at - before.at, math.max(s and 0 or cast, last.fished - before.fished) + last.moved - before.moved)
+    return took <= BREAK and math.max(cast, took) or cast
+end
+
+-- The tournament counts nowhere, neither its schools nor anything else caught while it runs; its session is not rated either (Journal.lua).
+local function Contest(map, pool, t, secs)
+    return pool and fm.poolMap.Tournament(pool) or fm.extra.Running(map, t, secs)
+end
+local function InContest(ctx, pool)
+    local s, off = fm.session, Contest(ctx.map, pool, time())
+    if off and s and ctx.map == s.mapID then s.contest = true end
+    return off
 end
 
 -- A catch out of `pool` (nil: open water); ctx.newPool: the first of that pool (Pools.lua).
 function rates.Count(ctx, pool)
     local secs, items = Took(ctx), {}
+    if InContest(ctx, pool) then return end
     for _, drop in ipairs(ctx.items or {}) do items[drop.id] = (items[drop.id] or 0) + (drop.qty or 1) end
     if ctx.map then Add(ctx.map, pool, 1, secs, items, pool and ctx.newPool) end
     local s = fm.session
@@ -57,13 +67,27 @@ function rates.Count(ctx, pool)
 end
 
 -- A catch nobody knows the origin of: its time belongs to nothing.
-function rates.Skip(ctx) Took(ctx) end
+function rates.Skip(ctx) Took(ctx); InContest(ctx) end
 
 --------------------------------------------------------------------
 -- Once: what was fished before this was counted
 --------------------------------------------------------------------
 
 -- The catch log (up to 1.2.0 one line per item: 1 time, 8 map, 14 and 15 place, 17 item, 18 amount, 55 pool name). Second value: from when to when.
+-- Each catch also tells the session it belongs to whether it came from a pool: the last one begun before it, its part in that zone.
+local DAY = 86400
+local function Mark(at, map, pool, contest)
+    local id = at - DAY
+    for _, e in ipairs(fm.db.journal or {}) do if (e.id or 0) <= at and (e.id or 0) > id then id = e.id end end
+    for _, e in ipairs(fm.db.journal or {}) do
+        if e.id == id and tonumber(e.mapID) == map then
+            local key = pool and "poolCatches" or "openCatches"
+            e[key], e.contest = (e[key] or 0) + 1, e.contest or contest or nil
+            return
+        end
+    end
+end
+
 local FULL, SAME = 56, 12 -- fields of a line that knows its pool; yards, the places in it are rounded
 local function FromLog()
     local before, first, final
@@ -75,7 +99,7 @@ local function FromLog()
             local pool, items = f[FULL - 1] ~= "" and f[FULL - 1] or nil, { [id] = tonumber(f[18]) or 1 }
             first, final = first or at, at
             if before and before.at == at then
-                Add(map, before.pool, 0, 0, items) -- one more item of the same catch
+                if not before.contest then Add(map, before.pool, 0, 0, items) end -- one more item of the same catch
             else
                 local gap = before and before.map == map and at - before.at or BREAK + 1
                 local same = pool and before and before.pool == pool and gap <= BREAK
@@ -84,8 +108,10 @@ local function FromLog()
                     local dx, dy = (x - before.x) / 1000 * (w or 1000), (y - before.y) / 1000 * (h or 1000)
                     same = dx * dx + dy * dy <= SAME * SAME
                 end
-                Add(map, pool, 1, gap >= 0 and gap <= BREAK and gap or FIRST, items, pool and not same)
-                before = { at = at, map = map, x = x, y = y, pool = pool }
+                local contest = Contest(map, pool, at)
+                if not contest then Add(map, pool, 1, gap >= 0 and gap <= BREAK and gap or FIRST, items, pool and not same) end
+                Mark(at, map, pool, contest)
+                before = { at = at, map = map, x = x, y = y, pool = pool, contest = contest }
             end
         end
     end
@@ -105,7 +131,7 @@ local function FromSessions(first, final)
     for _, e in ipairs(fm.db.journal or {}) do
         local map, secs, share = tonumber(e.mapID), e.real or e.seconds or 0, fm.SessionPools(e)
         local logged = first and (e.id or 0) >= first - BREAK and (e.id or 0) <= final
-        if map and secs > 0 and not logged and (share and share <= 0.2 or not share and none[map]) then
+        if map and secs > 0 and not logged and not Contest(map, nil, e.id or 0, secs) and (share and share <= 0.2 or not share and none[map]) then
             Add(map, nil, e.catches or 0, secs, e.items or {})
         end
     end
@@ -114,8 +140,8 @@ end
 fm.OnLogin(function()
     local s = fm.session -- one from before the update goes on: its first catches have no time, so it is not split (Journal.lua)
     if s and (s.catches or 0) > 0 and not (s.poolSecs or s.openSecs) then s.unsplit = true end
-    if fm.db.fishRatesFilled then return end
-    fm.db.fishRatesFilled = true
+    if fm.db.fishRatesFilled == 2 then return end
+    fm.db.fishRates, fm.db.fishRatesFilled = {}, 2 -- 2: without the tournament
     FromSessions(FromLog())
 end)
 
@@ -145,12 +171,11 @@ local function Rate(records)
     return out
 end
 
--- Open water and all pools of a zone, without the schools of the tournament: they are there two hours a week and worth nothing.
+-- Open water and all pools of a zone.
 function rates.Zone(map)
     local open, pools = {}, {}
     for kind, r in pairs(fm.db.fishRates[map] or {}) do
-        if kind == OPEN then open[1] = r
-        elseif (r.items[fm.extra.TASTY] or 0) < r.n / 2 then pools[#pools + 1] = r end
+        if kind == OPEN then open[1] = r else pools[#pools + 1] = r end
     end
     return Rate(open), Rate(pools)
 end

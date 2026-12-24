@@ -32,6 +32,7 @@ local function Entry(s)
     return {
         opened = opened, costs = costs, cost = fm.worth and fm.worth.Spent(s) or 0,
         id = s.id, date = s.date, zone = s.zone or ZoneName(s.mapID), mapID = s.mapID, seconds = fm.FishingTime(s), real = fm.RealSeconds(s),
+        contest = s.contest, -- fished while the tournament ran: its pools say nothing about pools
         walked = s.walked, -- nil: older than this number
         poolSecs = not s.unsplit and s.poolSecs or nil, openSecs = not s.unsplit and s.openSecs or nil, -- the time its catches took, from pools and from open water (Rates.lua)
         casts = s.casts or 0, catches = s.catches or 0, escapes = s.escapes or 0,
@@ -87,7 +88,7 @@ function fm.ClosePart(s)
     e.seconds = e.seconds - math.max(0, fm.FishingTime(s) - (s.fishAtCast or fm.FishingTime(s))) -- the gap belongs to the new zone
     s.parts = s.parts or {}
     s.parts[#s.parts + 1] = e
-    s.places = nil
+    s.places, s.contest = nil, nil
 end
 
 --------------------------------------------------------------------
@@ -150,13 +151,13 @@ function fm.CountPlace(ctx, from)
 end
 
 -- The share of a session spent at pools, 0 to 1 (of its catches where the time was not kept yet), and its catches from pools and from open
--- water. nil: too few whose origin is known.
+-- water. nil: too few whose origin is known, or the tournament.
 local KNOWN = 10
 function fm.SessionPools(e)
-    local pool, open = 0, 0
+    local pool, open = e.poolCatches or 0, e.openCatches or 0 -- of an old session, from the log it had then (Rates.lua)
     for _, p in ipairs(e.places or {}) do pool, open = pool + (p.poolCatches or 0), open + (p.openCatches or 0) end
     local known = pool + open
-    if known < KNOWN or known * 2 < e.catches then return nil, pool, open end
+    if e.contest or known < KNOWN or known * 2 < e.catches then return nil, pool, open end
     local secs = (e.poolSecs or 0) + (e.openSecs or 0)
     return secs > 0 and (e.poolSecs or 0) / secs or pool / known, pool, open
 end
@@ -304,7 +305,7 @@ function fm.JournalContainers()
     return out
 end
 
--- Every pool with data: { name, catches, visits, zones = { [map id] = how many were fished }, loot = { { id, n, amount } }, perPool =
+-- Every pool with data but those of the tournament: { name, catches, visits, zones = { [map id] = how many were fished }, loot = { { id, n, amount } }, perPool =
 -- catches of one, worth = copper of one, inside = { { id, n = pieces in one, worth } }, goldPerHour, sure (Rates.lua) }, most caught first.
 -- Catches and zones come from the saved spots (a spot carries the pool name and how often it was fished), the loot
 -- from what answered and trusted pool catches gave (db.poolLoot).
@@ -335,7 +336,7 @@ function fm.JournalPools()
         end
     end
     local out = {}
-    for _, p in pairs(byName) do
+    for name, p in pairs(byName) do if not fm.poolMap.Tournament(name) then
         if p.visits > 0 then p.perPool = p.visited / p.visits end -- catches one pool gives on average
         local counted, pieces, share = fm.rates.Pool(p.name), {}, nil -- counted with their time; before there are enough: all there ever were
         if counted and counted.perPool then
@@ -353,7 +354,7 @@ function fm.JournalPools()
         table.sort(p.inside, function(a, b) if a.worth ~= b.worth then return a.worth > b.worth end if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
         table.sort(p.loot, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
         out[#out + 1] = p
-    end
+    end end
     table.sort(out, function(a, b)
         if a.catches ~= b.catches then return a.catches > b.catches end
         return a.name < b.name

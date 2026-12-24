@@ -37,7 +37,7 @@ end
 
 function parts.Tip(id)
     local price, n = fm.worth.PerOpening(id)
-    if price then return { title = parts.Label(id), LF("Worth %s per opening on average (%d opened)", parts.Money(price), n), L("Shift-click: link in the chat.") } end
+    if price then return { title = parts.Label(id), LF("Worth %s per opening on average, from all %d you ever opened", parts.Money(price), n), L("Shift-click: link in the chat.") } end
     price, n = fm.worth.Average(id)
     return { title = parts.Label(id), price and LF("Worth %s on average when caught, last 14 days (%d priced)", parts.Money(price), n)
         or L("None caught with a price in the last 14 days: the price now"), L("Shift-click: link in the chat.") }

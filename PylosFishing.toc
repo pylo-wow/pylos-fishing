@@ -70,7 +70,6 @@ BookHistory.lua
 Flight.lua
 CardReveal.lua
 # only for looking at the catch display, not for a release
-CatchDemo.lua
 Cooking.lua
 Commands.lua
 Options.lua

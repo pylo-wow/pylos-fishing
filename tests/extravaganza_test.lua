@@ -66,5 +66,8 @@ eq(sunday.bought[19971], 1, "a second hand-in of the same fish adds nothing")
 print("coin ok")
 -- the week is the server's day: a US server (UTC-8) seen from a PC whose date is already Monday
 fm.db.serverOffset = -8 * 3600
+local sun = ex.StartOf(1797771550); eq(ex.Day(sun, "%w"), "0", "a Sunday")
+eq(ex.Running(1434, sun - 1) or ex.Running(1434, sun + 7200) or ex.Running(1, sun) or ex.Running(1434, sun + 86400 + 60) or ex.Running(1434, sun - 600, 599), false, "before, after, elsewhere, on Monday")
+eq(ex.Running(1434, sun) and ex.Running(1434, sun + 7199) and ex.Running(1434, sun - 600, 600), true, "two hours; a session that goes into it")
 local monday = math.floor(1797771550 / 86400) * 86400 + 86400 + 1800 -- Monday 00:30 UTC
 eq(ex.Week(monday).day, os.date("!%Y-%m-%d", monday - 86400), "still Sunday on the server")

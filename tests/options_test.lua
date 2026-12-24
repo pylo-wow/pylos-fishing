@@ -33,7 +33,7 @@ local function option(field, label)
 end
 
 -- the kinds Settings.lua builds, a label or a title and a tip for the tooltip
-local kinds = { check = true, slider = true, choice = true, step = true, key = true, pad = true, buttons = true, text = true, toggles = true, numbers = true }
+local kinds = { check = true, slider = true, choice = true, step = true, key = true, pad = true, buttons = true, text = true, toggles = true }
 local VALUE = { check = true, slider = true, choice = true, step = true }
 local count, fields = 0, {}
 for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(group.options or {}) do
@@ -46,8 +46,6 @@ for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o 
     assert(tip, "tip: " .. tostring(o.label or o.title))
     if o.field then fields[o.field] = (fields[o.field] or 0) + 1 end
     for _, t in ipairs(o.toggles or {}) do assert(fm.DEFAULTS.account[t[1]] ~= nil and t[2], "a default for " .. t[1]) end
-    for _, f in ipairs(o.fields or {}) do assert(type(fm.DEFAULTS.account[f]) == "number", "a default for " .. f) end
-    if o.fields then local got; fm.flight = { PlayStep = function(i) got = i end }; o.play(3); assert(got == 3, "plays the step") end
     if o.field and VALUE[o.kind] then assert(fm.DEFAULTS.account[o.field] ~= nil or o.value, "a default for " .. o.field) end
     if o.dep then assert(option(o.dep), "the option it depends on is there: " .. o.dep) end
 end end end
@@ -59,13 +57,6 @@ for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do
     assert(not names[group.name], "a group is found by its name: " .. group.name); names[group.name] = true
     if group.lines then assert(#group.lines() > 0, "a page of text: " .. group.name) end
 end end
-
-do -- behind the label: the usual catch of the zone
-    local n = 9; fm.worth.CATCHES_MIN = 10; fm.worth.UsualCatch = function(map) assert(map == 5); return 700, n end
-    fm.Whereabouts = function() return 5, "Azshara" end; fm.Money = function(c) return c .. "c" end
-    local now = option(nil, "Steps for a catch").now
-    assert(now() == "Azshara: 9 of 10 catches", now()); n = 10; assert(now() == "Azshara: 700c", now())
-end
 
 -- what the audit brought in: nothing is only a command or only a button of the fish window
 for _, field in ipairs({ "loudSplash", "poolAsk", "poolKnown", "poolMapSize", "poolMapOpacity", "poolMiniSize", "poolMiniOpacity", "autoSupplies", "autoWalk", "keyMount", "keyWalk", "extraWindow", "cardReveal", "cardSound", "alertSound" }) do
@@ -96,14 +87,14 @@ local runs = 0
 fm.keys.Refresh = function() runs = runs + 1 end -- several options share this follow-up
 fm.db.castTimer = false
 -- reset: options back to the standard, keys and records stay, changed runs
-fm.db.poolMapSize, fm.db.volumeMusic, fm.db.hideBar3, fm.db.catchStep3 = 40, 80, false, 7
+fm.db.poolMapSize, fm.db.volumeMusic, fm.db.hideBar3 = 40, 80, false
 fm.db.cardReveal, fm.db.windowScale, fm.db.castKey, fm.db.zoneStats = false, 130, "F", { a = 1 }
 local reset = option(nil, "Options").buttons[1]
 reset[3](); assert(asked.title and asked.text and fm.db.windowScale == 130, "a question first"); asked.run()
 assert(fm.db.cardReveal == true and fm.db.windowScale == 100, "options back to the standard")
 assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
 assert(fm.db.castTimer == true, "the cast timer is back on")
-assert(fm.db.hideBar3 == true and fm.db.catchStep3 == 15, "the choice of bars and typed numbers too")
+assert(fm.db.hideBar3 == true, "the choice of bars too")
 assert(fm.db.volumeMusic == nil, "the volume follows the player's own again")
 assert(fm.db.poolMapSize == 24 and calls.pins == 1, "pool icons too, the pins once")
 assert(runs == 1, "the shared follow-up runs once: " .. runs)

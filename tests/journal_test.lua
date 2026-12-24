@@ -9,7 +9,7 @@ InCombatLockdown = function() return combat end
 GameTooltip = Frame("tip")
 local map, mapName = 100, "Tanaris"
 local handlers, ticks, inits, listens = {}, {}, {}, {}
-local ns = { boxes = {},
+local ns = { boxes = {}, poolMap = { Tournament = function(name) return name == "School of Tastyfish" end },
     line = { IsOut = function() return true end }, mode = { on = false },
     worth = { Spend = function() end, Spent = function() return 0 end, Session = function(s) return s.value or 0 end, Sum = function(items) local t = 0 for _, n in pairs(items) do t = t + n end return t end },
     char = {}, db = { journal = {}, sessionGapMin = 15 },
@@ -103,6 +103,16 @@ do
     ns.session = nil
     assert(math.abs(ZoneTotals(300).goldPerHour - 1200) < 1e-6, "600 in 1800 s: " .. ZoneTotals(300).goldPerHour)
     db.journal, ns.session = keep, running
+end
+
+-- the tournament: its session is not rated, the part in the next zone is; its schools are no pools
+do
+    local s = { mapID = 1434, contest = true, casts = 20, catches = 20, items = {}, poolSecs = 60, openSecs = 60, places = { { poolCatches = 20 } } }
+    ns.ClosePart(s); assert(ns.SessionPools(s.parts[1]) == nil and s.parts[1].contest and not s.contest, "no share, and over with the zone")
+    assert(ns.SessionPools({ catches = 20, poolCatches = 5, openCatches = 15 }) == 0.25, "an old session: from its log")
+    local spots, is = db.poolSpots, ns.IsPoolName; ns.IsPoolName = function() return true end; ns.rates = ns.rates or { Pool = function() end }
+    db.poolSpots = { [1434] = { { name = "School of Tastyfish", n = 9, visits = 3 }, { name = "Oil", n = 9, visits = 3 } } }
+    local pools = ns.JournalPools(); assert(#pools == 1 and pools[1].name == "Oil", "without the tournament"); db.poolSpots, ns.IsPoolName = spots, is
 end
 
 -- a session just begun does not replace the rate of the history

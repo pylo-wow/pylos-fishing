@@ -7,7 +7,7 @@
 -- opens or closes something in the table shown. What it shows is made anew with every draw:
 --   { title, views = { { key, name }, ... } (buttons at the upper right), view = the shown one, search = false (no search
 --     line) or its hint, full = lines, box = the panel of the open entry (List.lua), or list = lines and detail = lines, or map = a map
---     (CatchMap.lua): in place of the search line stands the button choose = { text, menu (list.Dropdown) } }
+--     (CatchMap.lua): in place of the search line stands the button choose = { text, menu (list.Dropdown) }; a table has it behind the search }
 -- With a box the table keeps the top and scrolls for itself, the box fills the rest: nothing covers the place one came from, so
 -- there is no way back. The cards do the same with a panel among their own lines (BookCollection.lua).
 -- The big map of a zone lies over whatever is shown (book.OpenMap): the cross on it or Escape takes it off, and all is as it was.
@@ -358,6 +358,7 @@ function book.Refresh()
     frame.map:SetShown(page.map ~= nil)
     frame.choose:SetShown(page.choose ~= nil)
     if page.choose then
+        frame.choose:SetPoint("TOPLEFT", PAD + (page.map and 0 or LIST_W + 8), -TOOL_Y - 1)
         frame.choose.Write(page.choose.text, page.choose.menu)
     end
     if page.map then fm.spots.DrawMap(frame.map, page.map, MAP_W) end

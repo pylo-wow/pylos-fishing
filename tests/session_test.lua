@@ -66,7 +66,8 @@ do
     Go(5203, 14, 10); assert(s.walked == 115, "100 in ten seconds: a long frame")
     continent = 0; Go(5203, 15); assert(s.walked == 115, "another continent"); taxi = true; Go(5203, 40); taxi = false; Go(5203, 60); Go(5203, 61); assert(s.walked == 116, "not the taxi")
     handlers.UNIT_SPELLCAST_CHANNEL_START("player"); handlers.UNIT_SPELLCAST_CHANNEL_STOP("player"); Go(5203, 71); assert(s.walked == 126 and s.walkedAtCast == 116, "as it was at the last cast")
-    ns.StopReal(); Go(5203, 81); ns.StartReal(); Go(5203, 91); assert(s.walked == 126, "paused: not counted")
+    ns.StopReal(); Go(5203, 81); ns.StartReal(); Go(5203, 91); assert(s.walked == 136, "paused: not counted, but what comes after")
+    local sum = ns.MovedSeconds(); Go(5203, 91); Go(5203, 91.5); assert(ns.MovedSeconds() == sum, "standing"); Go(5203, 98); assert(ns.MovedSeconds() == sum + 1, "a second on the way"); ns.mode.on = false; ns.StopReal(); Go(5203, 105); assert(ns.MovedSeconds() == sum + 2, "without fishing mode too"); ns.mode.on = true; ns.StartReal()
     wall = wall + 16 * 60; ticks[1](); assert(ns.session == nil and archived.walked == 116, "forgotten: up to the last cast")
     ns.ArchiveSession = nil
 end

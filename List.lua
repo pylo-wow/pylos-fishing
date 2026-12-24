@@ -90,7 +90,7 @@ function list.Button(parent, text, click)
 end
 
 -- The game's own dropdown. Write(text, menu) sets what it shows; menu(): items = { { key, name, icon, note = grey text behind the
--- name }, ... }, the chosen key, pick(item). A long list stands in columns, all of it in sight.
+-- name }, ... }, the chosen key (or several, to tick: { [key] = true }), pick(item). A long list stands in columns, all of it in sight.
 local IN_COLUMN = 16
 function list.Dropdown(parent)
     local b = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
@@ -98,9 +98,10 @@ function list.Dropdown(parent)
     b:SetupMenu(function(_, root)
         if not b.menuItems then return end
         local items, chosen, pick = b.menuItems()
-        local function On(item) return item.key == chosen end
+        local several = type(chosen) == "table"
+        local function On(item) if several then return chosen[item.key] == true end return item.key == chosen end
         for _, item in ipairs(items) do
-            root:CreateRadio((item.icon and ("|T%s:16:16|t "):format(item.icon) or "") .. item.name .. (item.note and "  |cff999999" .. item.note .. "|r" or ""), On, pick, item)
+            root[several and "CreateCheckbox" or "CreateRadio"](root, (item.icon and ("|T%s:16:16|t "):format(item.icon) or "") .. item.name .. (item.note and "  |cff999999" .. item.note .. "|r" or ""), On, pick, item)
         end
         if #items > IN_COLUMN then root:SetGridMode(MenuConstants.VerticalGridDirection, math.ceil(#items / IN_COLUMN)) end
     end)

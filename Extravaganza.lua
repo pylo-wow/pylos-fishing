@@ -68,6 +68,13 @@ function ex.StartOf(t)
     return math.floor((t + offset) / 86400) * 86400 - offset + 14 * 3600
 end
 
+-- Does the tournament run in this zone at time t, or in the `secs` after it? It is two hours long, on Sundays in Stranglethorn Vale.
+function ex.Running(map, t, secs)
+    local start = map == ex.MAP and ex.StartOf(t)
+    if not start or math.floor((t + fm.db.serverOffset) / 86400) % 7 ~= 3 then return false end -- 1 January 1970 was a Thursday
+    return t + (secs or 0) >= start and t < start + 2 * 3600
+end
+
 -- when counting starts: 2 pm server time of the day, else the first tournament fish
 function ex.Base(w) return ex.StartOf(w.first or w.time) or w.first end
 
