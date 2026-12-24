@@ -175,20 +175,13 @@ end
 
 fm.OnTick(fm.ExpireSession)
 
--- The game marks the player as away (AFK) or takes that back: the clocks stand until then, fishing mode stays on.
+-- The game marks the player as away (AFK): the clocks stand until the next cast, fishing mode stays on.
 fm.On("PLAYER_FLAGS_CHANGED", function(unit)
     local s, afk = fm.session, UnitIsAFK("player")
-    if unit ~= "player" or not (s and fm.mode.on) or fm.IsHidden(afk) then return end
-    if afk and s.realSince then
-        fm.StopClock()
-        fm.StopReal()
-        s.away = true
-    elseif not afk and s.away then
-        fm.StartClock()
-        fm.StartReal()
-    else
-        return
-    end
+    if unit ~= "player" or not (s and s.realSince) or fm.IsHidden(afk) or not afk then return end
+    fm.StopClock()
+    fm.StopReal()
+    s.away = true
     if fm.Redraw then fm.Redraw() end
 end)
 
@@ -216,7 +209,7 @@ fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
     if not fm.session and fm.mode.on then fm.NewSession() end -- the last one ran out while the mode stayed on
     local s = fm.session
     if not s then return end
-    if s.away and fm.mode.on then fm.StartClock(); fm.StartReal() end -- fishing while still marked as away
+    if s.away and fm.mode.on then fm.StartClock(); fm.StartReal() end -- the first cast after being away
     if s.segSince then Close(s, GetTime()); Open(s, "cast") end -- the gap ends, the cast counts (a clock stopped by hand stays stopped)
     -- real seconds before the first cast (the walk to the water): the gold per hour leaves them out (Worth.lua)
     s.lead = s.lead or s.realAtCast and 0 or fm.RealSeconds(s)
