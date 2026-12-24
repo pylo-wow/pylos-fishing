@@ -38,7 +38,7 @@ fm.Whereabouts = function() return whereID, whereName end
 GetSubZoneText = function() return subText end
 date = function() return "20.12." end
 time = function() return 5000 end
-fm.data = { FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, BITES = { [10] = "Daily from 6:00 to 24:00 (server time)" }, CLAMS = {},
+fm.data = { FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, BITES = { [10] = "6:00 - 24:00" }, CLAMS = {},
     ZONE_BASE = { [1] = 130, [2] = 205, [3] = 205, [4] = 330, [1413] = -20 }, SUBZONE_BASE = { [3] = { [1227] = 330 } }, NEXT_RANK = {},
     CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } } }
 fm.worth = { Spent = function() return 0 end, Session = function(s) return s.value or 0 end, Of = function() return 7 end }
@@ -272,13 +272,13 @@ Tab("collection"); eq(title, "Journal - Collection", "another tab"); eq(j.back.s
 eq(Views(), "<Fish 3> Containers 1 Pools 1", "views"); Has("1/3 collected | 1 Bronze | 0 Silver | 0 Gold | 0 Diamond"); Has("item10=57/100 | ???= | ???=")
 Search("item10"); HasNot("???", "one not caught has no name to find"); Search("zzz"); Has("Nothing found."); Search("")
 local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
-Has("\nitem10/\n", "the name alone"); Has("57 caught | 7c average price | 399c total worth | 3/4 zones"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8")
+Has("\nitem10/\n", "the name alone"); Has("57 caught | 7c average price | 6:00 - 24:00 bites (server time) | 3/4 zones"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8")
 Has("Also found in (1)"); Has("Winterspring | - | 1 place | yes | Map")
 eq(Views(), "<Overview> Map", "views of a fish")
 Click("Tanaris | 40"); Has("Port | 30"); Has("(no sub-zone) | 10"); Click("Tanaris | 40"); HasNot("Port")
 Cell("Winterspring", "Map"); eq(title, "Journal - Winterspring", "the map of the zone"); eq(Views():match("<(.-)>"), "Map", "its map"); j.back.scripts.OnClick(); Has("Also found in (1)")
 Cell("Feralas | 9", "Map"); eq(j.map.map.item, 10, "the map of the fish"); eq(j.map.map.id, 2, "in that zone"); eq(#j.map.map.fields, 1, "its place")
-j.back.scripts.OnClick(); Has("Where caught", nil); Has("When it bites\nDaily from 6:00 to 24:00 (server time)")
+j.back.scripts.OnClick(); Has("Where caught", nil);
 Click("???", j.list); Has("Catch this fish once to unlock its card."); eq(Views(), "<Overview>", "nothing else to see")
 j.back.scripts.OnClick(); View("Containers"); Has("item50=5/100"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75%")
 j.back.scripts.OnClick(); eq(Views(), "Fish 3 <Containers 1> Pools 1", "back to the containers")

@@ -154,11 +154,17 @@ local function Overview(card, inside)
     local price = parts.Price(id)
     local zones = CaughtIn(id)
     local also = fm.data.IS_FISH[id] and AlsoIn(id, zones) or {}
+    local tiles = { { tostring(card.n), "caught" }, { price and Money(price) or "-", "average price" } }
+    if fm.data.IS_FISH[id] then
+        local bites = fm.data.BITES[id]
+        if bites == nil then bites = "any time" end
+        tiles[3] = { bites and L(bites) or "?", bites and bites:find("%d") and "bites (server time)" or "bites" }
+    end
+    tiles[#tiles + 1] = { #also > 0 and #zones .. "/" .. #zones + #also or tostring(#zones), "zones" }
     local lines = {
         { title = card.name, icon = card.icon },
         { gap = 6 },
-        { tiles = { { tostring(card.n), "caught" }, { price and Money(price) or "-", "average price" }, { price and Money(price * card.n) or "-", "total worth" },
-            { #also > 0 and #zones .. "/" .. #zones + #also or tostring(#zones), "zones" } } },
+        { tiles = tiles },
         { gap = 6 },
     }
     if inside and #inside.list > 0 then
@@ -168,12 +174,6 @@ local function Overview(card, inside)
             row.cells = { { text = item.text, width = 220 } }
             lines[#lines + 1] = row
         end
-        lines[#lines + 1] = { gap = 8 }
-    end
-    local bites = fm.data.BITES[id]
-    if bites then
-        lines[#lines + 1] = { head = L("When it bites") }
-        lines[#lines + 1] = { name = L(bites) }
         lines[#lines + 1] = { gap = 8 }
     end
     WhereCaught(lines, id, also)
