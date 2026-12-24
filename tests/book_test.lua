@@ -311,6 +311,8 @@ do -- 14 cards in three rows: the details under the row, or beside small cards
     j.full:ScrollBy(1e6); local at = j.full.offset; Press(114); assert(j.full.glide, "folds in and out"); Rest(); eq(At(), "row row row panel114", "the last row"); panel, row = Panel(); assert(panel.y + panel.h <= j.full.offset + j.full.high and row.y >= j.full.offset, "in sight")
     Press(114); Rest(); Press(10); Rest(); j.full:ScrollBy(-1e6); j.full:ScrollBy(60); Cell("Feralas | 9", "Map"); j.back.scripts.OnClick(); eq(j.full.offset .. At(), "60row panel10 row row", "back from the map: as it was left")
     local state = fm.JournalState(); fm.ReopenJournal(state); eq(j.full.offset .. At(), "60row panel10 row row", "after a reload too")
+    Press(10); Rest(); j.full:ScrollBy(-1e6); local high = book.HEIGHT; j.full.high = 200; Press(10); Rest(); eq(j.full.offset .. At(), "0row panel10 row row", "first row, details longer than the window: the tiles stay"); Press(10); Rest(); j.full:ScrollBy(140); Press(107); Rest(); eq(j.full.offset, select(2, Panel()).y, "another row: up to its cards"); j.full.high = high
+    Press(107); Rest(); Press(10); Rest()
     -- the other way: the button at the top
     for _, b in ipairs(j.views) do if b.shown and b.label.text == "Layout: B" then b.scripts.OnClick(b) break end end
     eq(db.cardsBeside, true, "changed"); eq(j.full.shown and j.list.shown and j.detail.shown, true, "tiles, cards, details"); eq(j.full.high .. " " .. j.list.wide .. " " .. j.detail.wide .. " " .. j.detail.high, "58 304 500 " .. book.HEIGHT - 58, "their room"); eq(j.full.max, 0, "the tiles do not scroll")

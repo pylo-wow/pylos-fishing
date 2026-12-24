@@ -706,15 +706,16 @@ function Pane:Draw(lines, reveal)
         if old and oldRow.line.id == row.line.id and old.line.id ~= panel.line.id then g = nil end -- another one of the same row takes its place
     end
     if reveal then
-        for _, at in ipairs(self.places) do
+        for i, at in ipairs(self.places) do
             if at.line.on then
-                local bottom = at.y + at.h
+                local top, bottom = at.y, at.y + at.h
                 if at == row then -- it stays where it was clicked when another panel above it closes, and shows what is open under it
                     bottom = panel.y + panel.h
+                    if i > 1 and self.places[i - 1].class ~= "cards" then top = 0 end -- the first row: the tiles over it stay in sight
                     for _, old in ipairs(g and g.places or {}) do if old.line.id == at.line.id then self.offset = self.offset + at.y - old.y end end
                 end
-                if at.y < self.offset then self.offset = at.y
-                elseif bottom > self.offset + self.high then self.offset = math.min(at.y, bottom - self.high) end
+                if at.y < self.offset then self.offset = top
+                elseif bottom > self.offset + self.high then self.offset = math.min(top, bottom - self.high) end
                 break
             end
         end
