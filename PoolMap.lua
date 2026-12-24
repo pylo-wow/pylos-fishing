@@ -44,7 +44,7 @@ end
 
 local function Pin(parent)
     local pin = CreateFrame("Button", nil, parent)
-    pin.level = parent:GetFrameLevel() + 5
+    pin.ground = parent
     -- one round picture of its own (Media/pool.blp, made by tools/make_pool_icon.lua): gold
     -- fish and bronze rim on a night blue disc, readable down to 8 px; the rim is part of the picture
     pin.icon = pin:CreateTexture(nil, "ARTWORK")
@@ -81,7 +81,7 @@ local function Fill(pin, c) -- grey where you have not fished, the others lie ov
     pin.cluster = c
     pin.icon:SetDesaturated(not fished)
     pin.glow:SetDesaturated(not fished)
-    pin:SetFrameLevel(pin.level + (fished and 1 or 0))
+    pin:SetFrameLevel(pin.ground:GetFrameLevel() + (fished and 6 or 5)) -- asked anew: a raised window moves up
 end
 
 local function Update()
