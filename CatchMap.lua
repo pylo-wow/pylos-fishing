@@ -237,8 +237,8 @@ function spots.Cursor(row)
         row.top + (row.box:GetTop() - y) / spots.Height(row.width) * row.size
 end
 
--- open: for a small map that only shows the whole zone, the click on the button in its corner; else one to move
--- and zoom in, with tooltips, and close = the click on its cross
+-- open: for a small map that always shows the whole zone, the click on the button in its corner; else one to move
+-- and zoom in, and close = the click on its cross
 function spots.MakeMap(row, open, close)
     row.pieces = {}
     row.box = CreateFrame("Frame", nil, row) -- the window on the map
@@ -255,11 +255,29 @@ function spots.MakeMap(row, open, close)
         fm.water.Point(nil)
         fm.water.Close(row)
     end)
+    -- dragging moves the part shown, a click opens the tooltip of an icon or a water
+    row.box:EnableMouse(true)
+    local pressX, pressY
+    row.box:SetScript("OnMouseDown", function(box, button)
+        if button ~= "LeftButton" then return end
+        local x, y = Cursor(row)
+        pressX, pressY = x, y
+        if row.size == 1 then return end
+        local left, top = row.left, row.top
+        box:SetScript("OnUpdate", function()
+            local nowX, nowY = Cursor(row)
+            Look(row, left - (nowX - x) / row.width * row.size, top + (nowY - y) / spots.Height(row.width) * row.size, row.size)
+        end)
+    end)
+    row.box:SetScript("OnMouseUp", function(_, button)
+        Drop()
+        if button ~= "LeftButton" or not pressX then return end
+        local x, y = Cursor(row)
+        if math.abs(x - pressX) <= CLICK and math.abs(y - pressY) <= CLICK then fm.water.Click(row) end
+        pressX = nil
+    end)
     if open then
-        row.cover = CreateFrame("Frame", nil, row.box) -- over the pool icons, keeps the mouse off all of it
-        row.cover:SetAllPoints()
-        row.cover:EnableMouse(true)
-        row.open = CreateFrame("Button", nil, row.cover)
+        row.open = CreateFrame("Button", nil, row.box)
         row.open:SetSize(20, 20)
         row.open:SetPoint("TOPRIGHT", -4, -4)
         row.open:SetNormalAtlas("RedButton-Expand") -- the one of the world map
@@ -287,27 +305,6 @@ function spots.MakeMap(row, open, close)
         local x, y = spots.Cursor(row)
         Zoom(row, delta > 0 and 1 / STEP or STEP, (x - row.left) / row.size, (y - row.top) / row.size)
     end)
-    -- dragging moves the part shown, a click opens the tooltip of a water
-    row.box:EnableMouse(true)
-    local pressX, pressY
-    row.box:SetScript("OnMouseDown", function(box, button)
-        if button ~= "LeftButton" then return end
-        local x, y = Cursor(row)
-        pressX, pressY = x, y
-        if row.size == 1 then return end
-        local left, top = row.left, row.top
-        box:SetScript("OnUpdate", function()
-            local nowX, nowY = Cursor(row)
-            Look(row, left - (nowX - x) / row.width * row.size, top + (nowY - y) / spots.Height(row.width) * row.size, row.size)
-        end)
-    end)
-    row.box:SetScript("OnMouseUp", function(_, button)
-        Drop()
-        if button ~= "LeftButton" or not pressX then return end
-        local x, y = Cursor(row)
-        if math.abs(x - pressX) <= CLICK and math.abs(y - pressY) <= CLICK then fm.water.Click(row) end
-        pressX = nil
-    end)
 end
 
 -- map: see spots.MapOf, or { id, places, session }: only the places of a session (Journal.lua); filter = { text, menu (list.Dropdown) }: the choice in its corner, or none
@@ -317,8 +314,8 @@ function spots.DrawMap(row, map, width)
     row.map, row.width, row.shows = map, width, map.id
     local left, top, size = unpack(row.view)
     row.left, row.top, row.size = left, top, size
-    if row.cover then
-        row.cover:SetFrameLevel(row.box:GetFrameLevel() + 10)
+    if row.open then
+        row.open:SetFrameLevel(row.box:GetFrameLevel() + 10) -- over the pool icons
     else
         row.zoom:SetShown(size < 1)
         row.closer:SetEnabled(size > NEAREST)

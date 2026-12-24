@@ -122,7 +122,7 @@ local function Box() return j.box.shown and j.box.shownLines[1] or nil end
 local function Parts() local out = {} for _, b in ipairs(Box().buttons) do if b.shown then out[#out + 1] = b.on and "<" .. b.label.text .. ">" or b.label.text end end return table.concat(out, " ") end
 local function Part(name) for _, b in ipairs(Box().buttons) do if b.shown and b.label.text == name then return b.scripts.OnClick(b) end end error("no part " .. name) end
 local function Shut() book.Toggle(book.Route().entry) end -- as a click on its line
-local function Map() for _, p in ipairs(j.box.inner) do for _, f in ipairs(p.shown and p.shownLines or {}) do if f.cover then return f end end end end
+local function Map() for _, p in ipairs(j.box.inner) do for _, f in ipairs(p.shown and p.shownLines or {}) do if f.open then return f end end end end
 local function Full(what) -- the map is as large as its side of the box
     local side, map = j.box.inner[2], Map(); eq(side.wide - 14, map.box.w, what .. ": as wide as its side"); eq(side.max, 0, what .. ": not too high"); assert(side.high - side.total <= 1, what .. ": nothing empty under it: " .. side.high - side.total)
 end
@@ -267,9 +267,9 @@ end
 local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
 Has("7c average price | 6:00 - 24:00 bites", "the numbers"); Has("Zones 3/4 | Caught | Pools\n"); Has("Tanaris | 40 | 3 places\n"); Has("Feralas | 9 | 6 own\n"); Has("The Barrens | 8 | -\n", "not to be shown there: no map")
 Has("Winterspring | - | 1 place\n", "not caught there yet")
-local function Fills() local side, map = j.full.inner[2]; for _, f in ipairs(side.shownLines) do map = f.cover and f or map end; eq(side.wide - 14, map.box.w, "the map as wide as its side"); eq(side.max, 0, "not too high"); for _, f in ipairs(side.shownLines) do if f.tiles then local n = 0; for _, t in ipairs(f.tiles) do if t.shown then n = n + 1 end end; eq(math.floor(n * (f.tiles[1].w + 8) - 8 + 0.5), map.box.w, "the tiles as wide as the map") end end; assert(side.high - side.total <= 1, "nothing empty under it: " .. side.high - side.total) end
-local function Small() for _, f in ipairs(j.full.inner[2].shownLines) do if f.cover then return f end end end
-eq(Small().map.id .. " " .. Small().map.item, "1 10", "the map of the first zone, with the fish"); eq(Row("Tanaris | 40").back.shown, true, "its line is marked"); Fills(); eq(Small().box.scripts.OnMouseUp or Small().cover.scripts.OnClick, nil, "a click on the map does nothing")
+local function Fills() local side, map = j.full.inner[2]; for _, f in ipairs(side.shownLines) do map = f.open and f or map end; eq(side.wide - 14, map.box.w, "the map as wide as its side"); eq(side.max, 0, "not too high"); for _, f in ipairs(side.shownLines) do if f.tiles then local n = 0; for _, t in ipairs(f.tiles) do if t.shown then n = n + 1 end end; eq(math.floor(n * (f.tiles[1].w + 8) - 8 + 0.5), map.box.w, "the tiles as wide as the map") end end; assert(side.high - side.total <= 1, "nothing empty under it: " .. side.high - side.total) end
+local function Small() for _, f in ipairs(j.full.inner[2].shownLines) do if f.open then return f end end end
+eq(Small().map.id .. " " .. Small().map.item, "1 10", "the map of the first zone, with the fish"); eq(Row("Tanaris | 40").back.shown, true, "its line is marked"); Fills(); do GetCursorPosition = function() return 0, 0 end; local clicked, Was = nil, fm.water.Click; fm.water.Click = function(row) clicked = row end; local b = Small().box; b.scripts.OnMouseDown(b, "LeftButton"); b.scripts.OnMouseUp(b, "LeftButton"); eq(clicked, Small(), "a click opens the tooltip of what is there"); eq(j.map.shown, false, "not the large map"); fm.water.Click = Was end
 Click("The Barrens | 8"); eq(Small().map.id, 1, "nothing to show there")
 Click("Feralas | 9"); eq(Small().map.id, 2, "a click on another zone"); eq(Row("Tanaris | 40").back.shown, false, "no more"); eq(j.full.shown, true, "still the box")
 eq(title .. Views(), "Journal - Collection<Fish 3> Containers 1 Pools 1", "the same page"); Has("item10=57/75 | ???= | ???=", "with its cards"); eq(j.list.shown or j.detail.shown or j.box.shown, false, "nothing beside it")
