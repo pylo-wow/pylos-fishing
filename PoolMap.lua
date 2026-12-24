@@ -16,11 +16,13 @@ local layer, pins, hooked = nil, {}, false
 
 local TRUNKS = { { 20708, 1, 1, 1 }, { 21113, 0.12, 1, 0 }, { 21150, 0.2, 0.55, 1 }, { 21228, 0.75, 0.35, 1 } } -- the trunk of a tier, its colour
 
--- The kinds of pools and their fish, in the order of the letters in fm.poolKinds (PoolPlaces.lua, made by gen_pools.mjs)
-local KINDS = { { "Oily Blackmouth School", 6358 }, { "Firefin Snapper School", 6359 }, { "Stonescale Eel Swarm", 13422 }, { "Sagefish School", 21071 },
-    { "Greater Sagefish School", 21153 }, { "School of Deviate Fish", 6522 }, { "School of Tastyfish", 19807 }, { "Floating Wreckage" },
-    { "Floating Debris" }, { "Oil Spill", 6359 }, { "Patch of Elemental Water" },
-    { "School of Whimsyfin", 251524 } } -- new in Forever: only from what was fished
+-- The kinds of pools in the order of the letters in fm.poolKinds (PoolPlaces.lua, made by gen_pools.mjs): name, a word of the
+-- German names (the game has several for one kind; the first that fits counts), fish
+local KINDS = { { "Oily Blackmouth School", "schwarzmaul", 6358 }, { "Firefin Snapper School", "feuerflossen", 6359 },
+    { "Stonescale Eel Swarm", "steinschuppenaal", 13422 }, { "Sagefish School", "^weisenfisch", 21071 }, { "Greater Sagefish School", "weisenfisch", 21153 },
+    { "School of Deviate Fish", "deviat", 6522 }, { "School of Tastyfish", "leckerfisch", 19807 }, { "Floating Wreckage", "wrack" },
+    { "Floating Debris", "trümmer" }, { "Oil Spill", "lfleck", 6359 }, { "Patch of Elemental Water", "elementarwasser" },
+    { "School of Whimsyfin", nil, 251524 } } -- new in Forever: only from what was fished
 local TOURNAMENT = 19807 -- Speckled Tastyfish: its schools are there only during the fishing tournament
 
 local TIER = {}
@@ -113,6 +115,18 @@ local function KindsOf(letters)
     return out
 end
 
+-- the kinds that were fished at a place: { [kind] = true }
+local function Fished(c)
+    local out = {}
+    for name in pairs(c.pools) do
+        local low, found = name:lower(), nil
+        for _, kind in ipairs(KINDS) do if name == kind[1] then found = kind end end
+        for _, kind in ipairs(KINDS) do found = found or kind[2] and low:find(kind[2]) and kind end
+        if found then out[found] = true end
+    end
+    return out
+end
+
 -- [fish] = at how many places of a map its pools can appear. Second value true: a zone the addon has no places for, these are
 -- the ones fished so far.
 function fm.poolMap.Fish(mapID)
@@ -120,7 +134,7 @@ function fm.poolMap.Fish(mapID)
     local function Add(kinds)
         local seen = {}
         for _, kind in ipairs(kinds) do
-            local fish = kind[2]
+            local fish = kind[3]
             if fish and not seen[fish] then seen[fish], out[fish] = true, (out[fish] or 0) + 1 end
         end
     end
@@ -130,7 +144,7 @@ function fm.poolMap.Fish(mapID)
     end
     for _, c in ipairs(Clusters(mapID)) do
         local kinds = {}
-        for _, kind in ipairs(KINDS) do if c.pools[kind[1]] or c.pools[L(kind[1])] then kinds[#kinds + 1] = kind end end
+        for kind in pairs(Fished(c)) do kinds[#kinds + 1] = kind end
         Add(kinds)
     end
     return out, true
@@ -169,10 +183,10 @@ local function Pin(parent)
             local p = c.pools[name]
             GameTooltip:AddLine(LF("%s: %d catches, fished %d times", name, p.n, p.visits), 1, 1, 1)
         end
-        local more = {} -- what was fished here stands above
+        local more, fished = {}, Fished(c) -- what was fished here stands above
         for _, kind in ipairs(KindsOf(c.kinds)) do
             local name = L(kind[1])
-            if not c.pools[kind[1]] and not c.pools[name] then more[#more + 1] = kind[2] == TOURNAMENT and LF("%s (tournament)", name) or name end
+            if not fished[kind] then more[#more + 1] = kind[3] == TOURNAMENT and LF("%s (tournament)", name) or name end
         end
         if more[1] then GameTooltip:AddLine(L(c.names[1] and "Can also appear here:" or "Can appear here:"), 1, 0.82, 0) end
         for _, name in ipairs(more) do GameTooltip:AddLine(name, 1, 1, 1) end

@@ -145,6 +145,12 @@ local fish, own = ns.poolMap.Fish(7); assert(fish[21071] == 1 and fish[19807] ==
 ns.poolPlaces[7], ns.poolKinds[7] = nil, nil
 ns.db.poolSpots[7] = { { name = "Sagefish School", x = 0.42, y = 0.45, n = 1, visits = 1 }, { name = "Sagefish School", x = 0.7, y = 0.75, n = 1, visits = 1 } }
 fish, own = ns.poolMap.Fish(7); assert(fish[21071] == 2 and own, "a zone without data: the own places")
+-- the German client has several names for one kind, and the greater sagefish hold the word of the others
+ns.db.poolSpots[7] = { { name = "Ein wimmelnder Schwarm öliger Schwarzmaulfische", x = 0.42, y = 0.45, n = 1 }, { name = "Weisenfischschwarm", x = 0.1, y = 0.1, n = 1 }, { name = "Schwarm großer Weisenfische", x = 0.9, y = 0.9, n = 1 } }
+local isPool = ns.IsPoolName; ns.IsPoolName = function() return true end; fish = ns.poolMap.Fish(7); assert(fish[6358] == 1 and fish[21071] == 1 and fish[21153] == 1, "German names")
+ns.db.poolSpots[7] = { { name = "Treibende Wrackteile", x = 0.42, y = 0.45, n = 1 } }; ns.poolPlaces[7], ns.poolKinds[7] = { 42000, 45000 }, "ah"; Again()
+assert(Lines(1):find("Can also appear here: / Oily Blackmouth School$"), "wreckage stands above: " .. Lines(1)); ns.poolPlaces[7], ns.poolKinds[7], ns.IsPoolName = nil, nil, isPool
+ns.db.poolSpots[7] = { { name = "Sagefish School", x = 0.42, y = 0.45, n = 1, visits = 1 }, { name = "Sagefish School", x = 0.7, y = 0.75, n = 1, visits = 1 } }
 -- a zone without data (the Riverglades): only what came out of the very spot; the old catch log is counted in, once
 local function Line(n, pool, x, item)
     local f = {}
