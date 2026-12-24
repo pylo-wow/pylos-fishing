@@ -12,7 +12,7 @@ local BOOTY_BAY = { ["Booty Bay"] = true, ["Beutebucht"] = true } -- the hearths
 -- shortcut: server time of the start (2 pm Sunday) and the end (2 hours later, the schools go on after it), no check
 -- against the yell
 local START, END, HAND_IN = 14 * 3600, 16 * 3600, 18 * 3600 -- the fish can be handed in for 2 more hours
-win.START, win.END = START, END
+win.END = END
 
 local PAD = fm.NOTICE_PAD
 local INNER = fm.NOTICE_W - 2 * PAD

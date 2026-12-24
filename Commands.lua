@@ -10,7 +10,6 @@ local HELP = { -- also in the settings, under Help
     "pad, padexit, padmount, padwalk: controller buttons to fish, give up a cast, mount, drink the water walking draught. Alone: press the button next; or a name like PAD1, or off.",
     "reset: a new session.",
     "meter: cast timer on or off. meter reset: back to its place.",
-    "route: choose a route over the pools of this zone, or end it.",
     "minimap: the button on the minimap.",
     "news: what the last update brought.",
     "wipe: erase every record, after a question.",
@@ -91,7 +90,6 @@ local function Wipe()
     fm.db.poolLoot, fm.db.poolQty, fm.db.poolStats, fm.db.openFish = nil, nil, nil, {}
     for _, key in ipairs(OLD_LOGS) do fm.db[key] = nil end
     fm.db.extravaganza, fm.db.extraDone, fm.db.biteTimes = {}, {}, {}
-    fm.route.Stop()
     fm.session = nil -- not into the journal: it was just emptied
     fm.NewSession()
     fm.Print("Everything erased, you start from zero.")
@@ -120,7 +118,6 @@ local COMMANDS = {
     config = function() fm.settings.Toggle() end,
     reset = function() fm.NewSession(); fm.Print("A new session begins.") end,
     meter = function(rest) fm.castBar.Toggle(rest:lower()) end,
-    route = function() fm.route.Choose() end,
     minimap = function()
         fm.db.minimapButton = not fm.db.minimapButton
         fm.mapButton.Refresh()

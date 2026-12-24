@@ -10,7 +10,7 @@ WorldMapFrame.IsShown = function() return shown end
 local hooks = {}
 hooksecurefunc = function(_, _, fn) hooks[#hooks + 1] = fn end
 ITEM_QUALITY_COLORS = { [3] = { r = 0, g = 0.4, b = 1 } }
-local ns = { poolPlaces = {}, tournamentPlaces = {}, poolTiers = {}, poolKinds = {}, ItemIcon = function() return 5 end, ItemName = function(id) return "trunk " .. id end, route = { World = function() end, Journal = function() end, At = function() end, changes = 0 }, boxes = { Is = function(id) return id == 21150 end },
+local ns = { poolPlaces = {}, poolTiers = {}, poolKinds = {}, ItemIcon = function() return 5 end, ItemName = function(id) return "trunk " .. id end, boxes = { Is = function(id) return id == 21150 end },
     OnLogin = function(fn) login[#login + 1] = fn end, On = function() end,
     IsPoolName = function(n) return n:find("School") ~= nil or n:find("Wreckage") ~= nil end,
     ItemIcon = function(id) return "icon" .. id end,
@@ -170,7 +170,6 @@ assert(ns.db.poolSpots[2548][1].trunks[21150] == 1, "once")
 ns.poolPlaces = nil; assert(loadfile(dir .. "/PoolPlaces.lua"))("PylosFishing", ns)
 local places = 0
 for map, list in pairs(ns.poolPlaces) do
-    for _, i in ipairs(ns.tournamentPlaces[map] or {}) do assert(list[2 * i], "a place of the list: " .. i) end
     assert(#ns.poolTiers[map] == #list / 2 and not ns.poolTiers[map]:find("[^0-4]"), "a trunk for every place: " .. map)
     local _, kinds = ns.poolKinds[map]:gsub("%S+", ""); assert(kinds == #list / 2 and not ns.poolKinds[map]:find("[^a-k %-]"), "kinds for every place: " .. map)
     assert(#list > 0 and #list % 2 == 0, "pairs: " .. map); places = places + #list / 2

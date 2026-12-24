@@ -56,19 +56,18 @@ end)
 
 -- The spots of a map as icons: { x, y, pools = { [name] = { n = catches, visits } }, names = sorted names, none: not fished yet,
 -- kinds = letters of the pools that can appear there,
--- always = a known place whose pools do not belong to the fishing tournament, tier = the trunk in its pools, 1 to 4 }.
+-- tier = the trunk in its pools, 1 to 4 }.
 local function Clusters(mapID)
     local w, h = nil, nil
     if fm.MapYards then w, h = fm.MapYards(mapID) end -- map size in yards; unknown: 1000
     if not w then w, h = 1000, 1000 end
     local out, shown, known = {}, {}, fm.poolPlaces[mapID] or {}
-    for i = 1, #known, 2 do out[#out + 1] = { x = known[i] / 1e5, y = known[i + 1] / 1e5, pools = {}, names = {}, always = true } end
+    for i = 1, #known, 2 do out[#out + 1] = { x = known[i] / 1e5, y = known[i + 1] / 1e5, pools = {}, names = {} } end
     local tiers = fm.poolTiers[mapID]
     for i, c in ipairs(out) do c.tier = tiers and tonumber(tiers:sub(i, i)) or 0 end
     local n = 0
     for letters in (fm.poolKinds[mapID] or ""):gmatch("%S+") do n = n + 1; out[n].kinds = letters end
     local count = #out
-    for _, i in ipairs(fm.tournamentPlaces[mapID] or {}) do out[i].always = false end
     for _, spot in ipairs(fm.db.poolSpots and fm.db.poolSpots[mapID] or {}) do
         if spot.name and fm.IsPoolName and fm.IsPoolName(spot.name) then
             local c, best = nil, CLUSTER_YARDS * CLUSTER_YARDS
@@ -190,9 +189,6 @@ local function Pin(parent)
         end
         if more[1] then GameTooltip:AddLine(L(c.names[1] and "Can also appear here:" or "Can appear here:"), 1, 0.82, 0) end
         for _, name in ipairs(more) do GameTooltip:AddLine(name, 1, 1, 1) end
-        local on
-        if pin.map then on = fm.route.At(pin.map, c.x, c.y) end -- on the map of the journal
-        if on ~= nil then GameTooltip:AddLine(L(on and "Right click: take it out of the route" or "Right click: add it to the route"), 0.5, 0.8, 1) end
         GameTooltip:Show()
     end
     pin:SetScript("OnEnter", function() pin.glow:Show(); pin.Tip() end)
@@ -211,10 +207,6 @@ local function Fill(pin, c) -- grey where you have not fished, the others lie ov
     pin.rim:SetShown(trunk ~= nil)
     if trunk then pin.rim:SetVertexColor(trunk[2], trunk[3], trunk[4]) end
     pin:SetFrameLevel(pin.ground:GetFrameLevel() + (fished and 6 or 5)) -- asked anew: a raised window moves up
-end
-
-local function Opacity(mapID, c) -- paler beside the route of this map
-    return fm.db.poolMapOpacity / 100 * (fm.route.At(mapID, c.x, c.y) == false and 0.35 or 1)
 end
 
 local function Update()
@@ -240,14 +232,13 @@ local function Update()
         pins[used] = pin
         Fill(pin, c)
         pin:SetSize(size, size)
-        pin:SetAlpha(Opacity(mapID, c))
+        pin:SetAlpha(fm.db.poolMapOpacity / 100)
         pin:ClearAllPoints()
         pin:SetScale(k)
         pin:SetPoint("CENTER", layer, "TOPLEFT", c.x * w / k, -c.y * h / k)
         pin:Show()
     end
     for i = used + 1, #pins do pins[i]:Hide() end
-    fm.route.World(layer, mapID, w, h, k)
 end
 
 -- Two sliders in the lower left corner of the journal's map, while it has pools: those of the settings (Options.lua).
@@ -274,18 +265,17 @@ local function Sliders(row)
 end
 
 -- The pools of a map on a row of CatchMap.lua (nil: none), its canvas is `width` x `height`; the pins move with it.
-local function DrawPins(row, mapID, width, height)
+function fm.DrawPoolPins(row, mapID, width, height)
     local spots = mapID and fm.db.poolSpots and fm.db.poolSpots[mapID] or {}
     local count, named = 0, 0 -- new catches change the tooltip, a spot gets its name later
     for _, spot in ipairs(spots) do
         count = count + (spot.n or 0) + (spot.visits or 0)
         if spot.name then named = named + 1 end
     end
-    local shows = table.concat({ mapID or 0, width, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity, tostring(fm.db.poolKnown), fm.route.changes }, ":")
+    local shows = table.concat({ mapID or 0, width, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity, tostring(fm.db.poolKnown) }, ":")
     if row.poolShows == shows then return end
     row.poolShows, row.poolPins = shows, row.poolPins or {}
     local clusters = mapID and Clusters(mapID) or {}
-    row.poolCount = #clusters
     for i, c in ipairs(clusters) do
         local pin = row.poolPins[i]
         if not pin then
@@ -294,9 +284,8 @@ local function DrawPins(row, mapID, width, height)
             row.poolPins[i] = pin
         end
         Fill(pin, c)
-        pin.map = mapID
         pin:SetSize(fm.db.poolMapSize, fm.db.poolMapSize)
-        pin:SetAlpha(Opacity(mapID, c))
+        pin:SetAlpha(fm.db.poolMapOpacity / 100)
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", row.canvas, "TOPLEFT", c.x * width, -c.y * height)
         pin:Show()
@@ -307,11 +296,6 @@ local function DrawPins(row, mapID, width, height)
         row.poolSliders:SetShown(clusters[1] ~= nil)
         row.poolSliders.Refresh()
     end
-end
-
-function fm.DrawPoolPins(row, mapID, width, height)
-    DrawPins(row, mapID, width, height)
-    fm.route.Journal(row, mapID or nil, width, height, row.poolCount)
 end
 
 --------------------------------------------------------------------

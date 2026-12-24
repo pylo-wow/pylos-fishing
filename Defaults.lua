@@ -109,6 +109,5 @@ fm.DEFAULTS.account = {
 fm.DEFAULTS.character = {
     bank = nil,               -- [item id] = count of the fishing things in the bank, at the last visit (Bank.lua)
     usualGear = {},           -- [slot] = item id worn when not fishing
-    route = nil,              -- the route from pool to pool (Route.lua)
     usualArmor = {},          -- [slot] = armor piece taken off for fishing gear
 }
