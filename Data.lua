@@ -130,9 +130,9 @@ data.GLOVE_ENCHANT = { bonus = 2, enchant = 846 }
 -- the fish of the collector cards (Cards.lua), in the order they are shown: the common
 -- fish by fishing skill, the special ones, the trophy fish by weight, the Stranglethorn tournament fish and
 -- what Forever added. Item ids from the Forever client data (build 1.60.1.70450); containers (bloated fish, clams,
--- trunks) are not fish. Whimsyfin is the only Forever fish seen caught so far.
+-- trunks) are not fish, and Raw Spinefin Halibut (8959) comes only from creatures. Whimsyfin is the only Forever fish seen caught so far.
 data.FISH = {
-    6291, 6303, 6289, 6317, 6308, 6358, 6359, 6522, 6361, 21071, 6362, 4603, 8365, 21153, 8959, 13422, 13758, 13754,
+    6291, 6303, 6289, 6317, 6308, 6358, 6359, 6522, 6361, 21071, 6362, 4603, 8365, 21153, 13422, 13758, 13754,
     13759, 13760, 13756, 13755, 13889, 13757, 13888, 13890, 13893,
     6292, 6294, 6295,                                     -- Mud Snapper, 10 to 15 pounds
     6309, 6310, 6311, 6363, 6364,                         -- Catfish, 17 to 32 pounds
@@ -156,7 +156,7 @@ data.BITES = {
     [19803] = "Tournament", [19805] = "Tournament", [19806] = "Tournament", [19807] = "Tournament", [13890] = false,
 }
 -- the clam meat of the clams (cooking reagents, checked in the client data)
-data.CLAM_MEAT = Set({ 4655, 5503, 5504, 7974, 15924 })
+data.CLAM_MEAT = Set({ 4655, 5503, 5504, 7974, 15924, 8959 }) -- and Raw Spinefin Halibut: cooked, but never fished
 -- the clams (Small Barnacled, Thick-shelled, Big-mouth Clam): counted by hour like the fish (Stats.lua)
 data.CLAMS = Set({ 5523, 5524, 7973 })
 -- the fish an alchemy recipe is read for (Oily Blackmouth, Firefin Snapper, Stonescale Eel): oils

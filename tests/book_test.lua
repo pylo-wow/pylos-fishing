@@ -27,7 +27,7 @@ fm.ItemName, fm.ItemIcon = function(id) return "item" .. id end, function(id) re
 fm.ItemQuality = function(id) return id == 12 and 0 or 1 end
 fm.IsPoolName = function(name) return name ~= "Fishing Bobber" end
 fm.PosField = function(field) return field end
-fm.boxes = { Is = function(id) return id == 50 end }
+fm.boxes = { Is = function(id) return id == 50 or id == 51 end }
 fm.DrawPoolPins = function() end
 fm.InCombat = false
 local maps = { [1] = "Tanaris", [2] = "Feralas", [3] = "Azshara", [4] = "Winterspring", [1413] = "The Barrens" }
@@ -61,7 +61,7 @@ fm.db = { reopen = true, zoneStats = {
     poolLoot = { ["Big Wreckage"] = { [10] = 6, [12] = 2 } }, poolStats = { ["Big Wreckage"] = { n = 7, secs = 3600, value = 900 }, ["~open"] = { n = 60, secs = 3600, value = 300 } },
     catchSpots = { [1] = { [5] = { sub = "Port", items = { [10] = 30 } }, [9] = { sub = "", items = { [10] = 10 } } }, [2] = { [5] = { sub = "Coast", items = { [10] = 9 } } } },
     waterCatches = {},
-    zoneBites = { [1] = { casts = { [2] = 40 }, fish = { [10] = { [2] = 8 } } } }, containerHits = { [50] = { opens = 4, [500] = 3 } } }
+    zoneBites = { [1] = { casts = { [2] = 40 }, fish = { [10] = { [2] = 8 } } } }, containerHits = { [50] = { opens = 4, [500] = 3 }, [51] = { opens = 2, [500] = 2 } } } -- 51: opened, never fished, no card
 local rank = 200
 GetProfessions = function() return nil, nil, nil, 1 end
 GetProfessionInfo = function() return "Fishing", nil, rank, 300, nil, nil, nil, 0 end

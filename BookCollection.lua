@@ -33,9 +33,12 @@ local function Fish()
     return InOrder(out)
 end
 
-local function Boxes() -- only those with data
+local function Boxes() -- only those that were fished: some clams come from creatures alone
     local out = {}
-    for i, c in ipairs(fm.JournalContainers()) do out[i] = Card(c.id, fm.FishCaught(c.id)) end
+    for _, c in ipairs(fm.JournalContainers()) do
+        local n = fm.FishCaught(c.id)
+        if n > 0 then out[#out + 1] = Card(c.id, n) end
+    end
     return InOrder(out)
 end
 
