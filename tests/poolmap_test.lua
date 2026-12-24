@@ -184,6 +184,17 @@ do
     assert(text:find("2 not fished yet / Sagefish School: 2 catches, fished 1 times / Can also appear here: / Floating Wreckage", 1, true), text)
     n, bundle = Shown(0.25); assert(n == 4 and not bundle, "closer in: each for itself, " .. n)
     n, bundle = Shown(1); assert(n == 2 and bundle, "and back")
+    -- a coast full of places: no icon lies on another, none is lost
+    local many = {}; for i = 0, 39 do many[#many + 1] = 30000 + i * 1100; many[#many + 1] = 50000 + (i * i * 37) % 900 end
+    ns.poolPlaces[7], ns.poolKinds[7], ns.poolTiers[7], ns.db.poolSpots[7] = many, nil, nil, nil
+    for _, size in ipairs({ 1, 0.5, 0.2 }) do
+        Shown(size); local on, sum = {}, 0
+        for _, pin in ipairs(row.poolPins) do if pin.shown then on[#on + 1] = pin; sum = sum + (pin.cluster.count or 1) end end
+        assert(sum == 40, "all places: " .. sum)
+        for i, p in ipairs(on) do for j = 1, i - 1 do local a, b = p.cluster, on[j].cluster
+            local far = ((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) ^ 0.5 * 1000 / size
+            assert(far >= ((a.count and 20 or ns.db.poolMapSize) + (b.count and 20 or ns.db.poolMapSize)) / 2, "apart: " .. far) end end
+    end
     row.size, ns.poolPlaces[7], ns.poolKinds[7], ns.poolTiers[7], ns.db.poolSpots[7] = nil, nil, nil, nil, before
 end
 -- a zone without data (the Riverglades): only what came out of the very spot; the old catch log is counted in, once

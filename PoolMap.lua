@@ -12,6 +12,7 @@ local L, LF = fm.L, fm.LF
 
 fm.poolMap = {}
 local CLUSTER_YARDS = 15 -- spots of different pools this close are one icon: schools share their places
+local GAP = 6 -- pixels between two icons while the whole zone is shown, closer in less
 local BUNDLE = 20 -- pixels: the icon of several places is at least so big, for the number on it
 local layer, pins, hooked = nil, {}, false
 
@@ -142,26 +143,50 @@ function fm.poolMap.Held(mapID, out)
     for _, c in ipairs(Clusters(mapID)) do Held(c, out) end
 end
 
--- Places closer together than `reach` pixels on a map `width` x `height` as one: what Clusters gives, with count = how many
--- places, new = how many of them were not fished yet, tiers = the trunks there; tier only when there is but one.
-local function Bundles(clusters, width, height, reach)
-    local groups, out = {}, {}
-    for _, c in ipairs(clusters) do
-        local group, best = nil, reach * reach
-        for _, g in ipairs(groups) do
-            local dx, dy = (g[1].x - c.x) * width, (g[1].y - c.y) * height
-            if dx * dx + dy * dy < best then group, best = g, dx * dx + dy * dy end
-        end
-        if group then group[#group + 1] = c else groups[#groups + 1] = { c } end
+-- a group stands on the place nearest to the middle of its places, so not on land
+local function Middle(g, width, height)
+    local x, y, near = 0, 0, math.huge
+    for _, c in ipairs(g) do x, y = x + c.x * width / #g, y + c.y * height / #g end
+    for _, c in ipairs(g) do
+        local dx, dy = c.x * width - x, c.y * height - y
+        if dx * dx + dy * dy < near then near, g.x, g.y = dx * dx + dy * dy, c.x, c.y end
     end
+end
+
+-- Places whose icons would come closer than `gap` pixels on a map `width` x `height` as one, until none do; a place has an icon
+-- of `size`, several one of `big`. Gives what Clusters gives, with count = how many places, new = how many of them were not
+-- fished yet, tiers = the trunks there; tier only when there is but one.
+local function Bundles(clusters, width, height, size, big, gap)
+    local groups, out = {}, {}
+    for i, c in ipairs(clusters) do groups[i] = { c, x = c.x, y = c.y } end
+    local merged
+    repeat
+        merged = false
+        for i = #groups, 1, -1 do
+            local g, to, best = groups[i], nil, 1
+            for _, other in ipairs(groups) do
+                if other ~= g then
+                    local dx, dy = (g.x - other.x) * width, (g.y - other.y) * height
+                    local reach = ((g[2] and big or size) + (other[2] and big or size)) / 2 + gap
+                    local far = (dx * dx + dy * dy) / (reach * reach)
+                    if far < best then to, best = other, far end
+                end
+            end
+            if to then
+                for _, c in ipairs(g) do to[#to + 1] = c end
+                Middle(to, width, height)
+                table.remove(groups, i)
+                merged = true
+            end
+        end
+    until not merged
     for i, g in ipairs(groups) do
         if #g == 1 then
             out[i] = g[1]
         else
-            local b = { pools = {}, names = {}, kinds = "", count = #g, new = 0, tiers = {} }
-            local x, y, seen, near = 0, 0, {}, math.huge
+            local b = { x = g.x, y = g.y, pools = {}, names = {}, kinds = "", count = #g, new = 0, tiers = {} }
+            local seen = {}
             for _, c in ipairs(g) do
-                x, y = x + c.x / #g, y + c.y / #g
                 if not c.names[1] then b.new = b.new + 1 end
                 for _, name in ipairs(c.names) do
                     local p = b.pools[name]
@@ -172,10 +197,6 @@ local function Bundles(clusters, width, height, reach)
                     if not b.kinds:find(letter, 1, true) then b.kinds = b.kinds .. letter end
                 end
                 if TRUNKS[c.tier] and not seen[c.tier] then seen[c.tier] = true; b.tiers[#b.tiers + 1] = c.tier end
-            end
-            for _, c in ipairs(g) do -- it stands on the place nearest to their middle, so not on land
-                local dx, dy = (c.x - x) * width, (c.y - y) * height
-                if dx * dx + dy * dy < near then near, b.x, b.y = dx * dx + dy * dy, c.x, c.y end
             end
             table.sort(b.tiers)
             table.sort(b.names, function(p, q)
@@ -351,10 +372,10 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
     for _, c in ipairs(fm.db.poolMap and all or {}) do
         if not item or Held(c, {})[item] then clusters[#clusters + 1] = c end
     end
-    -- close ones are one icon with their number; closer in fewer are, after some clicks on + each stands for itself
+    -- close ones are one icon with their number, closer in fewer are
     local size, zoom = fm.db.poolMapSize, row.size or 1
     local big = math.max(BUNDLE, size * 1.4)
-    clusters = Bundles(clusters, width, height, big * zoom)
+    clusters = Bundles(clusters, width, height, size, big, GAP * zoom)
     for i, c in ipairs(clusters) do
         local pin = row.poolPins[i]
         if not pin then
