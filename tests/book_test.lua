@@ -243,7 +243,7 @@ j.choose:Choose("Winterspring"); eq(title, "Journal - Winterspring", "another zo
 Cross(); eq(title, "Journal - The Barrens", "closed: all is as it was"); eq(j.box.shown, true, "with its box")
 book.OpenMap(1413); eq(fm.CloseTopWindow() and j.shown, true, "Escape takes off the map"); eq(j.map.shown, false, "only that"); eq(j.box.shown, true, "the box is there")
 Big(); Tab("zones"); eq(j.map.shown, false, "its own tab closes it too"); eq(title, "Journal - The Barrens", "on the same page")
-Big(); j:Hide(); book.Open(); eq(j.map.shown, false, "not there when the journal opens again")
+Big(); j:Hide(); book.Open(); eq(j.map.shown, false, "not there when the journal opens again"); book.OpenMap(9999); eq(j.map.shown, false, "no such zone"); eq(fm.JournalState().over, nil, "nothing to close")
 book.Go({ tab = "zones", entry = 4 }); Has("- value per catch | - got away"); HasNot("Most caught", "nothing counted")
 -- the fish to look for: those with a card; it stays with another zone that has it
 Big(); eq(j.map.filter.shown, true, "the choice"); eq(j.map.filter.text, "All fish", "all of them first"); eq(j.map.map.item, nil, "nothing stands out")
@@ -364,6 +364,13 @@ for i = 1, 40 do db.zoneStats["x" .. i] = { name = "X" .. i, casts = 1, catches 
 Tab("zones"); Rest(); eq(j.full.bar.shown, true, "more than fit"); j.full.scripts.OnMouseWheel(j.full, -1); eq(j.full.offset, 52, "two lines"); book.Refresh(); eq(j.full.offset, 52, "stays")
 assert(#j.full.shownLines <= math.ceil(book.HEIGHT / 24) + 1, "only what is seen has frames: " .. #j.full.shownLines)
 j.full:ScrollBy(1e6); eq(j.full.offset, j.full.total - j.full.high, "to the end"); Click("X9"); eq(j.box.shown and j.full.offset <= j.full.total - 206, true, "its line under the head or over the box"); Shut(); eq(j.full.offset, j.full.total - j.full.high, "closed: where it was")
+do -- a line further down: seen over the box, another one does not move the table, closed it is where it was
+    local function Seen() for _, at in ipairs(j.full.places) do if at.line.on then return at.y >= j.full.offset and at.y + at.h <= j.full.offset + j.full.high end end end
+    j.full:ScrollBy(-1e6); local low = {}; for _, at in ipairs(j.full.places) do if at.y > 300 then low[#low + 1] = at.line end end
+    low[1].click(); eq(Seen(), true, "seen"); local at = j.full.offset; assert(at > 0, "scrolled"); j.full:ScrollBy(-26); at = j.full.offset
+    for _, p in ipairs(j.full.places) do if p.y >= at + 26 then p.line.click() break end end; eq(j.full.offset, at, "stays")
+    fm.ReopenJournal(fm.JournalState()); eq(Seen(), true, "after a reload too"); Shut(); eq(j.full.offset, 0, "closed: where it was")
+end
 j.full:ScrollBy(-1e6); for i = 1, 40 do db.zoneStats["x" .. i] = nil end; book.Refresh(); eq(j.full.bar.shown, false, "no bar")
 
 -- Escape: one window for one press, the topmost first

@@ -64,7 +64,7 @@ local function OffsetKey(route) return route.tab .. ":" .. (route.view or "") en
 local function Keep() -- how far the lists are scrolled
     if not (frame and now) then return end
     if byKey[now.tab].home then offsets[OffsetKey(now)] = frame.list.offset
-    elseif not frame.full.locked then offsets[OffsetKey(now)] = frame.full.offset end -- with a card open: as it was before
+    elseif not now.entry then offsets[OffsetKey(now)] = frame.full.offset end -- with something open: as it was before
 end
 
 local function Scrolled() -- as far as they were
@@ -83,7 +83,7 @@ local function Show(route)
     last[now.tab] = now
     fm.db.journalView = { tab = now.tab, view = now.view, entry = now.entry, part = now.part }
     if frame then
-        Scrolled()
+        if not (before and before.entry and now.entry and OffsetKey(before) == OffsetKey(now)) then Scrolled() end -- from one line to another it stays
         if not same then frame.detail.offset = 0 end
         reveal = not same
         frame.full.smooth = before and not same and before.tab == now.tab and before.view == now.view and frame.full:IsShown() -- another card is open, or none
@@ -344,7 +344,8 @@ end
 function book.Refresh()
     if not (frame and frame:IsShown() and now) then return end
     local tab = byKey[now.tab]
-    local page = over and byKey.zones.Map(over) or tab.Page(now, query[now.tab] or "")
+    local page = over and byKey.zones.Map(over)
+    if not page then over, page = nil, tab.Page(now, query[now.tab] or "") end -- no such zone: no map to close
     frame:SetTitle(L("Journal") .. " - " .. (page.title or L(tab.name)))
     for _, side in ipairs(frame.tabs) do side:SetChecked(side.key == now.tab) end
     frame.search:SetShown(page.search ~= false and not page.map)
@@ -408,6 +409,7 @@ function fm.ReopenJournal(state)
     book.Open(state.route)
     offsets, over = state.offsets or {}, state.over
     Scrolled()
+    reveal = true
     frame.detail.offset = state.detail or 0
     book.Refresh()
 end
