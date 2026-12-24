@@ -328,9 +328,14 @@ function spots.DrawMap(row, map, width)
     fm.DrawPoolPins(row, map.id, mapW, mapH, map.item)
 end
 
--- Whether the map of a zone can show where this fish or container is caught (early catches have no place).
-function spots.Shows(id, mapID)
-    return spots.Known(mapID)[id] or spots.Fields(id, mapID)[1] ~= nil
+-- What the map of a zone can show the waters or pools of: { [id] = true }. Not all that was caught there: early catches
+-- have no place.
+function spots.OnMap(mapID)
+    local out = {}
+    for _, id in ipairs(fm.zoneFish[mapID] or {}) do out[id] = true end
+    for _, c in ipairs(fm.water.Fished(mapID)) do for id in pairs(c.items) do out[id] = true end end
+    fm.poolMap.Held(mapID, out)
+    return out
 end
 
 -- The map of a zone with its waters (nil: the addon has no shapes for it) and pools. item: a fish or a container, only what

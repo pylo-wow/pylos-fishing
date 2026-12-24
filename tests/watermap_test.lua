@@ -163,6 +163,8 @@ local function Blue(item)
 end
 assert(Blue(nil) == "x-x-", "without one: where something was caught: " .. Blue(nil))
 assert(Blue(11) == "xx-x" and Blue(5) == "x---" and Blue(7) == "x---", "from the lists, a container from the catches: " .. Blue(11) .. " " .. Blue(5) .. " " .. Blue(7))
+ns.zoneFish, ns.poolMap = { [9] = { 11 } }, { Held = function(_, out) out[8] = true end }
+local on = spots.OnMap(9); assert(on[11] and on[5] and on[7] and on[9] and on[8] and not on[77], "to choose from: the lists, the catches, the pools"); assert(spots.OnMap(77)[8], "a zone without shapes")
 assert(Blue(9) == "xxxx", "caught in one the list does not know it for"); assert(Blue(77) == "----", "nowhere")
 water.Tip(row, "", zone[3], 9); assert(shown[2] == "|Ticon:16:16|t item9 100%" and shown[3] == nil, "an empty list adds nothing")
 local none = zone[3]; none.fish = nil; db.waterCatches[9][1040] = nil; water.Tip(row, "", none, 9); assert(shown[1] == "no data" and not shown[2], "neither catches nor a list")

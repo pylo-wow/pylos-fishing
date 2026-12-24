@@ -58,7 +58,7 @@ fm.db = { reopen = true, zoneStats = {
     outcomes = { [1] = { [""] = { [200] = { 5, 2, 0, 0 }, [180] = { 5, 1, 0, 0 } } } },
     poolSpots = { [1] = { { name = "Big Wreckage", n = 5, visits = 1 }, { name = "Big Wreckage", n = 2, visits = 1 }, { name = "Fishing Bobber", n = 9 } } },
     poolLoot = { ["Big Wreckage"] = { [10] = 6, [12] = 2 } }, poolStats = { ["Big Wreckage"] = { n = 7, secs = 3600, value = 900 }, ["~open"] = { n = 60, secs = 3600, value = 300 } },
-    catchSpots = { [1] = { [5] = { sub = "Port", items = { [10] = 30, [50] = 5 } }, [9] = { sub = "", items = { [10] = 10 } } }, [2] = { [5] = { sub = "Coast", items = { [10] = 9 } } } },
+    catchSpots = { [1] = { [5] = { sub = "Port", items = { [10] = 30 } }, [9] = { sub = "", items = { [10] = 10 } } }, [2] = { [5] = { sub = "Coast", items = { [10] = 9 } } } },
     waterCatches = {}, catchHours = { [0] = { server = { [2] = 20 }, months = { [12] = 20 } }, [10] = { server = { [2] = 15 }, months = { [12] = 15 } } },
     zoneBites = { [1] = { casts = { [2] = 40 }, fish = { [10] = { [2] = 8 } } } }, containerHits = { [50] = { opens = 4, [500] = 3 } } }
 local rank = 200
@@ -70,6 +70,7 @@ fm.check = { Hint = function() return "Get a lure." end, Look = function(place) 
 end }
 fm.zoneFish, fm.areaFish = { [1] = { 10, 99, 88 }, [4] = { 10 } }, {} -- Tanaris, Winterspring
 fm.poolMap = { Fish = function(map) return map == 1 and { [10] = 3 } or map == 4 and { [10] = 1, [88] = 2 } or map == 2 and { [10] = 6 } or {}, map == 2 end }
+fm.poolMap.Held = function(map, out) for id in pairs(fm.poolMap.Fish(map)) do out[id] = true end; if map == 1 then out[50] = true end end
 for _, name in ipairs({ "Window", "List", "Pick", "Skill", "Cards", "CatchMap", "Waters", "WaterMap", "Book", "BookParts", "Journal", "BookZones", "BookCollection", "BookHistory" }) do
     if name == "Window" then fm.FadeTogether = function() end; fm.NewDialog = function(n, r) local f = CreateFrame("Frame", n); f:Hide(); fm.AddWindow(f, r); return f end end
     assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm)
@@ -281,7 +282,7 @@ Tab("collection"); eq(title, "Journal - Collection", "another tab"); eq(j.back.s
 eq(Views(), "<Fish 3> Containers 1 Pools 1", "views"); Has("1/3 collected | 1 Bronze | 0 Silver | 0 Gold | 0 Diamond"); Has("item10=57/100 | ???= | ???=")
 Search("item10"); HasNot("???", "one not caught has no name to find"); Search("zzz"); Has("Nothing found."); Search("")
 local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
-Has("\nitem10/\n", "the name alone"); Has("57 caught | 7c average price | 6:00 - 24:00 bites | 3/4 zones"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8 | - | - | \n", "no place known: no map")
+Has("\nitem10/\n", "the name alone"); Has("57 caught | 7c average price | 6:00 - 24:00 bites | 3/4 zones"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8 | - | - | \n", "not to be shown there: no map")
 Has("Also found in (1)"); Has("Winterspring | - | 1 place | yes | Map")
 eq(Views(), "", "one page, no map of its own")
 Click("Tanaris | 40"); Has("Port | 30"); Has("(no sub-zone) | 10"); Click("Tanaris | 40"); HasNot("Port")

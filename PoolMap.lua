@@ -126,12 +126,18 @@ local function Fished(c)
     return out
 end
 
--- Whether a fish, or a trunk, comes out of the pools of a place.
-local function Holds(c, id)
-    if TIER[id] then return TIER[id] == c.tier or c.caught ~= nil and c.caught[id] ~= nil end
-    for _, kind in ipairs(KindsOf(c.kinds)) do if kind[3] == id then return true end end
-    for kind in pairs(Fished(c)) do if kind[3] == id then return true end end
-    return false
+-- Adds the fish and trunks that come out of the pools of a place: out[id] = true.
+local function Held(c, out)
+    if TRUNKS[c.tier] then out[TRUNKS[c.tier][1]] = true end
+    for id in pairs(c.caught or {}) do out[id] = true end
+    for _, kind in ipairs(KindsOf(c.kinds)) do if kind[3] then out[kind[3]] = true end end
+    for kind in pairs(Fished(c)) do if kind[3] then out[kind[3]] = true end end
+    return out
+end
+
+-- The same for all places a map shows.
+function fm.poolMap.Held(mapID, out)
+    for _, c in ipairs(Clusters(mapID)) do Held(c, out) end
 end
 
 -- [fish] = at how many places of a map its pools can appear. Second value true: a zone the addon has no places for, these are
@@ -294,7 +300,7 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
         end
         Fill(pin, c)
         pin:SetSize(fm.db.poolMapSize, fm.db.poolMapSize)
-        pin:SetAlpha(fm.db.poolMapOpacity / 100 * (item and not Holds(c, item) and 0.25 or 1))
+        pin:SetAlpha(fm.db.poolMapOpacity / 100 * (item and not Held(c, {})[item] and 0.25 or 1))
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", row.canvas, "TOPLEFT", c.x * width, -c.y * height)
         pin:Show()

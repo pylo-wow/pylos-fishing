@@ -113,7 +113,7 @@ end
 
 -- the map of a zone with this fish chosen; none where it could not show the fish
 local function MapCell(id, map)
-    if not (map and fm.spots.Shows(id, map)) then return { text = "", width = 70 } end
+    if not (map and fm.spots.OnMap(map)[id]) then return { text = "", width = 70 } end
     return { text = L("Map"), width = 70, arrow = true, color = list.GOLD, click = function() book.Go({ tab = "zones", entry = map, view = "map", fish = id }) end }
 end
 

@@ -336,9 +336,8 @@ end
 
 -- What to look for on the map: the fish and containers of the zone that have a card, the most caught there first.
 local function ToFind(z)
-    local ids, out = fm.spots.Known(z.id), {}
-    for id, n in pairs(z.items) do if n > 0 and fm.spots.HasCard(id) and fm.spots.Shows(id, z.id) then ids[id] = true end end
-    for id in pairs(ids) do
+    local out = {}
+    for id in pairs(fm.spots.OnMap(z.id)) do
         local n = z.items[id] or 0
         if fm.FishCaught(id) > 0 then out[#out + 1] = { key = id, name = parts.Label(id), icon = parts.Icon(id), n = n, note = n > 0 and LF("%d caught", n) or nil } end
     end

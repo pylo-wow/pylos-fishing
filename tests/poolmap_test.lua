@@ -139,7 +139,9 @@ do
     for _, p in ipairs(row.poolPins) do p.SetAlpha = function(_, a) bright[p] = a == 1 and "x" or a == 0.25 and "-" or "?" end end
     local function For(item) row.poolShows = item and row.poolShows; ns.DrawPoolPins(row, 7, 1000, 1000, item); local out = {}; for i, p in ipairs(row.poolPins) do if p.shown then out[i] = bright[p] end end; return table.concat(out) end
     assert(For(nil) == "xxxxx", For(nil)); assert(For(6358) == "x----", For(6358)); assert(For(13422) == "--x--", For(13422)); assert(For(21071) == "x--xx", For(21071)); assert(For(4603) == "-----", For(4603))
-    assert(For(21113) == "x--x-" and For(21228) == "--x-x", "trunks: " .. For(21113) .. " " .. For(21228)); For(nil); ns.poolKinds[7] = nil
+    assert(For(21113) == "x--x-" and For(21228) == "--x-x", "trunks: " .. For(21113) .. " " .. For(21228)); For(nil)
+    local on, ids = {}, {}; ns.poolMap.Held(7, on); for id in pairs(on) do ids[#ids + 1] = id end; table.sort(ids)
+    assert(table.concat(ids, " ") == "6358 13422 21071 21113 21228", "all the map can show: " .. table.concat(ids, " ")); ns.poolKinds[7] = nil
 end
 ns.poolPlaces[7], ns.poolTiers[7] = nil, nil; Again(); assert(Tiers() == "- -", "a zone the addon does not know: " .. Tiers())
 ns.db.poolSpots[7][1].trunks = { [21150] = 2, [21228] = 1 }; Again(); assert(Tiers() == "3 -", "what came out of this very one: " .. Tiers())
