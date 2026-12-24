@@ -148,7 +148,6 @@ end
 -- The map
 --------------------------------------------------------------------
 
-local CLOSEST, MARGIN = 0.3, 0.04 -- the smallest part of the zone shown (closer, its art would blur); room around the outer places
 local STEP, NEAREST = 1.5, 0.12 -- one click on + or -; the smallest part the buttons reach
 local CLICK = 4 -- pixels: the mouse moved further is dragging
 local POOL, OPEN = { 0.25, 0.85, 1 }, { 1, 0.42, 0.17 }
@@ -213,21 +212,7 @@ function spots.TipWater(tip, pool, open)
     if open > 0 then tip:AddLine(LF("%d from open water", open), unpack(OPEN)) end
 end
 
--- The part of the zone that holds all these places: its left and upper edge and its size, as shares of the map.
-local function Part(fields)
-    if not fields[1] then return 0, 0, 1 end
-    local left, right, top, bottom = 1, 0, 1, 0
-    for _, field in ipairs(fields) do
-        left, right = math.min(left, field.x), math.max(right, field.x)
-        top, bottom = math.min(top, field.y), math.max(bottom, field.y)
-    end
-    local size = math.max(CLOSEST, right - left + 2 * MARGIN, bottom - top + 2 * MARGIN)
-    if size > 0.85 then return 0, 0, 1 end -- hardly closer than the whole zone
-    local function Edge(from, to) return math.max(0, math.min(1 - size, (from + to - size) / 2)) end
-    return Edge(left, right), Edge(top, bottom), size
-end
-
--- Shows this part of the map until another one is wanted (row.view; without it the part with the places).
+-- Shows this part of the map until another one is wanted (row.view).
 local function Look(row, left, top, size)
     local function Edge(v) return math.max(0, math.min(1 - size, v)) end
     row.view = { Edge(left), Edge(top), size }
@@ -270,9 +255,7 @@ function spots.MakeMap(row)
         b:SetScript("OnClick", click)
         return b
     end
-    row.zoom = Button(110, "TOPRIGHT", -4, -4, "", function()
-        if row.size < 1 then Look(row, 0, 0, 1) else row.view = nil; spots.DrawMap(row, row.map, row.width) end
-    end)
+    row.zoom = Button(110, "TOPRIGHT", -4, -4, L("Whole zone"), function() Look(row, 0, 0, 1) end)
     row.closer = Button(24, "BOTTOMRIGHT", -4, 26, "+", function() Zoom(row, 1 / STEP) end)
     row.wider = Button(24, "BOTTOMRIGHT", -4, 4, "-", function() Zoom(row, STEP) end)
     row.filter = fm.list.Dropdown(row.box)
@@ -293,7 +276,6 @@ function spots.MakeMap(row)
         local left, top = row.left, row.top
         box:SetScript("OnUpdate", function()
             local nowX, nowY = Cursor(row)
-            if nowX == x and nowY == y and not row.view then return end -- a click only
             Look(row, left - (nowX - x) / row.width * row.size, top + (nowY - y) / spots.Height(row.width) * row.size, row.size)
         end)
     end)
@@ -318,12 +300,9 @@ function spots.DrawMap(row, map, width)
     local height = spots.Height(width)
     if row.shows ~= map.id then row.view = { 0, 0, 1 } end -- another zone begins with the whole zone
     row.map, row.width, row.shows = map, width, map.id
-    local left, top, size = Part(map.fields)
-    local close = size < 1
-    if row.view then left, top, size = unpack(row.view) end
+    local left, top, size = unpack(row.view)
     row.left, row.top, row.size = left, top, size
-    row.zoom:SetShown(size < 1 or close)
-    row.zoom:SetText(size < 1 and L("Whole zone") or L("Only the places"))
+    row.zoom:SetShown(size < 1)
     row.closer:SetEnabled(size > NEAREST)
     row.wider:SetEnabled(size < 1)
     row.filter:SetShown(map.filter ~= nil)
@@ -353,6 +332,5 @@ end
 -- The map of a zone with its waters (nil: the addon has no shapes for it) and pools. item: a fish or a container, only what
 -- it is caught in stands out.
 function spots.MapOf(mapID, item)
-    return { id = mapID, item = item, waters = fm.water.Of(mapID) and fm.water.Fished(mapID) or nil,
-        fields = item and (spots.Fields(item, mapID)) or spots.Places(mapID) }
+    return { id = mapID, item = item, waters = fm.water.Of(mapID) and fm.water.Fished(mapID) or nil }
 end

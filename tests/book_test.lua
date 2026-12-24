@@ -283,7 +283,7 @@ Has("Also found in (1)"); Has("Winterspring | - | 1 place | yes | Map")
 eq(Views(), "", "one page, no map of its own")
 Click("Tanaris | 40"); Has("Port | 30"); Has("(no sub-zone) | 10"); Click("Tanaris | 40"); HasNot("Port")
 Cell("Winterspring", "Map"); eq(title, "Journal - Winterspring", "the map of the zone"); eq(Views():match("<(.-)>"), "Map", "its map"); eq(j.map.map.item, 10, "with the fish chosen"); j.back.scripts.OnClick(); Has("Also found in (1)")
-Cell("Feralas | 9", "Map"); eq(j.map.map.item, 10, "the fish is chosen"); eq(j.map.map.id, 2, "in that zone"); eq(#j.map.map.fields, 1, "its place")
+Cell("Feralas | 9", "Map"); eq(j.map.map.item, 10, "the fish is chosen"); eq(j.map.map.id, 2, "in that zone");
 j.back.scripts.OnClick(); Has("Where caught", nil);
 Click("???", j.list); Has("Catch this fish once to unlock its card."); HasNot("Map", "nothing else to see")
 j.back.scripts.OnClick(); View("Containers"); Has("item50=5/100"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75%")

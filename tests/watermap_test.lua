@@ -139,9 +139,9 @@ row.canvas.CreateTexture = function()
     t.SetSize = function(self, w, h) self.w, self.h = w, h end
     return t
 end
-local map = { id = 9, waters = water.Fished(9), fields = spots.Places(9) }
+local map = { id = 9, waters = water.Fished(9) }
 spots.DrawMap(row, map, 300)
-assert(row.size == 1 and row.zoom.shown, "the whole zone first")
+assert(row.size == 1 and not row.zoom.shown, "the whole zone first")
 local pond = row.waterTiles[1]
 local side = 30 * 300 / 1002
 assert(laid == 9 and pond.shown and pond.red == 0.27 and math.abs(pond.x - side) < 1e-6 and math.abs(pond.y + 2 * side) < 1e-6 and math.abs(pond.w - side) < 1e-6, "every water, fill and rim")
@@ -190,7 +190,7 @@ db.waterCatches[10] = { [1010] = { items = { [5] = 1 }, pool = {}, open = {} } }
 local other = Frame()
 spots.MakeMap(other)
 other.canvas.CreateTexture = row.canvas.CreateTexture
-spots.DrawMap(other, { id = 10, waters = water.Fished(10), fields = {} }, 300)
+spots.DrawMap(other, { id = 10, waters = water.Fished(10) }, 300)
 local second, twin = other.waterTiles[1], water.Of(10)[1]
 water.Point(zone[1]); assert(pond.red == 1 and second.red == 0.27 and other.waterUsed == 2, "the first map only")
 local before = row.waterUsed

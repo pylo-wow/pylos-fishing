@@ -90,12 +90,12 @@ local at = {}
 row.canvas.SetPoint = function(_, _, x, y) at.x, at.y = x, y end
 row.canvas.SetSize = function(_, w) at.w = w end
 spots.DrawMap(row, rows3, 500)
--- first the whole zone; the button shows the part with the places of the fish: here the upper left corner, 30 % of the zone
-assert(row.zoom.text == "Only the places" and at.w == 500, "opens with the whole zone"); row.zoom.scripts.OnClick()
-assert(row.zoom.shown and row.zoom.text == "Whole zone" and math.abs(at.w - 500 / 0.3) < 1e-6 and at.x == 0 and at.y == 0, "close to the places, not over the edge")
+-- first the whole zone, without a button; closer, it leads back
+assert(not row.zoom.shown and at.w == 500, "opens with the whole zone"); row.closer.scripts.OnClick()
+assert(row.zoom.shown and row.zoom.text == "Whole zone" and math.abs(at.w - 750) < 1e-6, "closer")
 spots.DrawMap(row, rows3, 500); assert(reads == 2, "the art is not set again")
 row.zoom.scripts.OnClick()
-assert(row.zoom.text == "Only the places" and at.w == 500, "the whole zone")
+assert(not row.zoom.shown and at.w == 500, "the whole zone")
 assert(row.used == 14, "12 tiles and 2 explored pieces, none for the mouse-over part")
 local last, part = row.pieces[12], row.pieces[14]
 assert(last.file == 112 and last.x == 384 and last.y == -256 and last.w == 116 and last.right == 232 / 256 and last.bottom == 88 / 256, "the last tile is cut")
@@ -105,15 +105,11 @@ spots.DrawMap(row, rows3, 500); assert(reads == 3, "the art is set once per zoom
 assert(not row.filter.shown, "none")
 rows3.filter = { text = "Eel", menu = function() end }
 spots.DrawMap(row, rows3, 500); assert(row.filter.shown and row.filter.text == "Eel"); assert(row.filter.menu == rows3.filter.menu, "with its choices")
-local function At(x, y) return { key = 1, x = x, y = y, n = 1, sub = "", open = 0 } end
-spots.DrawMap(row, { id = 2, item = 9, fields = { At(0.6, 0.5), At(0.7, 0.4) } }, 300)
-assert(row.zoom.text == "Only the places" and at.w == 300, "another zone: the whole of it again"); row.zoom.scripts.OnClick()
-assert(row.zoom.text == "Whole zone" and math.abs(at.w - 1000) < 1e-6 and math.abs(at.x + 500) < 1e-6 and math.abs(at.y - 200) < 1e-6, "its places in the middle")
-local part = row.size; spots.DrawMap(row, { id = 2, item = 5, fields = { At(0.6, 0.5), At(0.7, 0.4) } }, 300); assert(row.size == part, "another fish: still close")
-spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.1, 0.5), At(0.95, 0.4) } }, 300)
-assert(not row.zoom.shown and at.w == 300, "places all over the zone: no button")
+row.closer.scripts.OnClick(); local part = row.size; spots.DrawMap(row, { id = 1, item = 9 }, 300); assert(row.size == part and part < 1, "another fish: still close")
+spots.DrawMap(row, { id = 2, item = 9 }, 300); assert(not row.zoom.shown and at.w == 300, "another zone: the whole of it again")
+spots.DrawMap(row, { id = 1, item = 9 }, 300)
 -- + and -: the middle stays; dragging moves the part shown, not over the edge
-local wide = { id = 1, item = 9, fields = { At(0.1, 0.5), At(0.95, 0.4) } }
+local wide = { id = 1, item = 9 }
 row.closer.scripts.OnClick()
 assert(math.abs(row.size - 1 / 1.5) < 1e-9 and math.abs(row.left - 1 / 6) < 1e-9 and math.abs(row.top - 1 / 6) < 1e-9, "closer, around the middle")
 assert(row.zoom.shown and row.zoom.text == "Whole zone", "the button leads back")
@@ -128,8 +124,6 @@ row.box.scripts.OnMouseUp(row.box); assert(row.box.scripts.OnUpdate == nil, "let
 spots.DrawMap(row, wide, 300); assert(row.left == 0 and row.size < 1, "stays while the list is drawn again")
 for _ = 1, 20 do row.closer.scripts.OnClick() end; assert(row.size == 0.12, "no closer than that")
 for _ = 1, 20 do row.wider.scripts.OnClick() end; assert(row.size == 1 and row.left == 0 and not row.zoom.shown, "back to the whole zone")
-spots.DrawMap(row, { id = 1, item = 9, fields = {} }, 500)
-assert(not row.zoom.shown, "nothing caught: no button")
 C_Map.GetMapArtLayers = function() end
 spots.DrawMap(row, rows3, 400); assert(row.used == 0 and not row.pieces[1].shown , "no art")
 print("ok")
