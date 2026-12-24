@@ -129,9 +129,9 @@ color, rim = {}, {}; ns.poolPlaces[7], ns.poolTiers[7] = { 10000, 10000, 50000, 
 ns.db.poolSpots[7] = { { name = "Sagefish School", x = 0.42, y = 0.45, n = 1, visits = 1 }, { name = "Sagefish School", x = 0.7, y = 0.75, n = 1, visits = 1 } }
 Again(); assert(Tiers() == "1 0 4 1 4", "of the place, a new place as the next one that has a trunk: " .. Tiers())
 local first, none, third = row.poolPins[1], row.poolPins[2], row.poolPins[3]
-assert(rim[first] and rim[third] and not rim[none] and color[first][1] == 0.12 and color[first][3] == 0 and color[third][2] == 0.35, "a colour of its own, none: the rim of the picture")
+assert(rim[first] and rim[third] and not rim[none] and color[first][3] == 1 and color[third][2] == 0.35, "a colour of its own, none: the rim of the picture")
 tip = {}; third.scripts.OnEnter(third); assert(tip[1]:find("t trunk 21228", 1, true) and tip[2] == "Not fished yet", "named: " .. tostring(tip[1])); tip = {}; none.scripts.OnEnter(none); assert(tip[1] == "Not fished yet", "no trunk: no line")
-ns.poolTiers[7] = "204"; Again(); tip = {}; first.scripts.OnEnter(first); assert(not rim[first] and tip[1] == "Not fished yet", "the Watertight Trunk is not shown")
+ns.poolTiers[7] = "204"; Again(); tip = {}; first.scripts.OnEnter(first); assert(rim[first] and color[first][1] == 0.12 and color[first][3] == 0 and tip[1]:find("t trunk 21113", 1, true), "the Watertight Trunk is green")
 ns.poolPlaces[7], ns.poolTiers[7] = nil, nil; Again(); assert(Tiers() == "- -", "a zone the addon does not know: " .. Tiers())
 ns.db.poolSpots[7][1].trunks = { [21150] = 2, [21228] = 1 }; Again(); assert(Tiers() == "3 -", "what came out of this very one: " .. Tiers())
 ns.poolPlaces[7], ns.poolTiers[7] = { 42000, 45000, 70000, 75000 }, "44"; Again(); assert(Tiers() == "3 4", "surer than the list: " .. Tiers()); ns.poolPlaces[7], ns.poolTiers[7] = nil, nil

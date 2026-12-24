@@ -21,7 +21,7 @@ local TURN = 0.6         -- ... and so does turning more than this (radians)
 local STALE = 300        -- seconds without a pool catch after which "in a pool" ends (pools go away)
 local MAX_SPOTS = 1500   -- shortcut: new spots stop at this number, no pruning of old ones
 
-local TRUNKS = { [20708] = true, [21150] = true, [21228] = true } -- which one a pool holds: PoolMap.lua
+local TRUNKS = { [20708] = true, [21113] = true, [21150] = true, [21228] = true } -- which one a pool holds: PoolMap.lua
 
 local state -- the pool being fished: { entry, spawn, map, x, y, facing, count, time, name }
 
