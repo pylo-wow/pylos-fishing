@@ -1,5 +1,6 @@
 -- CardDemo.lua: for looking at the card levels, not for a release: goes with its line in the toc and tests/carddemo_test.lua.
--- /pf demo: the reveal of every metal, the lowest first, then a star. /pf demo mithril: only that one, /pf demo star: only the star.
+-- /pf demo: the reveal of every metal, the lowest first, then the three stars. /pf demo mithril: only that one,
+-- /pf demo star: only the three stars, /pf demo star 2: only the second.
 -- The collection shows the caught fish spread over all levels, the most caught highest; /pf demo cards: the true ones, and back.
 -- Only shown, nothing is saved or counted.
 -- shortcut: only until the levels are decided.
@@ -39,8 +40,10 @@ local function Demo(what)
         local tier = fm.CARD_TIERS[i]
         if what == "" or what == tier.key then found = true; fm.RevealCard(best.id, tier, tier.n) end
     end
-    if what == "" or what == "star" then found = true; fm.RevealStar(best.id, fm.CARD_TIERS[4], 2) end
-    if not found then fm.Print("/pf demo, or with bronze, silver, gold, mithril, thorium, arcanite, star or cards behind it.") end
+    for star = 1, 3 do
+        if what == "" or what == "star" or what == "star " .. star then found = true; fm.RevealStar(best.id, fm.CARD_TIERS[4], star) end
+    end
+    if not found then fm.Print("/pf demo, or with bronze, silver, gold, mithril, thorium, arcanite, star, star 1 to star 3 or cards behind it.") end
 end
 
 fm.OnLogin(function() -- Commands.lua is loaded later
