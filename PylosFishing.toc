@@ -67,6 +67,8 @@ BookCollection.lua
 BookHistory.lua
 Flight.lua
 CardReveal.lua
+# only for looking at the card levels, not for a release
+CardDemo.lua
 Cooking.lua
 Commands.lua
 Options.lua
