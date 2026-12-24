@@ -11,7 +11,7 @@ fm.Ask = function(spec) ask = spec end
 assert(loadfile(dir .. "/Defaults.lua"))("PylosFishing", fm)
 assert(loadfile(dir .. "/Commands.lua"))("PylosFishing", fm)
 
-local records = { pace = true, poolLoot = true, poolQty = true, poolStats = true, biteTimes = true } -- made when first needed
+local records = { pace = true, poolLoot = true, poolQty = true, poolStats = true, history = true } -- made when first needed
 local options, db = {}, fm.db
 for key, value in pairs(fm.DEFAULTS.account) do
     if type(value) == "table" then records[key] = true

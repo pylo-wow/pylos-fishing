@@ -2,7 +2,8 @@
 local dir = arg[1]
 local now, auras, casting = 100, {}, nil
 GetTime = function() return now end
-InCombatLockdown = function() return false end
+local fight = false
+InCombatLockdown = function() return fight end
 local texts, dimmed, drawn, textured = {}, false, {}, {}
 local flights = 0 -- frames in which an icon flies into the big one, which darkens
 local yellow -- the stretch of the bar where the key casts again
@@ -23,7 +24,7 @@ local function Obj(name)
         if k == "IsShown" then return function(self) return self.shown end end
         if k == "GetStringHeight" then return function() return 12 end end
         if k == "CreateFontString" or k == "CreateTexture" then return function() return Obj() end end
-        if k == "SetScript" then return function(self, ev, fn) if ev == "OnUpdate" then t._upd = fn end end end
+        if k == "SetScript" then return function(self, ev, fn) if ev == "OnUpdate" then t._upd = fn end; if ev:find("^OnDrag") then rawset(self, ev, fn) end end end
         return function() end
     end })
 end
@@ -47,7 +48,7 @@ ns.WhenMode = function(fn) ns.modeCb = fn end
 ns.mode = { on = true }
 ns.db, ns.char = { castTimer = true }, {}
 ns.NoneMark = function() return Obj() end
-ns.ApplyPanelStyle, ns.MakeDraggable = function() end, function() end
+ns.ApplyPanelStyle = function() end
 ns.line = { FIRST = 3 }
 local chance = 1
 ns.rod, ns.skill, ns.Whereabouts = { Held = function() return true end }, { Odds = function() return chance end }, function() return 1 end
@@ -173,6 +174,17 @@ UnitChannelInfo = function() end
 auras[1127] = { expirationTime = now + 27, duration = 27 }
 fire("UNIT_AURA", "player"); tick()
 assert(not frames.PylosFishingCastBar.shown, "no meter for a meal outside fishing mode")
+-- a fight begins while the bar is dragged: let go before the buttons on it are locked, nothing moves it in the fight
+do
+    local bar, stopped, placed = frames.PylosFishingCastBar, 0, 0
+
+    rawset(bar, "StartMoving", function() stopped = stopped - 1 end); rawset(bar, "StopMovingOrSizing", function() stopped = stopped + 1 end)
+    rawset(bar, "GetPoint", function() return "CENTER", nil, "CENTER", 0, 0 end); rawset(bar, "SetPoint", function() placed = placed + 1 end)
+    bar.OnDragStart(bar); fire("PLAYER_REGEN_DISABLED"); assert(stopped == 0 and ns.char.timerPos, "let go, its place kept")
+    fight = true; bar.OnDragStop(bar); bar.OnDragStart(bar); ns.castBar.Place(); assert(stopped == 0 and placed == 0, "untouched in the fight")
+    fight = false; fire("PLAYER_REGEN_ENABLED"); assert(placed > 0, "placed after it")
+    for _, k in ipairs({ "StartMoving", "StopMovingOrSizing", "GetPoint", "SetPoint" }) do rawset(bar, k, nil) end; ns.char.timerPos = nil
+end
 -- a container was opened: the bar says so for a few seconds
 ns.mode.on = true; ns.ItemName = function() return "Big-mouth Clam" end
 local names = ns.ItemName; ns.ItemName = function(id) return "Item" .. id end

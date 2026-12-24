@@ -200,6 +200,11 @@ H.emit(fm, "CHAT_MSG_LOOT", "You receive loot: " .. link(2003) .. ".")
 H.advance(1)
 H.eq(count("CATCH"), before + 1, "later line of the same catch")
 
+-- a new cast before the lines were put together: they are the catch of the old one
+H.advance(5); cast(); stopLine(); before = count("CATCH")
+H.emit(fm, "CHAT_MSG_LOOT", "You receive loot: " .. link(2003) .. ".")
+cast(); H.eq(count("CATCH"), before + 1, "recorded as the new cast begins"); H.advance(0.5); H.eq(count("CATCH"), before + 1, "once"); stopLine(); H.advance(5)
+
 -- chat while a window was recorded: only the excess counts
 H.advance(5); H.emit(fm, "LOOT_CLOSED"); cast(); stopLine()
 loot = { { id = 2001, qty = 2 } }

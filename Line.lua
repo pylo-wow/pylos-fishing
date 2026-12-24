@@ -8,7 +8,6 @@ line.outSince = nil  -- time the line went out, nil while it is in
 line.bobber = "none" -- none, flying, far, friend, unknown, reached, object, covered
 line.cast = nil      -- record of the latest cast
 
-local MAX_BITES = 100
 local serial = 0
 
 function line.IsOut()
@@ -98,23 +97,13 @@ local function looted(fishingOnly)
     if fm.LootWindowKind() == "container" or (fishingOnly and not fm.tally.IsFishingLoot()) then return end
     local cast = line.cast
     if not cast or cast.result then return end
-    local seconds = GetTime() - cast.start
-    if seconds > 60 then return end
-    if seconds > 0.5 then
-        local bites = fm.db.biteTimes
-        bites[#bites + 1] = seconds
-        while #bites > MAX_BITES do table.remove(bites, 1) end
-    end
+    if GetTime() - cast.start > 60 then return end
     finish(cast, "catch")
 end
 
 fm.On("LOOT_READY", function() looted(true) end)
 fm.On("LOOT_OPENED", function() looted(true) end)
 fm.Listen("CATCH", function() looted(false) end)
-
-fm.OnInit(function()
-    fm.db.biteTimes = fm.db.biteTimes or {}
-end)
 
 -- The game reports no bite, but "softinteract" can only be our own bobber among our game objects.
 function line.Look()

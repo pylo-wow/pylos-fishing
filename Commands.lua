@@ -72,7 +72,7 @@ end
 
 -- records of earlier versions that nothing writes any more
 local OLD_LOGS = { "castLog", "castLogFormat", "catchLog", "catchLogFormat", "openLog", "openTrace", "skillLog", "auraCatches", "itemInfo",
-    "priceLog", "poolAnswers", "poolAnswersFormat", "itemUses" }
+    "priceLog", "history", "poolAnswers", "poolAnswersFormat", "itemUses" }
 
 local function Wipe()
     wipe(fm.db.zoneStats)
@@ -80,7 +80,6 @@ local function Wipe()
     fm.db.journal = {}
     wipe(fm.db.boxContents)
     fm.db.containerHits = {}
-    fm.db.catchHours = {}
     fm.db.zoneBites = {}
     fm.db.catchSpots, fm.db.waterCatches = {}, {}
     fm.db.catchPrices = {}
@@ -89,7 +88,7 @@ local function Wipe()
     fm.db.poolSpots = {}
     fm.db.poolLoot, fm.db.poolQty, fm.db.poolStats, fm.db.openFish = nil, nil, nil, {}
     for _, key in ipairs(OLD_LOGS) do fm.db[key] = nil end
-    fm.db.extravaganza, fm.db.extraDone, fm.db.biteTimes = {}, {}, {}
+    fm.db.extravaganza, fm.db.extraDone = {}, {}
     fm.session = nil -- not into the journal: it was just emptied
     fm.NewSession()
     fm.Print("Everything erased, you start from zero.")

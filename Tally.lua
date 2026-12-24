@@ -84,8 +84,10 @@ function tally.IsFishingLoot()
     return castStart ~= nil and now - castStart < 30 and fm.line.IsOut() and true or false
 end
 
+local flushChat
 fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
     if fm.IsHidden(unit) or unit ~= "player" then return end
+    if chatLines then flushChat() end -- they belong to the cast before
     if not fm.line.IsOut() then castStart = nil return end -- another channel: its end says nothing about fish
     castStart, stopTime = GetTime(), nil
     count("casts")
@@ -207,8 +209,9 @@ function tally.ReadChat(text)
     end
 end
 
-local function flushChat()
+function flushChat()
     local lines = chatLines
+    if not lines then return end
     chatLines = nil
     -- a window recorded the catch meanwhile
     local stop = chatStop

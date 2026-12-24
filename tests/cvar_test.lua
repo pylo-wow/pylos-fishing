@@ -67,6 +67,15 @@ ns.tuning.Apply()
 assert(tonumber(cvars.Sound_MusicVolume) == 0.15 and cvars.Sound_AmbienceVolume == "0" and cvars.Sound_DialogVolume == "0")
 ns.tuning.Restore()
 assert(tonumber(cvars.Sound_MusicVolume) == 0.5 and cvars.Sound_AmbienceVolume == "0.6", "sound restored")
+-- music at 0: started again afterwards by switching it off and on; at a logout or reload no timer comes, so it is left on
+do
+    local note = { before = "0.5", ours = "0" }
+    ns.char.tuned = { Sound_MusicVolume = note }; cvars.Sound_MusicVolume, timers = "0", {}
+    ns.tuning.Restore(); assert(tonumber(cvars.Sound_EnableMusic) == 0 and #timers == 1, "off for a moment")
+    handlers.PLAYER_LOGOUT(); assert(tonumber(cvars.Sound_EnableMusic) == 1, "a logout in that moment: on"); timers[1]()
+    ns.char.tuned = { Sound_MusicVolume = note }; cvars.Sound_MusicVolume, timers = "0", {}
+    handlers.PLAYER_LOGOUT(); assert(tonumber(cvars.Sound_EnableMusic) == 1 and tonumber(cvars.Sound_MusicVolume) == 0.5 and #timers == 0, "never off at a logout")
+end
 
 -- in combat nothing is touched until it ends
 ns.db = {}

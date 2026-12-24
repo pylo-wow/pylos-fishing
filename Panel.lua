@@ -205,12 +205,20 @@ local function BuildWindow()
     panel:RegisterForDrag("LeftButton")
     panel:HookScript("OnSizeChanged", function() fm.PlaceHung() end) -- folded or longer: what hangs under it may need the other side
     -- the window holds protected buttons: not movable or hideable in combat
-    panel:SetScript("OnDragStart", function(self) if not InCombatLockdown() then self:StartMoving() end end)
-    panel:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
+    panel:SetScript("OnDragStart", function(self)
+        if InCombatLockdown() then return end
+        self.dragged = true
+        self:StartMoving()
+    end)
+    local function Drop()
+        if not panel.dragged then return end
+        panel.dragged = nil
+        panel:StopMovingOrSizing()
         fm.AnchorPanelTop()
         fm.PlaceHung() -- under it or over it, where there is room
-    end)
+    end
+    panel:SetScript("OnDragStop", Drop)
+    fm.On("PLAYER_REGEN_DISABLED", Drop) -- comes just before the fight locks it
     panel:SetTitle("Pylos Fishing")
     panel:SetPortraitToAsset("Interface/Icons/Trade_Fishing")
     Portrait()

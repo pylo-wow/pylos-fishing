@@ -22,7 +22,6 @@ local ns = { pad = { Active = function() return false end , FreeCursorSoon = fun
 C_Timer = { After = function() end }
 for _, f in ipairs({ "Steps", "Keys", "Line" }) do assert(loadfile(dir .. "/" .. f .. ".lua"))("PylosFishing", ns) end
 ns.mode = { on = true }
-ns.db.biteTimes = {}
 
 -- keys
 assert(ns.keys.Valid("F") and ns.keys.Valid("SHIFT-F") and ns.keys.Valid("BUTTON4") and not ns.keys.Valid("f 1"), "key text")

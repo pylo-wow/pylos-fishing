@@ -91,7 +91,10 @@ local function Shift(point)
 end
 
 -- char.timerPos (and its twin for immersion mode) = { point, point of the screen, x, y } in UIParent units
+local dragged
 local function KeepPlace()
+    if not dragged then return end
+    dragged = nil
     frame:StopMovingOrSizing()
     local point, _, screenPoint, x, y = frame:GetPoint()
     local scale = fm.WindowScale()
@@ -100,7 +103,7 @@ end
 
 -- Also called by Zen.lua: immersion mode may have its own place.
 function castBar.Place()
-    if not frame then return end
+    if not frame or InCombatLockdown() then return end -- the row of buttons on it is locked in a fight: afterwards
     local scale = fm.WindowScale()
     local point, screenPoint, x, y = unpack(fm.char[fm.PosField("timerPos")] or fm.char.timerPos or DEFAULT_POS)
     frame:SetScale(scale)
@@ -114,7 +117,13 @@ local function BuildFrame()
     -- above bags and the fish window; the journal is in the same strata on a higher level (Book.lua)
     frame:SetFrameStrata("HIGH")
     frame:SetSize(WIDTH, HEIGHT)
-    fm.MakeDraggable(frame)
+    frame:SetMovable(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", function(self)
+        if InCombatLockdown() then return end
+        dragged = true
+        self:StartMoving()
+    end)
     frame:EnableMouse(true)
     frame:SetClampedToScreen(true)
     frame:SetScript("OnDragStop", KeepPlace)
@@ -871,8 +880,8 @@ function castBar.Apply()
 end
 
 fm.WhenMode(castBar.Apply)
-fm.On("PLAYER_REGEN_ENABLED", castBar.Apply)
-fm.On("PLAYER_REGEN_DISABLED", function() Close(true) end) -- out of the way while fighting
+fm.On("PLAYER_REGEN_ENABLED", function() castBar.Place(); castBar.Apply() end)
+fm.On("PLAYER_REGEN_DISABLED", function() KeepPlace(); Close(true) end) -- out of the way while fighting
 
 -- /pf meter switches the bar, /pf meter reset forgets where the bar stood
 function castBar.Toggle(arg)

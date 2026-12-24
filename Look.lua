@@ -206,10 +206,3 @@ function fm.NewDialog(name, rank)
     return dialog
 end
 
--- Left-drag moves the frame.
-function fm.MakeDraggable(frame)
-    frame:SetMovable(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-end

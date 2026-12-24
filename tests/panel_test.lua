@@ -170,13 +170,13 @@ cmd("key shift-g"); assert(ns.db.castKey == "SHIFT-G" and calls.bind, "key set")
 cmd("key bad key!"); assert(ns.db.castKey == "SHIFT-G", "invalid key refused")
 cmd("key off"); assert(ns.db.castKey == nil)
 combat = true; ns.db.castKey = "F"; cmd("key off"); assert(ns.db.castKey == "F", "key unchanged in combat"); combat = false
-ns.db.extravaganza, ns.db.extraDone, ns.db.biteTimes = { [1] = {} }, { [2] = true }, { 5 }
-ns.db.boxContents, ns.db.containerHits, ns.db.catchHours = { [1] = { opened = 2 } }, { [1] = { opens = 2 } }, { [0] = {} }
+ns.db.extravaganza, ns.db.extraDone = { [1] = {} }, { [2] = true }
+ns.db.boxContents, ns.db.containerHits = { [1] = { opened = 2 } }, { [1] = { opens = 2 } }
 local ask; ns.Ask = function(spec) ask = spec end
 cmd("wipe"); assert(next(ns.db.zoneStats) and ask.text:find("7 "), "a question first, with what is lost")
 ask.run(); assert(not next(ns.db.zoneStats) and not next(ns.db.pace), "wiped")
-assert(not next(ns.db.boxContents) and not next(ns.db.containerHits) and not next(ns.db.catchHours), "container statistics and catch hours wiped too")
-assert(not next(ns.db.extravaganza) and not next(ns.db.extraDone) and not next(ns.db.biteTimes), "the Extravaganza and the bite times too")
+assert(not next(ns.db.boxContents) and not next(ns.db.containerHits), "container statistics wiped too")
+assert(not next(ns.db.extravaganza) and not next(ns.db.extraDone), "the Extravaganza too")
 -- /pf pad: a name the game does not know is refused, a valid one is assigned
 local assigned
 ns.pad = ns.pad or {}
@@ -319,5 +319,12 @@ do -- the tooltip of the session bar: utilization = line in the water / fishing 
     local all = table.concat(joined, "\n")
     assert(all:find("Line in the water: 60s of 75s", 1, true) and all:find("Utilization: 80%", 1, true), "utilization shown: " .. all)
     assert(#ns.SessionTip(nil) == 1, "no session: only the fold hint")
+end
+-- a fight begins while the window is dragged: let go before it is locked; in the fight nothing moves it
+do
+    local stopped = 0; ns.PlaceHung = function() end
+    panel.StartMoving, panel.StopMovingOrSizing = function() stopped = stopped - 1 end, function() stopped = stopped + 1 end
+    panel.scripts.OnDragStart(panel); assert(stopped == -1, "it moves"); events.PLAYER_REGEN_DISABLED(); assert(stopped == 0, "let go")
+    combat = true; panel.scripts.OnDragStop(panel); panel.scripts.OnDragStart(panel); panel.scripts.OnDragStop(panel); assert(stopped == 0, "untouched in the fight"); combat = false
 end
 print("panel tests ok")

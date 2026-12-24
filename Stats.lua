@@ -7,9 +7,6 @@ local _, fm = ...
 -- The hour of a catch
 --------------------------------------------------------------------
 
--- The hour of every catch, to find out when which fish bites (some only bite by day, by night or in one season):
--- db.catchHours[item id] = { server, months }.
--- Id 0 counts every catch, so the share of a fish among all catches of that hour can be told.
 local function Bump(tbl, key) tbl[key] = (tbl[key] or 0) + 1 end
 
 -- Per zone: the casts and the fish and clams caught by server hour (and by month), shown nowhere, kept to check
@@ -75,26 +72,20 @@ function fm.FillBitesFromLog()
     if not db.zoneBitesClams then db.zoneBitesClams = true; FillFromLog(db, data.CLAMS or {}, false) end -- added later
 end
 fm.OnLogin(fm.FillBitesFromLog)
+fm.OnLogin(function() fm.db.catchHours, fm.db.biteTimes = nil, nil end) -- of versions up to 1.3, read by nothing
 
--- One catch: for all zones (catchHours) and, of the fish and clams, for its zone (zoneBites).
+-- the fish and clams of one catch
 fm.Listen("CATCH", function(caught, record)
     local hour = ServerHourNow()
     local calendar = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime()
     local now = date and date("*t")
     local month = calendar and calendar.month or now and now.month
-    local hours = fm.db.catchHours
-    if not hours then hours = {}; fm.db.catchHours = hours end
     local zb = hour and record and ZoneBites(record.mapID)
-    local ids, seen = { 0 }, { [0] = true }
-    for _, c in ipairs(caught) do
-        if not seen[c.id] then seen[c.id] = true; ids[#ids + 1] = c.id end
-    end
-    for _, id in ipairs(ids) do
-        local entry = hours[id]
-        if not entry then entry = { server = {}, months = {} }; hours[id] = entry end
-        if hour then Bump(entry.server, hour) end
-        if month then Bump(entry.months, month) end
-        if zb and Counted(id) then
+    local seen = {}
+    for _, c in ipairs(zb and caught or {}) do
+        local id = c.id
+        if Counted(id) and not seen[id] then
+            seen[id] = true
             zb.fish[id] = zb.fish[id] or {}
             Bump(zb.fish[id], hour)
             if month then

@@ -59,7 +59,7 @@ fm.db = { reopen = true, zoneStats = {
     poolSpots = { [1] = { { name = "Big Wreckage", n = 5, visits = 1 }, { name = "Big Wreckage", n = 2, visits = 1 }, { name = "Fishing Bobber", n = 9 } } },
     poolLoot = { ["Big Wreckage"] = { [10] = 6, [12] = 2 } }, poolStats = { ["Big Wreckage"] = { n = 7, secs = 3600, value = 900 }, ["~open"] = { n = 60, secs = 3600, value = 300 } },
     catchSpots = { [1] = { [5] = { sub = "Port", items = { [10] = 30 } }, [9] = { sub = "", items = { [10] = 10 } } }, [2] = { [5] = { sub = "Coast", items = { [10] = 9 } } } },
-    waterCatches = {}, catchHours = { [0] = { server = { [2] = 20 }, months = { [12] = 20 } }, [10] = { server = { [2] = 15 }, months = { [12] = 15 } } },
+    waterCatches = {},
     zoneBites = { [1] = { casts = { [2] = 40 }, fish = { [10] = { [2] = 8 } } } }, containerHits = { [50] = { opens = 4, [500] = 3 } } }
 local rank = 200
 GetProfessions = function() return nil, nil, nil, 1 end

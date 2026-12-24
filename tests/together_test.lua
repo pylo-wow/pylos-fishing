@@ -17,8 +17,7 @@ UnitName = function() return "Bobber" end
 local cvars = { SoftTargetInteract = "0" }
 fm.GetCVar = function(n) return cvars[n] end
 fm.SetCVar = function(n, v) cvars[n] = tostring(v) end
-fm.db = { castKey = "F", equipMode = true, autoSupplies = false,
-    biteTimes = { 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 } }
+fm.db = { castKey = "F", equipMode = true, autoSupplies = false }
 fm.data = { FISHING_SPELLS = { [1] = true }, LURE_SPELLS = {}, BOBBER_ENTRY = "35591" }
 fm.char.usualGear = {}
 fm.rod = { Held = function() return held end, Best = function() end, PutOn = function() end, WearGear = function() end,
@@ -38,7 +37,6 @@ for _, name in ipairs({ "Tuning", "Steps", "Keys", "Mode", "Line" }) do
     assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm)
 end
 H.runAll(fm.inits); H.runAll(fm.logins)
-H.eq(#fm.db.biteTimes, 11, "bite times of the older version taken over")
 
 fm.mode.Toggle()
 H.eq(cvars.SoftTargetInteract, "3", "setting changed"); H.eq(binds.F, "PylosFishingKey", "the key casts")
@@ -57,7 +55,7 @@ H.advance(3.1); H.eq(binds.F, "INTERACTTARGET", "bites can come from 4 s on: ree
 reelIn(); H.eq(binds.F, "PylosFishingKey", "line in: the key casts at once")
 H.emit(fm, "LOOT_OPENED")
 local count, last = H.fired(fm, "CAST_RESULT")
-H.eq(count, 1, "one result"); H.eq(last[1], "catch", "caught"); H.eq(#fm.db.biteTimes, 12, "bite time noted")
+H.eq(count, 1, "one result"); H.eq(last[1], "catch", "caught");
 H.advance(2); H.eq(session.missed, nil, "a catch is no miss")
 
 cast(); H.advance(5); reelIn(); H.advance(2)

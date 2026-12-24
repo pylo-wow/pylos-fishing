@@ -99,13 +99,9 @@ date = function(fmt) assert(fmt == "*t"); return { hour = 9, month = 3 } end
 C_DateAndTime = { GetCurrentCalendarTime = function() return { month = 4 } end }
 IsFishingLoot = function() return true end
 now = 1300; loot = { { link = "item:5", qty = 1 }, { link = "item:6", qty = 1 } }; handlers.LOOT_OPENED[1](); handlers["bus:CATCH"](fired[#fired][2])
-local hrs = ns.db.catchHours
-assert(hrs[0].server[14] == 1 and hrs[0].months[4] == 1, "every catch counted once under id 0")
-assert(hrs[5].server[14] == 1 and hrs[6].server[14] == 1, "each item of the window counted")
 GetGameTime, date, C_DateAndTime = nil, nil, nil
 IsFishingLoot = function() return true end
 now = 1400; loot = { { link = "item:5", qty = 1 } }; handlers.LOOT_OPENED[1](); handlers["bus:CATCH"](fired[#fired][2])
-assert(ns.db.catchHours[5].server[14] == 1 and ns.db.catchHours[0].server[14] == 1, "no clock functions: nothing recorded, no error")
 GetGameTime = function() return 14, 30 end
 C_DateAndTime = { GetCurrentCalendarTime = function() return { month = 4 } end }
 -- per zone: casts and fish by server hour, fish by month

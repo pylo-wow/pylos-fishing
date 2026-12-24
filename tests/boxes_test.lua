@@ -74,10 +74,10 @@ H.eq(found[1].id, 100, "the open one")
 H.eq(boxes.Is(900) and boxes.Is(100) and boxes.Is(103) and not boxes.Is(101), true, "Is: the open list and the locked chests")
 H.eq(boxes.Open(), 102, "window open")
 
--- the list is read again only after Stale
+-- the list is read again only after Update
 bags[0][4] = { itemID = 104, hasLoot = true }
 H.eq(#boxes.All(), 1, "not read again")
-boxes.Stale()
+boxes.Update()
 H.eq(#boxes.All(), 2, "read again")
 local first, count = boxes.Next()
 H.eq(first.id .. "/" .. count, "100/2", "Next")
@@ -85,11 +85,11 @@ H.eq(first.id .. "/" .. count, "100/2", "Next")
 -- what is not on the list is never offered, with loot or without, and the tooltip is never asked
 bags[0][4] = { itemID = 105, hasLoot = true }
 tooltipCalls = 0
-boxes.Stale(); H.eq(#boxes.All(), 1, "not on the list: not offered")
+boxes.Update(); H.eq(#boxes.All(), 1, "not on the list: not offered")
 H.eq(tooltipCalls, 0, "no tooltip read")
 -- on the list, the item data does not matter: a box the game does not know to hold loot yet is offered
 bags[0][4] = { itemID = 104, hasLoot = false }
-boxes.Stale(); H.eq(#boxes.All(), 2, "on the list without loot data: offered")
+boxes.Update(); H.eq(#boxes.All(), 2, "on the list without loot data: offered")
 
 -- the button
 local b = boxes.CreateButton(UIParent, 10, -20, 90)

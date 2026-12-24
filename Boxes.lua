@@ -32,8 +32,6 @@ function boxes.Find()
     return found
 end
 
-function boxes.Stale() dirty = true end
-
 function boxes.All()
     if dirty then list, dirty = boxes.Find(), false end
     return list

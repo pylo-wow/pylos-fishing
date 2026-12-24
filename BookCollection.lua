@@ -123,8 +123,8 @@ local function Pools(id, map)
 end
 
 -- the map of a zone with this container chosen; none where it could not show it
-local function MapCell(id, map)
-    if not (map and fm.spots.OnMap(map)[id]) then return { text = "", width = WIDE.map } end
+local function MapCell(id, map, there)
+    if not there then return { text = "", width = WIDE.map } end
     return { text = L("Map"), width = WIDE.map, arrow = true, color = list.GOLD, click = function() book.OpenMap(map, id) end }
 end
 
@@ -132,16 +132,20 @@ end
 -- zone of a fish shows its map, the sign before it folds out its sub-zones. A container has only the count and a link to the map.
 local function Zones(id, zones, also, fish)
     local lines, shown, known = {}, nil, false -- known: some map can show where it is caught
-    for _, of in ipairs({ zones, also }) do for _, z in ipairs(of) do known = known or z.id and fm.spots.OnMap(z.id)[id] end end
+    local there = {} -- [zone] = its map can show where it is caught; asked once each, all its waters are looked through
+    for _, of in ipairs({ zones, also }) do for _, z in ipairs(of) do
+        if z.id and there[z.id] == nil then there[z.id] = fm.spots.OnMap(z.id)[id] or false end
+        known = known or there[z.id]
+    end end
     local function Cells(n, pools, go)
         if not fish then return { { text = n, width = WIDE.caught }, go or { text = "", width = WIDE.map } } end
         return { { text = n, width = WIDE.caught }, pools or { text = "", width = WIDE.pools } }
     end
     local function Row(z, line, n)
         lines[#lines + 1] = line
-        if not fish then line.cells = Cells(n, nil, MapCell(id, z.id)) return end
+        if not fish then line.cells = Cells(n, nil, MapCell(id, z.id, there[z.id])) return end
         line.cells = Cells(n, Pools(id, z.id))
-        if z.id and (not known or fm.spots.OnMap(z.id)[id]) then
+        if z.id and (not known or there[z.id]) then
             line.map, line.click = z.id, function() chosen[id] = z.id; book.Refresh() end
             if not shown or chosen[id] == z.id then shown = z.id end
         end

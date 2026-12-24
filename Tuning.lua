@@ -260,7 +260,7 @@ function tuning.Restore(atLogout)
         end
         tuned[name] = nil
     end
-    if musicBack then wakeMusic() end
+    if musicBack and not atLogout then wakeMusic() end -- at the logout its timer would never switch it on again
     if fm.zenActive and not atLogout then tuning.HideNames(true) end
     if previewing and not atLogout then applySound() end
 end
@@ -307,7 +307,10 @@ fm.OnLogin(function()
     fm.db.tunedAtLogout = nil
 end)
 
-fm.On("PLAYER_LOGOUT", function() tuning.Restore(true) end)
+fm.On("PLAYER_LOGOUT", function()
+    if waking then fm.SetCVar("Sound_EnableMusic", 1) end -- the timer does not come any more
+    tuning.Restore(true)
+end)
 
 fm.OnInit(function()
     fm.char.tuned = fm.char.tuned or {}
