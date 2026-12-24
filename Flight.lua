@@ -786,6 +786,7 @@ function fm.FlightStage() return stage end
 -- what the collector cards share (CardReveal.lua)
 fm.flight = { Smooth = Smooth, ScaleOf = ScaleOf, CenterOf = CenterOf, PlaceAt = PlaceAt, ScreenFallback = ScreenFallback,
     Round = Round, Emit = Emit, IconOf = IconOf, RAYS = RAYS, DOT = DOT, WHITE = WHITE }
+function fm.flight.Show(items, boxID) ShowItems(items, boxID and OPENED_FX or CATCH_FX, nil, false, boxID) end -- for CatchDemo.lua only, goes with it
 
 local function Build()
     stage = CreateFrame("Frame", "PylosFishingFlight", fm.Root())
