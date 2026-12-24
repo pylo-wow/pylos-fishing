@@ -237,8 +237,8 @@ function spots.Cursor(row)
         row.top + (row.box:GetTop() - y) / spots.Height(row.width) * row.size
 end
 
--- click: for a small map that shows the whole zone and only takes this click; else one to move and zoom in, with tooltips
-function spots.MakeMap(row, click)
+-- open: for a small map that only shows the whole zone, the click on the button in its corner; else one to move and zoom in, with tooltips
+function spots.MakeMap(row, open)
     row.pieces = {}
     row.box = CreateFrame("Frame", nil, row) -- the window on the map
     row.box:SetPoint("TOPLEFT")
@@ -254,13 +254,17 @@ function spots.MakeMap(row, click)
         fm.water.Point(nil)
         fm.water.Close(row)
     end)
-    if click then
-        row.cover = CreateFrame("Button", nil, row.box) -- over the pool icons
+    if open then
+        row.cover = CreateFrame("Frame", nil, row.box) -- over the pool icons, keeps the mouse off all of it
         row.cover:SetAllPoints()
-        row.cover:SetScript("OnClick", click)
-        local text = fm.list.Text(row.cover, "GameFontNormalSmall", "RIGHT")
-        text:SetPoint("BOTTOMRIGHT", -6, 5)
-        text:SetText(L("Click: big map"))
+        row.cover:EnableMouse(true)
+        row.open = CreateFrame("Button", nil, row.cover)
+        row.open:SetSize(20, 20)
+        row.open:SetPoint("TOPRIGHT", -4, -4)
+        row.open:SetNormalAtlas("RedButton-Expand") -- the one of the world map
+        row.open:SetPushedAtlas("RedButton-Expand-Pressed")
+        row.open:SetHighlightAtlas("RedButton-Highlight", "ADD")
+        row.open:SetScript("OnClick", open)
         return
     end
     local function Button(width, point, x, y, text, click)

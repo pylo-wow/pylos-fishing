@@ -287,14 +287,14 @@ local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
 Has("7c average price | 6:00 - 24:00 bites", "the numbers"); Has("Zones 3/4 | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes\n"); Has("Feralas | 9 | 6 own | -\n"); Has("The Barrens | 8 | - | -\n", "not to be shown there: no map")
 Has("Winterspring | - | 1 place | yes", "not caught there yet")
 local function Small() for _, f in ipairs(j.full.inner[2].shownLines) do if f.cover then return f end end end
-eq(Small().map.id .. " " .. Small().map.item, "1 10", "the map of the first zone, with the fish"); eq(Row("Tanaris | 40").back.shown, true, "its line is marked"); eq(Small().box.w, 382, "its width")
+eq(Small().map.id .. " " .. Small().map.item, "1 10", "the map of the first zone, with the fish"); eq(Row("Tanaris | 40").back.shown, true, "its line is marked"); eq(j.full.inner[2].wide - 14, Small().box.w, "all of it beside the room of the scroll bar"); eq(Small().box.scripts.OnMouseUp or Small().cover.scripts.OnClick, nil, "a click on the map does nothing")
 Click("The Barrens | 8"); eq(Small().map.id, 1, "nothing to show there")
 Click("Feralas | 9"); eq(Small().map.id, 2, "a click on another zone"); eq(Row("Tanaris | 40").back.shown, false, "no more"); eq(j.full.shown, true, "still the box")
 eq(title .. Views(), "Journal - Collection<Fish 3> Containers 1 Pools 1", "the same page"); Has("item10=57/75 | ???= | ???=", "with its cards"); eq(j.list.shown or j.detail.shown, false, "nothing beside it"); eq(j.back.shown, false, "nothing to go back to")
 local function Sign() local f = Row("Tanaris | 40").folder; f.scripts.OnClick(f) end
 Click("Tanaris | 40"); HasNot("Port", "a click on the line does not fold"); Sign(); Has("Port | 30"); Has("(no sub-zone) | 10"); eq(Row("Port").folder == nil or not Row("Port").folder.shown, true, "nothing to fold there"); Sign(); HasNot("Port")
-Click("Winterspring"); Small().cover.scripts.OnClick(); eq(title, "Journal - Winterspring", "the map of the zone"); eq(Views():match("<(.-)>"), "Map", "its map"); eq(j.map.map.item, 10, "with the fish chosen"); j.back.scripts.OnClick(); Has("Zones 3/4")
-Click("Feralas | 9"); Small().cover.scripts.OnClick(); eq(j.map.map.item, 10, "the fish is chosen"); eq(j.map.map.id, 2, "in that zone");
+Click("Winterspring"); Small().open.scripts.OnClick(); eq(title, "Journal - Winterspring", "the map of the zone"); eq(Views():match("<(.-)>"), "Map", "its map"); eq(j.map.map.item, 10, "with the fish chosen"); j.back.scripts.OnClick(); Has("Zones 3/4")
+Click("Feralas | 9"); Small().open.scripts.OnClick(); eq(j.map.map.item, 10, "the fish is chosen"); eq(j.map.map.id, 2, "in that zone");
 j.back.scripts.OnClick(); Has("Zones 3/4", nil);
 cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2]); Has("Catch this fish once to unlock its card."); HasNot("Map", "nothing else to see")
 cards[2].scripts.OnClick(cards[2]); HasNot("Catch this fish once", "a second click closes it"); View("Containers"); Has("item50=5/25"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75%")
@@ -329,7 +329,7 @@ do -- 14 cards in three rows, the details under the row
     j.full:ScrollBy(1e6); local at = j.full.offset; Press(160); Rest(); eq(j.full.offset, select(2, Panel()).y, "the last row too"); Press(160); Rest(); eq(j.full.offset, at, "the card itself closes it too")
     j.full:ScrollBy(-1e6); j.full:ScrollBy(30); Press(10); Rest(); panel, row = Panel(); eq(j.full.offset, 0, "the first row: the tiles stay"); eq(panel.y + panel.h, j.full.high, "less room under it")
     eq(j.full.inner[1].high, panel.h - 44, "its own room to scroll")
-    Small().cover.scripts.OnClick(); eq(j.full.shown, false, "the map"); j.back.scripts.OnClick(); eq(j.full.offset .. " " .. Panel().line.of, "0 10", "back from the map: still open")
+    Small().open.scripts.OnClick(); eq(j.full.shown, false, "the map"); j.back.scripts.OnClick(); eq(j.full.offset .. " " .. Panel().line.of, "0 10", "back from the map: still open")
     fm.ReopenJournal(fm.JournalState()); eq(Panel().line.of, 10, "after a reload too"); Press(10); Rest(); eq(j.full.offset, 30, "and closed as it was before")
     Tab("zones"); Tab("collection"); eq(j.full.offset, 30, "another tab between")
     for i = #many, 15, -1 do many[i] = nil end; for i = 1, 14 do many[i].n = 60 - i end; book.Refresh(); Press(10); Rest()

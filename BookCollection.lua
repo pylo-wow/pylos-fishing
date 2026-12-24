@@ -116,7 +116,7 @@ end
 -- The columns of that box.
 local WIDE = { caught = 48, pools = 64, open = 84, map = 44, inside = 190 }
 local SMALL = 382 -- the map beside the zones: as big as fits under the tiles; the left side has the rest
-local LEFT, LEFT_BOX = 398, 470 -- a fish, a container with its contents
+local LEFT, LEFT_BOX = 384, 470 -- a fish, a container with its contents
 local chosen = {} -- [fish] = the zone whose map is shown
 
 -- in how many places its pools can appear, and whether it bites in open water; a fish only
