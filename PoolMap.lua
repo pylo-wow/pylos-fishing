@@ -380,7 +380,10 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
         local pin = row.poolPins[i]
         if not pin then
             pin = Pin(row.canvas)
-            pin:SetMouseClickEnabled(false) -- a click goes to the map under it: to drag it, or to open the tooltip (fm.water.Click)
+            -- a click counts for the map under it: to drag it, or to open the tooltip (fm.water.Click)
+            for _, press in ipairs({ "OnMouseDown", "OnMouseUp" }) do
+                pin:SetScript(press, function(_, button) row.box:GetScript(press)(row.box, button) end)
+            end
             pin:SetScript("OnEnter", function(self) row.poolOver = self; fm.LightPools(row) end)
             local function Leave(self) if row.poolOver == self then row.poolOver = nil end; fm.LightPools(row) end
             pin:SetScript("OnLeave", Leave)

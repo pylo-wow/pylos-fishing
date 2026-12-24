@@ -89,6 +89,8 @@ ns.DrawPoolPins(row, 7, 1800, 1200); assert(#row.poolPins == 2 and at[row.poolPi
 local tip = {}
 ns.Tooltip = function() return { SetOwner = function() end, SetText = function() end, AddLine = function(_, s) tip[#tip + 1] = s end, Show = function() end } end
 local one = row.poolPins[1]; one.scripts.OnEnter(one); assert(not tip or #tip == 0, "the mouse only lights it up"); assert(row.poolOver == one and one.glow.shown); one.scripts.OnLeave(one); assert(not row.poolOver and not one.glow.shown)
+local pressed = {}; row.box.GetScript = function(_, name) return function(box, button) assert(box == row.box); pressed[#pressed + 1] = name .. button end end
+one.scripts.OnMouseDown(one, "LeftButton"); one.scripts.OnMouseUp(one, "LeftButton"); assert(table.concat(pressed, " ") == "OnMouseDownLeftButton OnMouseUpLeftButton", "a click goes to the map")
 picked = one.cluster; ns.LightPools(row); assert(one.glow.shown and not row.poolPins[2].glow.shown, "lit while its tooltip is open"); picked = nil; ns.LightPools(row)
 row.poolPins[1].Tip(); assert(#tip == 2 and tip[1]:find("Oily Blackmouth School"), "what was caught there")
 ns.DrawPoolPins(row, 77, 900, 600); assert(not row.poolPins[1].shown and not row.poolPins[2].shown and not row.poolControls.shown, "another map: none, no sliders")
