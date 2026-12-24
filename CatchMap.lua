@@ -101,12 +101,16 @@ local function MostFirst(a, b)
     return a.key < b.key
 end
 
--- The fish a zone is known for, without its own catches: { [id] = true }: its open water (ZoneFish.lua) and its pools.
+-- The fish a zone is known for, without its own catches: { [id] = true }: its open water (ZoneFish.lua, data.MORE_IN) and its pools.
 -- Empty for a zone the addon has no list for.
 function spots.Known(mapID)
     local out = {}
     for _, id in ipairs(fm.zoneFish[mapID] or {}) do out[id] = true end
-    if next(out) then for id in pairs(fm.poolMap.Fish(mapID)) do out[id] = true end end
+    if not next(out) then return out end
+    for id in pairs(fm.poolMap.Fish(mapID)) do out[id] = true end
+    for id, maps in pairs(fm.data.MORE_IN) do
+        for _, map in ipairs(maps) do if map == mapID then out[id] = true end end
+    end
     return out
 end
 

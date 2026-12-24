@@ -38,7 +38,7 @@ fm.Whereabouts = function() return whereID, whereName end
 GetSubZoneText = function() return subText end
 date = function() return "20.12." end
 time = function() return 5000 end
-fm.data = { TROPHY = {}, FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, BITES = { [10] = "6:00 - 24:00" }, CLAMS = {},
+fm.data = { TROPHY = {}, MORE_IN = { [99] = { 4 } }, FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, BITES = { [10] = "6:00 - 24:00" }, CLAMS = {},
     ZONE_BASE = { [1] = 130, [2] = 205, [3] = 205, [4] = 330, [1413] = -20 }, SUBZONE_BASE = { [3] = { [1227] = 330 } }, NEXT_RANK = {},
     CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } } }
 assert(loadfile(dir .. "/Worth.lua"))("PylosFishing", fm)
@@ -181,7 +181,7 @@ book.Go({ tab = "zones", entry = 3 }); Has("Azshara |", "folded out for it"); Sh
 -- what the zone is known for and was not caught there: one without a card is not named
 Click("Tanaris"); Part("Catches"); Has("Not caught here yet (2) | Each"); Has("???"); HasNot("item99", "a fish without a card")
 Click("Not caught here yet"); HasNot("???", "folded"); Click("Not caught here yet"); Has("???")
-book.Go({ tab = "zones", entry = 4, part = "loot" }); Has("Not caught here yet (2)"); Has("item10 | 7c", "a zone never fished: the fish with a card by name")
+book.Go({ tab = "zones", entry = 4, part = "loot" }); Has("Not caught here yet (3)"); Has("item10 | 7c", "a zone never fished: the fish with a card by name")
 book.Go({ tab = "zones" })
 Click("Tanaris"); Part("Catches")
 Has("Fish (1) | 40 | 67% |  | 280c"); Has("Junk (1) | 15 | 25%"); Has("Containers (1)"); Has("item10 | 40 | 67% | 7c | 280c")
@@ -279,7 +279,11 @@ Click("Tanaris | 40"); HasNot("Port", "a click on the line does not fold"); Sign
 Click("Winterspring"); Small().open.scripts.OnClick(); eq(title, "Journal - Winterspring", "the map of the zone"); eq(book.Route().tab, "collection", "over the collection"); eq(j.map.map.item, 10, "with the fish chosen"); Cross(); Has("Zones 3/4")
 Click("Feralas | 9"); Small().open.scripts.OnClick(); eq(j.map.map.item, 10, "the fish is chosen"); eq(j.map.map.id, 2, "in that zone");
 Cross(); Has("Zones 3/4", nil);
-cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2]); Has("Catch this fish once to unlock its card."); HasNot("Map", "nothing else to see")
+cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2]); Has("Zones 2\n", "one not caught: where to find it"); Has("Tanaris\n"); Has("Winterspring\n"); HasNot("average price", "no numbers"); HasNot("item99", "no name"); HasNot("Catch this fish once")
+Click("Tanaris"); eq(Small().map.id .. " " .. tostring(Small().map.item), "1 99", "its place on the map"); Fills()
+Small().open.scripts.OnClick(); eq(j.map.map.item, 99, "on the big map too"); eq(j.map.filter.text:match("|t (.*)"), "???", "without its name"); Cross(); Has("Zones 2\n")
+do local real = fm.zoneFish; fm.zoneFish = {}; book.Refresh(); Has("Catch this fish once to unlock its card.", "no zone known"); fm.zoneFish = real; book.Refresh() end
+cards = Row("item10=57").cards
 cards[2].scripts.OnClick(cards[2]); HasNot("Catch this fish once", "a second click closes it"); View("Containers"); Has("item50=5/25"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75.0%"); Has("- value per opening", "no amounts known"); db.boxContents = { [50] = { opened = 4, copper = 20, [500] = 6 } }; book.Refresh(); Has("15c value per opening", "coins and items, not its own price"); db.boxContents = nil; book.Refresh()
 Cell("Tanaris | 5", "Map"); eq(j.map.map.item, 50, "a container is chosen too"); Cross(); Has("Inside | 4 opened")
 eq(Views(), "Fish 3 <Containers 1> Pools 1", "among the containers")

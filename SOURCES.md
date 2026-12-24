@@ -40,6 +40,9 @@ together made one, places without water today left out, with the kinds of pools 
 `fishing_loot_template` and `reference_loot_template` (the fish of the open water of each zone, `ZoneFish.lua`). WoW Forever may place some things differently, so the addon also
 learns from what it sees in game.
 
+The zones of a few rare fish that these tables do not have (`data.MORE_IN` in `Data.lua`) were looked up in the
+Warcraft Wiki (warcraft.wiki.gg) and in "One That Didn't Get Away" on almarsguides.com.
+
 vmangos is licensed under the GNU General Public License, version 2 or (at
 your option) any later version (GPL-2.0-or-later). Its copyright lines, as
 its source files give them:

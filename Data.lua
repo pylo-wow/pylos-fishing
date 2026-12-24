@@ -145,6 +145,18 @@ data.FISH = {
     251524,                                               -- Whimsyfin (Forever)
 }
 data.IS_FISH = Set(data.FISH)
+-- Fish the lists of ZoneFish.lua have no zone for: [id] = the zones the Warcraft Wiki and Almar's guide name (without dungeons and capitals)
+do
+    local AZSHARA, SALMON, YELLOWTAIL, STRANGLETHORN = { 1447 }, { 1422, 1423, 1428, 1430, 1444, 1451, 1452 }, { 1425, 1434, 1444, 1446, 1447 }, { 1434 }
+    data.MORE_IN = {
+        [6364] = { 1413, 1416, 1417, 1421, 1424, 1431, 1432, 1433, 1434, 1435, 1436, 1437, 1439, 1440, 1441, 1442, 1443, 1445 },
+        [13904] = SALMON, [13905] = SALMON, [13906] = SALMON, [13887] = { 1422, 1425, 1444, 1447, 1448, 1449, 1450 },
+        [13879] = YELLOWTAIL, [13880] = YELLOWTAIL,
+        [13907] = AZSHARA, [13908] = AZSHARA, [13909] = AZSHARA, [13910] = AZSHARA, [13911] = AZSHARA, [13912] = AZSHARA, [13913] = AZSHARA,
+        [13915] = AZSHARA, [13916] = AZSHARA, [13917] = AZSHARA,
+        [19803] = STRANGLETHORN, [19805] = STRANGLETHORN, [19806] = STRANGLETHORN, [19807] = STRANGLETHORN,
+    }
+end
 -- the trophy fish of the list above ("32 Pound Catfish"): too rare to look for, so the map leaves them out
 data.TROPHY = Set({ 6292, 6294, 6295, 6309, 6310, 6311, 6363, 6364, 13901, 13902, 13903, 13904, 13905, 13906, 13907, 13908, 13909, 13910,
     13911, 13912, 13913, 13885, 13886, 13882, 13883, 13884, 13887, 13876, 13877, 13878, 13879, 13880, 13914, 13915, 13916, 13917 })
