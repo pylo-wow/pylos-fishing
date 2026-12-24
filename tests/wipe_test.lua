@@ -5,6 +5,8 @@ local H = dofile(dir .. "/tests/harness.lua")
 local fm = H.newFm()
 SlashCmdList = {}
 wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+local routeOver
+fm.route = { Stop = function() routeOver = true end }
 fm.Redraw, fm.NewSession = function() end, function() fm.session = { new = true } end
 local ask
 fm.Ask = function(spec) ask = spec end
@@ -30,5 +32,5 @@ local left = {}
 for key in pairs(records) do if db[key] and next(db[key]) then left[#left + 1] = key end end
 assert(#left == 0, "not erased: " .. table.concat(left, ", "))
 for key, value in pairs(options) do H.eq(db[key], value, "option " .. key .. " stays") end
-assert(fm.session.new, "a new session")
+assert(fm.session.new and routeOver, "a new session, no route")
 print("wipe tests ok")

@@ -9,16 +9,19 @@
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
+fm.poolMap = {}
 local CLUSTER_YARDS = 15 -- spots of different pools this close are one icon: schools share their places
 local layer, pins, hooked = nil, {}, false
 
--- The spots of a map as icons: { x, y, pools = { [name] = { n = catches, visits } }, names = sorted names, none: not fished yet }.
+-- The spots of a map as icons: { x, y, pools = { [name] = { n = catches, visits } }, names = sorted names, none: not fished yet,
+-- tournament = the place has a pool only during the fishing tournament }.
 local function Clusters(mapID)
     local w, h = nil, nil
     if fm.MapYards then w, h = fm.MapYards(mapID) end -- map size in yards; unknown: 1000
     if not w then w, h = 1000, 1000 end
     local out, shown, known = {}, {}, fm.poolPlaces[mapID] or {}
     for i = 1, #known, 2 do out[#out + 1] = { x = known[i] / 1e5, y = known[i + 1] / 1e5, pools = {}, names = {} } end
+    for _, i in ipairs(fm.tournamentPlaces[mapID] or {}) do out[i].tournament = true end
     for _, spot in ipairs(fm.db.poolSpots and fm.db.poolSpots[mapID] or {}) do
         if spot.name and fm.IsPoolName and fm.IsPoolName(spot.name) then
             local c, best = nil, CLUSTER_YARDS * CLUSTER_YARDS
@@ -41,6 +44,7 @@ local function Clusters(mapID)
     end
     return shown
 end
+fm.poolMap.Clusters = Clusters
 
 local function Pin(parent)
     local pin = CreateFrame("Button", nil, parent)
@@ -114,6 +118,7 @@ local function Update()
         pin:Show()
     end
     for i = used + 1, #pins do pins[i]:Hide() end
+    fm.route.World(layer, map:GetMapID() or 0, w, h, k)
 end
 
 -- Two sliders in the lower left corner of the journal's map, while it has pools: those of the settings (Options.lua).
@@ -140,7 +145,7 @@ local function Sliders(row)
 end
 
 -- The pools of a map on a row of CatchMap.lua (nil: none), its canvas is `width` x `height`; the pins move with it.
-function fm.DrawPoolPins(row, mapID, width, height)
+local function DrawPins(row, mapID, width, height)
     local spots = mapID and fm.db.poolSpots and fm.db.poolSpots[mapID] or {}
     local count, named = 0, 0 -- new catches change the tooltip, a spot gets its name later
     for _, spot in ipairs(spots) do
@@ -151,6 +156,7 @@ function fm.DrawPoolPins(row, mapID, width, height)
     if row.poolShows == shows then return end
     row.poolShows, row.poolPins = shows, row.poolPins or {}
     local clusters = mapID and Clusters(mapID) or {}
+    row.poolCount = #clusters
     for i, c in ipairs(clusters) do
         local pin = row.poolPins[i]
         if not pin then
@@ -173,6 +179,11 @@ function fm.DrawPoolPins(row, mapID, width, height)
     end
 end
 
+function fm.DrawPoolPins(row, mapID, width, height)
+    DrawPins(row, mapID, width, height)
+    fm.route.Journal(row, mapID or nil, width, height, row.poolCount)
+end
+
 --------------------------------------------------------------------
 -- The minimap
 --------------------------------------------------------------------
@@ -193,30 +204,40 @@ local function MiniPlaces(mapID)
     return places
 end
 
+-- How the minimap shows this map now, nil: not (no position in instances, turned without a facing).
+local view = { edge = MINI_EDGE }
+function fm.poolMap.View(mapID)
+    local x, y = fm.MapPosition(mapID)
+    local w, h = fm.MapYards(mapID)
+    local radius = C_Minimap and C_Minimap.GetViewRadius and C_Minimap.GetViewRadius()
+    local facing = 0
+    if fm.GetCVar("rotateMinimap") == "1" then facing = fm.Facing() end
+    if not (x and y and w and radius and radius > 0 and facing) then return nil end
+    view.x, view.y, view.w, view.h, view.radius = x, y, w, h, radius
+    view.square = GetMinimapShape and GetMinimapShape() == "SQUARE" -- set by addons that change the minimap
+    view.sin, view.cos = math.sin(facing), math.cos(facing)
+    view.halfW, view.halfH = Minimap:GetWidth() / 2, Minimap:GetHeight() / 2
+    return view
+end
+
+function fm.poolMap.ToMini(v, x, y) -- a place of the map: right and up of you, 1 is the radius of the minimap
+    local east, north = (x - v.x) * v.w, (v.y - y) * v.h
+    return (east * v.cos + north * v.sin) / v.radius, (north * v.cos - east * v.sin) / v.radius
+end
+
 local function UpdateMini() -- true while an icon is in sight
     local any = false
     local mapID = fm.Whereabouts()
     local list = mapID and MiniPlaces(mapID) or {}
-    local x, y, w, h, radius
-    if #list > 0 then
-        x, y = fm.MapPosition(mapID)
-        w, h = fm.MapYards(mapID)
-        radius = C_Minimap and C_Minimap.GetViewRadius and C_Minimap.GetViewRadius()
-    end
-    local facing = 0
-    if fm.GetCVar("rotateMinimap") == "1" then facing = fm.Facing() end
-    if not (x and y and w and radius and radius > 0 and facing) then list = {} end -- no position in instances
-    local square = GetMinimapShape and GetMinimapShape() == "SQUARE" -- set by addons that change the minimap
-    local sin, cos = math.sin(facing or 0), math.cos(facing or 0)
-    local halfW, halfH = Minimap:GetWidth() / 2, Minimap:GetHeight() / 2
+    local v = #list > 0 and fm.poolMap.View(mapID)
+    if not v then list = {} end
     local size, alpha = fm.db.poolMiniSize, fm.db.poolMiniOpacity / 100
     for i = 1, math.max(#list, #near) do -- an icon keeps its place while it is in sight, so its tooltip stays
         local c, pin = list[i], near[i]
         local right, up, inside = 0, 0, false
         if c then
-            local east, north = (c.x - x) * w, (y - c.y) * h
-            right, up = (east * cos + north * sin) / radius, (north * cos - east * sin) / radius
-            inside = (square and math.max(math.abs(right), math.abs(up)) or math.sqrt(right * right + up * up)) <= MINI_EDGE
+            right, up = fm.poolMap.ToMini(v, c.x, c.y)
+            inside = (v.square and math.max(math.abs(right), math.abs(up)) or math.sqrt(right * right + up * up)) <= MINI_EDGE
         end
         if inside then
             if not pin then
@@ -227,7 +248,7 @@ local function UpdateMini() -- true while an icon is in sight
             pin:SetSize(size, size)
             pin:SetAlpha(alpha)
             pin:ClearAllPoints()
-            pin:SetPoint("CENTER", Minimap, "CENTER", right * halfW, up * halfH)
+            pin:SetPoint("CENTER", Minimap, "CENTER", right * v.halfW, up * v.halfH)
         end
         if pin then pin:SetShown(inside) end
         near[i] = pin or false
@@ -237,7 +258,6 @@ local function UpdateMini() -- true while an icon is in sight
 end
 
 -- The options of the group "Pools".
-fm.poolMap = {}
 function fm.poolMap.Refresh()
     if not mini then
         if not Minimap then return end

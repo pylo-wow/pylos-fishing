@@ -10,7 +10,7 @@ WorldMapFrame.IsShown = function() return shown end
 local hooks = {}
 hooksecurefunc = function(_, _, fn) hooks[#hooks + 1] = fn end
 ITEM_QUALITY_COLORS = { [3] = { r = 0, g = 0.4, b = 1 } }
-local ns = { poolPlaces = {}, boxes = { Is = function(id) return id == 21150 end },
+local ns = { poolPlaces = {}, tournamentPlaces = {}, route = { World = function() end, Journal = function() end }, boxes = { Is = function(id) return id == 21150 end },
     OnLogin = function(fn) login[#login + 1] = fn end, On = function() end,
     IsPoolName = function(n) return n:find("School") ~= nil or n:find("Wreckage") ~= nil end,
     ItemIcon = function(id) return "icon" .. id end,
@@ -124,6 +124,7 @@ ns.db.poolSpots[7], ns.db.poolKnown = nil, true; ns.DrawPoolPins(row, 7, 1000, 1
 ns.poolPlaces = nil; assert(loadfile(dir .. "/PoolPlaces.lua"))("PylosFishing", ns)
 local places = 0
 for map, list in pairs(ns.poolPlaces) do
+    for _, i in ipairs(ns.tournamentPlaces[map] or {}) do assert(list[2 * i], "a place of the list: " .. i) end
     assert(#list > 0 and #list % 2 == 0, "pairs: " .. map); places = places + #list / 2
     for _, v in ipairs(list) do assert(v > 0 and v < 100000, "inside the map: " .. map) end
 end

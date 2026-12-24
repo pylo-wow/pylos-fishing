@@ -44,6 +44,7 @@ Extravaganza.lua
 Pools.lua
 PoolPlaces.lua
 PoolMap.lua
+Route.lua
 Line.lua
 Motion.lua
 Meter.lua
