@@ -10,7 +10,7 @@ local HELP = { -- also in the settings, under Help
     "pad, padexit, padmount, padwalk: controller buttons to fish, give up a cast, mount, drink the water walking draught. Alone: press the button next; or a name like PAD1, or off.",
     "reset: a new session.",
     "meter: cast timer on or off. meter reset: back to its place.",
-    "route: a round trip over the pools of this zone, or the end of it.",
+    "route: choose a route over the pools of this zone, or end it.",
     "minimap: the button on the minimap.",
     "news: what the last update brought.",
     "chart: the journal's column charts with or without how much was measured behind each column.",
@@ -121,7 +121,7 @@ local COMMANDS = {
     config = function() fm.settings.Toggle() end,
     reset = function() fm.NewSession(); fm.Print("A new session begins.") end,
     meter = function(rest) fm.castBar.Toggle(rest:lower()) end,
-    route = function() fm.route.Toggle() end,
+    route = function() fm.route.Choose() end,
     minimap = function()
         fm.db.minimapButton = not fm.db.minimapButton
         fm.mapButton.Refresh()

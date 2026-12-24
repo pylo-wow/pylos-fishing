@@ -1,7 +1,7 @@
 -- Pick.lua: the small window to choose one thing from a list, or to confirm one. It opens at the button that called it,
 -- else above the middle of the screen, and closes with the choice, Escape or a click beside it. One at a time.
 --   fm.Pick{ title, items = { { key, name, icon, note = grey text at the right, indent, tip (List.lua) }, ... }, chosen = key, pick = function(item), anchor }
---   fm.Ask{ title, text, yes = text of the button, run = function(), anchor }
+--   fm.Ask{ title, text, yes = text of the button, run = function(), anchor }; input = a text to change in place of `text`: run(new text)
 local _, fm = ...
 local L = fm.L
 
@@ -16,6 +16,12 @@ local function Choose(item)
     local pick = spec.pick
     Close()
     pick(item)
+end
+
+local function Yes()
+    local run, text = spec.run, spec.input and win.search:GetText()
+    Close()
+    run(text)
 end
 
 local function DrawList()
@@ -48,13 +54,15 @@ local function Build()
     search.hint:SetPoint("LEFT", 2, 0)
     search.hint:SetText(L("Search"))
     search:SetScript("OnTextChanged", function(self)
-        self.hint:SetShown((self:GetText() or "") == "")
+        self.hint:SetShown((self:GetText() or "") == "" and not (spec and spec.input))
         if not (spec and spec.items) then return end
         win.list.offset = 0
         DrawList()
     end)
     search:SetScript("OnEscapePressed", Close)
-    search:SetScript("OnEnterPressed", function() if win.found[1] then Choose(win.found[1]) end end) -- the first hit
+    search:SetScript("OnEnterPressed", function()
+        if spec.input then Yes() elseif win.found[1] then Choose(win.found[1]) end -- the first hit
+    end)
     win.search = search
     win.list = fm.list.New(win)
     win.text = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -63,7 +71,7 @@ local function Build()
     win.text:SetJustifyH("LEFT")
     win.text:SetWordWrap(true)
     win.text:SetSpacing(3)
-    win.yes = fm.list.Button(win, "", function() local run = spec.run; Close(); run() end)
+    win.yes = fm.list.Button(win, "", Yes)
     win.no = fm.list.Button(win, L("Cancel"), Close)
     win.no:SetPoint("BOTTOMRIGHT", -PAD, PAD)
     win.yes:SetPoint("RIGHT", win.no, "LEFT", -GAP, 0)
@@ -122,8 +130,13 @@ end
 
 function fm.Ask(new)
     if Again(new) then return end
-    win.search:Hide()
-    win.text:SetText(new.text)
+    win.search:SetShown(new.input ~= nil)
+    win.search:SetText(new.input or "")
+    win.text:SetText(new.text or "")
     win.yes.Write(new.yes)
     Show(math.max(142, HEAD + math.ceil(win.text:GetStringHeight() or 40) + 26 + 3 * PAD))
+    if new.input then
+        win.search:SetFocus()
+        win.search:HighlightText()
+    end
 end

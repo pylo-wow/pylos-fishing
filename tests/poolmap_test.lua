@@ -10,7 +10,7 @@ WorldMapFrame.IsShown = function() return shown end
 local hooks = {}
 hooksecurefunc = function(_, _, fn) hooks[#hooks + 1] = fn end
 ITEM_QUALITY_COLORS = { [3] = { r = 0, g = 0.4, b = 1 } }
-local ns = { poolPlaces = {}, tournamentPlaces = {}, route = { World = function() end, Journal = function() end }, boxes = { Is = function(id) return id == 21150 end },
+local ns = { poolPlaces = {}, tournamentPlaces = {}, route = { World = function() end, Journal = function() end, At = function() end, changes = 0 }, boxes = { Is = function(id) return id == 21150 end },
     OnLogin = function(fn) login[#login + 1] = fn end, On = function() end,
     IsPoolName = function(n) return n:find("School") ~= nil or n:find("Wreckage") ~= nil end,
     ItemIcon = function(id) return "icon" .. id end,

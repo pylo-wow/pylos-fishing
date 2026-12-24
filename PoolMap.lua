@@ -60,20 +60,23 @@ local function Pin(parent)
     pin.glow:SetBlendMode("ADD")
     pin.glow:SetAlpha(0.35)
     pin.glow:Hide()
-    pin:SetScript("OnEnter", function(self)
-        self.glow:Show()
-        local c = self.cluster
+    function pin.Tip()
+        local c = pin.cluster
         if not c then return end
         local GameTooltip = fm.Tooltip()
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
         GameTooltip:SetText(L("Fishing pool"), 1, 0.82, 0)
         if not c.names[1] then GameTooltip:AddLine(L("Not fished yet"), 0.6, 0.6, 0.6) end
         for _, name in ipairs(c.names) do
             local p = c.pools[name]
             GameTooltip:AddLine(LF("%s: %d catches, fished %d times", name, p.n, p.visits), 1, 1, 1)
         end
+        local on
+        if pin.map then on = fm.route.At(pin.map, c.x, c.y) end -- on the map of the journal
+        if on ~= nil then GameTooltip:AddLine(L(on and "Right click: take it out of the route" or "Right click: add it to the route"), 0.5, 0.8, 1) end
         GameTooltip:Show()
-    end)
+    end
+    pin:SetScript("OnEnter", function() pin.glow:Show(); pin.Tip() end)
     pin:SetScript("OnLeave", function(self) self.glow:Hide(); fm.HideTooltip() end)
     pin:SetScript("OnHide", function(self) self.glow:Hide() end)
     return pin
@@ -88,6 +91,10 @@ local function Fill(pin, c) -- grey where you have not fished, the others lie ov
     pin:SetFrameLevel(pin.ground:GetFrameLevel() + (fished and 6 or 5)) -- asked anew: a raised window moves up
 end
 
+local function Opacity(mapID, c) -- paler beside the route of this map
+    return fm.db.poolMapOpacity / 100 * (fm.route.At(mapID, c.x, c.y) == false and 0.35 or 1)
+end
+
 local function Update()
     local map = WorldMapFrame
     local canvas = map and map.ScrollContainer and map.ScrollContainer.Child
@@ -100,8 +107,8 @@ local function Update()
         pcall(layer.SetIgnoreParentAlpha, layer, true) -- the map fades its own layers: the pins stay solid
     end
     local size = fm.db.poolMapSize
-    local alpha = fm.db.poolMapOpacity / 100
-    local clusters = Clusters(map:GetMapID() or 0)
+    local mapID = map:GetMapID() or 0
+    local clusters = Clusters(mapID)
     local w, h = canvas:GetWidth(), canvas:GetHeight()
     local k = 1 / math.max(canvas:GetScale() or 1, 0.05) -- the canvas scale is divided out: zooming keeps the size
     local used = 0
@@ -111,14 +118,14 @@ local function Update()
         pins[used] = pin
         Fill(pin, c)
         pin:SetSize(size, size)
-        pin:SetAlpha(alpha)
+        pin:SetAlpha(Opacity(mapID, c))
         pin:ClearAllPoints()
         pin:SetScale(k)
         pin:SetPoint("CENTER", layer, "TOPLEFT", c.x * w / k, -c.y * h / k)
         pin:Show()
     end
     for i = used + 1, #pins do pins[i]:Hide() end
-    fm.route.World(layer, map:GetMapID() or 0, w, h, k)
+    fm.route.World(layer, mapID, w, h, k)
 end
 
 -- Two sliders in the lower left corner of the journal's map, while it has pools: those of the settings (Options.lua).
@@ -152,7 +159,7 @@ local function DrawPins(row, mapID, width, height)
         count = count + (spot.n or 0) + (spot.visits or 0)
         if spot.name then named = named + 1 end
     end
-    local shows = table.concat({ mapID or 0, width, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity, tostring(fm.db.poolKnown) }, ":")
+    local shows = table.concat({ mapID or 0, width, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity, tostring(fm.db.poolKnown), fm.route.changes }, ":")
     if row.poolShows == shows then return end
     row.poolShows, row.poolPins = shows, row.poolPins or {}
     local clusters = mapID and Clusters(mapID) or {}
@@ -165,8 +172,9 @@ local function DrawPins(row, mapID, width, height)
             row.poolPins[i] = pin
         end
         Fill(pin, c)
+        pin.map = mapID
         pin:SetSize(fm.db.poolMapSize, fm.db.poolMapSize)
-        pin:SetAlpha(fm.db.poolMapOpacity / 100)
+        pin:SetAlpha(Opacity(mapID, c))
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", row.canvas, "TOPLEFT", c.x * width, -c.y * height)
         pin:Show()
