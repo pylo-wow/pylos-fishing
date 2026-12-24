@@ -38,7 +38,7 @@ fm.Whereabouts = function() return whereID, whereName end
 GetSubZoneText = function() return subText end
 date = function() return "20.12." end
 time = function() return 5000 end
-fm.data = { TROPHY = {}, MORE_IN = { [99] = { 4 } }, FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, BITES = { [10] = "6:00 - 24:00" }, CLAMS = {},
+fm.data = { TROPHY = {}, RARE = { [103] = true }, MORE_IN = { [99] = { 4 } }, FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, BITES = { [10] = "6:00 - 24:00" }, CLAMS = {},
     ZONE_BASE = { [1] = 130, [2] = 205, [3] = 205, [4] = 330, [1413] = -20 }, SUBZONE_BASE = { [3] = { [1227] = 330 } }, NEXT_RANK = {},
     CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } } }
 assert(loadfile(dir .. "/Worth.lua"))("PylosFishing", fm)
@@ -330,7 +330,7 @@ do -- 14 cards in three rows, the details under the row
     local star = fm.parts.Star; fm.parts.Star = function(t, on) t.lit = on end
     local function Stars(id) local n = 0; for _, t in ipairs(Card(id).stars) do if t.shown and t.lit then n = n + 1 end end return n .. " " .. Card(id).count.text end
     for _, at in ipairs({ { 24, "0 24/25" }, { 60, "2 60/75" }, { 75, "3 75/100" }, { 640, "1 640/750" }, { 5000, "0 5000/7500" }, { 15000, "3 15000" } }) do many[1].n = at[1]; book.Refresh(); eq(Stars(10), at[2], "stars") end
-    many[2].n = 0; many[2].tier = nil; book.Refresh(); eq(Card(102).stars[1].shown, false, "locked: no stars"); fm.parts.Star = star
+    many[2].n = 0; many[2].tier = nil; book.Refresh(); eq(Card(102).stars[1].shown, false, "locked: no stars"); many[3].n = 3; book.Refresh(); eq(tostring(Card(103).stars[1].shown) .. tostring(Card(103).holes[1].shown) .. Card(103).count.text, "falsefalse3/5", "a rare fish: its own steps, no stars"); fm.parts.Star = star
     many[1].n = 45; book.Refresh(); if Panel() then Shut(); Rest() end
     Press(10); Rest(); eq(j.full.offset > 0, true, "in a later row"); Fills()
     eq(Small().map.item, 10, "with the fish"); local on = fm.spots.OnMap; fm.spots.OnMap = function() return {} end; book.Refresh()

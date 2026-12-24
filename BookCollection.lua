@@ -15,7 +15,7 @@ local opened = {}            -- [item/zone] = true: the zones that show their su
 --------------------------------------------------------------------
 
 local function Card(id, n)
-    local tier, stars = fm.CardTier(n)
+    local tier, stars = fm.CardTier(n, id)
     return { id = id, n = n, tier = tier, stars = stars, name = tier and parts.Label(id) or "???", icon = tier and parts.Icon(id) or parts.QUESTION,
         click = function() book.Toggle(id) end }
 end

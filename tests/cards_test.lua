@@ -2,7 +2,7 @@
 local dir = arg[1]
 local listens, alerts, shown = {}, {}, {}
 local ns = {
-    db = { zoneStats = {}, cardReveal = true }, data = { FISH = { 10, 20 }, IS_FISH = { [10] = true, [20] = true } },
+    db = { zoneStats = {}, cardReveal = true }, data = { RARE = { [77] = true }, FISH = { 10, 20 }, IS_FISH = { [10] = true, [20] = true, [77] = true } },
     Listen = function(ev, fn) listens[ev] = fn end,
     Print = function(text) alerts[#alerts + 1] = text end,
     RevealCard = function(id, tier, n) shown[#shown + 1] = id .. " " .. tier.key .. " " .. n end,
@@ -23,6 +23,11 @@ for i, tier in ipairs(ns.CARD_TIERS) do -- the stars of a metal lie before the n
     local top = i > 1 and ns.CARD_TIERS[i - 1].n or math.huge
     assert(#tier.stars == 3 and tier.n < tier.stars[1] and tier.stars[1] < tier.stars[2] and tier.stars[2] < tier.stars[3] and tier.stars[3] < top, tier.key)
 end
+
+-- a rare fish: a few are enough, no stars
+local rare = {}; for i, n in ipairs({ 1, 2, 3, 4, 5, 10, 19, 20 }) do local t, stars = ns.CardTier(n, 77); rare[i] = t.key .. stars .. "/" .. tostring(ns.CardGoal(n, 77)) end
+assert(table.concat(rare, " ") == "bronze0/2 silver0/3 gold0/5 gold0/5 mithril0/10 thorium0/20 thorium0/20 arcanite0/nil", "rare: " .. table.concat(rare, " "))
+for i = 2, #ns.CARD_TIERS do assert(ns.CARD_TIERS[i].rare < ns.CARD_TIERS[i - 1].rare, "each more than the one before") end
 
 -- counted in every zone, from before the cards too
 ns.db.zoneStats = { a = { items = { [10] = 60 } }, b = { items = { [10] = 39, [30] = 5 } } }
@@ -78,4 +83,5 @@ Catch("CATCH", 40, 60); assert(star == "40 bronze 3", "two at once: the last one
 star = nil; ns.db.zoneStats.a.items[40] = 74; Catch("CATCH", 40, 30); assert(star == nil and shown[6] == "40 silver 104", "the metal")
 ns.db.cardReveal, warned = false, nil; ns.db.zoneStats.a.items[40] = 199; Catch("CATCH", 40, 1)
 assert(star == nil and warned == nil and alerts[#alerts] == "Silver card, star 1: item40", "effects off: only the chat")
+ns.db.cardReveal = true; ns.db.zoneStats.a.items[77] = 1; Catch("CATCH", 77, 1); assert(shown[#shown] == "77 silver 2", "the second rare fish: silver")
 print("cards tests ok")

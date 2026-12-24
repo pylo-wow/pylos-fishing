@@ -5,41 +5,44 @@
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
--- From the highest down; `stars`: the counts that bring them, `color` for the card edge in the journal and the reveal
+-- From the highest down; `n`: the count that brings it, `rare`: that of a fish of data.RARE, which has no stars; `stars`: the counts that bring them, `color` for the card edge in the journal and the reveal
 -- (CardReveal.lua), from mithril up that of the icon of its bar, `rays`: how bright they are behind the icon in the journal.
 fm.CARD_TIERS = {
-    { n = 5000, stars = { 7500, 10000, 15000 }, key = "arcanite", name = "Arcanite", color = { 1, 0.38, 0.10 }, rays = 1.9 },
-    { n = 2500, stars = { 3125, 3750, 4375 }, key = "thorium", name = "Thorium", color = { 0.25, 0.85, 0.68 }, rays = 1.6 },
-    { n = 1000, stars = { 1375, 1750, 2125 }, key = "mithril", name = "Mithril", color = { 0.76, 0.90, 0.56 }, rays = 1.3 },
-    { n = 500, stars = { 625, 750, 875 }, key = "gold", name = "Gold", color = { 1, 0.82, 0.10 }, rays = 1 },
-    { n = 100, stars = { 200, 300, 400 }, key = "silver", name = "Silver", color = { 0.80, 0.82, 0.88 } },
-    { n = 1, stars = { 25, 50, 75 }, key = "bronze", name = "Bronze", color = { 0.80, 0.50, 0.25 } },
+    { n = 5000, rare = 20, stars = { 7500, 10000, 15000 }, key = "arcanite", name = "Arcanite", color = { 1, 0.38, 0.10 }, rays = 1.9 },
+    { n = 2500, rare = 10, stars = { 3125, 3750, 4375 }, key = "thorium", name = "Thorium", color = { 0.25, 0.85, 0.68 }, rays = 1.6 },
+    { n = 1000, rare = 5, stars = { 1375, 1750, 2125 }, key = "mithril", name = "Mithril", color = { 0.76, 0.90, 0.56 }, rays = 1.3 },
+    { n = 500, rare = 3, stars = { 625, 750, 875 }, key = "gold", name = "Gold", color = { 1, 0.82, 0.10 }, rays = 1 },
+    { n = 100, rare = 2, stars = { 200, 300, 400 }, key = "silver", name = "Silver", color = { 0.80, 0.82, 0.88 } },
+    { n = 1, rare = 1, stars = { 25, 50, 75 }, key = "bronze", name = "Bronze", color = { 0.80, 0.50, 0.25 } },
 }
 
--- The tier reached with `n` caught and how many of its stars, nil below the first.
-function fm.CardTier(n)
+-- How many of item `id` bring this tier.
+local function From(tier, id) return fm.data.RARE[id] and tier.rare or tier.n end
+
+-- The tier reached with `n` caught of item `id` and how many of its stars, nil below the first.
+function fm.CardTier(n, id)
     for _, tier in ipairs(fm.CARD_TIERS) do
-        if (n or 0) >= tier.n then
+        if (n or 0) >= From(tier, id) then
             local stars = 0
-            for _, at in ipairs(tier.stars) do if n >= at then stars = stars + 1 end end
+            for _, at in ipairs(fm.data.RARE[id] and {} or tier.stars) do if n >= at then stars = stars + 1 end end
             return tier, stars
         end
     end
 end
 
--- The next tier to reach, nil at the highest.
-function fm.CardNext(n)
+-- The next tier to reach and its count, nil at the highest.
+function fm.CardNext(n, id)
     local tiers = fm.CARD_TIERS
     for i = #tiers, 1, -1 do
-        if (n or 0) < tiers[i].n then return tiers[i] end
+        if (n or 0) < From(tiers[i], id) then return tiers[i], From(tiers[i], id) end
     end
 end
 
 -- How many bring the next star or tier, nil with all of them.
-function fm.CardGoal(n)
-    local tier, stars = fm.CardTier(n)
-    local nextTier = fm.CardNext(n)
-    return tier and tier.stars[stars + 1] or nextTier and nextTier.n
+function fm.CardGoal(n, id)
+    local tier, stars = fm.CardTier(n, id)
+    local _, at = fm.CardNext(n, id)
+    return tier and not fm.data.RARE[id] and tier.stars[stars + 1] or at
 end
 
 -- How many of the fish were caught, all zones together.
@@ -54,7 +57,7 @@ function fm.Cards()
     local list = {}
     for i, id in ipairs(fm.data.FISH) do
         local n = fm.FishCaught(id)
-        list[i] = { id = id, n = n, tier = fm.CardTier(n) }
+        list[i] = { id = id, n = n, tier = fm.CardTier(n, id) }
     end
     return list
 end
@@ -69,8 +72,8 @@ local function Announce(drops)
     end
     for id, qty in pairs(got) do
         local after = fm.FishCaught(id)
-        local tier, stars = fm.CardTier(after)
-        local before, had = fm.CardTier(after - qty)
+        local tier, stars = fm.CardTier(after, id)
+        local before, had = fm.CardTier(after - qty, id)
         if tier and tier == before and stars > had then
             fm.Print(LF("%s card, star %d: %s", L(tier.name), stars, fm.ItemName(id) or L("a fish")))
             if fm.db.cardReveal and fm.RevealStar then fm.RevealStar(id, tier, stars, after) end

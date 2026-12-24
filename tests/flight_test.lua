@@ -63,6 +63,7 @@ local ns = { Whereabouts = function() return 1446, "Tanaris" end, boxes = { Is =
     Money = function(c) return math.floor(c + 0.5) .. "c" end, ItemName = function(id) return "item" .. id end,
     ShortMoney = function(c) return c > 0 and (c .. "c") or "" end }
 ns.ItemIcon = function(id) return "icon" .. id end
+ns.data = { RARE = { [77] = true } }
 assert(loadfile(repo .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(repo .. "/Motion.lua"))("PylosFishing", ns)
 assert(loadfile(repo .. "/Flight.lua"))("PylosFishing", ns)
@@ -453,6 +454,8 @@ Run(0.5); assert(card.newStar.shown and not card.stars[2].lit, "it comes")
 Run(0.3); assert(card.stars[2].lit and not card.stars[3].lit and table.concat(played, ",") == "44294,54125,44295", "it struck: " .. table.concat(played, ","))
 Run(1.0); assert(not card.newStar.shown and not card.starGlow.shown and card.stars[2].lit, "it stays on the card")
 Run(2.5); assert(card.name.text == "item7" and not card.stars[1].lit, "the next card, without stars"); Run(8); assert(not stage.shown, "all done")
+ns.RevealCard(77, { key = "silver", name = "Silver", color = { 1, 1, 1 } }, 2); Run(0.5 + 0.45 + 0.45 + 0.34 + 1); assert(card.name.shown and card.name.text == "item77" and not card.stars[1].shown, "a rare fish: no stars"); Run(8)
+ns.RevealCard(7, bronze, 1); Run(0.5 + 0.45 + 0.45 + 0.34 + 1); assert(card.name.text == "item7" and card.stars[1].shown, "the others have them"); Run(8)
 -- the sound of the reveal can be switched off
 ns.db.cardSound = false
 played = {}

@@ -212,11 +212,11 @@ local function CardTip(frame)
         GameTooltip:AddLine(L("Still swimming around"), 0.8, 0.8, 0.8)
     else
         GameTooltip:SetText(c.name, 1, 1, 1)
-        local nextTier = fm.CardNext(c.n)
+        local nextTier, at = fm.CardNext(c.n, c.id)
         GameTooltip:AddLine(LF("%s card, %d caught", L(c.tier.name), c.n), 0.8, 0.8, 0.8)
-        local goal = fm.CardGoal(c.n)
-        if goal and not (nextTier and goal == nextTier.n) then GameTooltip:AddLine(LF("Next star at %d", goal), 0.8, 0.8, 0.8) end
-        if nextTier or not goal then GameTooltip:AddLine(nextTier and LF("%s at %d", L(nextTier.name), nextTier.n) or L("Complete"), 0.8, 0.8, 0.8) end
+        local goal = fm.CardGoal(c.n, c.id)
+        if goal and not (nextTier and goal == at) then GameTooltip:AddLine(LF("Next star at %d", goal), 0.8, 0.8, 0.8) end
+        if nextTier or not goal then GameTooltip:AddLine(nextTier and LF("%s at %d", L(nextTier.name), at) or L("Complete"), 0.8, 0.8, 0.8) end
     end
     GameTooltip:Show()
 end
@@ -332,14 +332,15 @@ list.DRAW.cards = function(row, line)
             f.name:SetText(c.name)
             f.tier:SetText(c.tier and L(c.tier.name) or L("Locked"))
             f.tier:SetTextColor(color[1], color[2], color[3])
+            local stars = c.tier ~= nil and not fm.data.RARE[c.id]
             for k, t in ipairs(f.stars) do
-                t:SetShown(c.tier ~= nil)
+                t:SetShown(stars)
                 parts.Star(t, k <= (c.stars or 0))
-                f.holes[k]:SetShown(c.tier ~= nil and k > (c.stars or 0))
+                f.holes[k]:SetShown(stars and k > (c.stars or 0))
             end
             f.stem:SetShown(c.on and true or false)
             f.stem:SetColorTexture(color[1], color[2], color[3], 1)
-            local goal = fm.CardGoal(c.n)
+            local goal = fm.CardGoal(c.n, c.id)
             f.count:SetText(not c.tier and "" or goal and ("%d/%d"):format(c.n, goal) or tostring(c.n))
         end
     end

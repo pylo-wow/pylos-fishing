@@ -202,6 +202,7 @@ local function DressReveal(r)
     local name = fm.ItemName(r.id)
     c.name:SetText(name or L("A new fish"))
     r.named = name ~= nil
+    c.rare = fm.data.RARE[r.id] -- has no stars
     for i, t in ipairs(c.stars) do fm.parts.Star(t, i < (r.star or 1)) end -- those it had
     c.newStar:Hide()
     c.starGlow:Hide()
@@ -218,6 +219,7 @@ end
 local function ShowFace(front)
     local c = revealCard
     for _, t in ipairs(c.front) do t:SetShown(front) end
+    for _, t in ipairs(c.stars) do t:SetShown(front and not c.rare) end
     for _, t in ipairs(c.back) do t:SetShown(not front) end
     c.bannerF:SetShown(front)
 end
