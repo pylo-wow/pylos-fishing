@@ -149,16 +149,14 @@ local function WhereCaught(lines, id, also)
 end
 
 local function Overview(card, inside)
-    local id, tier = card.id, card.tier
-    if not tier then return { { title = "???", sub = L("Locked"), icon = parts.QUESTION }, { gap = 6 }, { note = L("Catch this fish once to unlock its card.") } } end
-    local nextTier = fm.CardNext(card.n)
+    local id = card.id
+    if not card.tier then return { { title = "???", sub = L("Locked"), icon = parts.QUESTION }, { gap = 6 }, { note = L("Catch this fish once to unlock its card.") } } end
     local price = parts.Price(id)
     local zones = CaughtIn(id)
     local also = fm.data.IS_FISH[id] and AlsoIn(id, zones) or {}
     local lines = {
-        { title = card.name, sub = L(tier.name) .. ", " .. (nextTier and LF("%d to %s", nextTier.n - card.n, L(nextTier.name)) or L("Complete")), icon = card.icon },
+        { title = card.name, icon = card.icon },
         { gap = 6 },
-        { progress = nextTier and (card.n - tier.n) / (nextTier.n - tier.n) or 1, color = nextTier and nextTier.color or tier.color },
         { tiles = { { tostring(card.n), "caught" }, { price and Money(price) or "-", "average price" }, { price and Money(price * card.n) or "-", "total worth" },
             { #also > 0 and #zones .. "/" .. #zones + #also or tostring(#zones), "zones" } } },
         { gap = 6 },

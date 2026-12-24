@@ -7,7 +7,7 @@
 --   tiles:    { tiles = { { value, label, color }, ... } }
 --   title:    { title, sub, icon }          cap:  { cap = small grey line }
 --   note:     { note = grey text, wraps }   advice: { advice = gold text with a bar at its left, wraps }
---   progress: { progress = 0..1, color }    gap: { gap = height }
+--   gap:      { gap = height }
 --   switch:   { switch = { { name, on, click }, ... } }: buttons in a row
 --   prizes:   { prizes = { { id, reward, name, icon, got }, ... } }: icons, each with its name
 --   pair:     { pair = { lines, lines } }: two columns
@@ -33,7 +33,7 @@ local GOLD, GREY, WHITE = { 1, 0.82, 0 }, { 0.6, 0.6, 0.6 }, { 1, 1, 1 }
 list.GOLD, list.GREY, list.WHITE = GOLD, GREY, WHITE
 list.GREEN, list.ORANGE, list.RED = { 0.25, 1, 0.25 }, { 1, 0.6, 0.2 }, { 1, 0.25, 0.25 }
 
-local HEIGHTS = { row = ROW, head = HEAD, tiles = TILE + 8, title = 52, cap = 20, progress = 26, switch = 32, prizes = 84, cards = 123, check = 54 }
+local HEIGHTS = { row = ROW, head = HEAD, tiles = TILE + 8, title = 52, cap = 20, switch = 32, prizes = 84, cards = 123, check = 54 }
 
 --------------------------------------------------------------------
 -- Drawing helpers
@@ -398,25 +398,6 @@ local function DrawTextLine(f, line, w)
 end
 MAKE.text, DRAW.text, MAKE.cap, DRAW.cap = MakeText, DrawTextLine, MakeText, DrawTextLine
 
-function MAKE.progress(pane)
-    local f = CreateFrame("Frame", nil, pane.canvas)
-    f.back = Solid(f, "BACKGROUND", 0, 0, 0, 0, 0.6)
-    f.back:SetPoint("TOPLEFT")
-    f.back:SetPoint("TOPRIGHT")
-    f.back:SetHeight(14)
-    f.fill = Solid(f, "ARTWORK", 0, 1, 1, 1)
-    f.fill:SetPoint("TOPLEFT", 1, -1)
-    f.fill:SetHeight(12)
-    return f
-end
-
-function DRAW.progress(f, line, w)
-    local c = line.color or GOLD
-    f.fill:SetColorTexture(c[1], c[2], c[3], 0.9)
-    f.fill:SetShown(line.progress > 0)
-    f.fill:SetWidth(math.max(1, math.min(1, line.progress) * (w - 2)))
-end
-
 function MAKE.switch(pane)
     local f = CreateFrame("Frame", nil, pane.canvas)
     f.buttons = {}
@@ -498,7 +479,7 @@ end
 local function Class(line)
     if line.head then return "head" end
     if line.host then return "host" end
-    for _, key in ipairs({ "tiles", "title", "cap", "progress", "switch", "prizes", "cards", "check" }) do
+    for _, key in ipairs({ "tiles", "title", "cap", "switch", "prizes", "cards", "check" }) do
         if line[key] then return key end
     end
     if line.note or line.advice then return "text" end
