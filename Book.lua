@@ -74,7 +74,8 @@ local function OffsetKey(route) return route.tab .. (route.entry and ":list" or 
 local function Keep() -- how far the lists are scrolled
     if not (frame and now) then return end
     if top > 0 then offsets[OffsetKey(now) .. ":beside"] = frame.list.offset
-    else offsets[OffsetKey(now)] = (now.entry and frame.list or frame.full).offset end
+    elseif now.entry then offsets[OffsetKey(now)] = frame.list.offset
+    elseif not frame.full.locked then offsets[OffsetKey(now)] = frame.full.offset end -- with a card open: as it was before
 end
 
 local function Scrolled() -- as far as they were
@@ -407,7 +408,7 @@ local function Build()
     frame:SetScript("OnUpdate", function(_, elapsed) -- the running session changes every second
         if slide then return Slide(elapsed) end
         for _, pane in ipairs({ frame.full, frame.list, frame.detail }) do
-            if pane.glide and pane:IsShown() then return end -- a new drawing would end it
+            if (pane.glide or pane.inner and pane.inner.glide) and pane:IsShown() then return end -- a new drawing would end it
         end
         since = since + elapsed
         if since >= 1 then since = 0; book.Refresh() end

@@ -11,7 +11,9 @@
 --   switch:   { switch = { { name, on, click }, ... } }: buttons in a row
 --   prizes:   { prizes = { { id, reward, name, icon, got }, ... } }: icons, each with its name
 --   pair:     { pair = { lines, lines }, left = width of the first, else both the same }: two columns
---   panel:    { panel = lines, id, color = its edge }: a box with lines in it, what is open under the line before it
+--   panel:    { panel = lines, of = what they are of, color = its edge, close = function }: a box under a line of cards. That line
+--             goes to the top (the first of them stays under what is over it), the box fills the rest and scrolls for itself;
+--             the lines around it do not scroll until it is gone
 --   host:     { host = frame, height, indent }: a frame of the caller, for lines with controls of their own (Settings.lua)
 -- cells stand at the right end of a row, the last one outermost: { text, width, color, bar = 0..1 (a bar instead of a
 -- text), click, sorted, arrow = true (an arrow behind it) }; `left = true` puts one before the name. `cells` may be a
@@ -361,7 +363,7 @@ function MAKE.title(pane)
     f.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
     f.title, f.sub = Text(f, "GameFontNormalLarge"), Text(f)
     f.stats = CreateFrame("Frame", nil, f)
-    f.stats:SetPoint("TOPRIGHT", 0, -1)
+    f.stats:SetPoint("TOPRIGHT", -14, -1) -- beside the cross of the panel
     f.stats.tiles = {}
     return f
 end
@@ -373,7 +375,7 @@ function DRAW.title(f, line, w)
         local wide = #line.stats * (STAT + TILE_GAP) - TILE_GAP
         f.stats:SetSize(wide, TILE)
         DRAW.tiles(f.stats, { tiles = line.stats }, wide)
-        w = w - wide - TILE_GAP
+        w = w - wide - TILE_GAP - 14
     end
     f.edge:SetShown(line.icon ~= nil)
     f.icon:SetShown(line.icon ~= nil)
@@ -511,13 +513,18 @@ end
 
 function MAKE.panel(pane)
     local f = CreateFrame("Frame", nil, pane.canvas)
-    f.edge = Box(f)
+    f.outer, f.edge, f.pane = pane, Box(f), list.New(f)
+    f.pane.bar:SetPoint("TOPRIGHT", -1, -20) -- under the cross
+    f.cross = fm.CloseButton(f, function() f.line.close() end)
     return f
 end
 
-function DRAW.panel(f, line)
-    f:SetFrameLevel(f.holder:GetFrameLevel()) -- under its lines, which have the same parent
+function DRAW.panel(f, line, w)
+    if not f.line or f.line.of ~= line.of then f.pane.offset = 0 end
+    f.line, f.outer.inner = line, f.pane
     f.edge:SetColorTexture(line.color[1], line.color[2], line.color[3], 1)
+    f.pane:Place(PANEL, PANEL, w - PANEL - 2, line.high - 2 * PANEL)
+    f.pane:Draw(line.panel)
 end
 
 -- the place of every line: { line, class, x, y, w, h }; returns the height of all
@@ -528,10 +535,11 @@ local function Layout(pane, lines, x, w, y, out)
             local right = line.left and w - PAIR_GAP - left or left
             y = math.max(Layout(pane, line.pair[1], x, left, y, out), Layout(pane, line.pair[2], x + left + PAIR_GAP, right, y, out))
         elseif line.panel then
-            local at = { line = line, class = "panel", x = x, y = y, w = w }
-            out[#out + 1] = at
-            y = Layout(pane, line.panel, x + PANEL, w - 2 * PANEL, y + PANEL, out) + PANEL
-            at.h = y - at.y
+            local before = out[#out - 1]
+            pane.locked = before and before.class == "cards" and out[#out].y or 0
+            line.high = pane.high - (y - pane.locked)
+            out[#out + 1] = { line = line, class = "panel", x = x, y = y, w = w, h = line.high }
+            y = y + line.high
         else
             local class = Class(line)
             local h = line.gap or class == "text" and TextHeight(pane, line, w) or line.height or HEIGHTS[class]
@@ -549,7 +557,6 @@ local function Keys(places)
     for i, at in ipairs(places) do
         local line = at.line
         local key = tostring(line.id or line.head or line.name or line.note or at.class)
-        if line.cards then above = "" end -- they stand under nothing, whatever is open before them
         if line.arrow then above = key else key = above .. "\n" .. key end
         seen[key] = (seen[key] or 0) + 1
         keys[i] = seen[key] > 1 and key .. "\n" .. seen[key] or key
@@ -563,13 +570,13 @@ local function Blend(a, b, t)
     local out, was, stays, gone, keysA, keysB = {}, {}, {}, {}, Keys(a), Keys(b)
     local function Slot(run, above, open)
         if not run then return end
-        local first, high = run[1], 0
-        for _, at in ipairs(run) do high = math.max(high, at.y + at.h - first.y) end
+        local first, last = run[1], run[#run]
+        local high = last.y + last.h - first.y
         above = above and above.x == first.x and above or nil
         local top = above and above.y + above.h or first.y
         local slot = { y = top, h = high * open }
         for _, at in ipairs(run) do
-            out[#out + 1] = { line = at.line, class = at.class, x = at.x, y = top + at.y - first.y - high * (1 - open), w = at.w + (above and above.w - first.w or 0), h = at.h, slot = slot }
+            out[#out + 1] = { line = at.line, class = at.class, x = at.x, y = top + at.y - first.y - high * (1 - open), w = above and above.w or at.w, h = at.h, slot = slot }
         end
     end
     for _, key in ipairs(keysB) do stays[key] = true end
@@ -589,7 +596,7 @@ local function Blend(a, b, t)
         local old = was[keysB[i]]
         if old then
             Slot(run, above, t)
-            run, above = nil, { line = at.line, class = at.class, x = at.x, y = old.y + (at.y - old.y) * t, w = at.w, h = old.h + (at.h - old.h) * t }
+            run, above = nil, { line = at.line, class = at.class, x = at.x, y = old.y + (at.y - old.y) * t, w = at.w, h = at.h }
             out[#out + 1] = above
             Slot(gone[keysB[i]], above, 1 - t)
         else
@@ -607,7 +614,8 @@ function Pane:Paint()
     local height, blend = self.high, self.blend
     local total = blend and blend.total or self.total
     self.max = math.max(0, total - height)
-    if not blend then self.offset = math.max(0, math.min(self.offset, self.max)) end
+    if not blend then self.offset = self.locked or math.max(0, math.min(self.offset, self.max)) end
+    self.painted, self.inner = self.offset, nil -- inner: the pane in the panel, when one is drawn
     local taken, hosts, slots, cuts = {}, {}, {}, 0
     -- the frame a line stands in: the canvas, or the slot that cuts it
     local function Holder(slot)
@@ -667,7 +675,7 @@ function Pane:Paint()
     self.hosts = hosts
     for i = cuts + 1, #self.cuts do self.cuts[i]:Hide() end
     local bar = self.bar
-    bar:SetShown(self.max > 0)
+    bar:SetShown(self.max > 0 and not self.locked)
     if self.max > 0 and bar.SetVisibleExtentPercentage then
         self.syncing = true -- setting the bar reports a scroll of its own
         bar:SetVisibleExtentPercentage(height / total)
@@ -677,20 +685,11 @@ function Pane:Paint()
     end
 end
 
--- the line of a layout with a panel under it, the panel, and whether it is the first of its rows
-local function Opened(places)
-    for i, at in ipairs(places) do
-        if at.class == "panel" then return places[i - 1], at, i < 3 or places[i - 2].class ~= "cards" end
-    end
-end
-
 -- Finds the places of these lines, without showing them.
 function Pane:Lay(lines)
-    self.lines, self.places, self.blend, self.glide = lines, {}, nil, nil
+    self.lines, self.places, self.blend, self.glide, self.locked = lines, {}, nil, nil, nil
     self:SetScript("OnUpdate", nil)
     self.total = Layout(self, lines, 0, self.wide - BAR_ROOM, 0, self.places)
-    local row, _, first = Opened(self.places)
-    if row and not first then self.total = math.max(self.total, row.y + self.high) end -- room to scroll it to the top
 end
 
 -- Shows the lines on their way from another layout, t = 0: still there, 1: in their places.
@@ -714,28 +713,19 @@ end
 -- Shows these lines. `reveal`: scroll so far that the chosen one (line.on) can be seen. With pane.smooth set by the caller
 -- lines that are new or gone since the last drawing glide in and out.
 function Pane:Draw(lines, reveal)
-    local g = self.smooth and #self.places > 0 and { time = 0, places = self.places, total = self.total, from = self.offset } or nil
+    local g = self.smooth and #self.places > 0 and { time = 0, places = self.places, total = self.total, from = self.painted or self.offset } or nil
     self:Lay(lines)
-    local row, panel, first = Opened(self.places)
-    if g and panel then
-        local oldRow, old = Opened(g.places)
-        if old and oldRow.line.id == row.line.id and old.line.id ~= panel.line.id then g = nil end -- another one of the same row takes its place
-    end
     if reveal then
         for _, at in ipairs(self.places) do
             if at.line.on then
-                local top, bottom = at.y, at.y + at.h
-                if at == row then bottom = panel.y + panel.h end
-                if at == row and first then top = 0 end -- the tiles over it stay in sight
-                if at == row and not first then self.offset = top -- every other row goes to the top
-                elseif at.y < self.offset then self.offset = top
-                elseif bottom > self.offset + self.high then self.offset = math.min(top, bottom - self.high) end
+                if at.y < self.offset then self.offset = at.y
+                elseif at.y + at.h > self.offset + self.high then self.offset = at.y + at.h - self.high end
                 break
             end
         end
     end
     if g and table.concat(Keys(g.places), "\r") ~= table.concat(Keys(self.places), "\r") then
-        g.to = math.max(0, math.min(self.offset, self.total - self.high))
+        g.to = self.locked or math.max(0, math.min(self.offset, self.total - self.high))
         self.glide = g
         self:SetScript("OnUpdate", Glide)
         return Glide(self, 0)
@@ -751,6 +741,7 @@ function Pane:Place(x, y, w, h)
 end
 
 function Pane:ScrollBy(delta)
+    if self.locked then return end
     self.offset = math.max(0, math.min(self.offset + delta, self.max or 0))
     if self.glide then self.glide.to = nil end -- the hand goes first
     self:Paint()

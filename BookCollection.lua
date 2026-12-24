@@ -59,7 +59,7 @@ local Overview
 local function Details(card, panel) return Overview(card, fm.boxes.Is(card.id) and fm.ContainerContents(card.id) or nil, panel) end
 
 -- Fills the page, in one of three layouts (db.cardLayout). A: small cards at the left, beside them the details, always of one
--- card. B: the details of the open card stand under its row. C: the cards move into two columns while one is open, its details
+-- card. B: under the row of the open card a box with its details fills the window. C: the cards move into two columns while one is open, its details
 -- beside them.
 -- shortcut: three ways and the button between them only until one is chosen, then the others go.
 local function CardTable(page, cards, query, view, open)
@@ -92,7 +92,7 @@ local function CardTable(page, cards, query, view, open)
         row[kind][#row[kind] + 1] = c
         row.on = row.on or c.on
         if row.on and not beside and (i % per == 0 or i == #found) then
-            into[#into + 1] = { panel = Details(shown, true), id = shown.id, color = shown.tier and shown.tier.color or GREY }
+            into[#into + 1] = { panel = Details(shown, true), of = shown.id, close = shown.click, color = shown.tier and shown.tier.color or GREY }
             into[#into + 1] = { gap = 9 }
         end
     end

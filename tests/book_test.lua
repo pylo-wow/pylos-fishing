@@ -89,8 +89,8 @@ book.Back = function() raw.Back(); Settle() end
 -- what is seen: the texts of all lines on screen, a click on one
 local function Plain(text) return (tostring(text or ""):gsub("|T.-|t ", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local j
-local function Panes() return { j.full, j.list, j.detail } end
-local function Rest() for _, p in ipairs({ j.full, j.list, j.detail }) do while p.shown and p.glide do p.scripts.OnUpdate(p, 0.05) end end end -- what folds has stopped
+local function Panes() return { j.full, j.full.inner or j.list, j.list, j.detail } end
+local function Rest() for _, p in ipairs({ j.full, j.full.inner or j.list, j.list, j.detail }) do while p.shown and p.glide do p.scripts.OnUpdate(p, 0.05) end end end -- what folds has stopped
 local function RowText(f)
     local out = {}
     if f.name and f.name.text then out[1] = Plain(f.name.text) end
@@ -302,8 +302,8 @@ do -- the box has two sides and short lists
     for i = 1, 6 do hold.list[i] = { id = 700 + i, text = i .. "%" } end
     book.Refresh(); eq(Items(), 6, "six fit"); HasNot("Show all")
     hold.list[7] = { id = 707, text = "7%" }; book.Refresh(); eq(Items(), 5, "five of more"); Has("Show all 7")
-    local x = {}; for _, at in ipairs(j.full.places) do if at.line.head then x[at.line.head] = at end end
-    eq(x["Inside"].x .. " " .. x["Inside"].w .. " " .. x["Where caught"].x .. " " .. x["Where caught"].w, "10 418 440 352", "beside each other"); eq(x["Inside"].y, x["Where caught"].y, "at the same height")
+    local x = {}; for _, at in ipairs(j.full.inner.places) do if at.line.head then x[at.line.head] = at end end
+    eq(x["Inside"].x .. " " .. x["Inside"].w .. " " .. x["Where caught"].x .. " " .. x["Where caught"].w, "0 418 430 346", "beside each other"); eq(x["Inside"].y, x["Where caught"].y, "at the same height")
     Click("Show all 7"); eq(Items(), 7, "all"); Click("Show less"); eq(Items(), 5, "and back"); hold.list[7] = nil
     db.cardLayout = "A"; for i = 7, 9 do hold.list[i] = { id = 700 + i, text = i .. "%" } end; book.Refresh(); eq(Items(), 9, "a side of its own scrolls: all"); Has("5 caught"); Has("Where caught")
     db.cardLayout = nil; fm.ContainerContents = real; book.Refresh()
@@ -314,26 +314,30 @@ do -- 14 cards in three rows: the details under the row, or beside small cards
     fm.Cards = function() return many end
     local function Card(id) for _, f in ipairs((j.list.shown and j.list or j.full).shownLines) do for _, c in ipairs(f.cards or {}) do if c.shown and c.card.id == id then return c end end end error("no card " .. id) end
     local function Press(id) if not pcall(Card, id) then j.full:ScrollBy(-1e6) end if not pcall(Card, id) then j.full:ScrollBy(1e6) end Card(id).scripts.OnClick(Card(id)) end
-    local function At() local out = {}; for i, at in ipairs(j.full.places) do if at.class == "cards" then out[#out + 1] = "row" elseif at.class == "panel" then out[#out + 1] = "panel" .. at.line.id end end return table.concat(out, " ") end
+    local function At() local out = {}; for i, at in ipairs(j.full.places) do if at.class == "cards" then out[#out + 1] = "row" elseif at.class == "panel" then out[#out + 1] = "panel" end end return table.concat(out, " ") end
     local function Panel() for i, at in ipairs(j.full.places) do if at.class == "panel" then return at, j.full.places[i - 1] end end end
-    Tab("zones"); raw.Go({ tab = "collection" }, true); eq(At(), "row row row", "three rows")
-    j.full:ScrollBy(20); Press(109); assert(j.full.glide, "it folds out"); eq(At(), "row row panel109 row", "after the whole row"); Rest()
-    local panel, row = Panel(); assert(row.y >= j.full.offset and (panel.y + panel.h <= j.full.offset + j.full.high), "card and details can be seen"); eq(Card(109).stem.shown, true, "marked"); eq(Card(108).stem.shown, false, "the only one")
-    Press(108); eq(j.full.glide, nil, "another one of the row takes its place at once"); eq(At(), "row row panel108 row", "its details")
-    Press(10); Rest(); eq(At(), "row panel10 row row", "one of the first row"); local before = select(2, Panel()); eq(before.y >= j.full.offset, true, "in sight")
-    j.full:ScrollBy(1e6); local at = j.full.offset; Press(114); assert(j.full.glide, "folds in and out"); Rest(); eq(At(), "row row row panel114", "the last row"); panel, row = Panel(); assert(panel.y + panel.h <= j.full.offset + j.full.high and row.y >= j.full.offset, "in sight")
-    Press(114); Rest(); Press(10); Rest(); j.full:ScrollBy(-1e6); j.full:ScrollBy(60); Cell("Feralas | 9", "Map"); j.back.scripts.OnClick(); eq(j.full.offset .. At(), "60row panel10 row row", "back from the map: as it was left")
-    local state = fm.JournalState(); fm.ReopenJournal(state); eq(j.full.offset .. At(), "60row panel10 row row", "after a reload too")
-    Press(10); Rest(); j.full:ScrollBy(-1e6); local high = book.HEIGHT; j.full.high = 200; Press(10); Rest(); eq(j.full.offset .. At(), "0row panel10 row row", "first row, details longer than the window: the tiles stay"); Press(10); Rest(); j.full:ScrollBy(140); Press(107); Rest(); eq(j.full.offset, select(2, Panel()).y, "another row: up to its cards"); j.full.high = high
-    for _, id in ipairs({ 109, 114 }) do Press(id); Rest(); eq(j.full.offset, select(2, Panel()).y, "at the top, also the last row with little under it"); book.Refresh(); eq(j.full.offset, select(2, Panel()).y, "stays") end; Press(114); Rest(); eq(j.full.offset <= j.full.total - j.full.high or j.full.offset == 0, true, "closed: no empty room"); Press(107); Rest()
-    Press(107); Rest(); Press(10); Rest()
+    for i = 15, 60 do many[i] = { id = 100 + i, n = 100 - i } end; for i = 1, 14 do many[i].n = 120 - i end; many[1].n = 120
+    Tab("zones"); raw.Go({ tab = "collection" }, true); Rest(); local rows = "row row row row row row row row row row"; eq(At(), rows, "ten rows")
+    j.full:ScrollBy(130); Press(114); assert(j.full.glide, "it folds out"); Rest(); eq(At(), "row row row panel row row row row row row row", "after the whole row")
+    local panel, row = Panel(); eq(j.full.offset, row.y, "its row at the top"); eq(panel.y + panel.h, row.y + j.full.high, "the box fills the rest"); eq(Card(114).stem.shown, true, "marked"); eq(Card(113).stem.shown, false, "the only one")
+    j.full:ScrollBy(500); eq(j.full.offset, row.y, "the wheel does not move the cards"); eq(j.full.bar.shown, false, "no bar"); book.Refresh(); eq(j.full.offset, row.y, "stays")
+    Press(113); eq(j.full.glide, nil, "another one of the row takes its place at once"); Has("item113/", "its details"); eq(j.full.offset, row.y, "the row stays")
+    for _, f in ipairs(j.full.shownLines) do if f.cross then f.cross.scripts.OnClick() break end end
+    assert(j.full.glide, "the cross closes it"); Rest(); eq(At(), rows, "closed"); eq(j.full.offset, 130, "where it was before")
+    j.full:ScrollBy(1e6); local at = j.full.offset; Press(160); Rest(); eq(j.full.offset, select(2, Panel()).y, "the last row too"); Press(160); Rest(); eq(j.full.offset, at, "the card itself closes it too")
+    j.full:ScrollBy(-1e6); j.full:ScrollBy(30); Press(10); Rest(); panel, row = Panel(); eq(j.full.offset, 0, "the first row: the tiles stay"); eq(panel.y + panel.h, j.full.high, "less room under it")
+    local inner = j.full.inner; inner.total = 900; inner.max = 500; inner.offset = 40; eq(inner.high, panel.h - 20, "its own room to scroll")
+    Cell("Feralas | 9", "Map"); eq(j.full.shown, false, "the map"); j.back.scripts.OnClick(); eq(j.full.offset .. " " .. Panel().line.of, "0 10", "back from the map: still open")
+    fm.ReopenJournal(fm.JournalState()); eq(Panel().line.of, 10, "after a reload too"); Press(10); Rest(); eq(j.full.offset, 30, "and closed as it was before")
+    Tab("zones"); Tab("collection"); eq(j.full.offset, 30, "another tab between")
+    for i = #many, 15, -1 do many[i] = nil end; for i = 1, 14 do many[i].n = 60 - i end; book.Refresh(); Press(10); Rest()
     -- the other way: the button at the top
     for _, b in ipairs(j.views) do if b.shown and b.label.text == "Layout: B" then b.scripts.OnClick(b) break end end
     eq(db.cardLayout, "C", "changed"); db.cardLayout = "A"; book.Refresh(); eq(j.full.shown and j.list.shown and j.detail.shown, true, "tiles, cards, details"); eq(j.full.high .. " " .. j.list.wide .. " " .. j.detail.wide .. " " .. j.detail.high, "58 304 500 " .. book.HEIGHT - 58, "their room"); eq(j.full.max, 0, "the tiles do not scroll")
     Has("\nitem10/\n", "the open one"); Has("\n59 caught | 7c average price | 6:00 - 24:00 bites | 3/4 zones\n", "no room beside the name: under it"); Press(112); Has("\nitem112/\n"); Press(112); Has("\nitem112/\n", "one is always open"); eq(#Row("item10=59", j.list).cards, 4, "four in a row")
     Search("item105"); Has("\nitem105/\n", "what is found"); Search(""); Has("\nitem112/\n"); eq(title, "Journal - Collection", "the same page")
     j.list:ScrollBy(30); at = j.list.offset; Tab("zones"); eq(j.full.high, book.HEIGHT, "a table has the whole room"); raw.Go({ tab = "zones", entry = 1 }); Settle(); eq(j.list.wide .. " " .. j.detail.wide, "244 560", "and a page its own"); Tab("collection"); eq(j.list.offset, at, "where it was"); Has("\nitem112/\n")
-    db.cardLayout = nil; book.Refresh(); Rest(); eq(At(), "row row panel112 row", "and back"); Press(112); Rest()
+    db.cardLayout = nil; book.Refresh(); Rest(); eq(At(), "row row panel row", "and back"); Press(112); Rest()
     -- the third: six in a row, two while one is open
     for i = 15, 36 do many[i] = { id = 100 + i, n = 60 - i } end; local wide = "row row row row row row"
     db.cardLayout = "C"; book.Refresh(); eq(At(), wide, "wide"); eq(j.list.shown or j.detail.shown, false, "nothing beside"); j.full:ScrollBy(-1e6); j.full:ScrollBy(17); at = j.full.offset; eq(at, 17, "scrolled")
