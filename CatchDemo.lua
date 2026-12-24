@@ -6,7 +6,7 @@ local _, fm = ...
 local GAP = 5.5 -- seconds from one to the next: the longest stands 4.6
 -- what the chat says, the items = { id, pieces, copper of one, quality }, box = the container they come out of
 local SHOW = {
-    { "a common fish, 4 copper: coins", { { 6291, 1, 4, 1 } } },
+    { "a common fish, 4 copper", { { 6291, 1, 4, 1 } } },
     { "from 5 silver", { { 13758, 1, 850, 1 } } },
     { "from 50 silver", { { 13422, 1, 7500, 1 } } },
     { "from 5 gold", { { 13888, 1, 125000, 1 } } },

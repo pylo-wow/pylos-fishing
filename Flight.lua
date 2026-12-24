@@ -30,7 +30,7 @@ local RAYS = "Interface/Cooldown/star4"
 -- `flash` = a burst of light, `shower` = sparks per second while it stands, `sound` = sound kit of the
 -- game (measured from the files: every one louder and longer than the one before).
 local TIERS = {
-    { from = 0, rays = 0, sparks = 4, slam = 0, hold = 0, sound = 120 },                             -- the clink of coins
+    { from = 0, rays = 0, sparks = 4, slam = 0, hold = 0, sound = 1221 },                            -- gems picked up; not coins, those ring by themselves when a container has some
     { from = 500, rays = 2, sparks = 16, slam = 0.3, hold = 0, sound = 31578 },                      -- 5 silver
     { from = 5000, rays = 2.8, sparks = 40, slam = 0.8, hold = 0.8, flash = 3.5, gold = true, sound = 118238 }, -- 50 silver
     { from = 50000, rays = 3.8, sparks = 80, slam = 1.6, hold = 1.8, flash = 6, gold = true, shower = 45, sound = 63971 }, -- 5 gold
