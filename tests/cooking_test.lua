@@ -150,6 +150,7 @@ assert(fm.CookLines(1) == nil, "no recipe: nothing")
 -- with the real Worth.lua: the auction house takes its 5 % once
 Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return id == 9 and 10000 or nil end } } }
 fm.VendorPrice, fm.RunningSession = function() end, function() end
+fm.data.RARE = {}
 assert(loadfile(repo .. "/Worth.lua"))("PylosFishing", fm)
 b = fm.CraftCost({ outputItemID = 9, reagentSlotSchematics = { Slot(1, 1) } })
 assert(math.floor(b.sale / b.output + 0.5) == 9500, "10000 at the auction house bring 9500: " .. b.sale / b.output)

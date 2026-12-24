@@ -3,7 +3,7 @@ local now, vendor, sales = 100, {}, { Auctionator = {}, TSM = {} }
 local calls = { auctionator = 0, tsm = 0 }
 local active, session = nil, nil
 local fm = {
-    db = { catchStep2 = 4, catchStep3 = 15, catchStep4 = 60, boxStep2 = 1, boxStep3 = 2, boxStep4 = 4 }, data = { FREE = { [77] = true } },
+    db = { catchStep2 = 4, catchStep3 = 15, catchStep4 = 60, boxStep2 = 1, boxStep3 = 2, boxStep4 = 4 }, data = { FREE = { [77] = true }, RARE = { [88] = true } },
     VendorPrice = function(id) return vendor[id] end,
     RunningSession = function() return active end,
     RealSeconds = function(s) return s.real end, FishingTime = function(s) return s.fish end,
@@ -150,5 +150,8 @@ fm.session.real, fm.session.fish = 59, 0; a, b, c = worth.PerHour(); is(b, 300 *
 fm.session.real = 60; is(select(2, worth.PerHour()), 300 * 60, "exactly a minute")
 fm.session.real = 120; is(select(2, worth.PerHour()), 300 * 30, "two minutes")
 fm.session.real, fm.session.lead = 180, 60; is(select(2, worth.PerHour()), 300 * 30, "the walk before the first cast does not count"); fm.session.lead = nil
-
+-- a trophy: the vendor's price, also where an auction price was noted; another fish keeps the auction house
+vendor = { [88] = 7000, [89] = 7000 }; TSM_API.GetCustomPriceValue = function() return 90000 end; worth.Reset()
+local value, from = worth.Of(88); is(value, 7000, "a trophy"); is(from, "vendor", "sold to the vendor"); is(select(2, worth.Of(89)), "AH", "another one")
+fm.db.catchPrices = {}; worth.Note(88, 1, 85500); worth.Note(89, 1, 85500); is(worth.Average(88), 7000, "the noted auction price does not count"); is(worth.Usual(88), 7000, "nor here"); is(worth.Average(89), 85500, "for the other one it does")
 print("worth tests ok")

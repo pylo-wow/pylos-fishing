@@ -54,7 +54,7 @@ function worth.Of(id)
     if hit and now - hit.at < KEEP_SECONDS then return hit.value, hit.source end
     local vendor = fm.VendorPrice(id) or 0
     local value, source = vendor, vendor > 0 and "vendor" or nil
-    local auction = worth.Auction(id)
+    local auction = not fm.data.RARE[id] and worth.Auction(id) -- a trophy goes to the vendor, whatever somebody asks for one
     local margin = 1 + (tonumber(fm.db.ahMinOverVendor) or 0) / 100
     auction = auction and math.floor(auction * 0.95) -- the auction house keeps 5 %
     if auction and auction > vendor and auction >= vendor * margin then value, source = auction, "AH" end
@@ -80,7 +80,7 @@ function worth.Average(id)
     for day, e in pairs(fm.db.catchPrices and fm.db.catchPrices[id] or {}) do
         if type(day) == "number" and day >= first then n, sum = n + e[1], sum + e[2] end
     end
-    if n > 0 then return sum / n, n end
+    if n > 0 then return fm.data.RARE[id] and worth.Of(id) or sum / n, n end -- a trophy: what was noted may be an auction price
 end
 
 -- What makes a catch special is no fixed sum but how much more it is worth than usual (Flight.lua): a catch, and a line of it, than the
