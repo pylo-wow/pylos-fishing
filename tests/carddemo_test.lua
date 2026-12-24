@@ -20,5 +20,5 @@ assert(levels == 24, "every level: " .. levels); assert(ns.FishCaught(1) == 1027
 SlashCmdList.PYLOSFISHING("demo cards"); assert(ns.Cards()[1].n == 1027, "the true ones")
 SlashCmdList.PYLOSFISHING("Demo"); assert(table.concat(reveals, " ") == "1bronze1 1silver100 1gold500 1mithril1000 1thorium2500 1arcanite5000" and table.concat(stars) == "123", "all: " .. table.concat(reveals, " "))
 SlashCmdList.PYLOSFISHING("demo Mithril"); assert(#reveals == 7 and #stars == 3, "one"); SlashCmdList.PYLOSFISHING("demo star"); assert(table.concat(stars) == "123123" and #reveals == 7, "the stars"); SlashCmdList.PYLOSFISHING("demo star 2"); assert(table.concat(stars) == "1231232", "one of them")
-SlashCmdList.PYLOSFISHING("demo x"); assert(#reveals == 7 and said:find("/pf demo", 1, true), "help"); SlashCmdList.PYLOSFISHING("journal"); assert(passed == "journal", "the others as before")
+SlashCmdList.PYLOSFISHING("demo star thorium"); assert(table.concat(stars) == "1231232123" and #reveals == 7, "on a card of a metal"); SlashCmdList.PYLOSFISHING("demo x"); assert(#reveals == 7 and said:find("/pf demo", 1, true), "help"); SlashCmdList.PYLOSFISHING("journal"); assert(passed == "journal", "the others as before")
 print("carddemo tests ok")

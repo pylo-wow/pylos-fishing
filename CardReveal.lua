@@ -22,24 +22,25 @@ local R_OUT = 0.6                -- away into the minimap button
 local SHINE_W = 34
 -- per tier: seconds shown, sparks at the flip, ray size in card heights, sparks per second while shown, how often
 -- the light sweeps (0 = once), sounds = { seconds from the flip, sound kit of the game }: begun so that they are loudest at the flip, each
--- tier has more of them (measured from the files: every one louder and longer than the one before)
+-- tier has more of them (measured from the files: every one louder and longer than the one before); sign = the one it is known by: a card
+-- that gets a star turns over with this alone
 local REVEAL_TIER = {
     bronze = { hold = 2.6, burst = 50, rays = 2.0, shower = 0, sweep = 0, banner = "NEW CARD",
-        sounds = { { -0.2, 54129 }, { 0, 51402 } } }, -- a rank gained, a strike
+        sign = 44294, sounds = { { -0.2, 44294 }, { -0.2, 116233 } } }, -- bright ones, without a thud: a mission complete, an azerite trait
     silver = { hold = 3.0, burst = 80, rays = 2.4, shower = 14, sweep = 0, banner = "SILVER CARD",
-        sounds = { { -0.3, 44295 }, { -0.2, 54125 }, { 0, 51402 } } }, -- a building done, a golden trait
+        sign = 118264, sounds = { { -0.3, 44295 }, { -0.25, 118264 }, { -0.2, 54125 } } }, -- a building done, a flourish, a golden trait
     gold = { hold = 4.0, burst = 120, rays = 3.0, shower = 40, sweep = 1.6, banner = "GOLD CARD",
-        sounds = { { -0.3, 74437 }, { -0.2, 63971 }, { 0, 73277 } } }, -- a keystone's deep boom, a legendary item, a world quest
+        sign = 63971, sounds = { { -0.3, 74437 }, { -0.2, 63971 }, { 0, 73277 } } }, -- a keystone's deep boom, a legendary item, a world quest
     -- the higher ones on top of that, each more than the one before: a longer, harder charge, a bigger card, white sparks between
     -- the coloured ones, rings of sparks after the flip, a wash of its colour over the whole screen, a bigger flash
     mithril = { hold = 4.6, burst = 150, rays = 3.3, shower = 60, sweep = 1.4, banner = "MITHRIL CARD",
-        sounds = { { -0.8, 54126 }, { -0.3, 74437 }, { -0.2, 63971 }, { 0, 50111 } }, -- a rising one, the boom of a boss defeated
+        sign = 54126, sounds = { { -0.8, 54126 }, { -0.3, 74437 }, { -0.2, 63971 }, { 0, 50111 } }, -- a rising one, the boom of a boss defeated
         charge = 0.7, shake = 1.3, size = 1.08, white = true, waves = 1, screen = 0.12, flashLen = 0.6, blast = 1.2 },
     thorium = { hold = 5.4, burst = 200, rays = 3.8, shower = 95, sweep = 1.1, banner = "THORIUM CARD",
-        sounds = { { -1.4, 83682 }, { -0.8, 54126 }, { -0.3, 74437 }, { -0.2, 63971 }, { 0, 50111 }, { 0.22, 54127 }, { 0.44, 146819 } }, -- the rings strike too
+        sign = 83682, sounds = { { -1.4, 83682 }, { -0.8, 54126 }, { -0.3, 74437 }, { -0.2, 63971 }, { 0, 50111 }, { 0.22, 54127 }, { 0.44, 146819 } }, -- the rings strike too
         charge = 1.1, shake = 1.7, size = 1.18, white = true, waves = 2, screen = 0.22, flashLen = 0.75, blast = 1.5 },
     arcanite = { hold = 8.5, burst = 260, rays = 4.4, shower = 140, sweep = 0.9, banner = "ARCANITE CARD",
-        sounds = { { -2.3, 83681 }, { -0.8, 54126 }, { -0.3, 74437 }, { -0.2, 63971 }, { 0, 50111 }, { 0.22, 54127 }, { 0.44, 146819 }, { 0.66, 325763 },
+        sign = 83681, sounds = { { -2.3, 83681 }, { -0.8, 54126 }, { -0.3, 74437 }, { -0.2, 63971 }, { 0, 50111 }, { 0.22, 54127 }, { 0.44, 146819 }, { 0.66, 325763 },
             { 0.9, 8454 } }, -- a long build-up, everything at once, then the victory music of a battleground
         charge = 1.8, shake = 2.4, size = 1.3, white = true, waves = 3, screen = 0.35, flashLen = 0.9, blast = 1.8 },
 }
@@ -48,9 +49,9 @@ local STAR_COLOR = { 1, 0.82, 0.25 }
 -- the new one: seconds after the card is shown, its way down, the jolt of the card, its light
 local STAR_AT, STAR_FALL, STAR_JOLT, STAR_GLOW = 0.55, 0.32, 0.35, 0.9
 local STAR_HIT = { -- the first to the third, more each; the sounds begin with its way down, they are loudest when it strikes
-    { sparks = 24, jolt = 0.06, sounds = { 54129 } },
+    { sparks = 24, jolt = 0.06, sounds = { 43502, 118238 } },
     { sparks = 48, jolt = 0.09, sounds = { 54125, 44295 } },
-    { sparks = 80, jolt = 0.14, sounds = { 54127, 74437, 63971 }, ring = true },
+    { sparks = 80, jolt = 0.14, sounds = { 54127, 74437, 146819 }, ring = true },
 }
 local STAR_HOLD = 3.6 -- the card with it stands at most this long
 local BACK_ICON = "Interface/Icons/Trade_Fishing"
@@ -296,10 +297,10 @@ function cards.Step(now, dt)
         return #reveals > 0
     end
     local cx, cy = ScreenFallback(0, REVEAL_Y)
-    local sounds = (r.star and REVEAL_TIER.bronze or look).sounds
-    while sounds[r.sounds + 1] and t >= flipAt + R_FLIP / 2 + sounds[r.sounds + 1][1] do
+    while look.sounds[r.sounds + 1] and t >= flipAt + R_FLIP / 2 + look.sounds[r.sounds + 1][1] do -- with a star the long ones begin at once
         r.sounds = r.sounds + 1
-        Play(sounds[r.sounds][2])
+        local id = look.sounds[r.sounds][2]
+        if not r.star or id == look.sign then Play(id) end
     end
     -- face up in the middle of the flip; outside the phases below, so a slow frame that jumps over it still turns it
     if t >= flipAt + R_FLIP / 2 and not r.flipped then

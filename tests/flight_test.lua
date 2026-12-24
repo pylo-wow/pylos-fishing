@@ -428,14 +428,14 @@ assert(table.concat(played, ",") == "83681,54126,74437,63971,50111,54127,146819,
 -- the other metals run too
 for _, key in ipairs({ "silver", "mithril", "thorium" }) do ns.RevealCard(9, { key = key, name = key, color = { 1, 1, 1 } }, 100) end
 Run(45); assert(card.banner.text == "THORIUM CARD" and not stage.shown, "all three went by")
-played = {}; ns.RevealStar(9, arcanite, 1, 7500); Run(8); assert(not stage.shown and table.concat(played, ",") == "54129,51402,54129", "a star of the highest: not its whole show again: " .. table.concat(played, ","))
+played = {}; ns.RevealStar(9, arcanite, 1, 7500); Run(8); assert(not stage.shown and table.concat(played, ",") == "83681,43502,118238", "a star of the highest: not its whole show again: " .. table.concat(played, ","))
 -- a new star: the card comes again with those it had, the new one strikes it, the next card waits
 played = {}
 ns.RevealStar(9, bronze, 2, 50); ns.RevealCard(7, bronze, 1)
 Run(0.5 + 0.45 + 0.45 + 0.34 + 0.2); assert(card.banner.text == "NEW STAR" and card.count.text == "50 caught" and card.name.text == "item9", "the card")
 assert(card.stars[1].lit and not card.stars[2].lit and not card.stars[3].lit and not card.newStar.shown, "the one it had")
 Run(0.5); assert(card.newStar.shown and not card.stars[2].lit, "it comes")
-Run(0.3); assert(card.stars[2].lit and not card.stars[3].lit and table.concat(played, ",") == "54129,51402,54125,44295", "it struck: " .. table.concat(played, ","))
+Run(0.3); assert(card.stars[2].lit and not card.stars[3].lit and table.concat(played, ",") == "44294,54125,44295", "it struck: " .. table.concat(played, ","))
 Run(1.0); assert(not card.newStar.shown and not card.starGlow.shown and card.stars[2].lit, "it stays on the card")
 Run(2.5); assert(card.name.text == "item7" and not card.stars[1].lit, "the next card, without stars"); Run(8); assert(not stage.shown, "all done")
 -- the sound of the reveal can be switched off
