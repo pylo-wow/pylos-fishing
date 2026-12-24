@@ -147,15 +147,11 @@ function fm.CastContext()
     return lastContext
 end
 
--- Running average of the unit price at the time of every catch (Journal).
+-- The unit price at the time of every catch (Worth.lua).
 local function NotePrices(ctx)
     for _, drop in ipairs(ctx.items) do
         local price = Number((fm.worth.Of(drop.id)))
-        if price and price > 0 then
-            local avg = fm.db.catchPrices[drop.id]
-            if not avg then avg = { n = 0, sum = 0 }; fm.db.catchPrices[drop.id] = avg end
-            avg.n, avg.sum = avg.n + drop.qty, avg.sum + price * drop.qty
-        end
+        if price and price > 0 then fm.worth.Note(drop.id, drop.qty, price) end
     end
 end
 

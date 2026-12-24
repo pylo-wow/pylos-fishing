@@ -62,19 +62,42 @@ function worth.Of(id)
     return value, source
 end
 
--- The average price of an item when it was caught and of how many, nil before one was recorded (pieces caught with a price).
-function worth.Average(id)
-    local e = fm.db.catchPrices and fm.db.catchPrices[id]
-    if e and e.n > 0 then return e.sum / e.n, e.n end
+-- Prices move: only those of the last 14 days count. db.catchPrices[id] = { [day] = { pieces, sum of their prices } }
+local PRICE_DAYS = 14
+local function Today() return math.floor(time() / 86400) end
+
+function worth.Note(id, qty, price)
+    local days = fm.db.catchPrices[id] or {}
+    fm.db.catchPrices[id] = days
+    local day = days[Today()] or { 0, 0 }
+    days[Today()] = day
+    day[1], day[2] = day[1] + qty, day[2] + price * qty
 end
 
--- What came out of a container is worth, on average of all its openings: coins and items; nil: never opened, or no price known.
+-- The average price of an item when it was caught in these days and of how many pieces, nil without one.
+function worth.Average(id)
+    local n, sum, first = 0, 0, Today() - PRICE_DAYS + 1
+    for day, e in pairs(fm.db.catchPrices and fm.db.catchPrices[id] or {}) do
+        if type(day) == "number" and day >= first then n, sum = n + e[1], sum + e[2] end
+    end
+    if n > 0 then return sum / n, n end
+end
+
+fm.OnLogin(function() -- older days go, and the averages without a date of versions up to 1.3
+    local first = Today() - PRICE_DAYS + 1
+    for id, days in pairs(fm.db.catchPrices) do
+        for day in pairs(days) do if type(day) ~= "number" or day < first then days[day] = nil end end
+        if not next(days) then fm.db.catchPrices[id] = nil end
+    end
+end)
+
+-- What came out of a container is worth, on average of all its openings, at the prices now: coins and items; nil: never opened, or no price known.
 function worth.PerOpening(id)
     local loot = fm.db.boxContents and fm.db.boxContents[id]
     if not loot or (loot.opened or 0) == 0 then return nil end
     local sum = loot.copper or 0
     for item, n in pairs(loot) do
-        if type(item) == "number" then sum = sum + n * (worth.Average(item) or worth.Of(item) or 0) end
+        if type(item) == "number" then sum = sum + n * worth.Of(item) end
     end
     return sum > 0 and sum / loot.opened or nil, loot.opened
 end
@@ -84,7 +107,7 @@ function worth.Each(id)
     return fm.boxes.Is(id) and worth.PerOpening(id) or worth.Of(id)
 end
 
--- what one is worth: a container what is in it, else the average when it was caught, else the price now; nil without one
+-- what one is worth: a container what is in it, else the average when it was caught lately, else the price now; nil without one
 function worth.Usual(id)
     local price = fm.boxes.Is(id) and worth.PerOpening(id) or worth.Average(id) or worth.Of(id)
     return price and price > 0 and price or nil

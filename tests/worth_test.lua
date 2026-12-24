@@ -9,17 +9,25 @@ local fm = {
     RealSeconds = function(s) return s.real end, FishingTime = function(s) return s.fish end,
 }
 GetTime = function() return now end
-local tsmExpr
+local tsmExpr, login
+fm.OnLogin = function(fn) login = fn end
 assert(loadfile(dir .. "/Worth.lua"))("PylosFishing", fm)
 local worth = fm.worth
 local function is(a, b, msg) assert(a == b, msg .. " (got " .. tostring(a) .. ", wanted " .. tostring(b) .. ")") end
 
 -- what one is worth: the average when caught, else the price now; a container what is in it, on average of its openings
 fm.boxes = { Is = function(id) return id == 50 or id == 51 end }
-fm.db.catchPrices = { [60] = { n = 4, sum = 400 } }; vendor[60], vendor[61], vendor[50] = 1, 30, 9
+local day = 20000
+time = function() return day * 86400 + 5 end
+fm.db.catchPrices = { [60] = { n = 4, sum = 400 }, [63] = { n = 1, sum = 9 } } -- of an old version, without days
+is(worth.Average(60), nil, "without a date it does not count"); login(); is(next(fm.db.catchPrices), nil, "and goes at the login")
+worth.Note(60, 1, 40); day = day + 1; worth.Note(60, 2, 130); worth.Note(60, 1, 100); local each, n = worth.Average(60); is(each, 100, "pieces over the days"); is(n, 4, "how many")
+day = day + 12; is(worth.Average(60), 100, "the 14th day still counts"); day = day + 1; is(worth.Average(60), 120, "the first day is out"); login()
+is(fm.db.catchPrices[60][20000], nil, "thrown away"); is(fm.db.catchPrices[60][20001][1], 3, "the newer one stays"); day = day + 1; is(worth.Average(60), nil, "all too old: none")
+login(); is(next(fm.db.catchPrices), nil, "empty"); worth.Note(60, 1, 100); vendor[60], vendor[61], vendor[50] = 1, 30, 9
 fm.db.boxContents = { [50] = { opened = 4, copper = 200, [60] = 2, [61] = 10 }, [51] = { opened = 2, [62] = 1 } }
 is(worth.Usual(60), 100, "average when caught"); is(worth.Usual(61), 30, "none: the price now"); is(worth.Usual(62), nil, "nothing known")
-is(worth.PerOpening(50), 175, "coins, 2 at 100, 10 at 30, by 4"); is(worth.Usual(50), 175, "not its vendor price"); is(worth.PerOpening(51), nil, "nothing in it has a price"); is(worth.PerOpening(60), nil, "never opened")
+is(worth.PerOpening(50), 125.5, "coins, 2 at 1 (the price now), 10 at 30, by 4"); is(worth.Usual(50), 125.5, "not its vendor price"); is(worth.PerOpening(51), nil, "nothing in it has a price"); is(worth.PerOpening(60), nil, "never opened")
 fm.db.catchPrices, fm.db.boxContents, vendor[60], vendor[61], vendor[50] = nil, nil, nil, nil, nil; worth.Reset()
 
 -- SOURCES

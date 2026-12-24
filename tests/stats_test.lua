@@ -5,9 +5,10 @@ GetTime = function() return now end
 local handlers, timers, fired, logins = {}, {}, {}, {}
 C_Timer = { After = function(_, f) timers[#timers + 1] = f end }
 local session
+local noted = "" -- prices of catches
 local ns = { Facing = function() return 1.5 end, line = { IsOut = function() return true end, Note = function(kind) fired[#fired + 1] = { "MARK", kind } end },
     LootWindowKind = function() end, ContainerLootNow = function() end, NoteLootSource = function() end, mode = {},
-    rod = {}, skill = {}, supply = {}, worth = { Auction = function() end },
+    rod = {}, skill = {}, supply = {}, worth = { Auction = function() end, Note = function(id, qty, price) noted = noted .. id .. " " .. qty .. " " .. price .. ", " end },
     MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end,
     On = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end,
     Listen = function(ev, fn) local prev = handlers["bus:" .. ev]; handlers["bus:" .. ev] = prev and function(...) prev(...); fn(...) end or fn end,
@@ -153,7 +154,7 @@ handlers["bus:CAST_RESULT"]("recast", 3, ns.CastContext())
 handlers["bus:CAST_RESULT"]("cut", 3, ns.CastContext())
 local ctx2 = ns.CastContext(); handlers["bus:CAST_RESULT"]("escape", 15, ctx2)
 assert(ns.db.outcomes[1]["Jaguero Isle"][ctx2.skill][2] >= 1, "escape counted")
-assert(#counted == 0 and not ns.db.catchPrices[5], "counted after a moment")
+assert(#counted == 0 and noted == "", "counted after a moment")
 now = now + 4.9
 local late = ns.CastContext(); handlers["bus:CAST_RESULT"]("missed", 2, late)
 local lateTimer = table.remove(timers)
@@ -162,7 +163,7 @@ assert(#counted == 2 and #late.items == 0, "a cast that just ended waits for its
 now = now + 4.9; lateTimer()
 assert(#counted == 3, "then it is counted too; a recast and a cast cut off are no result")
 assert(counted[1][1] == 2 and counted[1][2] == true and counted[1][3] == 2 and counted[2][2] == false, "buffs, catch, items")
-assert(ns.db.catchPrices[5].n == 2 and ns.db.catchPrices[5].sum == 200 and ns.db.catchPrices[6].n == 1 and ns.db.catchPrices[6].sum == 50, "catch price averages: pieces and sum of unit prices")
+assert(noted == "5 2 100, 6 1 50, ", "prices of the catch: item, pieces, price of one: " .. noted)
 
 -- the game object the loot came from
 GetLootSourceInfo = function() return "GameObject-0-3726-0-6-180655-0000A5D1B3", 1 end
