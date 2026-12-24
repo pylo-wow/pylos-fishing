@@ -90,14 +90,27 @@ local CATCHES, CATCHES_MIN, CATCH_TIMES = 50, 10, { 5, 20, 100 }
 local OPENINGS_MIN, BOX_TIMES = 5, { 1, 2, 4 }
 local LEAST = 100 -- below 1 silver nothing is special, however little is usual
 
--- db.catchValues[map] = the values of its last catches, without containers, the oldest first
+-- db.catchValues[map] = { { value, day }, ... }: its last catches, without containers, the oldest first
+local function Trim(list) -- the last 50, none older than the prices may be
+    local first = Today() - PRICE_DAYS + 1
+    while list[1] and (#list > CATCHES or list[1][2] < first) do table.remove(list, 1) end
+end
+
 function worth.NoteCatch(map, value)
     if not map or value <= 0 then return end
     local all = fm.db.catchValues
     local list = all[map] or {}
     all[map] = list
-    list[#list + 1] = value
-    if #list > CATCHES then table.remove(list, 1) end
+    list[#list + 1] = { value, Today() }
+    Trim(list)
+end
+
+-- What a catch in the zone is usually worth and from how many catches, nil without one.
+function worth.UsualCatch(map)
+    local sorted = {}
+    for i, e in ipairs(map and fm.db.catchValues[map] or {}) do sorted[i] = e[1] end
+    table.sort(sorted)
+    return sorted[math.ceil(#sorted / 2)], #sorted
 end
 
 -- The copper from which a line is of the second, third and fourth step: out of container `boxID`, else caught on `map`.
@@ -107,13 +120,8 @@ function worth.Marks(map, boxID)
         local each, n = worth.PerOpening(boxID)
         if each and n >= OPENINGS_MIN then usual, times = each, BOX_TIMES end
     else
-        local list = map and fm.db.catchValues[map] or {}
-        if #list >= CATCHES_MIN then
-            local sorted = {}
-            for i, value in ipairs(list) do sorted[i] = value end
-            table.sort(sorted)
-            usual, times = sorted[math.ceil(#sorted / 2)], CATCH_TIMES
-        end
+        local each, n = worth.UsualCatch(map)
+        if n >= CATCHES_MIN then usual, times = each, CATCH_TIMES end
     end
     local marks = {}
     for i = 1, 3 do marks[i] = usual and math.max(LEAST, usual * times[i]) or math.huge end
@@ -125,6 +133,11 @@ fm.OnLogin(function() -- older days go, and the averages without a date of versi
     for id, days in pairs(fm.db.catchPrices) do
         for day in pairs(days) do if type(day) ~= "number" or day < first then days[day] = nil end end
         if not next(days) then fm.db.catchPrices[id] = nil end
+    end
+    for map, list in pairs(fm.db.catchValues) do
+        for i, e in ipairs(list) do if type(e) == "number" then list[i] = { e, Today() } end end -- noted without a day, never in a release
+        Trim(list)
+        if not list[1] then fm.db.catchValues[map] = nil end
     end
 end)
 

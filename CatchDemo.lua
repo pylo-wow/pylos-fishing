@@ -42,15 +42,13 @@ end
 
 local function Zones()
     local list = {}
-    for map, values in pairs(fm.db.catchValues) do
-        local sorted = {}
-        for i, value in ipairs(values) do sorted[i] = value end
-        table.sort(sorted)
+    for map in pairs(fm.db.catchValues) do
+        local usual, n = fm.worth.UsualCatch(map)
         local info = C_Map.GetMapInfo(map)
-        list[#list + 1] = { map = map, name = info and info.name or "map " .. map, n = #sorted, usual = sorted[math.ceil(#sorted / 2)] }
+        list[#list + 1] = { map = map, name = info and info.name or "map " .. map, n = n, usual = usual }
     end
     table.sort(list, function(a, b) return a.usual > b.usual end)
-    fm.Print("Usual catch of a zone (the median of its last 50), special from:" .. (#list == 0 and " no catch noted yet" or ""))
+    fm.Print("Usual catch of a zone (the median of its last 50 in 14 days), special from:" .. (#list == 0 and " no catch noted yet" or ""))
     for _, z in ipairs(list) do
         local marks = fm.worth.Marks(z.map)
         local from = marks[1] == math.huge and "too few catches yet, only the quality counts"
