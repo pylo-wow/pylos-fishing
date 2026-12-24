@@ -5,7 +5,7 @@ local shown = {}
 local tip = { SetOwner = function() shown = {} end, SetText = function(_, s) shown.title = s end, AddLine = function(_, s) shown[#shown + 1] = s end,
     AddDoubleLine = function(_, a, b) shown[#shown + 1] = a .. " " .. b end, Show = function() end }
 local hidden = 0
-local ns = { list = { Dropdown = function(_, click) local b = Frame(); b.Write = function(text) b.text = text end; b:SetScript("OnClick", click); return b end }, FishCaught = function(id) return id < 10 and 1 or 0 end, L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function() end,
+local ns = { list = { Dropdown = function(_, click) local b = Frame(); b.Write = function(text) b.text = text end; b:SetScript("OnClick", click); return b end }, L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function() end,
     data = { IS_FISH = { [5] = true, [9] = true } }, boxes = { Is = function(id) return id == 7 end },
     ItemIcon = function() return "icon" end, ItemName = function(id) return "item" .. id end,
     Tooltip = function() return tip end, HideTooltip = function() hidden = hidden + 1 end, db = { catchSpots = {}, waterCatches = {} } }
@@ -135,9 +135,9 @@ row.box.GetTop = function() return 0 end
 row.box.scripts.OnEnter(); assert(row.watch.shown, "watches")
 row.watch.scripts.OnUpdate()
 assert(pond.red == 1 and shown.title == "area2" and shown[1] == "skill: catch / safe 330 / 425" and shown[2] == "8 caught" and shown[3] == "|Ticon:16:16|t item5 75%"
-    and shown[#shown - 3] == "1 from a pool" and shown[#shown - 2] == "4 from open water" and shown[#shown - 1] == "Can also be caught here:" and shown[#shown] == "???", "the pond under the mouse: " .. table.concat(shown, ", "))
+    and shown[#shown - 3] == "1 from a pool" and shown[#shown - 2] == "4 from open water" and shown[#shown - 1] == "Can also be caught here:" and shown[#shown] == "|Ticon:16:16|t item11", "the pond under the mouse: " .. table.concat(shown, ", "))
 mx = 250; row.watch.scripts.OnUpdate()
-assert(pond.red == 0.27 and shown.title == "area1 (sea)" and table.concat(shown, ",") == "Can be caught here:,|Ticon:16:16|t item9,??? (2)" and laid == 11 and sea.red == 1, "a water without catches")
+assert(pond.red == 0.27 and shown.title == "area1 (sea)" and table.concat(shown, ",") == "Can be caught here:,|Ticon:16:16|t item9,|Ticon:16:16|t item11,|Ticon:16:16|t item12" and laid == 11 and sea.red == 1, "a water without catches")
 mx = 290; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85, "far out, where the sea has faded: nothing")
 mx = 200; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85 and hidden == 1, "beside it: nothing")
 water.Point(zone[1]); assert(pond.red == 1); spots.DrawMap(row, map, 330); assert(pond.red == 1 and row.waterTiles[3].shown and row.waterUsed == 10, "resized: still golden"); spots.DrawMap(row, map, 300); row.box.scripts.OnLeave(); assert(pond.red == 0.27 and not row.watch.shown, "gone")
@@ -169,7 +169,7 @@ assert(Blue(9) == "xxxx", "caught in one the list does not know it for"); assert
 water.Tip(row, "", zone[3], 9); assert(shown[2] == "|Ticon:16:16|t item9 100%" and shown[3] == nil, "an empty list adds nothing")
 local none = zone[3]; none.fish = nil; db.waterCatches[9][1040] = nil; water.Tip(row, "", none, 9); assert(shown[1] == "no data" and not shown[2], "neither catches nor a list")
 db.waterCatches[9][1040] = { items = { [9] = 1 }, pool = {}, open = {} }
-water.LISTED[9] = true; water.Tip(row, "", zone[1], 9); assert(shown[2] == "Can be caught here:" and shown[4] == "|Ticon:16:16|t item9" and shown[5] == "???" and not shown[6], "only the list: " .. table.concat(shown, ", "))
+water.LISTED[9] = true; water.Tip(row, "", zone[1], 9); assert(shown[2] == "Can be caught here:" and shown[4] == "|Ticon:16:16|t item9" and shown[5] == "|Ticon:16:16|t item11" and not shown[6], "only the list: " .. table.concat(shown, ", "))
 assert(Blue(7) == "----" and Blue(5) == "x---" and not spots.OnMap(9)[7], "nor for a chosen fish"); water.LISTED[9] = nil
 
 -- another map with the same waters; the wheel zooms to the mouse; a new catch shows up

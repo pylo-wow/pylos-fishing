@@ -15,7 +15,7 @@ local ns = { poolPlaces = {}, poolTiers = {}, poolKinds = {}, ItemIcon = functio
     IsPoolName = function(n) return n:find("School") ~= nil or n:find("Wreckage") ~= nil end,
     ItemIcon = function(id) return "icon" .. id end,
     GetItemInfo = function(id) return "n", "l", 3 end,
-    db = { poolMapSize = 24, poolMapOpacity = 100, poolMiniSize = 16, poolMiniOpacity = 100, poolLoot = { ["Sagefish School"] = { [21153] = 12, [21150] = 2 }, ["Floating Wreckage"] = { [21150] = 8, [3820] = 1 } },
+    db = { poolMap = true, poolMapSize = 24, poolMapOpacity = 100, poolMiniSize = 16, poolMiniOpacity = 100, poolLoot = { ["Sagefish School"] = { [21153] = 12, [21150] = 2 }, ["Floating Wreckage"] = { [21150] = 8, [3820] = 1 } },
         poolSpots = { [7] = { { name = "Sagefish School", x = 0.5, y = 0.2, n = 3, visits = 1 }, { name = "Floating Wreckage", x = 0.3, y = 0.3, n = 2 }, { name = "Oily Blackmouth School", x = 0.5002, y = 0.2, n = 4, visits = 2 },
             { name = "Fishing Bobber", x = 0.1, y = 0.1, n = 1 } } } } }
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
@@ -76,7 +76,7 @@ ns.db.poolMinimap = true; ns.poolMap.Refresh(); assert(mini.shown == true, "and 
 -- the map of the waters: the same icons on the canvas of a row, not made again while nothing changed, gone on another map
 local row = { canvas = plain("Frame"), box = plain("Frame") }
 local options, refreshed, redrawn = {}, 0, 0
-ns.settings = { POOL_ICONS = { { field = "poolMapSize" }, { field = "poolMapOpacity" } }, Slider = function(option) options[option.field] = option; return function() refreshed = refreshed + 1 end end }
+ns.settings = { POOL_ICONS = { { kind = "any", field = "poolMap" }, { kind = "any", field = "poolMapSize" }, { kind = "any", field = "poolMapOpacity" } }, builders = { any = function(option) options[option.field] = option; return function() refreshed = refreshed + 1 end end } }
 ns.book = { Refresh = function() redrawn = redrawn + 1; ns.DrawPoolPins(row, 7, 900, 600) end }
 ns.DrawPoolPins(row, 7, 900, 600)
 assert(#row.poolPins == 2 and row.poolPins[1].shown and row.poolPins[1].cluster.names[1] == "Oily Blackmouth School", "one icon per place")
@@ -88,13 +88,17 @@ ns.DrawPoolPins(row, 7, 1800, 1200); assert(#row.poolPins == 2 and at[row.poolPi
 local tip = {}
 ns.Tooltip = function() return { SetOwner = function() end, SetText = function() end, AddLine = function(_, s) tip[#tip + 1] = s end, Show = function() end } end
 row.poolPins[1].scripts.OnEnter(row.poolPins[1]); assert(#tip == 2 and tip[1]:find("Oily Blackmouth School"), "what was caught there")
-ns.DrawPoolPins(row, 77, 900, 600); assert(not row.poolPins[1].shown and not row.poolPins[2].shown and not row.poolSliders.shown, "another map: none, no sliders")
+ns.DrawPoolPins(row, 77, 900, 600); assert(not row.poolPins[1].shown and not row.poolPins[2].shown and not row.poolControls.shown, "another map: none, no sliders")
 -- its sliders: the values of the settings, the icons follow at once
-ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolSliders.shown and options.poolMapSize and options.poolMapOpacity, "sliders where pools are")
+ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolControls.shown and options.poolMapSize and options.poolMapOpacity, "sliders where pools are")
 local wide, solid, pin = nil, nil, row.poolPins[1]
 pin.SetSize = function(_, w) wide = w end; pin.SetAlpha = function(_, a) solid = a end
 refreshed = 0; ns.db.poolMapSize, ns.db.poolMapOpacity = 40, 50; options.poolMapSize.changed(40)
-assert(redrawn == 1 and wide == 40 and solid == 0.5 and refreshed == 2, "moved: the icons and both sliders follow")
+assert(redrawn == 1 and wide == 40 and solid == 0.5 and refreshed == 3, "moved: the icons, the box and both sliders follow")
+ns.db.poolMap = false; options.poolMap.changed(false); local held = {}; ns.poolMap.Held(7, held)
+assert(not row.poolPins[1].shown and not row.poolPins[2].shown and row.poolControls.shown and next(held) == nil, "switched off: no icons, the box to switch them on stays")
+shown = true; hooks[1](); for _, fr in ipairs(ALL_FRAMES) do assert(not (fr.cluster and fr.shown and fr.ground ~= mini), "nor on the world map") end
+ns.db.poolMap = true; options.poolMap.changed(true); assert(row.poolPins[1].shown, "on again")
 ns.db.poolMapSize, ns.db.poolMapOpacity = 24, 100
 
 -- known places: grey until fished there; a catch next to one is shown on it; the option takes only the grey ones away
@@ -132,14 +136,19 @@ local first, none, third = row.poolPins[1], row.poolPins[2], row.poolPins[3]
 assert(rim[first] and rim[third] and not rim[none] and color[first][3] == 1 and color[third][2] == 0.35, "a colour of its own, none: the rim of the picture")
 tip = {}; third.scripts.OnEnter(third); assert(tip[1]:find("t trunk 21228", 1, true) and tip[2] == "Not fished yet", "named: " .. tostring(tip[1])); tip = {}; none.scripts.OnEnter(none); assert(tip[1] == "Not fished yet", "no trunk: no line")
 ns.poolTiers[7] = "204"; Again(); tip = {}; first.scripts.OnEnter(first); assert(rim[first] and color[first][1] == 0.12 and color[first][3] == 0 and tip[1]:find("t trunk 21113", 1, true), "the Watertight Trunk is green")
--- looking for a fish or a trunk: the places without it are pale
+-- looking for a fish or a trunk: only the places with it, all as solid as the slider says
 do
+    local solidOf = {}
     ns.poolKinds[7] = "ad h c" -- Oily Blackmouth and Sagefish, wreckage, eels; Sagefish was fished at the fourth place and beside it at the fifth
-    local bright = {}
-    for _, p in ipairs(row.poolPins) do p.SetAlpha = function(_, a) bright[p] = a == 1 and "x" or a == 0.25 and "-" or "?" end end
-    local function For(item) row.poolShows = item and row.poolShows; ns.DrawPoolPins(row, 7, 1000, 1000, item); local out = {}; for i, p in ipairs(row.poolPins) do if p.shown then out[i] = bright[p] end end; return table.concat(out) end
-    assert(For(nil) == "xxxxx", For(nil)); assert(For(6358) == "x----", For(6358)); assert(For(13422) == "--x--", For(13422)); assert(For(21071) == "x--xx", For(21071)); assert(For(4603) == "-----", For(4603))
-    assert(For(21113) == "x--x-" and For(21228) == "--x-x", "trunks: " .. For(21113) .. " " .. For(21228)); For(nil)
+    ns.db.poolMapOpacity = 80
+    local function For(item)
+        row.poolShows = nil; ns.DrawPoolPins(row, 7, 1000, 1000, item); local out = {}
+        for _, p in ipairs(row.poolPins) do if p.shown then out[#out + 1] = math.floor(p.cluster.x * 100 + 0.5); assert(solidOf[p] == 0.8, "solid") end end
+        return table.concat(out, " ")
+    end
+    for _, p in ipairs(row.poolPins) do p.SetAlpha = function(_, a) solidOf[p] = a end end
+    assert(For(nil) == "10 50 90 42 70", For(nil)); assert(For(6358) == "10", For(6358)); assert(For(13422) == "90", For(13422)); assert(For(21071) == "10 42 70", For(21071)); assert(For(4603) == "" and row.poolControls.shown, "none")
+    assert(For(21113) == "10 42" and For(21228) == "90 70", "trunks: " .. For(21113) .. " " .. For(21228)); For(nil); ns.db.poolMapOpacity = 100
     local on, ids = {}, {}; ns.poolMap.Held(7, on); for id in pairs(on) do ids[#ids + 1] = id end; table.sort(ids)
     assert(table.concat(ids, " ") == "6358 13422 21071 21113 21228", "all the map can show: " .. table.concat(ids, " ")); ns.poolKinds[7] = nil
 end

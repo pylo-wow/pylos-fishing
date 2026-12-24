@@ -137,6 +137,7 @@ end
 
 -- The same for all places a map shows.
 function fm.poolMap.Held(mapID, out)
+    if not fm.db.poolMap then return end
     for _, c in ipairs(Clusters(mapID)) do Held(c, out) end
 end
 
@@ -236,7 +237,7 @@ local function Update()
     end
     local size = fm.db.poolMapSize
     local mapID = map:GetMapID() or 0
-    local clusters = Clusters(mapID)
+    local clusters = fm.db.poolMap and Clusters(mapID) or {}
     local w, h = canvas:GetWidth(), canvas:GetHeight()
     local k = 1 / math.max(canvas:GetScale() or 1, 0.05) -- the canvas scale is divided out: zooming keeps the size
     local used = 0
@@ -255,31 +256,38 @@ local function Update()
     for i = used + 1, #pins do pins[i]:Hide() end
 end
 
--- Two sliders in the lower left corner of the journal's map, while it has pools: those of the settings (Options.lua).
-local function Sliders(row)
+-- A check box and two sliders in the lower left corner of the journal's map, while it has pools: those of the settings
+-- (Options.lua). Without the pools only the check box is left.
+local function Controls(row)
     local box = CreateFrame("Frame", nil, row.box)
-    box:SetSize(310, 56)
+    box:SetWidth(310)
     box:SetPoint("BOTTOMLEFT", 4, 4)
     box:SetFrameLevel(row.box:GetFrameLevel() + 10) -- over the icons
     box:EnableMouse(true) -- the map under it is not dragged
     local ground = box:CreateTexture(nil, "BACKGROUND")
     ground:SetAllPoints()
     ground:SetColorTexture(0, 0, 0, 0.7)
-    local refresh = {}
+    local refresh, lines = {}, {}
     local function changed() fm.poolMap.Refresh(); fm.book.Refresh() end
-    for i, label in ipairs({ "Icon size", "Opacity" }) do
+    for i, label in ipairs({ "Pools", "Icon size", "Opacity" }) do
         local option = setmetatable({ label = label, narrow = true, changed = changed }, { __index = fm.settings.POOL_ICONS[i] })
         local line = CreateFrame("Frame", nil, box)
         line:SetSize(310, 26)
         line:SetPoint("TOPLEFT", 0, -2 - (i - 1) * 26)
-        refresh[i] = fm.settings.Slider(option, line)
+        refresh[i], lines[i] = fm.settings.builders[option.kind](option, line), line
     end
-    function box.Refresh() for _, fn in ipairs(refresh) do fn() end end
+    function box.Refresh()
+        for i, fn in ipairs(refresh) do
+            fn()
+            lines[i]:SetShown(i == 1 or fm.db.poolMap)
+        end
+        box:SetHeight(fm.db.poolMap and 82 or 30)
+    end
     return box
 end
 
--- The pools of a map on a row of CatchMap.lua, its canvas is `width` x `height`; the pins move with it. item: the places
--- without this fish or trunk are pale.
+-- The pools of a map on a row of CatchMap.lua, its canvas is `width` x `height`; the pins move with it. item: only the
+-- places with this fish or trunk.
 function fm.DrawPoolPins(row, mapID, width, height, item)
     local spots = fm.db.poolSpots and fm.db.poolSpots[mapID] or {}
     local count, named = 0, 0 -- new catches change the tooltip, a spot gets its name later
@@ -287,10 +295,13 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
         count = count + (spot.n or 0) + (spot.visits or 0)
         if spot.name then named = named + 1 end
     end
-    local shows = table.concat({ mapID, width, item or 0, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity, tostring(fm.db.poolKnown) }, ":")
+    local shows = table.concat({ mapID, width, item or 0, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity, tostring(fm.db.poolKnown), tostring(fm.db.poolMap) }, ":")
     if row.poolShows == shows then return end
     row.poolShows, row.poolPins = shows, row.poolPins or {}
-    local clusters = Clusters(mapID)
+    local all, clusters = Clusters(mapID), {}
+    for _, c in ipairs(fm.db.poolMap and all or {}) do
+        if not item or Held(c, {})[item] then clusters[#clusters + 1] = c end
+    end
     for i, c in ipairs(clusters) do
         local pin = row.poolPins[i]
         if not pin then
@@ -300,16 +311,16 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
         end
         Fill(pin, c)
         pin:SetSize(fm.db.poolMapSize, fm.db.poolMapSize)
-        pin:SetAlpha(fm.db.poolMapOpacity / 100 * (item and not Held(c, {})[item] and 0.25 or 1))
+        pin:SetAlpha(fm.db.poolMapOpacity / 100)
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", row.canvas, "TOPLEFT", c.x * width, -c.y * height)
         pin:Show()
     end
     for i = #clusters + 1, #row.poolPins do row.poolPins[i]:Hide() end
-    if clusters[1] and not row.poolSliders then row.poolSliders = Sliders(row) end
-    if row.poolSliders then
-        row.poolSliders:SetShown(clusters[1] ~= nil)
-        row.poolSliders.Refresh()
+    if all[1] and not row.poolControls then row.poolControls = Controls(row) end
+    if row.poolControls then
+        row.poolControls:SetShown(all[1] ~= nil)
+        row.poolControls.Refresh()
     end
 end
 

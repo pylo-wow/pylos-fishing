@@ -25,9 +25,11 @@ local function reprice() fm.worth.Reset(); redraw() end
 
 -- also on the journal's map (PoolMap.lua)
 settings.POOL_ICONS = {
-    { kind = "slider", field = "poolMapSize", label = "World map: icon size", min = 8, max = 48, unit = " px", changed = repin,
+    { kind = "check", field = "poolMap", label = "Pools on the world map", changed = repin,
+      tip = "Shows the pools on the world map and on the maps of the journal. The mouse over one says what you caught there." },
+    { kind = "slider", field = "poolMapSize", label = "World map: icon size", min = 8, max = 48, unit = " px", dep = "poolMap", changed = repin,
       tip = "Size of the pool icons on the world map and on the maps of the journal." },
-    { kind = "slider", field = "poolMapOpacity", label = "World map: icon opacity", min = 10, max = 100, unit = "%", changed = repin,
+    { kind = "slider", field = "poolMapOpacity", label = "World map: icon opacity", min = 10, max = 100, unit = "%", dep = "poolMap", changed = repin,
       tip = "How solid the pool icons on the world map and on the maps of the journal are." },
 }
 
@@ -133,7 +135,7 @@ local function fishing()
               tip = "Asks once when a catch might come from a pool. Your answers improve pool statistics and map pins." },
             { kind = "check", field = "poolKnown", label = "Pools you have not fished yet", changed = repin,
               tip = "Shows known places of pools in grey until you fish there. A pool is not always there. The new zones have none." },
-            settings.POOL_ICONS[1], settings.POOL_ICONS[2],
+            settings.POOL_ICONS[1], settings.POOL_ICONS[2], settings.POOL_ICONS[3],
             { kind = "check", field = "poolMinimap", label = "Pools on the minimap", changed = repin,
               tip = "Shows the pools on the minimap too. The mouse over one says what you caught there." },
             { kind = "slider", field = "poolMiniSize", label = "Minimap: icon size", min = 8, max = 32, unit = " px", dep = "poolMinimap", changed = repin,

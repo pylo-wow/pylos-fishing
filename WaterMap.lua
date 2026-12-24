@@ -82,6 +82,7 @@ function water.Of(mapID)
             fish = fm.areaFish[area] or fm.areaFish[raw.zone] }
         one.layers, tile = Tiles(raw[i + 2], tile)
         zone[#zone + 1], zone.byKey[one.key] = one, one
+        for _, id in ipairs(one.fish or {}) do fm.ItemName(id) end -- the game loads a name it does not know yet: there for the tooltip
     end
     read[mapID] = zone
     return zone
@@ -256,17 +257,16 @@ local function Item(id)
     return ("|T%s:16:16|t %s"):format(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark", fm.ItemName(id) or "?")
 end
 
--- Appends what else can be caught in a water; fish without a card are not named, as in the collection.
+-- Appends what else can be caught in a water, also fish without a card.
 local function Also(tip, one, caught)
-    local secret, any = 0, false
+    local any = false
     for _, id in ipairs(one.fish or {}) do
         if not caught[id] then
             if not any then tip:AddLine(L(next(caught) and "Can also be caught here:" or "Can be caught here:"), 1, 0.82, 0) end
             any = true
-            if fm.FishCaught(id) > 0 then tip:AddLine(Item(id), 1, 1, 1) else secret = secret + 1 end
+            tip:AddLine(Item(id), 1, 1, 1)
         end
     end
-    if secret > 0 then tip:AddLine(secret > 1 and ("??? (%d)"):format(secret) or "???", 0.6, 0.6, 0.6) end
     return any
 end
 

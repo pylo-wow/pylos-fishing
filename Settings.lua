@@ -74,6 +74,7 @@ local function currentKeyText(field)
 end
 
 local builders = {}
+settings.builders = builders -- also for the small box on a map (PoolMap.lua)
 
 function builders.check(option, row)
     local check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
@@ -194,7 +195,6 @@ function builders.slider(option, row)
     end
 end
 
-settings.Slider = builders.slider
 
 -- one of option.options = { { value, name }, ... }
 function builders.choice(option, row)

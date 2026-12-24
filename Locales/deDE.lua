@@ -66,6 +66,8 @@ de["Plays examples at the volumes of fishing mode until you click again. At 0% t
 de["Loot without asking"] = "Beute ohne Nachfrage"
 de["No loot window while fishing; catches go straight to the bags."] = "Kein Beutefenster beim Angeln; Fänge gehen direkt in die Taschen."
 de["needs auto loot"] = "braucht automatisches Plündern"
+de["Pools on the world map"] = "Fischgründe auf der Weltkarte"
+de["Shows the pools on the world map and on the maps of the journal. The mouse over one says what you caught there."] = "Zeigt die Fischgründe auf der Weltkarte und den Karten im Journal. Die Maus darauf sagt, was du dort gefangen hast."
 de["World map: icon size"] = "Weltkarte: Symbolgröße"
 de["Size of the pool icons on the world map and on the maps of the journal."] = "Größe der Fischgrund-Symbole auf der Weltkarte und den Karten im Journal."
 de["Icon size"] = "Symbolgröße"
