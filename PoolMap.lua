@@ -12,6 +12,7 @@ local L, LF = fm.L, fm.LF
 
 fm.poolMap = {}
 local CLUSTER_YARDS = 15 -- spots of different pools this close are one icon: schools share their places
+local BUNDLE = 20 -- pixels: the icon of several places is at least so big, for the number on it
 local layer, pins, hooked = nil, {}, false
 
 local TRUNKS = { { 20708, 1, 1, 1 }, { 21113, 0.12, 1, 0 }, { 21150, 0.2, 0.55, 1 }, { 21228, 0.75, 0.35, 1 } } -- the trunk of a tier, its colour
@@ -141,6 +142,53 @@ function fm.poolMap.Held(mapID, out)
     for _, c in ipairs(Clusters(mapID)) do Held(c, out) end
 end
 
+-- Places closer together than `reach` pixels on a map `width` x `height` as one: what Clusters gives, with count = how many
+-- places, new = how many of them were not fished yet, tiers = the trunks there; tier only when there is but one.
+local function Bundles(clusters, width, height, reach)
+    local groups, out = {}, {}
+    for _, c in ipairs(clusters) do
+        local group, best = nil, reach * reach
+        for _, g in ipairs(groups) do
+            local dx, dy = (g[1].x - c.x) * width, (g[1].y - c.y) * height
+            if dx * dx + dy * dy < best then group, best = g, dx * dx + dy * dy end
+        end
+        if group then group[#group + 1] = c else groups[#groups + 1] = { c } end
+    end
+    for i, g in ipairs(groups) do
+        if #g == 1 then
+            out[i] = g[1]
+        else
+            local b = { pools = {}, names = {}, kinds = "", count = #g, new = 0, tiers = {} }
+            local x, y, seen, near = 0, 0, {}, math.huge
+            for _, c in ipairs(g) do
+                x, y = x + c.x / #g, y + c.y / #g
+                if not c.names[1] then b.new = b.new + 1 end
+                for _, name in ipairs(c.names) do
+                    local p = b.pools[name]
+                    if not p then p = { n = 0, visits = 0 }; b.pools[name] = p; b.names[#b.names + 1] = name end
+                    p.n, p.visits = p.n + c.pools[name].n, p.visits + c.pools[name].visits
+                end
+                for letter in (c.kinds or ""):gmatch("%a") do
+                    if not b.kinds:find(letter, 1, true) then b.kinds = b.kinds .. letter end
+                end
+                if TRUNKS[c.tier] and not seen[c.tier] then seen[c.tier] = true; b.tiers[#b.tiers + 1] = c.tier end
+            end
+            for _, c in ipairs(g) do -- it stands on the place nearest to their middle, so not on land
+                local dx, dy = (c.x - x) * width, (c.y - y) * height
+                if dx * dx + dy * dy < near then near, b.x, b.y = dx * dx + dy * dy, c.x, c.y end
+            end
+            table.sort(b.tiers)
+            table.sort(b.names, function(p, q)
+                if b.pools[p].n ~= b.pools[q].n then return b.pools[p].n > b.pools[q].n end
+                return p < q
+            end)
+            b.tier = #b.tiers == 1 and b.tiers[1] or 0
+            out[i] = b
+        end
+    end
+    return out
+end
+
 -- [fish] = at how many places of a map its pools can appear. Second value true: a zone the addon has no places for, these are
 -- the ones fished so far.
 function fm.poolMap.Fish(mapID)
@@ -186,13 +234,14 @@ local function Pin(parent)
         if not c then return end
         local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
-        GameTooltip:SetText(L("Fishing pool"), 1, 0.82, 0)
-        local trunk = TRUNKS[c.tier]
-        if trunk then
+        GameTooltip:SetText(c.count and LF("%d fishing pools", c.count) or L("Fishing pool"), 1, 0.82, 0)
+        for _, tier in ipairs(c.tiers or TRUNKS[c.tier] and { c.tier } or {}) do
+            local trunk = TRUNKS[tier]
             GameTooltip:AddLine(("|T%s:16:16|t %s"):format(fm.ItemIcon(trunk[1]) or "Interface/Icons/INV_Misc_QuestionMark", fm.ItemName(trunk[1]) or "?"),
                 trunk[2], trunk[3], trunk[4])
         end
-        if not c.names[1] then GameTooltip:AddLine(L("Not fished yet"), 0.6, 0.6, 0.6) end
+        if not c.names[1] then GameTooltip:AddLine(L("Not fished yet"), 0.6, 0.6, 0.6)
+        elseif c.count and c.new > 0 then GameTooltip:AddLine(LF("%d not fished yet", c.new), 0.6, 0.6, 0.6) end
         for _, name in ipairs(c.names) do
             local p = c.pools[name]
             GameTooltip:AddLine(LF("%s: %d catches, fished %d times", name, p.n, p.visits), 1, 1, 1)
@@ -302,6 +351,10 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
     for _, c in ipairs(fm.db.poolMap and all or {}) do
         if not item or Held(c, {})[item] then clusters[#clusters + 1] = c end
     end
+    -- close ones are one icon with their number; closer in fewer are, after some clicks on + each stands for itself
+    local size, zoom = fm.db.poolMapSize, row.size or 1
+    local big = math.max(BUNDLE, size * 1.4)
+    clusters = Bundles(clusters, width, height, big * zoom)
     for i, c in ipairs(clusters) do
         local pin = row.poolPins[i]
         if not pin then
@@ -310,7 +363,12 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
             row.poolPins[i] = pin
         end
         Fill(pin, c)
-        pin:SetSize(fm.db.poolMapSize, fm.db.poolMapSize)
+        pin:SetSize(c.count and big or size, c.count and big or size)
+        if c.count and not pin.number then
+            pin.number = pin:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+            pin.number:SetPoint("BOTTOMRIGHT", 4, -3)
+        end
+        if pin.number then pin.number:SetText(c.count or "") end
         pin:SetAlpha(fm.db.poolMapOpacity / 100)
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", row.canvas, "TOPLEFT", c.x * width, -c.y * height)

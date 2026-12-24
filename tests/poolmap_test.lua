@@ -171,6 +171,21 @@ local isPool = ns.IsPoolName; ns.IsPoolName = function() return true end; fish =
 ns.db.poolSpots[7] = { { name = "Treibende Wrackteile", x = 0.42, y = 0.45, n = 1 } }; ns.poolPlaces[7], ns.poolKinds[7] = { 42000, 45000 }, "ah"; Again()
 assert(Lines(1):find("Can also appear here: / Oily Blackmouth School$"), "wreckage stands above: " .. Lines(1)); ns.poolPlaces[7], ns.poolKinds[7], ns.IsPoolName = nil, nil, isPool
 ns.db.poolSpots[7] = { { name = "Sagefish School", x = 0.42, y = 0.45, n = 1, visits = 1 }, { name = "Sagefish School", x = 0.7, y = 0.75, n = 1, visits = 1 } }
+-- close places are one icon with their number, closer in each stands for itself again
+do
+    local before = ns.db.poolSpots[7]
+    ns.poolPlaces[7], ns.poolKinds[7], ns.poolTiers[7] = { 40000, 40000, 41000, 40000, 42000, 40000, 80000, 80000 }, "d dh h -", "1131"
+    ns.db.poolSpots[7] = { { name = "Sagefish School", x = 0.4, y = 0.4, n = 2, visits = 1 } }
+    local function Shown(size) row.size, row.poolShows = size, nil; ns.DrawPoolPins(row, 7, 1000 / size, 1000 / size)
+        local n, bundle = 0, nil; for _, pin in ipairs(row.poolPins) do if pin.shown then n = n + 1; if pin.cluster.count then bundle = pin end end end return n, bundle end
+    local n, bundle = Shown(1); assert(n == 2 and bundle and bundle.cluster.count == 3 and bundle.cluster.new == 2, "three as one: " .. n)
+    assert(at[bundle][1] == 410, "on the place in their middle: " .. at[bundle][1]); assert(bundle.cluster.tier == 0 and #bundle.cluster.tiers == 2, "two trunks: no colour of one")
+    tip = {}; bundle.scripts.OnEnter(bundle); local text = table.concat(tip, " / ")
+    assert(text:find("2 not fished yet / Sagefish School: 2 catches, fished 1 times / Can also appear here: / Floating Wreckage", 1, true), text)
+    n, bundle = Shown(0.25); assert(n == 4 and not bundle, "closer in: each for itself, " .. n)
+    n, bundle = Shown(1); assert(n == 2 and bundle, "and back")
+    row.size, ns.poolPlaces[7], ns.poolKinds[7], ns.poolTiers[7], ns.db.poolSpots[7] = nil, nil, nil, nil, before
+end
 -- a zone without data (the Riverglades): only what came out of the very spot; the old catch log is counted in, once
 local function Line(n, pool, x, item)
     local f = {}
