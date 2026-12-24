@@ -58,13 +58,20 @@ local function Clusters(mapID)
                 end
                 out[#out + 1] = c
             end
-            c.tier = TIER[spot.trunk] or c.tier -- what came out of it is surer than any list
+            for id, n in pairs(spot.trunks or {}) do -- what came out of it is surer than any list
+                c.caught = c.caught or {}
+                c.caught[id] = (c.caught[id] or 0) + n
+            end
             local p = c.pools[spot.name]
             if not p then p = { n = 0, visits = 0 }; c.pools[spot.name] = p; c.names[#c.names + 1] = spot.name end
             p.n, p.visits = p.n + (spot.n or 0), p.visits + (spot.visits or 0)
         end
     end
     for _, c in ipairs(out) do
+        local most = 0
+        for id, n in pairs(c.caught or {}) do
+            if n > most or n == most and TIER[id] > c.tier then c.tier, most = TIER[id], n end
+        end
         if c.names[1] or fm.db.poolKnown then shown[#shown + 1] = c end
         table.sort(c.names, function(p, q)
             if c.pools[p].n ~= c.pools[q].n then return c.pools[p].n > c.pools[q].n end

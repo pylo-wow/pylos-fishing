@@ -231,18 +231,19 @@ assert(SpotAt(t2, 0.8) and not SpotAt(other, 0.8), "the named pool has the spot 
 Press(tb2, other)
 assert(SpotAt(other, 0.8) and not SpotAt(t2, 0.8), "the spot goes over to the picked pool")
 assert(ns.CurrentPool().entry == other and ns.db.poolLoot[other][3820] == learned + 1, "the picked pool is the pool, its loot is kept")
--- the trunk a pool holds is kept with its spot, taken back by "No" and when it cannot be told which pool it was
-now = now + 700; px = 0.33; Hover("Floating Wreckage"); Fish(0.33, 21150); Fish(0.33, 3820)
-local box = SpotAt("Floating Wreckage", 0.33); assert(box.trunk == 21150 and box.n == 2, "remembered, another catch after it changes nothing")
-Fish(0.33, 21228, 3820); assert(box.trunk == 21228, "the last one counts")
-now = now + 700; px = 0.33; Hover("Floating Wreckage"); local _, no = Fish(0.33, 9998, 20708)
-assert(no[1] and box.trunk == 20708, "asked"); Press(no, "No"); assert(box.trunk == 21228, "no: the one before")
-now = now + 700; px = 0.8; Hover("Oily Blackmouth School"); now = now + 2; Hover("Floating Wreckage"); ns.db.poolLoot[t2][21150], ns.db.poolLoot[other][21150] = 5, 5
-local t3, tb3 = Fish(0.8, 21150); assert(#tb3 == 5 and SpotAt(t3, 0.8).trunk == 21150, "which one?"); Press(tb3, tb3[3].text); assert(not SpotAt(t3, 0.8).trunk, "cannot be told: nobody's trunk")
 now = now + 700; px = 0.9; Hover("Oily Blackmouth School"); now = now + 2; Hover("Floating Wreckage")
 local before = ns.db.poolLoot["Floating Wreckage"][3820] + ns.db.poolLoot["Oily Blackmouth School"][3820]
 local t3, tb3 = Fish(0.9, 3820); Press(tb3, "Can't tell (in a pool)")
 assert(t3 and before == ns.db.poolLoot["Floating Wreckage"][3820] + ns.db.poolLoot["Oily Blackmouth School"][3820], "can't tell: a pool, no loot learned")
+-- the trunk a pool holds is kept with its spot, taken back by "No" and when it cannot be told which pool it was
+now = now + 700; px = 0.33; Hover("Floating Wreckage"); Fish(0.33, 21150); Fish(0.33, 3820)
+local box = SpotAt("Floating Wreckage", 0.33); assert(box.trunks[21150] == 1 and box.n == 2, "remembered, another catch after it changes nothing")
+Fish(0.33, 21228, 3820); assert(box.trunks[21228] == 1 and box.trunks[21150] == 1, "each counted")
+now = now + 700; ns.CurrentPool(); px = 0.33; Hover("Floating Wreckage"); local _, no = Fish(0.33, 9998, 20708)
+assert(no[1] and box.trunks[20708] == 1, "asked"); local n = box.n; Press(no, "No")
+local left = 0; for _, k in pairs(box.trunks) do left = left + k end; assert(box.n == n - 1 and left == 2, "no: only those of the catch it was asked about")
+now = now + 700; px = 0.8; Hover("Oily Blackmouth School"); now = now + 2; Hover("Floating Wreckage"); ns.db.poolLoot[t2][21150], ns.db.poolLoot[other][21150] = 5, 5
+local t3, tb3 = Fish(0.8, 21150); assert(#tb3 == 5 and SpotAt(t3, 0.8).trunks[21150] == 1, "which one?"); Press(tb3, tb3[3].text); assert(not next(SpotAt(t3, 0.8).trunks), "cannot be told: nobody's trunk")
 
 -- the next cast is out before the job runs: the catch keeps its own cast, the new one stays untouched
 now = now + 700; px = 0.5; Hover("Oily Blackmouth School")

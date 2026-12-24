@@ -75,6 +75,17 @@ local function Learn(ctx, entry)
     return spot, list, x, y
 end
 
+-- Counts the trunks of a catch at its spot (by: 1), or takes them back (-1).
+local function CountTrunks(spot, ctx, by)
+    for _, drop in ipairs(ctx.items or {}) do
+        if TRUNKS[drop.id] then
+            spot.trunks = spot.trunks or {}
+            local n = (spot.trunks[drop.id] or 0) + by
+            spot.trunks[drop.id] = n > 0 and n or nil
+        end
+    end
+end
+
 -- A catch from a pool: the pool is being fished, the spot is saved.
 local function Enter(ctx, entry, hover)
     -- a hover pool has no spawn id of its own (the bobber's changes with every cast): same name and place is the same pool
@@ -85,8 +96,8 @@ local function Enter(ctx, entry, hover)
     if not spot then return end
     local visit = state.count == 1 and 1 or 0
     spot.visits = spot.visits + visit
-    ctx.learned = { spot = spot, list = list, x = x, y = y, visit = visit, trunk = spot.trunk }
-    for _, drop in ipairs(ctx.items or {}) do if TRUNKS[drop.id] then spot.trunk = drop.id end end
+    ctx.learned = { spot = spot, list = list, x = x, y = y, visit = visit }
+    CountTrunks(spot, ctx, 1)
 end
 
 -- The player said it was not that pool: its spot loses this catch, and goes away when it was the only one.
@@ -95,7 +106,7 @@ local function Unlearn(ctx)
     if not l then return end
     ctx.learned = nil
     local spot, left = l.spot, l.spot.n - 1
-    spot.trunk = l.trunk
+    CountTrunks(spot, ctx, -1)
     if left > 0 then
         spot.x, spot.y = (spot.x * spot.n - l.x) / left, (spot.y * spot.n - l.y) / left
         spot.n, spot.visits = left, spot.visits - l.visit
@@ -432,7 +443,7 @@ local function Answer(answer, pick)
     if answer == "yes" then
         if detected then
             if not unsure then LearnLoot(detected, ctx) -- the loot of two pools in one is no pool's loot
-            elseif ctx.learned then ctx.learned.spot.trunk = ctx.learned.trunk end
+            elseif ctx.learned then CountTrunks(ctx.learned.spot, ctx, -1) end
             Track(ctx, detected)
         elseif guess then
             LearnLoot(guess, ctx)
