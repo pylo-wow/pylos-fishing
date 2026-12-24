@@ -11,13 +11,13 @@ SlashCmdList = { PYLOSFISHING = function(input) passed = input end }
 assert(loadfile(repo .. "/CatchDemo.lua"))("PylosFishing", ns); login()
 local of, quality, per = ns.worth.Of, ns.ItemQuality, ns.worth.PerOpening
 local function Heard(what) sounds = {}; SlashCmdList.PYLOSFISHING("demo " .. what); Run(8); assert(not stage.shown, what .. ": over"); return table.concat(sounds, ",") end
-local want = { "", "31578", "118238", "63971", "31578", "118238", "63971", "118238", "", "", "", "63971" }
+local want = { "", "31578", "118238", "63971", "31578", "118238", "63971", "118238", "", "118238", "", "63971" }
 for i, sound in ipairs(want) do local got = Heard(i); assert(got == sound, i .. ": " .. got) end
 assert(ns.worth.Of == of and ns.ItemQuality == quality and ns.worth.PerOpening == per, "the real prices are back")
 sounds, said = {}, {}; SlashCmdList.PYLOSFISHING("Demo")
 assert(#later == #want, "all of them"); SlashCmdList.PYLOSFISHING("demo")
 for _ = 1, 1400 do Run(0.05); for i = #later, 1, -1 do if now >= later[i][1] then table.remove(later, i)[2]() end end end
-assert(#said == #want and table.concat(sounds, ",") == "31578,118238,63971,31578,118238,63971,118238,63971", "one after the other, begun again: only the new one " .. #said)
+assert(#said == #want and table.concat(sounds, ",") == "31578,118238,63971,31578,118238,63971,118238,118238,63971", "one after the other, begun again: only the new one " .. #said)
 Run(8); assert(not stage.shown); said = {}; SlashCmdList.PYLOSFISHING("demo 99"); assert(said[1]:find("/pf demo", 1, true), "help")
 SlashCmdList.PYLOSFISHING("journal"); assert(passed == "journal", "the other commands stay")
 print("catchdemo tests ok")

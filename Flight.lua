@@ -301,7 +301,7 @@ end
 
 -- The tier of a line. It can go up when more of the kind arrives: then it bursts again.
 local function Rank(c)
-    local tier = TierOf(c.quality, c.container and 0 or c.price * c.qty, c.batch.marks) -- a container shows what it has when it is opened
+    local tier = TierOf(c.quality, c.price * c.qty, c.batch.marks)
     if c.tier and tier > c.tier then c.sparked = false end
     c.tier = tier
     local color = TIERS[tier].gold and GOLD or COLORS[c.quality] or COLORS[1]
@@ -365,8 +365,7 @@ local function QualityOf(id) return fm.ItemQuality and fm.ItemQuality(id) or 1 e
 
 local function NewEntry(b, item, now, appear)
     local f = table.remove(pool) or NewCard()
-    local container = fm.boxes and fm.boxes.Is(item.id) and true or false
-    local c = { f = f, id = item.id, qty = item.qty, price = PriceOf(item), container = container,
+    local c = { f = f, id = item.id, qty = item.qty, price = PriceOf(item),
         batch = b, born = now + appear }
     b.live = (b.live or 0) + 1
     local quality = QualityOf(item.id)
