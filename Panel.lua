@@ -613,7 +613,7 @@ function fm.SessionTip(s)
     if s.walked then lines[#lines + 1] = LF("Distance covered: %s", fm.Distance(s.walked)) end
     lines[#lines + 1] = { "Total: the whole time fishing mode was on.", 0.7, 0.7, 0.7, true }
     lines[#lines + 1] = { "Active: effective time of the total time.", 0.7, 0.7, 0.7, true }
-    lines[#lines + 1] = { "Misses: got away, too early or no catch. Cancelled casts do not count.", 0.7, 0.7, 0.7, true }
+    lines[#lines + 1] = { "Misses: got away or no catch. Casts cancelled or reeled in too early do not count.", 0.7, 0.7, 0.7, true }
     lines[#lines + 1] = { "Catches/h: per hour of effective time.", 0.7, 0.7, 0.7, true }
     return lines
 end
@@ -635,7 +635,7 @@ local function UpdateSession(s)
         -- the bar of the list: the gold caught in the session (containers by what was inside), in brackets per hour
         parts.caughtValue:SetText(("%s (%s/h)"):format(fm.ShortMoney(value, true), fm.ShortMoney(parts.perHour, true)))
         local cost = fm.worth and fm.worth.Spent(s) or 0
-        local caught, misses = s.catches or 0, (s.escapes or 0) + (s.early or 0) + (s.missed or 0) -- a cancelled cast is none
+        local caught, misses = s.catches or 0, (s.escapes or 0) + (s.missed or 0) -- reeled in too early or cancelled is none
         parts.statValue1:SetText(caught)
         parts.statValue2:SetText(misses)
         parts.statValue3:SetText(caught + misses > 0 and math.floor(misses / (caught + misses) * 100 + 0.5) .. "%" or "-")

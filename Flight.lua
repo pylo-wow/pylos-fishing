@@ -27,12 +27,12 @@ local FADE = 0.2                 -- the texts fade once the icon has left
 local RAYS = "Interface/Cooldown/star4"
 -- What a line is worth (copper, the whole stack) decides how loud it is: `rays` = their size in icons (0 = none),
 -- `sparks` thrown at the start, `slam` = how much too big the icon comes in, `hold` = seconds longer on screen,
--- `flash` = a burst of light, `shower` = sparks per second while it stands.
+-- `flash` = a burst of light, `shower` = sparks per second while it stands, `sound` = sound kit of the game.
 local TIERS = {
     { from = 0, rays = 0, sparks = 4, slam = 0, hold = 0 },
-    { from = 500, rays = 2, sparks = 16, slam = 0.3, hold = 0 },                                     -- 5 silver
-    { from = 5000, rays = 2.8, sparks = 40, slam = 0.8, hold = 0.8, flash = 3.5, gold = true },      -- 50 silver
-    { from = 50000, rays = 3.8, sparks = 80, slam = 1.6, hold = 1.8, flash = 6, gold = true, shower = 45 }, -- 5 gold
+    { from = 500, rays = 2, sparks = 16, slam = 0.3, hold = 0, sound = 120 },                        -- 5 silver: the clink of coins
+    { from = 5000, rays = 2.8, sparks = 40, slam = 0.8, hold = 0.8, flash = 3.5, gold = true, sound = 31578 }, -- 50 silver: an epic item
+    { from = 50000, rays = 3.8, sparks = 80, slam = 1.6, hold = 1.8, flash = 6, gold = true, shower = 45, sound = 63971 }, -- 5 gold: a legendary one
 }
 local QUALITY_TIER = { [2] = 2, [3] = 3, [4] = 4, [5] = 4 } -- a green or better item is never a quiet one
 local GOLD, WHITE = { 1, 0.8, 0.2 }, { 1, 1, 1 }
@@ -285,7 +285,7 @@ local function Describe(c)
     f.name:SetText((c.qty > 1 and c.qty .. "x " or "") .. (name or ""))
     local value = c.price * c.qty
     if value >= 10000 then value = value - value % 100 end -- no copper from a gold on: room for the name; the total has it
-    f.worth:SetText(c.container and L(fm.boxes.Auto and fm.boxes.Auto() and "opens" or "open it") or c.price > 0 and fm.Money(value) or L("no price"))
+    f.worth:SetText(c.price > 0 and fm.Money(value) or L("no price"))
     if c.price > 0 then f.worth:SetTextColor(1, 1, 1) else f.worth:SetTextColor(0.6, 0.6, 0.6) end
 end
 
@@ -299,7 +299,7 @@ end
 
 -- The tier of a line. It can go up when more of the kind arrives: then it bursts again.
 local function Rank(c)
-    local tier = TierOf(c.quality, c.price * c.qty)
+    local tier = TierOf(c.quality, c.container and 0 or c.price * c.qty) -- a container shows what it has when it is opened
     if c.tier and tier > c.tier then c.sparked = false end
     c.tier = tier
     local color = TIERS[tier].gold and GOLD or COLORS[c.quality] or COLORS[1]
@@ -355,8 +355,8 @@ local function DropBatch(b)
 end
 
 local function PriceOf(item)
-    if fm.boxes and fm.boxes.Is(item.id) then return 0 end -- a container: its vendor price is no value
-    return fm.worth and fm.worth.Of(item.id) or 0
+    if fm.boxes.Is(item.id) then return fm.worth.PerOpening(item.id) or 0 end -- a container: what is in it on average, its vendor price is no value
+    return fm.worth.Of(item.id) or 0
 end
 
 local function QualityOf(id) return fm.ItemQuality and fm.ItemQuality(id) or 1 end
@@ -502,6 +502,11 @@ local function StepCard(c, now)
         if not c.sparked then
             c.sparked = true
             for _ = 1, t.sparks do Emit(c.iconX, y, 0, 30, 60 + 30 * c.tier) end
+            -- one sound per catch, that of its best line (it comes first); again only when a better one joins
+            if t.sound and c.tier > (c.batch.rang or 0) and fm.db.catchSound ~= false and PlaySound then
+                c.batch.rang = c.tier
+                pcall(PlaySound, t.sound)
+            end
         end
         if now < c.leaveAt then return true end
         c.t0 = now

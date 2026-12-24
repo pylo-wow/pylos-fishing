@@ -62,6 +62,29 @@ function worth.Of(id)
     return value, source
 end
 
+-- The average price of an item when it was caught and of how many, nil before one was recorded (pieces caught with a price).
+function worth.Average(id)
+    local e = fm.db.catchPrices and fm.db.catchPrices[id]
+    if e and e.n > 0 then return e.sum / e.n, e.n end
+end
+
+-- What came out of a container is worth, on average of all its openings: coins and items; nil: never opened, or no price known.
+function worth.PerOpening(id)
+    local loot = fm.db.boxContents and fm.db.boxContents[id]
+    if not loot or (loot.opened or 0) == 0 then return nil end
+    local sum = loot.copper or 0
+    for item, n in pairs(loot) do
+        if type(item) == "number" then sum = sum + n * (worth.Average(item) or worth.Of(item) or 0) end
+    end
+    return sum > 0 and sum / loot.opened or nil, loot.opened
+end
+
+-- what one is worth: a container what is in it, else the average when it was caught, else the price now; nil without one
+function worth.Usual(id)
+    local price = fm.boxes.Is(id) and worth.PerOpening(id) or worth.Average(id) or worth.Of(id)
+    return price and price > 0 and price or nil
+end
+
 function worth.Reset()
     kept = {}
 end

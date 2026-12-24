@@ -41,7 +41,8 @@ time = function() return 5000 end
 fm.data = { TROPHY = {}, FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, BITES = { [10] = "6:00 - 24:00" }, CLAMS = {},
     ZONE_BASE = { [1] = 130, [2] = 205, [3] = 205, [4] = 330, [1413] = -20 }, SUBZONE_BASE = { [3] = { [1227] = 330 } }, NEXT_RANK = {},
     CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } } }
-fm.worth = { Spent = function() return 0 end, Session = function(s) return s.value or 0 end, Of = function() return 7 end }
+assert(loadfile(dir .. "/Worth.lua"))("PylosFishing", fm)
+fm.worth.Spent, fm.worth.Session, fm.worth.Of = function() return 0 end, function(s) return s.value or 0 end, function() return 7 end
 fm.rod = { bonus = 0 }
 fm.FishingTime, fm.RealSeconds = function(s) return s.elapsed or 0 end, function(s) return s.real or 0 end
 fm.db = { reopen = true, zoneStats = {

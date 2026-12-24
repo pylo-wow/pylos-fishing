@@ -56,7 +56,7 @@ end
 
 -- One entry of the list with its value: a container is worth what came out of it (items and coins) plus the ones not
 -- opened yet, so that all entries add up to the session value (Worth.lua). shown = what the list says: this value, or with
--- `single` the price of one (of an opened container what one opening brought on average).
+-- `single` the price of one (of an container what one opening brought on average, in this session, else in all).
 local function Entry(id, count, opened, openedN, copper, single)
     local each = fm.worth.Of(id) or 0
     local e = { id = id, count = count, each = each, value = each * count }
@@ -74,7 +74,7 @@ local function Entry(id, count, opened, openedN, copper, single)
         e.value = e.value + worth * amount
     end
     if e.coins > 0 then e.inner[#e.inner + 1] = { coins = true, count = math.huge, value = e.coins, shown = e.coins } end
-    e.shown = single and (e.average or each) or e.value
+    e.shown = single and (e.average or fm.worth.PerOpening(id) or each) or e.value
     Sorted(e.inner)
     return e
 end

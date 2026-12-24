@@ -14,6 +14,14 @@ assert(loadfile(dir .. "/Worth.lua"))("PylosFishing", fm)
 local worth = fm.worth
 local function is(a, b, msg) assert(a == b, msg .. " (got " .. tostring(a) .. ", wanted " .. tostring(b) .. ")") end
 
+-- what one is worth: the average when caught, else the price now; a container what is in it, on average of its openings
+fm.boxes = { Is = function(id) return id == 50 or id == 51 end }
+fm.db.catchPrices = { [60] = { n = 4, sum = 400 } }; vendor[60], vendor[61], vendor[50] = 1, 30, 9
+fm.db.boxContents = { [50] = { opened = 4, copper = 200, [60] = 2, [61] = 10 }, [51] = { opened = 2, [62] = 1 } }
+is(worth.Usual(60), 100, "average when caught"); is(worth.Usual(61), 30, "none: the price now"); is(worth.Usual(62), nil, "nothing known")
+is(worth.PerOpening(50), 175, "coins, 2 at 100, 10 at 30, by 4"); is(worth.Usual(50), 175, "not its vendor price"); is(worth.PerOpening(51), nil, "nothing in it has a price"); is(worth.PerOpening(60), nil, "never opened")
+fm.db.catchPrices, fm.db.boxContents, vendor[60], vendor[61], vendor[50] = nil, nil, nil, nil, nil; worth.Reset()
+
 -- SOURCES
 is(#worth.SOURCES, 9, "nine sources"); is(worth.SOURCES[1][1], "chain", "default first"); is(worth.SOURCES[1][2], "Default", "its label")
 is(worth.SOURCES[9][1], "DBRegionMinBuyoutAvg", "last value"); is(worth.SOURCES[9][2], "Region min buyout", "last label"); is(worth.SOURCES[5][1], "DBRecent", "recent value"); is(worth.SOURCES[5][2], "Recent value", "its label")

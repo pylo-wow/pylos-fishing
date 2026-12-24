@@ -214,7 +214,7 @@ local function Missing(lines, z)
     local secret = 0
     for _, id in ipairs(ids) do
         if fm.FishCaught(id) > 0 then
-            local row, price = parts.Item(id), parts.Price(id)
+            local row, price = parts.Item(id), fm.worth.Usual(id)
             row.color, row.cells = GREY, { { text = price and Money(price) or "-", width = 66, color = GREY }, { text = "", width = 76 } }
             lines[#lines + 1] = row
         else

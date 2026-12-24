@@ -47,10 +47,11 @@ local bar = Region(); bar.w, bar.h = 270, 12; bar.mark = Region()
 function bar:GetCenter() return 800, 600 end
 function bar.mark:GetCenter() return 820, 600 end
 local refreshed = 0
+local perBox = {} -- [container] = what one opening gave on average
 local held, released = {}, {}
 local ns = { boxes = { Is = function(id) return id == 3 or id == 21228 end },
     castBar = { Frame = function() return meter end }, mode = {},
-    worth = { Of = function(id) return id == 1 and 0 or 100 * id end },
+    worth = { Of = function(id) return id == 1 and 0 or 100 * id end, PerOpening = function(id) return perBox[id] end },
     Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { catchEffects = true }, OnLogin = function(fn) login = fn end,
     Listen = function(ev, fn) listeners[ev] = fn end,
     CaughtTarget = function() if panelOpen then return 700, 300 end end,
@@ -113,7 +114,7 @@ Run(FADE_AND_SPARKS); assert(not stage.shown, "everything landed: stage hidden")
 -- a second catch while the first still shows: the first stays and slides up above the new one; a container has no value
 listeners.CATCH({ { id = 1, qty = 1 } })
 Run(0.5); listeners.CATCH({ { id = 3, qty = 1 } }); Run(0.5)
-assert(Card("icon3").name.text == "item3" and Card("icon3").worth.text == "open it")
+assert(Card("icon3").name.text == "item3" and Card("icon3").worth.text == "no price", "never opened: nothing known")
 assert(Total() == "-" and Sum().x == PLACE[1] and Sum().y == PLACE[2], "a single kind: the total all the same, in the same place")
 assert(#Sums() == 2 and Sums()[2].value.text == "-" and Sums()[2].y > Card("icon3").y and Sums()[2].y < Card("icon1").y, "the older one took its own total up with it")
 Run(5); assert(not stage.shown)
@@ -336,9 +337,17 @@ do
     assert(Card("icon600").y > five.y and five.y > four.y and four.y > Card("icon2").y and four.y > y4 + 20, "in the order of their value")
     Run(8); assert(not stage.shown)
 end
--- a caught container says that it opens by itself, or that you have to
-ns.boxes.Auto = function() return true end
-listeners.CATCH({ { id = 3, qty = 1 } }); Run(0.4); assert(Card("icon3").worth.text == "opens"); Run(8); assert(not stage.shown); ns.boxes.Auto = nil
+-- a caught container shows what one gave on average; one sound per catch, by the worth of its best line, none for the container itself
+do
+    local played = {}
+    PlaySound = function(id) played[#played + 1] = id end
+    perBox[3] = 7000
+    listeners.CATCH({ { id = 3, qty = 2 } }); Run(0.5); assert(Card("icon3").worth.text == ns.Money(14000) and Total() == ns.Money(14000), "two of them: " .. tostring(Card("icon3").worth.text)); Run(8); assert(not stage.shown and #played == 0); perBox[3] = nil
+    listeners.CATCH({ { id = 4, qty = 1 } }); Run(8); assert(#played == 0, "a common fish is silent")
+    listeners.CATCH({ { id = 5, qty = 1 }, { id = 600, qty = 1 }, { id = 60, qty = 1 } }); Run(8); assert(table.concat(played, ",") == "63971", "only the best: " .. table.concat(played, ","))
+    played = {}; listeners.CATCH({ { id = 5, qty = 1 } }); Run(0.5); listeners.CATCH_MORE({ { id = 60, qty = 1 } }); Run(8); assert(table.concat(played, ",") == "120,31578", "a better one joins: " .. table.concat(played, ","))
+    played = {}; ns.db.catchSound = false; listeners.CATCH({ { id = 600, qty = 1 } }); Run(8); assert(#played == 0 and not stage.shown, "switched off"); ns.db.catchSound = nil; PlaySound = nil
+end
 ns.mode.on = nil
 
 -- no window to land in: the icon fades, no error

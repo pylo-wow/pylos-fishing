@@ -35,20 +35,10 @@ function parts.Sorted(items)
     return out
 end
 
--- The average price of an item when it was caught and of how many, nil before one was recorded (pieces caught with a price).
-function parts.AveragePrice(id)
-    local e = fm.db.catchPrices and fm.db.catchPrices[id]
-    if e and e.n > 0 then return e.sum / e.n, e.n end
-end
-
--- what one is worth: the average when it was caught, else the price now; nil without one
-function parts.Price(id)
-    local price = parts.AveragePrice(id) or fm.worth and fm.worth.Of and fm.worth.Of(id)
-    return price and price > 0 and price or nil
-end
-
 function parts.Tip(id)
-    local price, n = parts.AveragePrice(id)
+    local price, n = fm.worth.PerOpening(id)
+    if price then return { title = parts.Label(id), LF("Worth %s per opening on average (%d opened)", parts.Money(price), n) } end
+    price, n = fm.worth.Average(id)
     return { title = parts.Label(id), price and LF("Worth %s on average when caught (%d priced)", parts.Money(price), n)
         or L("No price recorded when caught yet") }
 end
@@ -114,7 +104,7 @@ local function Contents(cid, o)
     end
     if o.copper > 0 then Line("coins", { name = L("Coins"), icon = "Interface/Icons/INV_Misc_Coin_01" }, "", o.copper) end
     for _, item in ipairs(parts.Sorted(o.items)) do
-        local price = parts.Price(item.id)
+        local price = fm.worth.Usual(item.id)
         value = value + (price or 0) * item.n
         Line(item.id, parts.Item(item.id), tostring(item.n), price and price * item.n)
     end
@@ -131,7 +121,7 @@ function parts.Loot(items, narrow, opened)
         groups[key] = groups[key] or { n = 0, value = 0 }
         local g = groups[key]
         g[#g + 1] = item
-        item.price = parts.Price(item.id)
+        item.price = fm.worth.Usual(item.id)
         item.total = item.price and item.price * item.n
         local o = opened and opened[item.id]
         if o then
