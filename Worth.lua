@@ -86,7 +86,7 @@ end
 -- What makes a catch special is no fixed sum but how much more it is worth than usual (Flight.lua): a line of a catch than the
 -- usual one of the zone, the median of its last catches (one treasure does not move it); a line out of a container than what
 -- that kind of container gives on average. Until enough are known only the quality counts.
-local CATCHES, CATCHES_MIN, CATCH_TIMES = 50, 10, { 5, 20, 100 }
+local CATCHES, CATCHES_MIN, CATCH_TIMES = 50, 10, { 4, 15, 60 }
 local OPENINGS_MIN, BOX_TIMES = 5, { 1, 2, 4 }
 local LEAST = 100 -- below 1 silver nothing is special, however little is usual
 

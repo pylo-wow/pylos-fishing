@@ -234,7 +234,7 @@ local function display()
             { kind = "check", field = "catchEffects", label = "Catch display and skill-up light",
               tip = "Name, value and total of a catch above the cast timer, then the icons fly into the window; a skill-up lights the cast timer." },
             { kind = "check", field = "catchSound", label = "Sound of valuable catches", dep = "catchEffects",
-              tip = "For a green item or a line worth 5 times the usual catch of the zone; other sounds from 20 and 100 times. What is in a container is compared with what it gives on average." },
+              tip = "For a green item or a line worth 4 times the usual catch of the zone; other sounds from 15 and 60 times. What is in a container is compared with what it gives on average." },
             { kind = "check", field = "cardReveal", label = "Collector card reveal",
               tip = "New cards and tiers appear big on screen. Off: a chat line and a banner." },
             { kind = "check", field = "cardSound", label = "Sound of the card reveal", dep = "cardReveal",

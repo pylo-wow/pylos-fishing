@@ -8,15 +8,15 @@ local GAP = 5.5 -- seconds from one to the next: the longest stands 4.6
 -- what the chat says, the items = { id, pieces, copper of one, quality }, box = the container they come out of
 local SHOW = {
     { "a common fish, 4 copper: silent", { { 6291, 1, 4, 1 } } },
-    { "8 times the usual catch (from 5)", { { 13758, 1, 850, 1 } } },
-    { "75 times (from 20)", { { 13422, 1, 7500, 1 } } },
-    { "1250 times (from 100)", { { 13888, 1, 125000, 1 } } },
-    { "a green item of little worth: like 5 times", { { 5498, 1, 200, 2 } } },
-    { "a blue item: like 20 times", { { 19979, 1, 300, 3 } } },
-    { "an epic item: like 100 times", { { 19970, 1, 300, 4 } } },
-    { "several at once: one sound, that of the best", { { 6291, 3, 4, 1 }, { 13758, 2, 850, 1 }, { 13422, 1, 7500, 1 } } },
+    { "8 times the usual catch (from 4)", { { 13758, 1, 850, 1 } } },
+    { "45 times (from 15)", { { 13422, 1, 4500, 1 } } },
+    { "1250 times (from 60)", { { 13888, 1, 125000, 1 } } },
+    { "a green item of little worth: like 4 times", { { 5498, 1, 200, 2 } } },
+    { "a blue item: like 15 times", { { 19979, 1, 300, 3 } } },
+    { "an epic item: like 60 times", { { 19970, 1, 300, 4 } } },
+    { "several at once: one sound, that of the best", { { 6291, 3, 4, 1 }, { 13758, 2, 850, 1 }, { 13422, 1, 4500, 1 } } },
     { "without a price: silent", { { 18365, 1, 0, 0 } } },
-    { "a container: like a fish, by what one gives on average", { { 21228, 1, 8500, 1 } } },
+    { "a container: like a fish, by what one gives on average", { { 21228, 1, 5000, 1 } } },
     { "a container is opened, little in it: silent", { { 6522, 2, 40, 1 }, { 7974, 1, 60, 1 } }, box = 21150 },
     { "a container is opened, a treasure in it", { { 6522, 2, 40, 1 }, { 7080, 1, 32000, 2 }, { 13926, 1, 85000, 2 } }, box = 21228 },
 }
@@ -34,7 +34,7 @@ local function Play(i)
     local function Price(id) return made[id][3] end
     -- the display asks for them only while it is given the items
     worth.Of, worth.PerOpening, fm.ItemQuality = Price, Price, function(id) return made[id][4] end
-    worth.Marks = function(_, box) return box and { 2000, 4000, 8000 } or { 500, 2000, 10000 } end
+    worth.Marks = function(_, box) return box and { 2000, 4000, 8000 } or { 400, 1500, 6000 } end
     local ok, err = pcall(fm.flight.Show, items, SHOW[i].box)
     worth.Of, worth.PerOpening, worth.Marks, fm.ItemQuality = of, per, marks, quality
     if not ok then error(err, 0) end

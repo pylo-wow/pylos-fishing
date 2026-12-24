@@ -132,7 +132,7 @@ de["Name, value and total of a catch above the cast timer, then the icons fly in
 de["Collector card reveal"] = "Enthüllung der Sammelkarten"
 de["New cards and tiers appear big on screen. Off: a chat line and a banner."] = "Neue Karten und Stufen erscheinen groß auf dem Bildschirm. Aus: eine Chatzeile und ein Banner."
 de["Sound of valuable catches"] = "Ton bei wertvollen Fängen"
-de["For a green item or a line worth 5 times the usual catch of the zone; other sounds from 20 and 100 times. What is in a container is compared with what it gives on average."] = "Bei einem grünen Gegenstand oder einer Zeile, die 5-mal so viel wert ist wie der übliche Fang im Gebiet; andere Töne ab 20- und 100-mal. Der Inhalt eines Behälters wird mit dessen Durchschnitt verglichen."
+de["For a green item or a line worth 4 times the usual catch of the zone; other sounds from 15 and 60 times. What is in a container is compared with what it gives on average."] = "Bei einem grünen Gegenstand oder einer Zeile, die 4-mal so viel wert ist wie der übliche Fang im Gebiet; andere Töne ab 15- und 60-mal. Der Inhalt eines Behälters wird mit dessen Durchschnitt verglichen."
 de["Sound of the card reveal"] = "Ton der Kartenenthüllung"
 de["The sounds that go with the reveal."] = "Die Töne zur Enthüllung."
 de["Alert sound"] = "Warnton"
