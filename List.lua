@@ -665,11 +665,20 @@ function Pane:Paint()
     end
 end
 
+-- the line of a layout with a panel under it, the panel, and whether it is the first of its rows
+local function Opened(places)
+    for i, at in ipairs(places) do
+        if at.class == "panel" then return places[i - 1], at, i < 3 or places[i - 2].class ~= "cards" end
+    end
+end
+
 -- Finds the places of these lines, without showing them.
 function Pane:Lay(lines)
     self.lines, self.places, self.blend, self.glide = lines, {}, nil, nil
     self:SetScript("OnUpdate", nil)
     self.total = Layout(self, lines, 0, self.wide - BAR_ROOM, 0, self.places)
+    local row, _, first = Opened(self.places)
+    if row and not first then self.total = math.max(self.total, row.y + self.high) end -- room to scroll it to the top
 end
 
 -- Shows the lines on their way from another layout, t = 0: still there, 1: in their places.
@@ -690,31 +699,24 @@ local function Glide(self, elapsed)
     self:Paint()
 end
 
--- the line of a layout with a panel under it, and what the panel is of
-local function Opened(places)
-    for i, at in ipairs(places) do if at.class == "panel" then return places[i - 1], at end end
-end
-
 -- Shows these lines. `reveal`: scroll so far that the chosen one (line.on) can be seen. With pane.smooth set by the caller
 -- lines that are new or gone since the last drawing glide in and out.
 function Pane:Draw(lines, reveal)
     local g = self.smooth and #self.places > 0 and { time = 0, places = self.places, total = self.total, from = self.offset } or nil
     self:Lay(lines)
-    local row, panel = Opened(self.places)
+    local row, panel, first = Opened(self.places)
     if g and panel then
         local oldRow, old = Opened(g.places)
         if old and oldRow.line.id == row.line.id and old.line.id ~= panel.line.id then g = nil end -- another one of the same row takes its place
     end
     if reveal then
-        for i, at in ipairs(self.places) do
+        for _, at in ipairs(self.places) do
             if at.line.on then
                 local top, bottom = at.y, at.y + at.h
-                if at == row then -- it stays where it was clicked when another panel above it closes, and shows what is open under it
-                    bottom = panel.y + panel.h
-                    if i > 1 and self.places[i - 1].class ~= "cards" then top = 0 end -- the first row: the tiles over it stay in sight
-                    for _, old in ipairs(g and g.places or {}) do if old.line.id == at.line.id then self.offset = self.offset + at.y - old.y end end
-                end
-                if at.y < self.offset then self.offset = top
+                if at == row then bottom = panel.y + panel.h end
+                if at == row and first then top = 0 end -- the tiles over it stay in sight
+                if at == row and not first then self.offset = top -- every other row goes to the top
+                elseif at.y < self.offset then self.offset = top
                 elseif bottom > self.offset + self.high then self.offset = math.min(top, bottom - self.high) end
                 break
             end

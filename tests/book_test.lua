@@ -300,7 +300,7 @@ do -- 14 cards in three rows: the details under the row, or beside small cards
     for i = 1, 14 do many[i] = { id = i == 1 and 10 or 100 + i, n = 60 - i } end
     fm.Cards = function() return many end
     local function Card(id) for _, f in ipairs((db.cardsBeside and j.list or j.full).shownLines) do for _, c in ipairs(f.cards or {}) do if c.shown and c.card.id == id then return c end end end error("no card " .. id) end
-    local function Press(id) Card(id).scripts.OnClick(Card(id)) end
+    local function Press(id) if not pcall(Card, id) then j.full:ScrollBy(-1e6) end if not pcall(Card, id) then j.full:ScrollBy(1e6) end Card(id).scripts.OnClick(Card(id)) end
     local function At() local out = {}; for i, at in ipairs(j.full.places) do if at.class == "cards" then out[#out + 1] = "row" elseif at.class == "panel" then out[#out + 1] = "panel" .. at.line.id end end return table.concat(out, " ") end
     local function Panel() for i, at in ipairs(j.full.places) do if at.class == "panel" then return at, j.full.places[i - 1] end end end
     Tab("zones"); raw.Go({ tab = "collection" }, true); eq(At(), "row row row", "three rows")
@@ -312,6 +312,7 @@ do -- 14 cards in three rows: the details under the row, or beside small cards
     Press(114); Rest(); Press(10); Rest(); j.full:ScrollBy(-1e6); j.full:ScrollBy(60); Cell("Feralas | 9", "Map"); j.back.scripts.OnClick(); eq(j.full.offset .. At(), "60row panel10 row row", "back from the map: as it was left")
     local state = fm.JournalState(); fm.ReopenJournal(state); eq(j.full.offset .. At(), "60row panel10 row row", "after a reload too")
     Press(10); Rest(); j.full:ScrollBy(-1e6); local high = book.HEIGHT; j.full.high = 200; Press(10); Rest(); eq(j.full.offset .. At(), "0row panel10 row row", "first row, details longer than the window: the tiles stay"); Press(10); Rest(); j.full:ScrollBy(140); Press(107); Rest(); eq(j.full.offset, select(2, Panel()).y, "another row: up to its cards"); j.full.high = high
+    for _, id in ipairs({ 109, 114 }) do Press(id); Rest(); eq(j.full.offset, select(2, Panel()).y, "at the top, also the last row with little under it"); book.Refresh(); eq(j.full.offset, select(2, Panel()).y, "stays") end; Press(114); Rest(); eq(j.full.offset <= j.full.total - j.full.high or j.full.offset == 0, true, "closed: no empty room"); Press(107); Rest()
     Press(107); Rest(); Press(10); Rest()
     -- the other way: the button at the top
     for _, b in ipairs(j.views) do if b.shown and b.label.text == "Layout: B" then b.scripts.OnClick(b) break end end
