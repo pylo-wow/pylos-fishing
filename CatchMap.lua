@@ -1,5 +1,5 @@
 -- Where a fish was caught and how often: the catches per field of the zone map (db.catchSpots), and the map that the
--- journal shows of a fish or a zone (Book.lua). Kept on this computer only, like everything here.
+-- journal shows of a zone (Book.lua). Kept on this computer only, like everything here.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -101,21 +101,6 @@ local function MostFirst(a, b)
     return a.key < b.key
 end
 
--- The zones this item was caught in, the most first: { key = map id, name, n }.
-function spots.Zones(id)
-    local out = {}
-    for mapID, fields in pairs(fm.db.catchSpots or {}) do
-        local n = 0
-        for _, field in pairs(fields) do n = n + (field.items[id] or 0) end
-        if n > 0 then
-            local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
-            out[#out + 1] = { key = mapID, name = info and info.name or "?", n = n }
-        end
-    end
-    table.sort(out, MostFirst)
-    return out
-end
-
 -- The fish a zone is known for, without its own catches: { [id] = true }: its open water (ZoneFish.lua) and its pools.
 -- Empty for a zone the addon has no list for.
 function spots.Known(mapID)
@@ -148,8 +133,7 @@ function spots.Fields(id, mapID)
         local n = field.items[id]
         if n then
             local x, y = PlaceOf(key, field)
-            fields[#fields + 1] = { key = key, x = x, y = y, n = n, sub = field.sub,
-                pool = field.pool and field.pool[id] or 0, open = field.open and field.open[id] or 0 }
+            fields[#fields + 1] = { key = key, x = x, y = y, n = n, sub = field.sub, open = field.open and field.open[id] or 0 }
             local s = byName[field.sub]
             if not s then s = { key = field.sub, n = 0 }; byName[field.sub] = s; subs[#subs + 1] = s end
             s.n = s.n + n
@@ -160,17 +144,13 @@ function spots.Fields(id, mapID)
     return fields, subs
 end
 
-local function Place(sub) return sub ~= "" and sub or L("(no sub-zone)") end
-
 --------------------------------------------------------------------
 -- The map
 --------------------------------------------------------------------
 
-local DOT = 6 -- pixels
-local CLOSEST, MARGIN = 0.3, 0.04 -- the smallest part of the zone shown (closer, its art would blur); room around the outer dots
+local CLOSEST, MARGIN = 0.3, 0.04 -- the smallest part of the zone shown (closer, its art would blur); room around the outer places
 local STEP, NEAREST = 1.5, 0.12 -- one click on + or -; the smallest part the buttons reach
-local POOL, OPEN, UNKNOWN = { 0.25, 0.85, 1 }, { 1, 0.42, 0.17 }, { 0.75, 0.75, 0.75 }
-local ROUND = "Interface/CharacterFrame/TempPortraitAlphaMask"
+local POOL, OPEN = { 0.25, 0.85, 1 }, { 1, 0.42, 0.17 }
 
 function spots.Height(width) return math.floor(width * 2 / 3) end -- the zone maps are 3 to 2
 
@@ -232,35 +212,7 @@ function spots.TipWater(tip, pool, open)
     if open > 0 then tip:AddLine(LF("%d from open water", open), unpack(OPEN)) end
 end
 
-local function DotTip(dot)
-    local GameTooltip = fm.Tooltip()
-    GameTooltip:SetOwner(dot, "ANCHOR_TOP")
-    GameTooltip:SetText(Place(dot.field.sub), 1, 1, 1)
-    GameTooltip:AddLine(LF("%d caught", dot.field.n), 0.8, 0.8, 0.8)
-    spots.TipWater(GameTooltip, dot.field.pool, dot.field.open)
-    GameTooltip:Show()
-end
-
-local function MakeDot(row, i)
-    local dot = CreateFrame("Frame", nil, row.box)
-    dot:SetSize(DOT, DOT)
-    dot:SetHitRectInsets(-2, -2, -2, -2) -- easier to point at than it is big
-    dot:SetFrameLevel(row.box:GetFrameLevel() + 1 + i)
-    local disc, mask = dot:CreateTexture(nil, "ARTWORK"), dot:CreateMaskTexture()
-    disc:SetAllPoints()
-    disc:SetTexture("Interface/Buttons/WHITE8x8")
-    mask:SetTexture(ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    mask:SetAllPoints(disc)
-    disc:AddMaskTexture(mask)
-    dot.disc = disc
-    dot:EnableMouse(true)
-    dot:SetMouseClickEnabled(false) -- a click goes to the map under it, to drag it
-    dot:SetScript("OnEnter", DotTip)
-    dot:SetScript("OnLeave", function() fm.HideTooltip() end)
-    return dot
-end
-
--- The part of the zone that holds all the dots: its left and upper edge and its size, as shares of the map.
+-- The part of the zone that holds all these places: its left and upper edge and its size, as shares of the map.
 local function Part(fields)
     if not fields[1] then return 0, 0, 1 end
     local left, right, top, bottom = 1, 0, 1, 0
@@ -274,7 +226,7 @@ local function Part(fields)
     return Edge(left, right), Edge(top, bottom), size
 end
 
--- Shows this part of the map until another one is wanted (row.view; without it the part with the dots).
+-- Shows this part of the map until another one is wanted (row.view; without it the part with the places).
 local function Look(row, left, top, size)
     local function Edge(v) return math.max(0, math.min(1 - size, v)) end
     row.view = { Edge(left), Edge(top), size }
@@ -301,12 +253,12 @@ function spots.Cursor(row)
 end
 
 function spots.MakeMap(row)
-    row.pieces, row.dots = {}, {}
+    row.pieces = {}
     row.box = CreateFrame("Frame", nil, row) -- the window on the map
     row.box:SetPoint("TOPLEFT")
     row.box:SetClipsChildren(true)
     row.canvas = CreateFrame("Frame", nil, row.box) -- the whole map behind it
-    local shade = row.canvas:CreateTexture(nil, "BORDER") -- the dots stand out better
+    local shade = row.canvas:CreateTexture(nil, "BORDER") -- the waters stand out better
     shade:SetAllPoints()
     shade:SetColorTexture(0, 0, 0, 0.25)
     local function Button(width, point, x, y, text, click)
@@ -322,6 +274,8 @@ function spots.MakeMap(row)
     end)
     row.closer = Button(24, "BOTTOMRIGHT", -4, 26, "+", function() Zoom(row, 1 / STEP) end)
     row.wider = Button(24, "BOTTOMRIGHT", -4, 4, "-", function() Zoom(row, STEP) end)
+    row.filter = fm.list.Dropdown(row.box, function(self) row.map.filter.click(self) end)
+    row.filter:SetPoint("TOPLEFT", 8, -8)
     row.box:EnableMouseWheel(true)
     row.box:SetScript("OnMouseWheel", function(_, delta)
         local x, y = spots.Cursor(row)
@@ -348,12 +302,11 @@ function spots.MakeMap(row)
     end)
 end
 
--- map: see spots.MapOf; the dots are those of the fish
+-- map: see spots.MapOf; filter = { text, click(button) }: the choice in its corner, or none
 function spots.DrawMap(row, map, width)
     local height = spots.Height(width)
-    local shows = (map.item or "waters") .. ":" .. map.id
-    if row.shows ~= shows then row.view = { 0, 0, 1 } end -- another fish or zone begins with the whole zone
-    row.map, row.width, row.shows = map, width, shows
+    if row.shows ~= map.id then row.view = { 0, 0, 1 } end -- another zone begins with the whole zone
+    row.map, row.width, row.shows = map, width, map.id
     local left, top, size = Part(map.fields)
     local close = size < 1
     if row.view then left, top, size = unpack(row.view) end
@@ -362,8 +315,9 @@ function spots.DrawMap(row, map, width)
     row.zoom:SetText(size < 1 and L("Whole zone") or L("Only the places"))
     row.closer:SetEnabled(size > NEAREST)
     row.wider:SetEnabled(size < 1)
-    local dots = map.item and map.fields or {}
-    for _, b in ipairs({ row.zoom, row.closer, row.wider }) do b:SetFrameLevel(row.box:GetFrameLevel() + #dots + 10) end -- over the pool icons too
+    row.filter:SetShown(map.filter ~= nil)
+    if map.filter then row.filter.Write(map.filter.text) end
+    for _, b in ipairs({ row.zoom, row.closer, row.wider, row.filter }) do b:SetFrameLevel(row.box:GetFrameLevel() + 10) end -- over the pool icons
     local mapW, mapH = width / size, height / size
     row.box:SetSize(width, height)
     row.canvas:SetSize(mapW, mapH)
@@ -371,21 +325,17 @@ function spots.DrawMap(row, map, width)
     row.canvas:SetPoint("TOPLEFT", -left * mapW, top * mapH)
     DrawArt(row, map.id, mapW)
     fm.water.Draw(row, map.waters, mapW)
-    fm.DrawPoolPins(row, not map.item and map.id, mapW, mapH)
-    for i, field in ipairs(dots) do
-        local dot = row.dots[i] or MakeDot(row, i)
-        local color = field.pool > field.open and POOL or field.open > 0 and OPEN or UNKNOWN -- where most of them came from
-        dot.disc:SetVertexColor(unpack(color))
-        row.dots[i], dot.field = dot, field
-        dot:ClearAllPoints()
-        dot:SetPoint("CENTER", row.box, "TOPLEFT", (field.x - left) * mapW, -(field.y - top) * mapH)
-        dot:SetShown(field.x >= left and field.x <= left + size and field.y >= top and field.y <= top + size)
-    end
-    for i = #dots + 1, #row.dots do row.dots[i]:Hide() end
+    fm.DrawPoolPins(row, map.id, mapW, mapH, map.item)
 end
 
--- The map of a zone with its waters (nil: the addon has no shapes for it) and pools, or with the places of one fish.
+-- Whether the map of a zone can show where this fish or container is caught (early catches have no place).
+function spots.Shows(id, mapID)
+    return spots.Known(mapID)[id] or spots.Fields(id, mapID)[1] ~= nil
+end
+
+-- The map of a zone with its waters (nil: the addon has no shapes for it) and pools. item: a fish or a container, only what
+-- it is caught in stands out.
 function spots.MapOf(mapID, item)
-    if item then return { id = mapID, item = item, fields = (spots.Fields(item, mapID)) } end
-    return { id = mapID, waters = fm.water.Of(mapID) and fm.water.Fished(mapID) or nil, fields = spots.Places(mapID) }
+    return { id = mapID, item = item, waters = fm.water.Of(mapID) and fm.water.Fished(mapID) or nil,
+        fields = item and (spots.Fields(item, mapID)) or spots.Places(mapID) }
 end

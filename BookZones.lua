@@ -334,6 +334,30 @@ local function Choices(fished, new)
     return out
 end
 
+-- What to look for on the map: the fish and containers of the zone that have a card, the most caught there first.
+local function ToFind(z)
+    local ids, out = fm.spots.Known(z.id), {}
+    for id, n in pairs(z.items) do if n > 0 and fm.spots.HasCard(id) and fm.spots.Shows(id, z.id) then ids[id] = true end end
+    for id in pairs(ids) do
+        local n = z.items[id] or 0
+        if fm.FishCaught(id) > 0 then out[#out + 1] = { key = id, name = parts.Label(id), icon = parts.Icon(id), n = n, note = n > 0 and LF("%d caught", n) or nil } end
+    end
+    table.sort(out, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
+    return out
+end
+
+local function Map(z, route)
+    local items, shown = ToFind(z), nil
+    for _, item in ipairs(items) do if item.key == route.fish then shown = item end end
+    table.insert(items, 1, { key = 0, name = L("All fish") })
+    local map = fm.spots.MapOf(z.id, shown and shown.key)
+    map.filter = { text = shown and ("|T%s:16:16|t %s"):format(shown.icon, shown.name) or L("All fish"), click = function(button)
+        fm.Pick({ title = L("What are you looking for?"), items = items, chosen = shown and shown.key or 0, anchor = button,
+            pick = function(item) book.Go({ tab = "zones", entry = route.entry, view = "map", fish = item.key }) end })
+    end }
+    return map
+end
+
 local function Toggle(name) showAll[name] = not showAll[name] or nil; book.Refresh() end
 
 -- Gear: for the zone, or for one of its sub-zones with a skill of its own
@@ -366,9 +390,11 @@ local function Page(route, query)
     local page = { title = (view == "gear" or route.entry == HERE) and sub and z.name .. ": " .. sub or z.name, views = views, view = view, search = "Search a zone" }
     if view ~= "gear" and route.entry ~= HERE then sub, place = nil, { map = z.id } end -- the others are about the whole zone
     if view == "map" then
-        page.map = fm.spots.MapOf(z.id)
+        page.map = Map(z, route)
         page.choose = { text = z.name, click = function(button)
-            fm.Pick({ title = L("Zone"), items = Choices(fished, new), chosen = z.id, anchor = button, pick = function(item) Go(item.key, "map") end })
+            fm.Pick({ title = L("Zone"), items = Choices(fished, new), chosen = z.id, anchor = button, pick = function(item)
+                book.Go({ tab = "zones", entry = item.key, view = "map", fish = route.fish })
+            end })
         end }
         return page
     end

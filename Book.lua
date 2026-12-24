@@ -4,7 +4,7 @@
 --                Leave = function() end (optional: the page is left or the window closes),
 --                home = entry (optional: the tab has no table, it opens on this entry),
 --                TableView = function(entry) return view end (optional: the view of the table this entry is in) }
--- route = { tab, entry, view }: without an entry the table over the whole width, with one its page: the list of entries at
+-- route = { tab, entry, view, fish = the one a map shows }: without an entry the table over the whole width, with one its page: the list of entries at
 -- the left, the entry at the right. book.Go(route) opens it. A page is a table made anew with every draw:
 --   { title, views = { { key, name }, ... } (buttons at the upper right), view = the shown one, search = false (no search
 --     line) or its hint, full = lines, or list = lines and detail = lines (List.lua), or map = a map (CatchMap.lua): in
@@ -57,7 +57,8 @@ function book.Route() return now end
 local function Clean(route)
     local tab = type(route) == "table" and byKey[route.tab] or tabs[1]
     local entry = type(route) == "table" and route.tab == tab.key and route.entry or nil
-    return { tab = tab.key, entry = tonumber(entry) or entry or tab.home, view = type(route) == "table" and route.view or nil }
+    return { tab = tab.key, entry = tonumber(entry) or entry or tab.home, view = type(route) == "table" and route.view or nil,
+        fish = type(route) == "table" and tonumber(route.fish) or nil }
 end
 
 local function Table(route)
@@ -149,7 +150,7 @@ local function Show(route)
         if tab.Leave then tab.Leave() end
     end
     last[now.tab] = now
-    fm.db.journalView = { tab = now.tab, entry = now.entry, view = now.view }
+    fm.db.journalView = { tab = now.tab, entry = now.entry, view = now.view, fish = now.fish }
     if frame then
         (now.entry and frame.list or frame.full).offset = offsets[OffsetKey(now)] or 0
         if not (SameEntry(before, now) and before.view == now.view) then frame.detail.offset = 0 end
@@ -170,7 +171,7 @@ function book.Go(route, fresh)
         stack = route.entry and not byKey[route.tab].home and { Table(route) } or {}
     elseif SameEntry(now, route) and now.entry then -- another view; the map comes back to the one before it
         if route.view == "map" and now.view ~= "map" then stack[#stack + 1] = now
-        elseif now.view == "map" and SameEntry(top, route) then stack[#stack] = nil end
+        elseif now.view == "map" and route.view ~= "map" and SameEntry(top, route) then stack[#stack] = nil end
     elseif now.tab == route.tab and now.entry and route.entry then -- another one of the list takes its place
         if SameEntry(top, now) then stack[#stack] = { tab = top.tab, entry = route.entry, view = top.view } end
     elseif now.tab ~= route.tab or route.entry then

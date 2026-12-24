@@ -8,7 +8,6 @@ local GREY = list.GREY
 
 local poolSort = { by = 3 }  -- gold per hour
 local opened = {}            -- [item/zone] = true: the zones that show their sub-zones
-local picked = {}            -- [item] = the zone its map shows
 
 local function Go(entry, view) book.Go({ tab = "collection", entry = entry, view = view }) end
 
@@ -66,10 +65,10 @@ local function CardTable(cards, query)
     return lines
 end
 
-local function CardList(cards, id, view, query)
+local function CardList(cards, id, query)
     local lines = { { head = L(fm.boxes.Is(id) and "Containers" or "Fish"), cells = { { text = L("Caught"), width = 70 } } } }
     for i, c in ipairs(Search(cards, query)) do
-        lines[i + 1] = { name = c.name, icon = c.icon, dim = not c.tier, on = c.id == id, click = function() Go(c.id, view) end,
+        lines[i + 1] = { name = c.name, icon = c.icon, dim = not c.tier, on = c.id == id, click = function() Go(c.id) end,
             cells = c.tier and { { text = tostring(c.n), width = 46, color = GREY } } or nil }
     end
     return lines
@@ -112,25 +111,29 @@ local function Waters(id, map)
         { text = open and L("yes") or "-", width = 92, color = open and list.GREEN or GREY }
 end
 
+-- the map of a zone with this fish chosen; none where it could not show the fish
+local function MapCell(id, map)
+    if not (map and fm.spots.Shows(id, map)) then return { text = "", width = 70 } end
+    return { text = L("Map"), width = 70, arrow = true, color = list.GOLD, click = function() book.Go({ tab = "zones", entry = map, view = "map", fish = id }) end }
+end
+
 local function WhereCaught(lines, id, also)
-    local zones, mapped, fish = CaughtIn(id), {}, fm.data.IS_FISH[id]
-    for _, z in ipairs(fm.spots.Zones(id)) do mapped[tonumber(z.key) or z.key] = z.key end
+    local zones, fish = CaughtIn(id), fm.data.IS_FISH[id]
     if #zones == 0 then return end
     lines[#lines + 1] = { head = L("Where caught"), cells = fish and { { text = L("Caught"), width = 60 }, { text = L("Pools"), width = 92 },
         { text = L("Open water"), width = 92 }, { text = "", width = 70 } } or { { text = "", width = 120 }, { text = L("Caught"), width = 60 }, { text = "", width = 70 } } }
     for _, z in ipairs(zones) do
-        local map, key = z.id and mapped[z.id], id .. "/" .. z.name
-        local go = map and { text = L("Map"), width = 70, arrow = true, color = list.GOLD, click = function() picked[id] = map; Go(id, "map") end } or { text = "", width = 70 }
+        local key, _, subs = id .. "/" .. z.name, fm.spots.Fields(id, z.id)
+        local go = MapCell(id, z.id)
         local cells = { { bar = z.n / zones[1].n, width = 120 }, { text = tostring(z.n), width = 60 }, go }
         if fish then
             local pools, open = Waters(id, z.id)
             cells = { { text = tostring(z.n), width = 60 }, pools, open, go }
         end
-        lines[#lines + 1] = { name = z.name, arrow = map and (opened[key] and "open" or "closed") or nil,
-            click = map and function() opened[key] = not opened[key] or nil; book.Refresh() end or nil,
+        lines[#lines + 1] = { name = z.name, arrow = subs[1] and (opened[key] and "open" or "closed") or nil,
+            click = subs[1] and function() opened[key] = not opened[key] or nil; book.Refresh() end or nil,
             cells = cells }
-        if map and opened[key] then
-            local _, subs = fm.spots.Fields(id, map)
+        if opened[key] then
             for _, s in ipairs(subs) do
                 lines[#lines + 1] = { name = s.key ~= "" and s.key or L("(no sub-zone)"), indent = 24, color = GREY,
                     cells = fish and { { text = tostring(s.n), width = 60 }, { text = "", width = 92 }, { text = "", width = 92 }, { text = "", width = 70 } }
@@ -143,8 +146,7 @@ local function WhereCaught(lines, id, also)
     lines[#lines + 1] = { head = L("Also found in"), count = #also }
     for _, z in ipairs(also) do
         local pools, open = Waters(id, z.id)
-        lines[#lines + 1] = { name = z.name, color = GREY, cells = { { text = "-", width = 60, color = GREY }, pools, open,
-            { text = L("Map"), width = 70, arrow = true, color = list.GOLD, click = function() book.Go({ tab = "zones", entry = z.id, view = "map" }) end } } }
+        lines[#lines + 1] = { name = z.name, color = GREY, cells = { { text = "-", width = 60, color = GREY }, pools, open, MapCell(id, z.id) } }
     end
 end
 
@@ -236,27 +238,8 @@ local function CardPage(route, cards, query)
     local card
     for _, c in ipairs(cards) do if c.id == route.entry then card = c end end
     if not card then return nil end
-    local id, isBox = card.id, fm.boxes.Is(card.id)
-    local zones = card.tier and fm.spots.Zones(id) or {}
-    local views = { { "overview", L("Overview") } }
-    if #zones > 0 then views[#views + 1] = { "map", L("Map") } end
-    local view = "overview"
-    for _, v in ipairs(views) do if v[1] == route.view then view = route.view end end
-    local page = { title = card.name, views = views, view = view }
-    if view == "map" then
-        local shown = zones[1]
-        for _, z in ipairs(zones) do if z.key == picked[id] then shown = z end end
-        page.map = fm.spots.MapOf(shown.key, id)
-        page.choose = { text = shown.name .. "  " .. shown.n, click = function(button)
-            local items = {}
-            for i, z in ipairs(zones) do items[i] = { key = z.key, name = z.name, note = tostring(z.n) } end
-            fm.Pick({ title = L("Zone"), items = items, chosen = shown.key, anchor = button, pick = function(item) picked[id] = item.key; book.Refresh() end })
-        end }
-        return page
-    end
-    page.list = CardList(cards, id, route.view, query)
-    page.detail = Overview(card, isBox and fm.ContainerContents(id) or nil)
-    return page
+    local id = card.id
+    return { title = card.name, list = CardList(cards, id, query), detail = Overview(card, fm.boxes.Is(id) and fm.ContainerContents(id) or nil) }
 end
 
 local function Page(route, query)

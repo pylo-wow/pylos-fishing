@@ -58,7 +58,7 @@ fm.db = { reopen = true, zoneStats = {
     outcomes = { [1] = { [""] = { [200] = { 5, 2, 0, 0 }, [180] = { 5, 1, 0, 0 } } } },
     poolSpots = { [1] = { { name = "Big Wreckage", n = 5, visits = 1 }, { name = "Big Wreckage", n = 2, visits = 1 }, { name = "Fishing Bobber", n = 9 } } },
     poolLoot = { ["Big Wreckage"] = { [10] = 6, [12] = 2 } }, poolStats = { ["Big Wreckage"] = { n = 7, secs = 3600, value = 900 }, ["~open"] = { n = 60, secs = 3600, value = 300 } },
-    catchSpots = { [1] = { [5] = { sub = "Port", items = { [10] = 30 } }, [9] = { sub = "", items = { [10] = 10 } } }, [2] = { [5] = { sub = "Coast", items = { [10] = 9 } } } },
+    catchSpots = { [1] = { [5] = { sub = "Port", items = { [10] = 30, [50] = 5 } }, [9] = { sub = "", items = { [10] = 10 } } }, [2] = { [5] = { sub = "Coast", items = { [10] = 9 } } } },
     waterCatches = {}, catchHours = { [0] = { server = { [2] = 20 }, months = { [12] = 20 } }, [10] = { server = { [2] = 15 }, months = { [12] = 15 } } },
     zoneBites = { [1] = { casts = { [2] = 40 }, fish = { [10] = { [2] = 8 } } } }, containerHits = { [50] = { opens = 4, [500] = 3 } } }
 local rank = 200
@@ -68,7 +68,7 @@ UnitLevel = function() return 60 end
 fm.check = { Hint = function() return "Get a lure." end, Look = function(place) return place end, Lines = function(place, all, toggle)
     fm.asked = place or "here"; return { { note = "gear" }, { name = "Show all 9", click = function() toggle("Lure") end }, { note = all.Lure and "every lure" or "four" } }
 end }
-fm.zoneFish = { [1] = { 10, 99, 88 }, [4] = { 10 } } -- Tanaris, Winterspring
+fm.zoneFish, fm.areaFish = { [1] = { 10, 99, 88 }, [4] = { 10 } }, {} -- Tanaris, Winterspring
 fm.poolMap = { Fish = function(map) return map == 1 and { [10] = 3 } or map == 4 and { [10] = 1, [88] = 2 } or map == 2 and { [10] = 6 } or {}, map == 2 end }
 for _, name in ipairs({ "Window", "List", "Pick", "Skill", "Cards", "CatchMap", "Waters", "WaterMap", "Book", "BookParts", "Journal", "BookZones", "BookCollection", "BookHistory" }) do
     if name == "Window" then fm.FadeTogether = function() end; fm.NewDialog = function(n, r) local f = CreateFrame("Frame", n); f:Hide(); fm.AddWindow(f, r); return f end end
@@ -266,21 +266,31 @@ eq(pick.shown, false, "picked"); eq(title, "Journal - Winterspring", "another zo
 View("Overview"); Has("Winterspring/"); HasNot("casts", "nothing counted")
 View("Map"); j.back.scripts.OnClick(); eq(Views():match("<(.-)>"), "Overview", "back from the map: where it was opened")
 View("Map"); View("Overview")
+-- the fish to look for: those with a card; it stays with another zone that has it, and does not cost the way back
+View("Map"); eq(j.map.filter.shown, true, "the choice"); eq(j.map.filter.label.text, "All fish", "all of them first"); eq(j.map.map.item, nil, "nothing stands out")
+j.map.filter.scripts.OnClick(j.map.filter); local names = {}; for i, f in ipairs(pick.list.shownLines) do names[i] = RowText(f) end
+eq(table.concat(names, ", "), "All fish, item10", "one without a card is not named"); local eel = PickRow("item10"); eel.scripts.OnClick(eel)
+eq(j.map.map.item, 10, "chosen"); eq(Plain(j.map.filter.label.text), "item10", "it says so"); eq(j.map.map.id, 4, "the same zone")
+j.choose.scripts.OnClick(j.choose); w = PickRow("Tanaris"); w.scripts.OnClick(w); eq(j.map.map.id .. "/" .. j.map.map.item, "1/10", "goes along")
+j.map.filter.scripts.OnClick(j.map.filter); names = {}; for i, f in ipairs(pick.list.shownLines) do names[i] = RowText(f) end; eq(table.concat(names, ", "), "All fish, item10 | 40 caught, item50 | 5 caught", "the most caught first, containers too")
+w = PickRow("All fish"); w.scripts.OnClick(w); eq(j.map.map.item, nil, "all again"); j.back.scripts.OnClick(); eq(title .. " " .. Views():match("<(.-)>"), "Journal - Tanaris Overview", "back: where the map was opened")
+book.Go({ tab = "zones", entry = 4 }, true)
 
 -- the collection
 Tab("collection"); eq(title, "Journal - Collection", "another tab"); eq(j.back.shown, false, "a tab begins anew")
 eq(Views(), "<Fish 3> Containers 1 Pools 1", "views"); Has("1/3 collected | 1 Bronze | 0 Silver | 0 Gold | 0 Diamond"); Has("item10=57/100 | ???= | ???=")
 Search("item10"); HasNot("???", "one not caught has no name to find"); Search("zzz"); Has("Nothing found."); Search("")
 local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
-Has("\nitem10/\n", "the name alone"); Has("57 caught | 7c average price | 6:00 - 24:00 bites | 3/4 zones"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8")
+Has("\nitem10/\n", "the name alone"); Has("57 caught | 7c average price | 6:00 - 24:00 bites | 3/4 zones"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8 | - | - | \n", "no place known: no map")
 Has("Also found in (1)"); Has("Winterspring | - | 1 place | yes | Map")
-eq(Views(), "<Overview> Map", "views of a fish")
+eq(Views(), "", "one page, no map of its own")
 Click("Tanaris | 40"); Has("Port | 30"); Has("(no sub-zone) | 10"); Click("Tanaris | 40"); HasNot("Port")
-Cell("Winterspring", "Map"); eq(title, "Journal - Winterspring", "the map of the zone"); eq(Views():match("<(.-)>"), "Map", "its map"); j.back.scripts.OnClick(); Has("Also found in (1)")
-Cell("Feralas | 9", "Map"); eq(j.map.map.item, 10, "the map of the fish"); eq(j.map.map.id, 2, "in that zone"); eq(#j.map.map.fields, 1, "its place")
+Cell("Winterspring", "Map"); eq(title, "Journal - Winterspring", "the map of the zone"); eq(Views():match("<(.-)>"), "Map", "its map"); eq(j.map.map.item, 10, "with the fish chosen"); j.back.scripts.OnClick(); Has("Also found in (1)")
+Cell("Feralas | 9", "Map"); eq(j.map.map.item, 10, "the fish is chosen"); eq(j.map.map.id, 2, "in that zone"); eq(#j.map.map.fields, 1, "its place")
 j.back.scripts.OnClick(); Has("Where caught", nil);
-Click("???", j.list); Has("Catch this fish once to unlock its card."); eq(Views(), "<Overview>", "nothing else to see")
+Click("???", j.list); Has("Catch this fish once to unlock its card."); HasNot("Map", "nothing else to see")
 j.back.scripts.OnClick(); View("Containers"); Has("item50=5/100"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75%")
+Cell("Tanaris | 5", "Map"); eq(j.map.map.item, 50, "a container is chosen too"); j.back.scripts.OnClick(); Has("Inside | 4 opened")
 j.back.scripts.OnClick(); eq(Views(), "Fish 3 <Containers 1> Pools 1", "back to the containers")
 View("Pools"); Has("Big Wreckage | 7 | 900c | 7 | 3.5"); Has("Open water, to compare |  | 300c | 60"); Click("Big Wreckage"); Has("Big Wreckage/Open water brings 300c per hour"); Has("item10 | 6 | 75%")
 

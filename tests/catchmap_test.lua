@@ -3,7 +3,7 @@ local dir = arg[1]
 local Frame = dofile(dir .. "/tests/frame_stub.lua")()
 local logins, shown = {}, {}
 local tip = { SetOwner = function() end, SetText = function(_, s) shown.title = s end, AddLine = function(_, s) shown[#shown + 1] = s end, Show = function() end }
-local ns = { L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function(fn) logins[#logins + 1] = fn end,
+local ns = { list = { Dropdown = function(_, click) local b = Frame(); b.Write = function(text) b.text = text end; b:SetScript("OnClick", click); return b end }, areaFish = {}, L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function(fn) logins[#logins + 1] = fn end,
     data = { IS_FISH = { [5] = true, [9] = true } }, boxes = { Is = function(id) return id == 7 end },
     Tooltip = function() return tip end, HideTooltip = function() end, db = { catchSpots = {}, waterCatches = {} } }
 assert(loadfile(dir .. "/CatchMap.lua"))("PylosFishing", ns)
@@ -35,7 +35,7 @@ spots.Water({ map = 1, x = 0.505, y = 0.101, sub = "Bay", items = { { id = 5, qt
 spots.Water({ map = 1, x = 0.505, y = 0.101, sub = "Bay", items = { { id = 5, qty = 1 } } }, false)
 assert(field.pool[5] == 2 and field.pool[6] == nil and field.open[5] == 1 and field.items[5] == 6, "beside the count, not on top")
 spots.Water({ map = 3, x = 0.5, y = 0.5, sub = "", items = { { id = 5, qty = 1 } } }, true)
-assert(#spots.Zones(5) == 1, "not on the map before the cast is counted")
+assert(db.catchSpots[3][25 * 50 + 25].items[5] == nil, "not caught before the cast is counted")
 
 -- the logs go in once
 db.catchSpots = {}
@@ -65,9 +65,6 @@ db.catchSpots = {
     [4] = { [0] = { sub = "F", items = { [7] = 9 } } },
 }
 C_Map = { GetMapInfo = function(id) return { name = "zone" .. id } end }
-local zones = spots.Zones(5)
-assert(#zones == 2 and zones[1].key == 1 and zones[1].n == 21 and zones[2].key == 2, "zones, the most first")
-assert(#spots.Zones(9) == 0, "never caught: nothing to show")
 local fields, subs = spots.Fields(5, 1)
 assert(#fields == 3 and fields[1].sub == "A" and fields[3].n == 1 and fields[2].x == 0.03 and fields[2].y == 0.03, "the most first, in the middle of its field")
 assert(#subs == 2 and subs[2].key == "B" and subs[2].n == 5, "sub-zones")
@@ -93,45 +90,46 @@ local at = {}
 row.canvas.SetPoint = function(_, _, x, y) at.x, at.y = x, y end
 row.canvas.SetSize = function(_, w) at.w = w end
 spots.DrawMap(row, rows3, 500)
--- first the whole zone; the button shows the part with the dots: here the upper left corner, 30 % of the zone
+-- first the whole zone; the button shows the part with the places of the fish: here the upper left corner, 30 % of the zone
 assert(row.zoom.text == "Only the places" and at.w == 500, "opens with the whole zone"); row.zoom.scripts.OnClick()
 assert(row.zoom.shown and row.zoom.text == "Whole zone" and math.abs(at.w - 500 / 0.3) < 1e-6 and at.x == 0 and at.y == 0, "close to the places, not over the edge")
-row.dots[1].SetPoint = function(_, _, _, _, x, y) at.dotX, at.dotY = x, y end
-spots.DrawMap(row, rows3, 500); assert(reads == 2 and math.abs(at.dotX - 50 / 3) < 1e-6, "the dot goes with it")
+spots.DrawMap(row, rows3, 500); assert(reads == 2, "the art is not set again")
 row.zoom.scripts.OnClick()
-assert(row.zoom.text == "Only the places" and at.w == 500 and math.abs(at.dotX - 5) < 1e-6, "the whole zone")
+assert(row.zoom.text == "Only the places" and at.w == 500, "the whole zone")
 assert(row.used == 14, "12 tiles and 2 explored pieces, none for the mouse-over part")
 local last, part = row.pieces[12], row.pieces[14]
 assert(last.file == 112 and last.x == 384 and last.y == -256 and last.w == 116 and last.right == 232 / 256 and last.bottom == 88 / 256, "the last tile is cut")
 assert(part.file == 202 and part.x == 133 and part.y == -10 and part.w == 22 and part.right == 44 / 64 and part.bottom == 100 / 128, "the rest of an explored part")
 spots.DrawMap(row, rows3, 500); assert(reads == 3, "the art is set once per zoom")
-assert(#row.dots == 3, "a dot per place, however close")
-row.dots[2].scripts.OnEnter(row.dots[2])
-assert(shown.title == "B" and shown[1] == "4 caught" and shown[2] == "1 from a pool" and shown[3] == "2 from open water" and #shown == 3, "tooltip")
-local function At(x, y) return { key = 1, x = x, y = y, n = 1, sub = "", pool = 0, open = 0 } end
-spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.6, 0.5), At(0.7, 0.4) } }, 300)
-assert(row.zoom.text == "Only the places" and at.w == 300, "another fish: the whole zone again"); row.zoom.scripts.OnClick()
+-- the choice in the corner: only where there is one; another fish leaves the part shown as it is
+assert(not row.filter.shown, "none")
+local asked; rows3.filter = { text = "Eel", click = function(button) asked = button end }
+spots.DrawMap(row, rows3, 500); assert(row.filter.shown and row.filter.text == "Eel"); row.filter.scripts.OnClick(row.filter); assert(asked == row.filter, "clicked")
+local function At(x, y) return { key = 1, x = x, y = y, n = 1, sub = "", open = 0 } end
+spots.DrawMap(row, { id = 2, item = 9, fields = { At(0.6, 0.5), At(0.7, 0.4) } }, 300)
+assert(row.zoom.text == "Only the places" and at.w == 300, "another zone: the whole of it again"); row.zoom.scripts.OnClick()
 assert(row.zoom.text == "Whole zone" and math.abs(at.w - 1000) < 1e-6 and math.abs(at.x + 500) < 1e-6 and math.abs(at.y - 200) < 1e-6, "its places in the middle")
+local part = row.size; spots.DrawMap(row, { id = 2, item = 5, fields = { At(0.6, 0.5), At(0.7, 0.4) } }, 300); assert(row.size == part, "another fish: still close")
 spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.1, 0.5), At(0.95, 0.4) } }, 300)
 assert(not row.zoom.shown and at.w == 300, "places all over the zone: no button")
 -- + and -: the middle stays; dragging moves the part shown, not over the edge
 local wide = { id = 1, item = 9, fields = { At(0.1, 0.5), At(0.95, 0.4) } }
 row.closer.scripts.OnClick()
 assert(math.abs(row.size - 1 / 1.5) < 1e-9 and math.abs(row.left - 1 / 6) < 1e-9 and math.abs(row.top - 1 / 6) < 1e-9, "closer, around the middle")
-assert(not row.dots[1].shown and not row.dots[2].shown and row.zoom.shown and row.zoom.text == "Whole zone", "dots outside are gone, the button leads back")
+assert(row.zoom.shown and row.zoom.text == "Whole zone", "the button leads back")
 local cx, cy = 100, 100
 GetCursorPosition = function() return cx, cy end
 row.box.GetEffectiveScale = function() return 1 end
 row.box.scripts.OnMouseDown(row.box, "LeftButton")
 cx, cy = 130, 80; row.box.scripts.OnUpdate()
 assert(math.abs(row.left - (1 / 6 - 0.1 / 1.5)) < 1e-9 and math.abs(row.top - (1 / 6 - 0.1 / 1.5)) < 1e-9, "the map follows the mouse")
-cx = 1000; row.box.scripts.OnUpdate(); assert(row.left == 0 and row.dots[1].shown, "up to the edge")
+cx = 1000; row.box.scripts.OnUpdate(); assert(row.left == 0, "up to the edge")
 row.box.scripts.OnMouseUp(row.box); assert(row.box.scripts.OnUpdate == nil, "let go")
 spots.DrawMap(row, wide, 300); assert(row.left == 0 and row.size < 1, "stays while the list is drawn again")
 for _ = 1, 20 do row.closer.scripts.OnClick() end; assert(row.size == 0.12, "no closer than that")
 for _ = 1, 20 do row.wider.scripts.OnClick() end; assert(row.size == 1 and row.left == 0 and not row.zoom.shown, "back to the whole zone")
 spots.DrawMap(row, { id = 1, item = 9, fields = {} }, 500)
-assert(not row.dots[1].shown, "no dots left")
+assert(not row.zoom.shown, "nothing caught: no button")
 C_Map.GetMapArtLayers = function() end
-spots.DrawMap(row, rows3, 400); assert(row.used == 0 and not row.pieces[1].shown and row.dots[1].shown, "no art: only the dots")
+spots.DrawMap(row, rows3, 400); assert(row.used == 0 and not row.pieces[1].shown , "no art")
 print("ok")

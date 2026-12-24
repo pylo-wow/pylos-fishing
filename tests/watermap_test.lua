@@ -5,15 +5,15 @@ local shown = {}
 local tip = { SetOwner = function() shown = {} end, SetText = function(_, s) shown.title = s end, AddLine = function(_, s) shown[#shown + 1] = s end,
     AddDoubleLine = function(_, a, b) shown[#shown + 1] = a .. " " .. b end, Show = function() end }
 local hidden = 0
-local ns = { L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function() end,
+local ns = { list = { Dropdown = function(_, click) local b = Frame(); b.Write = function(text) b.text = text end; b:SetScript("OnClick", click); return b end }, FishCaught = function(id) return id < 10 and 1 or 0 end, L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function() end,
     data = { IS_FISH = { [5] = true, [9] = true } }, boxes = { Is = function(id) return id == 7 end },
     ItemIcon = function() return "icon" end, ItemName = function(id) return "item" .. id end,
     Tooltip = function() return tip end, HideTooltip = function() hidden = hidden + 1 end, db = { catchSpots = {}, waterCatches = {} } }
-for _, name in ipairs({ "CatchMap", "Waters", "WaterMap" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", ns) end
+for _, name in ipairs({ "CatchMap", "Waters", "ZoneFish", "WaterMap" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", ns) end
 local water, spots, db = ns.water, ns.spots, ns.db
-local poolsOf
+local poolsOf, poolsFor
 ns.SkillTile = function(_, sub) return { sub == "area2" and "330 / 425" or "-", "skill: catch / safe", "" } end -- Journal.lua
-ns.DrawPoolPins = function(_, mapID) poolsOf = mapID end -- PoolMap.lua
+ns.DrawPoolPins = function(_, mapID, _, _, item) poolsOf, poolsFor = mapID, item end -- PoolMap.lua
 C_Map = { GetAreaInfo = function(id) return "area" .. id end }
 
 -- the shapes the addon ships: whole, inside the map, no two pieces on one cell
@@ -77,7 +77,10 @@ end
 local function One(c, l) return Tiles({ c, l }, { c, l }, { c, l }) end
 ns.waters[9] = { zone = 1, cols = 100, rows = 60, wide = 100, tall = 60, height = 128, 2, Shape(10, 10, 5, 5), One(1, 2), -1, Shape(80, 0, 20, 60), Tiles({ 27, 4, 27, 5 }, { 27, 4 }, { 27, 4 }),
     3, Shape(40, 10, 5, 2, 42, 12, 3, 3), One(6, 2), 1, Shape(90, 0, 1, 1), One(14, 0) }
+-- the pond knows two fish, one without a card; the sea has no list of its own: that of the zone; the pond without catches is one nobody gets to
+ns.areaFish = { [1] = { 9, 11, 12 }, [2] = { 5, 9, 11 }, [3] = {} }
 local zone = water.Of(9)
+assert(zone[2].fish == ns.areaFish[1] and zone[1].fish == ns.areaFish[2], "the list of the sub-zone, else of the zone")
 assert(zone[1].name == "area2" and zone[2].name == "area1 (sea)" and zone[4].name == "area1 (inland)", "names")
 assert(zone[1].key == 1010 and zone[3].pieces[5] == 42 and zone[3].pieces[6] == 12, "key and pieces")
 
@@ -115,8 +118,8 @@ row.canvas.CreateTexture = function()
 end
 local map = { id = 9, waters = water.Fished(9), fields = spots.Places(9) }
 spots.DrawMap(row, map, 300)
-assert(row.size == 1 and row.zoom.shown and #row.dots == 0, "the whole zone first, no dots")
-local pond, dry = row.waterTiles[1], zone[4]
+assert(row.size == 1 and row.zoom.shown, "the whole zone first")
+local pond = row.waterTiles[1]
 local side = 30 * 300 / 1002
 assert(laid == 9 and pond.shown and pond.red == 0.27 and math.abs(pond.x - side) < 1e-6 and math.abs(pond.y + 2 * side) < 1e-6 and math.abs(pond.w - side) < 1e-6, "every water, fill and rim, the fished ones blue")
 assert(pond.file == "Interface/AddOns/PylosFishing/Media/waters9.blp" and pond.l == 1 / 1024 and pond.o == 1 / 128 and pond.u == 31 / 128 and row.waterTiles[2].l == 33 / 1024, "their tiles in the picture")
@@ -132,9 +135,9 @@ row.box.GetTop = function() return 0 end
 row.box.scripts.OnEnter(); assert(row.watch.shown, "watches")
 row.watch.scripts.OnUpdate()
 assert(pond.red == 1 and shown.title == "area2" and shown[1] == "skill: catch / safe 330 / 425" and shown[2] == "8 caught" and shown[3] == "|Ticon:16:16|t item5 75%"
-    and shown[#shown - 1] == "1 from a pool" and shown[#shown] == "4 from open water", "the pond under the mouse")
+    and shown[#shown - 3] == "1 from a pool" and shown[#shown - 2] == "4 from open water" and shown[#shown - 1] == "Can also be caught here:" and shown[#shown] == "???", "the pond under the mouse: " .. table.concat(shown, ", "))
 mx = 250; row.watch.scripts.OnUpdate()
-assert(pond.red == 0.27 and shown.title == "area1 (sea)" and shown[1] == "no data" and laid == 11 and sea.red == 1, "a water without catches")
+assert(pond.red == 0.27 and shown.title == "area1 (sea)" and table.concat(shown, ",") == "Can be caught here:,|Ticon:16:16|t item9,??? (2)" and laid == 11 and sea.red == 1, "a water without catches")
 mx = 290; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85, "far out, where the sea has faded: nothing")
 mx = 200; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85 and hidden == 1, "beside it: nothing")
 water.Point(zone[1]); assert(pond.red == 1); spots.DrawMap(row, map, 330); assert(pond.red == 1 and row.waterTiles[3].shown and row.waterUsed == 10, "resized: still golden"); spots.DrawMap(row, map, 300); row.box.scripts.OnLeave(); assert(pond.red == 0.27 and not row.watch.shown, "gone")
@@ -151,10 +154,19 @@ water.Point(zone[1]); assert(pond.red == 1 and second.red == 0.27 and other.wate
 local before = row.waterUsed
 water.Point(twin); assert(pond.red == 0.27 and second.red == 1 and row.waterUsed == before, "the second map only")
 water.Point(nil); assert(second.red == 0.27, "and off")
--- the same row shows a fish next
-spots.DrawMap(row, { id = 9, item = 5, fields = spots.Fields(5, 9) }, 300)
-assert(not pond.shown and row.dots[1].shown and dry, "the waters are off, the dots are back")
-water.Point(zone[1]); assert(not pond.shown, "and stay off"); water.Point(nil)
+-- a fish is chosen: blue is where it is known or was caught, whatever else was caught there
+local function Blue(item)
+    local out = {}
+    spots.DrawMap(row, spots.MapOf(9, item), 300); assert(poolsFor == item, "the pools know it")
+    for i, one in ipairs(zone) do out[i] = row.waterTiles[row.waterAt[one][1][1]].red == 0.27 and "x" or "-" end
+    return table.concat(out)
+end
+assert(Blue(nil) == "x-x-", "without one: where something was caught: " .. Blue(nil))
+assert(Blue(11) == "xx-x" and Blue(5) == "x---" and Blue(7) == "x---", "from the lists, a container from the catches: " .. Blue(11) .. " " .. Blue(5) .. " " .. Blue(7))
+assert(Blue(9) == "xxxx", "caught in one the list does not know it for"); assert(Blue(77) == "----", "nowhere")
+water.Tip(row, "", zone[3], 9); assert(shown[2] == "|Ticon:16:16|t item9 100%" and shown[3] == nil, "an empty list adds nothing")
+local none = zone[3]; none.fish = nil; db.waterCatches[9][1040] = nil; water.Tip(row, "", none, 9); assert(shown[1] == "no data" and not shown[2], "neither catches nor a list")
+db.waterCatches[9][1040] = { items = { [9] = 1 }, pool = {}, open = {} }
 
 -- another map with the same waters; the wheel zooms to the mouse; a new catch shows up
 local large = { map = Frame() }
@@ -173,5 +185,5 @@ spots.DrawMap(large.map, spots.MapOf(9), 921); assert(#large.map.map.waters == 3
 large.map.waterTiles[1].SetVertexColor = function(self, r) self.red = r end
 water.Point(zone[1]); assert(row.waterTiles[1].red == 1 and large.map.waterTiles[1].red == 1, "both maps light up"); water.Point(nil)
 -- a zone without shapes: its art and pools, no waters
-spots.DrawMap(large.map, spots.MapOf(77), 921); assert(large.map.map.waters == nil and poolsOf == 77 and large.map.size == 1 and not large.map.dots[1], "no shapes: no error")
+spots.DrawMap(large.map, spots.MapOf(77), 921); assert(large.map.map.waters == nil and poolsOf == 77 and large.map.size == 1 , "no shapes: no error")
 print("ok")

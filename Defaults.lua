@@ -61,7 +61,7 @@ fm.DEFAULTS.account = {
     tsmSource = "chain",      -- TSM price source for the value of catches ("chain" = sale avg, else market, else min buyout)
     windowFolded = false,      -- the fish window shows only the mode and immersion buttons
     useBaganator = true,       -- what is in the bank comes from Baganator when it is there (Bank.lua)
-    journalView = nil,         -- the page of the journal: { tab, entry, view } (Book.lua)
+    journalView = nil,         -- the page of the journal: { tab, entry, view, fish } (Book.lua)
     poolMapSize = 24,          -- pool pins on the world map: size in pixels, opacity in percent
     poolMapOpacity = 100,
     poolMiniSize = 16,         -- the same on the minimap

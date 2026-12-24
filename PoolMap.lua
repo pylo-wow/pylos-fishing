@@ -126,6 +126,14 @@ local function Fished(c)
     return out
 end
 
+-- Whether a fish, or a trunk, comes out of the pools of a place.
+local function Holds(c, id)
+    if TIER[id] then return TIER[id] == c.tier or c.caught ~= nil and c.caught[id] ~= nil end
+    for _, kind in ipairs(KindsOf(c.kinds)) do if kind[3] == id then return true end end
+    for kind in pairs(Fished(c)) do if kind[3] == id then return true end end
+    return false
+end
+
 -- [fish] = at how many places of a map its pools can appear. Second value true: a zone the addon has no places for, these are
 -- the ones fished so far.
 function fm.poolMap.Fish(mapID)
@@ -264,18 +272,19 @@ local function Sliders(row)
     return box
 end
 
--- The pools of a map on a row of CatchMap.lua (nil: none), its canvas is `width` x `height`; the pins move with it.
-function fm.DrawPoolPins(row, mapID, width, height)
-    local spots = mapID and fm.db.poolSpots and fm.db.poolSpots[mapID] or {}
+-- The pools of a map on a row of CatchMap.lua, its canvas is `width` x `height`; the pins move with it. item: the places
+-- without this fish or trunk are pale.
+function fm.DrawPoolPins(row, mapID, width, height, item)
+    local spots = fm.db.poolSpots and fm.db.poolSpots[mapID] or {}
     local count, named = 0, 0 -- new catches change the tooltip, a spot gets its name later
     for _, spot in ipairs(spots) do
         count = count + (spot.n or 0) + (spot.visits or 0)
         if spot.name then named = named + 1 end
     end
-    local shows = table.concat({ mapID or 0, width, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity, tostring(fm.db.poolKnown) }, ":")
+    local shows = table.concat({ mapID, width, item or 0, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity, tostring(fm.db.poolKnown) }, ":")
     if row.poolShows == shows then return end
     row.poolShows, row.poolPins = shows, row.poolPins or {}
-    local clusters = mapID and Clusters(mapID) or {}
+    local clusters = Clusters(mapID)
     for i, c in ipairs(clusters) do
         local pin = row.poolPins[i]
         if not pin then
@@ -285,7 +294,7 @@ function fm.DrawPoolPins(row, mapID, width, height)
         end
         Fill(pin, c)
         pin:SetSize(fm.db.poolMapSize, fm.db.poolMapSize)
-        pin:SetAlpha(fm.db.poolMapOpacity / 100)
+        pin:SetAlpha(fm.db.poolMapOpacity / 100 * (item and not Holds(c, item) and 0.25 or 1))
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", row.canvas, "TOPLEFT", c.x * width, -c.y * height)
         pin:Show()

@@ -88,7 +88,7 @@ ns.DrawPoolPins(row, 7, 1800, 1200); assert(#row.poolPins == 2 and at[row.poolPi
 local tip = {}
 ns.Tooltip = function() return { SetOwner = function() end, SetText = function() end, AddLine = function(_, s) tip[#tip + 1] = s end, Show = function() end } end
 row.poolPins[1].scripts.OnEnter(row.poolPins[1]); assert(#tip == 2 and tip[1]:find("Oily Blackmouth School"), "what was caught there")
-ns.DrawPoolPins(row, nil, 900, 600); assert(not row.poolPins[1].shown and not row.poolPins[2].shown and not row.poolSliders.shown, "another map: none, no sliders")
+ns.DrawPoolPins(row, 77, 900, 600); assert(not row.poolPins[1].shown and not row.poolPins[2].shown and not row.poolSliders.shown, "another map: none, no sliders")
 -- its sliders: the values of the settings, the icons follow at once
 ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolSliders.shown and options.poolMapSize and options.poolMapOpacity, "sliders where pools are")
 local wide, solid, pin = nil, nil, row.poolPins[1]
@@ -114,7 +114,7 @@ tip = {}; grey[1].scripts.OnEnter(grey[1]); assert(#tip == 1 and tip[1] == "Not 
 ns.db.poolSpots[7][5] = { name = "Sagefish School", x = 0.803, y = 0.8, n = 1, visits = 1 }
 ns.DrawPoolPins(row, 7, 1000, 1000); grey, gold = Grey(); assert(#grey == 0 and #gold == 3, "fished there: not grey any more")
 ns.db.poolSpots[7][5] = nil; px, py, radius = 0.8, 0.8, 100
-ns.DrawPoolPins(row, nil, 1000, 1000); shown = false -- journal and world map are out of the way
+ns.DrawPoolPins(row, 77, 1000, 1000); shown = false -- journal and world map are out of the way
 ns.poolMap.Refresh(); seen = Draw(); assert(#seen == 1 and not seen[1].cluster.names[1], "on the minimap too")
 ns.db.poolKnown = false; ns.poolMap.Refresh(); mini.scripts.OnUpdate(mini, 1); assert(not seen[1].shown, "the option, at once")
 ns.DrawPoolPins(row, 7, 1000, 1000); grey, gold = Grey(); assert(#grey == 0 and #gold == 2 and at[gold[1]][1] == 508, "the fished ones stay where they are")
@@ -132,6 +132,15 @@ local first, none, third = row.poolPins[1], row.poolPins[2], row.poolPins[3]
 assert(rim[first] and rim[third] and not rim[none] and color[first][3] == 1 and color[third][2] == 0.35, "a colour of its own, none: the rim of the picture")
 tip = {}; third.scripts.OnEnter(third); assert(tip[1]:find("t trunk 21228", 1, true) and tip[2] == "Not fished yet", "named: " .. tostring(tip[1])); tip = {}; none.scripts.OnEnter(none); assert(tip[1] == "Not fished yet", "no trunk: no line")
 ns.poolTiers[7] = "204"; Again(); tip = {}; first.scripts.OnEnter(first); assert(rim[first] and color[first][1] == 0.12 and color[first][3] == 0 and tip[1]:find("t trunk 21113", 1, true), "the Watertight Trunk is green")
+-- looking for a fish or a trunk: the places without it are pale
+do
+    ns.poolKinds[7] = "ad h c" -- Oily Blackmouth and Sagefish, wreckage, eels; Sagefish was fished at the fourth place and beside it at the fifth
+    local bright = {}
+    for _, p in ipairs(row.poolPins) do p.SetAlpha = function(_, a) bright[p] = a == 1 and "x" or a == 0.25 and "-" or "?" end end
+    local function For(item) row.poolShows = item and row.poolShows; ns.DrawPoolPins(row, 7, 1000, 1000, item); local out = {}; for i, p in ipairs(row.poolPins) do if p.shown then out[i] = bright[p] end end; return table.concat(out) end
+    assert(For(nil) == "xxxxx", For(nil)); assert(For(6358) == "x----", For(6358)); assert(For(13422) == "--x--", For(13422)); assert(For(21071) == "x--xx", For(21071)); assert(For(4603) == "-----", For(4603))
+    assert(For(21113) == "x--x-" and For(21228) == "--x-x", "trunks: " .. For(21113) .. " " .. For(21228)); For(nil); ns.poolKinds[7] = nil
+end
 ns.poolPlaces[7], ns.poolTiers[7] = nil, nil; Again(); assert(Tiers() == "- -", "a zone the addon does not know: " .. Tiers())
 ns.db.poolSpots[7][1].trunks = { [21150] = 2, [21228] = 1 }; Again(); assert(Tiers() == "3 -", "what came out of this very one: " .. Tiers())
 ns.poolPlaces[7], ns.poolTiers[7] = { 42000, 45000, 70000, 75000 }, "44"; Again(); assert(Tiers() == "3 4", "surer than the list: " .. Tiers()); ns.poolPlaces[7], ns.poolTiers[7] = nil, nil

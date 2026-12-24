@@ -61,7 +61,8 @@ local function Tiles(text, first)
     return out, first
 end
 
-local read = {} -- [map id] = its waters: { { map, key, name, pieces, layers, sea }, ... } with cols, rows, wide, tall and byKey
+local read = {} -- [map id] = its waters: { { map, key, name, pieces, layers, sea, fish }, ... } with cols, rows, wide, tall and
+-- byKey; fish = what is known to be caught there (ZoneFish.lua), nil: not known
 
 -- The waters of a zone map, or nil when the addon has none for it.
 function water.Of(mapID)
@@ -75,7 +76,8 @@ function water.Of(mapID)
         if area == raw.zone then name = LF(raw[i] < 0 and "%s (sea)" or "%s (inland)", name) end -- no sub-zone of its own
         local pieces = Pieces(raw[i + 1])
         -- the key in the save is its first cell, so it is found again when the shapes were made anew
-        local one = { map = mapID, key = pieces[2] * raw.cols + pieces[1], name = name, sub = area ~= raw.zone and name or "", pieces = pieces, sea = raw[i] < 0 }
+        local one = { map = mapID, key = pieces[2] * raw.cols + pieces[1], name = name, sub = area ~= raw.zone and name or "", pieces = pieces, sea = raw[i] < 0,
+            fish = fm.areaFish[area] or fm.areaFish[raw.zone] }
         one.layers, tile = Tiles(raw[i + 2], tile)
         zone[#zone + 1], zone.byKey[one.key] = one, one
     end
@@ -173,8 +175,8 @@ end
 --------------------------------------------------------------------
 
 -- the colours of fill, rim and glow
-local FISHED = { { 0.27, 0.6, 1, 0.4 }, { 0.65, 0.84, 1, 0.65 } }
-local EMPTY = { { 0.85, 0.93, 1, 0.12 }, { 0.85, 0.93, 1, 0.3 } } -- nothing caught there yet: faint
+local LIT = { { 0.27, 0.6, 1, 0.4 }, { 0.65, 0.84, 1, 0.65 } } -- with catches of yours; with a fish chosen: where it is caught
+local EMPTY = { { 0.85, 0.93, 1, 0.12 }, { 0.85, 0.93, 1, 0.3 } } -- the others: faint
 local POINTED = { { 1, 0.8, 0.24, 0.5 }, { 1, 0.94, 0.67, 0.95 }, { 1, 0.8, 0.24, 0.9 } }
 local TILE, SHEET = 32, 1024 -- pixels: a tile in the picture, the width of the picture
 local EDGE = 3 -- pixels beside a water that still count, a pond is small
@@ -207,9 +209,9 @@ local function Lay(row, one, n)
     return { from, row.waterUsed }
 end
 
--- colours a water: golden under the mouse, blue with catches, else faint
+-- colours a water: golden under the mouse, else blue or faint
 local function Paint(row, one)
-    local colors = one == pointed and POINTED or row.waterFished[one] and FISHED or EMPTY
+    local colors = one == pointed and POINTED or row.waterLit[one] and LIT or EMPTY
     local at = row.waterAt[one] or {}
     row.waterAt[one] = at
     for n = 1, LAYERS do
@@ -248,6 +250,24 @@ function water.Point(one)
     end
 end
 
+local function Item(id)
+    return ("|T%s:16:16|t %s"):format(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark", fm.ItemName(id) or "?")
+end
+
+-- Appends what else can be caught in a water; fish without a card are not named, as in the collection.
+local function Also(tip, one, caught)
+    local secret, any = 0, false
+    for _, id in ipairs(one.fish or {}) do
+        if not caught[id] then
+            if not any then tip:AddLine(L(next(caught) and "Can also be caught here:" or "Can be caught here:"), 1, 0.82, 0) end
+            any = true
+            if fm.FishCaught(id) > 0 then tip:AddLine(Item(id), 1, 1, 1) else secret = secret + 1 end
+        end
+    end
+    if secret > 0 then tip:AddLine(secret > 1 and ("??? (%d)"):format(secret) or "???", 0.6, 0.6, 0.6) end
+    return any
+end
+
 function water.Tip(owner, anchor, one, mapID)
     local GameTooltip = fm.Tooltip()
     GameTooltip:SetOwner(owner, anchor)
@@ -257,7 +277,7 @@ function water.Tip(owner, anchor, one, mapID)
     local c
     for _, f in ipairs(water.Fished(mapID)) do if f.one == one then c = f end end
     if not c then
-        GameTooltip:AddLine(L("no data"), 0.6, 0.6, 0.6)
+        if not Also(GameTooltip, one, {}) then GameTooltip:AddLine(L("no data"), 0.6, 0.6, 0.6) end
         GameTooltip:Show()
         return
     end
@@ -266,10 +286,10 @@ function water.Tip(owner, anchor, one, mapID)
     for id, n in pairs(c.items) do list[#list + 1] = { id = id, n = n } end
     table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
     for _, item in ipairs(list) do
-        GameTooltip:AddDoubleLine(("|T%s:16:16|t %s"):format(fm.ItemIcon(item.id) or "Interface/Icons/INV_Misc_QuestionMark",
-            fm.ItemName(item.id) or "?"), ("%.0f%%"):format(math.max(1, item.n / c.n * 100)), 1, 1, 1, 1, 0.82, 0)
+        GameTooltip:AddDoubleLine(Item(item.id), ("%.0f%%"):format(math.max(1, item.n / c.n * 100)), 1, 1, 1, 1, 0.82, 0)
     end
     fm.spots.TipWater(GameTooltip, Sum(c.pool), Sum(c.open))
+    Also(GameTooltip, one, c.items)
     GameTooltip:Show()
 end
 
@@ -286,6 +306,16 @@ local function Follow(row)
     if one then water.Tip(row.box, "ANCHOR_CURSOR_RIGHT", one, row.map.id) else fm.HideTooltip() end
 end
 
+-- The waters to colour: those with catches; with a fish chosen those it is known for or was caught in.
+local function Lit(map, fished)
+    local out = {}
+    for _, c in ipairs(fished) do if not map.item or c.items[map.item] then out[c.one] = true end end
+    for _, one in ipairs(map.item and water.Of(map.id) or {}) do
+        for _, id in ipairs(one.fish or {}) do if id == map.item then out[one] = true end end
+    end
+    return out
+end
+
 -- Draws the waters of the map into its canvas, `width` wide; fished: water.Fished, nil takes them off the row.
 function water.Draw(row, fished, width)
     if not row.waterTiles then
@@ -300,17 +330,16 @@ function water.Draw(row, fished, width)
         end)
         row.watch:Hide()
     end
-    local shows
+    local shows, lit
     if fished then
-        shows = { row.map.id, width }
-        for _, c in ipairs(fished) do shows[#shows + 1] = c.one.key end
+        shows, lit = { row.map.id, width }, Lit(row.map, fished)
+        for _, one in ipairs(water.Of(row.map.id)) do if lit[one] then shows[#shows + 1] = one.key end end
         shows = table.concat(shows, ":")
     end
     if shows == row.waterShows then return end
-    row.waterShows, row.waterUsed, row.waterAt, row.waterFished, row.waterWidth = shows, 0, {}, {}, width
+    row.waterShows, row.waterUsed, row.waterAt, row.waterLit, row.waterWidth = shows, 0, {}, lit, width
     for _, t in ipairs(row.waterTiles) do t:Hide() end
     maps[row] = fished and true or nil
     if not fished then row.watch:Hide() return end
-    for _, c in ipairs(fished) do row.waterFished[c.one] = true end
     for _, one in ipairs(water.Of(row.map.id)) do Paint(row, one) end
 end
