@@ -14,10 +14,11 @@ fm.poolMap = {}
 local CLUSTER_YARDS = 15 -- spots of different pools this close are one icon: schools share their places
 local layer, pins, hooked = nil, {}, false
 
-local TRUNKS = { { 20708, 0.12, 1, 0 }, { 21113, 0.12, 1, 0 }, { 21150, 0.2, 0.55, 1 }, { 21228, 0.75, 0.35, 1 } } -- the trunk of a tier, its colour (the two low ones share green)
+-- the trunk of a tier, its colour; 2, the Watertight Trunk of the data, is left out on purpose
+local TRUNKS = { [1] = { 20708, 0.12, 1, 0 }, [3] = { 21150, 0.2, 0.55, 1 }, [4] = { 21228, 0.75, 0.35, 1 } }
 
 local TIER = {}
-for tier, trunk in ipairs(TRUNKS) do TIER[trunk[1]] = tier end
+for tier, trunk in pairs(TRUNKS) do TIER[trunk[1]] = tier end
 
 -- Once: the trunks of the catch log (up to 1.2.0 one line per item: 8 map, 12 and 13 place of the bobber, 17 item, 55 pool
 -- name), each to the spot of its pool it was caught at.
