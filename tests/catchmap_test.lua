@@ -93,23 +93,25 @@ local at = {}
 row.canvas.SetPoint = function(_, _, x, y) at.x, at.y = x, y end
 row.canvas.SetSize = function(_, w) at.w = w end
 spots.DrawMap(row, rows3, 500)
--- first the part with the dots: here the upper left corner, 30 % of the zone; the button shows the whole zone
+-- first the whole zone; the button shows the part with the dots: here the upper left corner, 30 % of the zone
+assert(row.zoom.text == "Only the places" and at.w == 500, "opens with the whole zone"); row.zoom.scripts.OnClick()
 assert(row.zoom.shown and row.zoom.text == "Whole zone" and math.abs(at.w - 500 / 0.3) < 1e-6 and at.x == 0 and at.y == 0, "close to the places, not over the edge")
 row.dots[1].SetPoint = function(_, _, _, _, x, y) at.dotX, at.dotY = x, y end
-spots.DrawMap(row, rows3, 500); assert(reads == 1 and math.abs(at.dotX - 50 / 3) < 1e-6, "the dot goes with it")
+spots.DrawMap(row, rows3, 500); assert(reads == 2 and math.abs(at.dotX - 50 / 3) < 1e-6, "the dot goes with it")
 row.zoom.scripts.OnClick()
 assert(row.zoom.text == "Only the places" and at.w == 500 and math.abs(at.dotX - 5) < 1e-6, "the whole zone")
 assert(row.used == 14, "12 tiles and 2 explored pieces, none for the mouse-over part")
 local last, part = row.pieces[12], row.pieces[14]
 assert(last.file == 112 and last.x == 384 and last.y == -256 and last.w == 116 and last.right == 232 / 256 and last.bottom == 88 / 256, "the last tile is cut")
 assert(part.file == 202 and part.x == 133 and part.y == -10 and part.w == 22 and part.right == 44 / 64 and part.bottom == 100 / 128, "the rest of an explored part")
-spots.DrawMap(row, rows3, 500); assert(reads == 2, "the art is set once per zoom")
+spots.DrawMap(row, rows3, 500); assert(reads == 3, "the art is set once per zoom")
 assert(#row.dots == 3, "a dot per place, however close")
 row.dots[2].scripts.OnEnter(row.dots[2])
 assert(shown.title == "B" and shown[1] == "4 caught" and shown[2] == "1 from a pool" and shown[3] == "2 from open water" and #shown == 3, "tooltip")
 local function At(x, y) return { key = 1, x = x, y = y, n = 1, sub = "", pool = 0, open = 0 } end
 spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.6, 0.5), At(0.7, 0.4) } }, 300)
-assert(row.zoom.text == "Whole zone" and math.abs(at.w - 1000) < 1e-6 and math.abs(at.x + 500) < 1e-6 and math.abs(at.y - 200) < 1e-6, "another fish: close again, its places in the middle")
+assert(row.zoom.text == "Only the places" and at.w == 300, "another fish: the whole zone again"); row.zoom.scripts.OnClick()
+assert(row.zoom.text == "Whole zone" and math.abs(at.w - 1000) < 1e-6 and math.abs(at.x + 500) < 1e-6 and math.abs(at.y - 200) < 1e-6, "its places in the middle")
 spots.DrawMap(row, { id = 1, item = 9, fields = { At(0.1, 0.5), At(0.95, 0.4) } }, 300)
 assert(not row.zoom.shown and at.w == 300, "places all over the zone: no button")
 -- + and -: the middle stays; dragging moves the part shown, not over the edge

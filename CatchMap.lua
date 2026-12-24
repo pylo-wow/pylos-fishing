@@ -352,8 +352,7 @@ end
 function spots.DrawMap(row, map, width)
     local height = spots.Height(width)
     local shows = (map.item or "waters") .. ":" .. map.id
-    -- another fish or zone begins with its places, the waters with the whole zone
-    if row.shows ~= shows then row.view = not map.item and { 0, 0, 1 } or nil end
+    if row.shows ~= shows then row.view = { 0, 0, 1 } end -- another fish or zone begins with the whole zone
     row.map, row.width, row.shows = map, width, shows
     local left, top, size = Part(map.fields)
     local close = size < 1
