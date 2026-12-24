@@ -308,9 +308,9 @@ do -- 14 cards in three rows, the details under the row
     Press(113); eq(j.full.glide, nil, "another one of the row takes its place at once"); eq(Panel().line.of, 113, "its details"); eq(j.full.offset, row.y, "the row stays")
     Press(113); assert(j.full.glide, "the card itself closes it"); Rest(); eq(At(), rows, "closed"); eq(j.full.offset, 130, "where it was before")
     j.full:ScrollBy(1e6); local at = j.full.offset; Press(160); Rest(); eq(j.full.offset, select(2, Panel()).y, "the last row too"); Press(160); Rest(); eq(j.full.offset, at, "the card itself closes it too")
-    j.full:ScrollBy(-1e6); j.full:ScrollBy(30); Press(10); Rest(); panel, row = Panel(); eq(j.full.offset, 0, "the first row: the tiles stay"); eq(panel.y + panel.h, j.full.high, "less room under it")
+    j.full:ScrollBy(-1e6); j.full:ScrollBy(30); Press(10); Rest(); local high = panel.h; panel, row = Panel(); eq(j.full.offset, row.y, "the first row goes to the top too"); eq(panel.h, high, "the same box")
     eq(j.full.inner[1].high, panel.h - 44, "its own room to scroll")
-    Small().open.scripts.OnClick(); eq(j.full.shown, false, "the map"); Cross(); eq(j.full.offset .. " " .. Panel().line.of, "0 10", "closed: the box is still open")
+    Small().open.scripts.OnClick(); eq(j.full.shown, false, "the map"); Cross(); eq(j.full.offset .. " " .. Panel().line.of, "58 10", "closed: the box is still open")
     fm.ReopenJournal(fm.JournalState()); eq(Panel().line.of, 10, "after a reload too"); Press(10); Rest(); eq(j.full.offset, 30, "and closed as it was before")
     Tab("zones"); Tab("collection"); eq(j.full.offset, 30, "another tab between")
     for i = #many, 15, -1 do many[i] = nil end; for i = 1, 14 do many[i].n = 60 - i end; book.Refresh(); Press(10); Rest()
@@ -325,7 +325,7 @@ do -- 14 cards in three rows, the details under the row
     for _, at in ipairs({ { 24, "0 24/25" }, { 60, "2 60/75" }, { 75, "3 75/100" }, { 640, "1 640/750" }, { 5000, "0 5000/7500" }, { 15000, "3 15000" } }) do many[1].n = at[1]; book.Refresh(); eq(Stars(10), at[2], "stars") end
     many[2].n = 0; many[2].tier = nil; book.Refresh(); eq(Card(102).stars[1].shown, false, "locked: no stars"); fm.parts.Star = star
     many[1].n = 45; book.Refresh(); if Panel() then Shut(); Rest() end
-    Press(10); Rest(); eq(j.full.offset > 0, true, "in a later row"); Fills() -- the box is higher there, so is the map
+    Press(10); Rest(); eq(j.full.offset > 0, true, "in a later row"); Fills()
     eq(Small().map.item, 10, "with the fish"); local on = fm.spots.OnMap; fm.spots.OnMap = function() return {} end; book.Refresh()
     eq(Small().map.item, nil, "no map knows it (a trophy fish): the zone with all its waters"); Fills(); fm.spots.OnMap = on
     fm.Cards = real; Tab("collection"); View("Containers")

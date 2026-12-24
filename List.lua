@@ -10,7 +10,7 @@
 --   switch:   { switch = { { name, on, click }, ... } }: buttons in a row
 --   prizes:   { prizes = { { id, reward, name, icon, got }, ... } }: icons, each with its name
 --   panel:    { panel = { left, right }, top = a line that stays over the left, left = width of that side (without a right one it takes all), views = buttons over both { { name, on, click }, ... }, of = what they are of, color = its edge }: a box under a line of cards. That line
---             goes to the top (the first of them stays under what is over it), the box fills the rest, each side scrolls for itself;
+--             goes to the top, the box fills the rest, each side scrolls for itself;
 --             the lines around it do not scroll until it is gone
 --   host:     { host = frame, height, indent }: a frame of the caller, for lines with controls of their own (Settings.lua)
 -- cells stand at the right end of a row, the last one outermost: { text, width, color, bar = 0..1 (a bar instead of a
@@ -536,8 +536,7 @@ end
 local function Layout(pane, lines, x, w, y, out)
     for _, line in ipairs(lines) do
         if line.panel then
-            local before = out[#out - 1]
-            pane.locked = before and before.class == "cards" and out[#out].y or 0
+            pane.locked = out[#out] and out[#out].y or 0
             line.high = pane.high - (y - pane.locked)
             out[#out + 1] = { line = line, class = "panel", x = x, y = y, w = w, h = line.high }
             y = y + line.high

@@ -73,7 +73,7 @@ local function CardTable(page, cards, query, view, open)
         row.cards[#row.cards + 1] = c
         if c.id == open then c.on, row.on, shown = true, true, c end
         if row.on and (i % parts.PER_ROW == 0 or i == #found) then
-            local sides, top, left = Overview(shown, i <= parts.PER_ROW)
+            local sides, top, left = Overview(shown)
             lines[#lines + 1] = { panel = sides, top = top, left = left, of = shown.id, color = shown.tier and shown.tier.color or GREY }
             lines[#lines + 1] = { gap = 9 }
         end
@@ -185,8 +185,7 @@ local function PerOpening(id)
 end
 
 -- The two sides of the box under a card, the line that stays over the left one and how wide that is. Name, level and count are on the card.
--- first: it is open in the first row, the tiles stay over it, so the box is lower.
-function Overview(card, first)
+function Overview(card)
     local id = card.id
     if not card.tier then return { { { note = L("Catch this fish once to unlock its card.") } }, {} }, nil, LEFT_BOX end
     local fish, box, zones = fm.data.IS_FISH[id], fm.boxes.Is(id), CaughtIn(id)
@@ -212,7 +211,7 @@ function Overview(card, first)
         for _, line in ipairs(found) do right[#right + 1] = line end
         return { left, right }, top, LEFT_BOX
     end
-    local sides, width = parts.Sides(book.HEIGHT - list.HEIGHTS.cards - (first and list.HEIGHTS.tiles + 4 or 0), found, tiles, map, id)
+    local sides, width = parts.Sides(book.HEIGHT - list.HEIGHTS.cards, found, tiles, map, id)
     return sides, head, width
 end
 
