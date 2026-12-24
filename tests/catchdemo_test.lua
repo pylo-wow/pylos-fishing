@@ -19,6 +19,10 @@ assert(#later == #want, "all of them"); SlashCmdList.PYLOSFISHING("demo")
 for _ = 1, 1400 do Run(0.05); for i = #later, 1, -1 do if now >= later[i][1] then table.remove(later, i)[2]() end end end
 assert(#said == #want and table.concat(sounds, ",") == "31578,118238,63971,31578,118238,63971,118238,118238,63971", "one after the other, begun again: only the new one " .. #said)
 Run(8); assert(not stage.shown); said = {}; SlashCmdList.PYLOSFISHING("demo 99"); assert(said[1]:find("/pf demo", 1, true), "help")
+said = {}; ns.db.catchValues = { [1] = { 300, 100, 200 }, [2] = { 900 } }; C_Map = { GetMapInfo = function(id) return id == 1 and { name = "Tanaris" } or nil end }
+ns.worth.Marks = function(map) return map == 1 and { 1000, 4000, 20000 } or { math.huge, math.huge, math.huge } end
+SlashCmdList.PYLOSFISHING("demo zones"); assert(#said == 3 and said[2]:find("map 2: " .. ns.Money(900) .. " (1 catches), too few", 1, true)
+    and said[3] == "Tanaris: " .. ns.Money(200) .. " (3 catches), " .. ns.Money(1000) .. " / " .. ns.Money(4000) .. " / " .. ns.Money(20000), said[3])
 SlashCmdList.PYLOSFISHING("journal"); assert(passed == "journal", "the other commands stay")
 print("catchdemo tests ok")
 ]==]))(...)

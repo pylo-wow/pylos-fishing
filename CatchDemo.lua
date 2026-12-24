@@ -1,6 +1,7 @@
 -- CatchDemo.lua: for looking at and listening to the catch display, not for a release: goes with its line in the toc,
 -- fm.flight.Show (Flight.lua) and tests/catchdemo_test.lua.
 -- /pf demo: every kind of catch, one after the other. /pf demo 4: only the fourth.
+-- /pf demo zones: the usual catch of every zone and from how much a line of a catch is special there (worth.Marks).
 -- Only shown, nothing is saved or counted. The values and qualities are made up: the usual catch is worth 1 silver, a container gives 20.
 local _, fm = ...
 local GAP = 5.5 -- seconds from one to the next: the longest stands 4.6
@@ -39,7 +40,27 @@ local function Play(i)
     if not ok then error(err, 0) end
 end
 
+local function Zones()
+    local list = {}
+    for map, values in pairs(fm.db.catchValues) do
+        local sorted = {}
+        for i, value in ipairs(values) do sorted[i] = value end
+        table.sort(sorted)
+        local info = C_Map.GetMapInfo(map)
+        list[#list + 1] = { map = map, name = info and info.name or "map " .. map, n = #sorted, usual = sorted[math.ceil(#sorted / 2)] }
+    end
+    table.sort(list, function(a, b) return a.usual > b.usual end)
+    fm.Print("Usual catch of a zone (the median of its last 50), special from:" .. (#list == 0 and " no catch noted yet" or ""))
+    for _, z in ipairs(list) do
+        local marks = fm.worth.Marks(z.map)
+        local from = marks[1] == math.huge and "too few catches yet, only the quality counts"
+            or fm.Money(marks[1]) .. " / " .. fm.Money(marks[2]) .. " / " .. fm.Money(marks[3])
+        fm.Print(("%s: %s (%d catches), %s"):format(z.name, fm.Money(z.usual), z.n, from))
+    end
+end
+
 local function Demo(what)
+    if what == "zones" then return Zones() end
     run = run + 1
     local mine, only = run, tonumber(what)
     if what ~= "" and not SHOW[only] then return fm.Print("/pf demo, or with a number from 1 to " .. #SHOW .. " behind it.") end
