@@ -15,7 +15,7 @@ GetSubZoneText = function() return "" end
 C_Item = { GetItemIconByID = function() end }
 local ns = { Whereabouts = function() return 1, "Tanaris" end, ItemIcon = function() return "icon" end, boxes = { Is = function() return false end, CreateButton = function() local b = Frame("open"); return b end, Update = function() end }, settings = {}, tally = { Zone = function() return nil, 1, "Tanaris" end },
     castBar = {}, keys = { Refresh = function() end, Clash = function() end }, mode = { Toggle = function() ns.mode.on = not ns.mode.on end, on = false }, steps = { WALK_POTION = 8827 },
-    mapButton = {}, rod = { Held = function() return true end }, skill = { SubBase = function() end, NextRank = function() end, Percent = function() return 67 end, CatchesFor = function() return 6.4, true end, Rank = function() return rank, 300, 0 end }, check = { Hint = function() return "Hint" end, Look = function() return { state = "part", rank = rank, gear = 0, lure = 0, food = 0, skill = rank, need = 300, poleID = pole } end }, IsHidden = function() return false end, supply = { Working = function() return 0, 0 end, Luremaster = function() return false end, Plan = function() return {} end, RefreshLure = function() end, Eating = function() return false end, FoodTimer = function() end, WaterWalk = function() end }, worth = { Spent = function() return 0 end, Of = function() return 0 end, PerHour = function() return 0, 0, 0 end },
+    mapButton = {}, rod = { Held = function() return true end }, skill = { SubBase = function() end, NextRank = function() end, Percent = function() return 67 end, CatchesFor = function() return 6.4, true end, Rank = function() return rank, 300, 0 end }, check = { Hint = function() return "Hint" end, Look = function() return { state = "part", rank = rank, gear = 0, lure = 0, food = 0, skill = rank, need = 300, poleID = pole } end }, IsHidden = function() return false end, supply = { Working = function() return 0, 0 end, Luremaster = function() return false end, Plan = function() return {} end, RefreshLure = function() end, Eating = function() return false end, FoodTimer = function() end, WaterWalk = function() end }, worth = { Spent = function() return 0 end, Of = function() return 0 end, Each = function() return 0 end, PerHour = function() return 0, 0, 0 end },
     Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { showOnLogin = true, castKey = "F" }, char = {}, data = { LURES = {}, FOODS = {}, SUBZONE_BASE = {} }, 
     Print = function(msg) printed[#printed + 1] = msg end,
     OnLogin = function(fn) logins[#logins + 1] = fn end, OnTick = function(fn) ticks[#ticks + 1] = fn end,
@@ -250,7 +250,7 @@ assert(Texts(function(a) return a < 1 end) == 0 and not watcher.shown, "a flight
 do -- the grouped list: heads, chips under the Open button, a click on a head folds it, tooltips do not break
     ns.db.catchGroups, ns.db.catchSort = true, "price"
     ns.data.IS_FISH = { [6291] = true }
-    ns.worth.Of = function(id) return id == 6291 and 250 or 0, "vendor" end
+    ns.worth.Of = function(id) return id == 6291 and 250 or 0, "vendor" end; ns.worth.Each = ns.worth.Of
     ns.session = { catches = 3, casts = 9, items = { [6291] = 2, [6292] = 1 }, segSince = 90 }
     ns.Redraw()
     local function Count(find) local n = 0 for _, f in ipairs(ALL_FRAMES) do if f.shown and type(f.text) == "string" and f.text:find(find) then n = n + 1 end end return n end

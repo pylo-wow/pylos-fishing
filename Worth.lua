@@ -79,6 +79,11 @@ function worth.PerOpening(id)
     return sum > 0 and sum / loot.opened or nil, loot.opened
 end
 
+-- the price now; of a container not opened yet what is in it on average (its vendor price before the first one was opened)
+function worth.Each(id)
+    return fm.boxes.Is(id) and worth.PerOpening(id) or worth.Of(id)
+end
+
 -- what one is worth: a container what is in it, else the average when it was caught, else the price now; nil without one
 function worth.Usual(id)
     local price = fm.boxes.Is(id) and worth.PerOpening(id) or worth.Average(id) or worth.Of(id)
@@ -91,7 +96,7 @@ end
 
 function worth.Sum(items)
     local total = 0
-    for id, amount in pairs(items or {}) do total = total + worth.Of(id) * amount end
+    for id, amount in pairs(items or {}) do total = total + worth.Each(id) * amount end
     return total
 end
 
@@ -100,7 +105,7 @@ function worth.Session(s)
     local total = worth.Sum(s.items)
     for container, contents in pairs(s.opened or {}) do
         local pieces = math.min(s.openedN and s.openedN[container] or 0, s.items and s.items[container] or 0)
-        total = total - worth.Of(container) * pieces + worth.Sum(contents)
+        total = total - worth.Each(container) * pieces + worth.Sum(contents)
     end
     for _, copper in pairs(s.openedCopper or {}) do total = total + copper end
     return total

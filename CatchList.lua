@@ -27,7 +27,7 @@ local function ChestValue(id, opened, openedN, copper)
     local n, items = openedN and openedN[id], opened and opened[id]
     if not n or n == 0 or not items then return nil end
     local total = copper and copper[id] or 0 -- the coins that came out of it (money change while it was open)
-    for item, amount in pairs(items) do total = total + (fm.worth.Of(item) or 0) * amount end
+    for item, amount in pairs(items) do total = total + (fm.worth.Each(item) or 0) * amount end
     return total > 0 and total / n or nil
 end
 
@@ -58,7 +58,7 @@ end
 -- opened yet, so that all entries add up to the session value (Worth.lua). shown = what the list says: this value, or with
 -- `single` the price of one (of an container what one opening brought on average, in this session, else in all).
 local function Entry(id, count, opened, openedN, copper, single)
-    local each = fm.worth.Of(id) or 0
+    local each = fm.worth.Each(id) or 0
     local e = { id = id, count = count, each = each, value = each * count }
     e.shown = single and each or e.value
     if not (fm.boxes and fm.boxes.Is(id)) then return e end
@@ -69,12 +69,12 @@ local function Entry(id, count, opened, openedN, copper, single)
     e.average = ChestValue(id, opened, openedN, copper)
     e.inner = {}
     for item, amount in pairs(opened and opened[id] or {}) do
-        local worth = fm.worth.Of(item) or 0
+        local worth = fm.worth.Each(item) or 0
         e.inner[#e.inner + 1] = { id = item, count = amount, each = worth, value = worth * amount, shown = single and worth or worth * amount }
         e.value = e.value + worth * amount
     end
     if e.coins > 0 then e.inner[#e.inner + 1] = { coins = true, count = math.huge, value = e.coins, shown = e.coins } end
-    e.shown = single and (e.average or fm.worth.PerOpening(id) or each) or e.value
+    e.shown = single and (e.average or each) or e.value
     Sorted(e.inner)
     return e
 end

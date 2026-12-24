@@ -790,7 +790,8 @@ function fm.CatchRowTip(owner, idx)
     else
         lines = { (fm.GetItemInfo(row.id)) or "..." }
         local _, source = fm.worth.Of(row.id)
-        lines[#lines + 1] = row.each > 0 and LF("Each: %s (%s)", fm.ShortMoney(row.each, true), L(source == "AH" and "auction house" or "vendor"))
+        lines[#lines + 1] = row.chest and (row.average or fm.worth.PerOpening(row.id)) and LF("Average opening: %s", fm.ShortMoney(row.average or row.each, true))
+            or row.each > 0 and LF("Each: %s (%s)", fm.ShortMoney(row.each, true), L(source == "AH" and "auction house" or "vendor"))
             or L("No price known")
         lines[#lines + 1] = LF("Value: %s", fm.ShortMoney(row.value, true))
         if (parts.sessionValue or 0) > 0 and row.value > 0 then
@@ -798,7 +799,6 @@ function fm.CatchRowTip(owner, idx)
         end
         if row.chest and (row.opened or 0) > 0 then
             lines[#lines + 1] = LF("Opened %d of %d", row.opened, row.count)
-            if row.average then lines[#lines + 1] = LF("Average opening: %s", fm.ShortMoney(row.average, true)) end
         end
         if row.fold then lines[#lines + 1] = grey(L("Click: show or hide what came out.")) end
         lines[#lines + 1] = grey(L("Shift-click: link in the chat."))

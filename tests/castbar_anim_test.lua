@@ -244,8 +244,10 @@ do
     Outcome("lure cut", function() Cast("Bauble", LURE, 5) end, function() End("INTERRUPTED", LURE) end, false)
     Outcome("mounted", function() Cast("Horse", MOUNT, 1) end, function() End("SUCCEEDED", MOUNT) end, true)
     Outcome("mount cut", function() Cast("Horse", MOUNT, 1.5) end, function() End("INTERRUPTED", MOUNT) end, false)
+    local played = {}; PlaySound = function(id) played[#played + 1] = id end
     Outcome("meal cut", Meal, function() auras[1127] = nil; fire("UNIT_AURA", "player") end, false)
     Outcome("meal", Meal, function() auras[1249521] = { expirationTime = now + 900 }; auras[1127] = nil; fire("UNIT_AURA", "player") end, true)
+    PlaySound = nil; assert(#played == 1 and played[1] == 878, "one sound when the buff is there, none for a meal cut off")
     C_Timer.After = function() end
 end
 -- cast again in the yellow start, the new line a few pictures later: nothing red, no shake

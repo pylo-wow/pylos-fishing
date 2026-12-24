@@ -83,6 +83,10 @@ worth.Of(99); auction["i:99"] = 8; is(worth.Of(99), 0, "unknown value is kept to
 vendor = { [1] = 10, [2] = 100 }; auction = {}; worth.Reset()
 is(worth.Sum({ [1] = 3, [2] = 2 }), 230, "sum"); is(worth.Sum({}), 0, "empty"); is(worth.Sum(nil), 0, "nil")
 
+-- a container not opened yet counts by what others gave on average
+fm.db.boxContents = { [50] = { opened = 2, [1] = 6 } }; is(worth.Each(50), 30, "6 at 10 out of 2")
+is(worth.Session({ items = { [50] = 3 }, opened = { [50] = { [2] = 1 } }, openedN = { [50] = 1 } }), 2 * 30 + 100, "one by its contents, two by the average"); fm.db.boxContents = nil
+
 -- Session: opened containers count by their contents
 vendor = { [1] = 10, [50] = 1000, [3] = 5 }; worth.Reset()
 is(worth.Session({ items = { [1] = 2 } }), 20, "plain, all three nil")
