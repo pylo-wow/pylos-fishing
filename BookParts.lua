@@ -165,6 +165,37 @@ local function CardTip(frame)
     GameTooltip:Show()
 end
 
+-- A gold card: now and then a faint golden light runs over it, on every card at another time. It goes by the clock, so a
+-- page drawn again does not disturb it.
+local SHINE_EVERY, SHINE_TIME, SHINE_ALPHA = 4, 1.3, 0.35 -- seconds, seconds, at its brightest
+local function MakeShine(f, size)
+    local clip = CreateFrame("Frame", nil, f) -- cuts the light at the edge
+    clip:SetPoint("TOPLEFT", 2, -2)
+    clip:SetPoint("BOTTOMRIGHT", -2, 2)
+    clip:SetClipsChildren(true)
+    local halves, half = {}, size.w * 0.35
+    for i, side in ipairs({ "RIGHT", "LEFT" }) do -- two halves, bright where they meet
+        local t = clip:CreateTexture(nil, "OVERLAY")
+        t:SetColorTexture(1, 1, 1, 1)
+        t:SetGradient("HORIZONTAL", CreateColor(1, 0.82, 0.25, i - 1), CreateColor(1, 0.82, 0.25, 2 - i))
+        t:SetBlendMode("ADD")
+        t:SetSize(half, size.h)
+        halves[i] = { t = t, side = side }
+    end
+    clip:SetScript("OnUpdate", function()
+        local at = (GetTime() + f.card.id * 0.37) % SHINE_EVERY / SHINE_TIME -- 0..1: on its way
+        for _, h in ipairs(halves) do
+            h.t:SetShown(at < 1)
+            if at < 1 then
+                h.t:ClearAllPoints()
+                h.t:SetPoint(h.side, clip, "LEFT", -half + (size.w + 2 * half) * at, 0)
+                h.t:SetAlpha(SHINE_ALPHA * math.sin(math.pi * at))
+            end
+        end
+    end)
+    return clip
+end
+
 local function MakeCard(row, size)
     local f = CreateFrame("Button", nil, row)
     f:SetSize(size.w, size.h)
@@ -219,6 +250,9 @@ for kind, size in pairs(SIZES) do
                 f.card = c
                 f.edge:SetColorTexture(color[1], color[2], color[3], 1)
                 f.back:SetColorTexture(c.on and color[1] * 0.35 or 0.08, c.on and color[2] * 0.35 or 0.08, c.on and color[3] * 0.35 or 0.08, 0.95)
+                local gold = c.tier ~= nil and c.tier.key == "gold"
+                if gold and not f.shine then f.shine = MakeShine(f, size) end
+                if f.shine then f.shine:SetShown(gold) end
                 f.icon:SetTexture(c.icon)
                 f.icon:SetDesaturated(not c.tier)
                 f.icon:SetAlpha(c.tier and 1 or 0.5)

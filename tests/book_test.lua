@@ -38,6 +38,7 @@ fm.Whereabouts = function() return whereID, whereName end
 GetSubZoneText = function() return subText end
 date = function() return "20.12." end
 time = function() return 5000 end
+CreateColor = function(...) return { ... } end
 fm.data = { TROPHY = {}, FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, BITES = { [10] = "6:00 - 24:00" }, CLAMS = {},
     ZONE_BASE = { [1] = 130, [2] = 205, [3] = 205, [4] = 330, [1413] = -20 }, SUBZONE_BASE = { [3] = { [1227] = 330 } }, NEXT_RANK = {},
     CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } } }
@@ -326,6 +327,11 @@ do -- 14 cards in three rows: the details under the row, or beside small cards
     db.cardLayout = "C"; book.Refresh(); eq(At(), wide, "wide"); eq(j.list.shown or j.detail.shown, false, "nothing beside"); j.full:ScrollBy(-1e6); j.full:ScrollBy(17); at = j.full.offset; eq(at, 17, "scrolled")
     Press(109); eq(At(), "", "only the tiles over it"); eq(j.full.offset, 0, "in sight"); eq(j.list.wide .. " " .. j.detail.wide, "275 529", "their room"); eq(#Row("item109=", j.list).cards, 2, "two in a row"); Has("\nitem109/\n"); eq(Card(109).stem.shown, false, "no panel under it")
     Press(110); Has("\nitem110/\n", "another one"); Press(110); eq(At(), wide, "closed: wide again"); eq(j.full.offset, at, "where it was"); eq(j.full.glide, nil, "at once")
+    -- a gold card shines now and then, the frame of one that is none does not
+    many[1].n, many[2].n = 1000, 999; book.Refresh(); local gold = Card(10); eq(gold.shine.shown, true, "gold"); eq(Card(102).shine, nil, "silver")
+    local light, was; for i, f in ipairs(ALL_FRAMES) do if f == gold.shine then light = ALL_FRAMES[i + 1] end end -- its first texture
+    was = H.now; H.now = 4 * 9 - 3.7 + 0.65; gold.shine.scripts.OnUpdate(); eq(light.shown, true, "runs over it"); assert(math.abs(light.alpha - 0.35) < 0.001, "brightest in the middle"); H.now = H.now + 2; gold.shine.scripts.OnUpdate(); eq(light.shown, false, "then rests"); H.now = was
+    many[1].n = 50; many[2].n = 1000; book.Refresh(); eq(gold.shine.shown, gold.card.id == 102, "goes with the card")
     db.cardLayout = nil; book.Refresh(); fm.Cards = real; Tab("collection"); View("Containers")
 end
 View("Pools"); Has("Big Wreckage | 7 | 900c | 7 | 3.5"); Has("Open water, to compare |  | 300c | 60"); Click("Big Wreckage"); Has("Big Wreckage/Open water brings 300c per hour"); Has("item10 | 6 | 75%")
