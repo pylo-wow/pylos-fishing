@@ -165,35 +165,36 @@ local function CardTip(frame)
     GameTooltip:Show()
 end
 
--- A gold card: now and then a faint golden light runs over it, on every card at another time. It goes by the clock, so a
--- page drawn again does not disturb it.
-local SHINE_EVERY, SHINE_TIME, SHINE_ALPHA = 4, 1.3, 0.35 -- seconds, seconds, at its brightest
-local function MakeShine(f, size)
-    local clip = CreateFrame("Frame", nil, f) -- cuts the light at the edge
-    clip:SetPoint("TOPLEFT", 2, -2)
-    clip:SetPoint("BOTTOMRIGHT", -2, 2)
-    clip:SetClipsChildren(true)
-    local halves, half = {}, size.w * 0.35
-    for i, side in ipairs({ "RIGHT", "LEFT" }) do -- two halves, bright where they meet
-        local t = clip:CreateTexture(nil, "OVERLAY")
-        t:SetColorTexture(1, 1, 1, 1)
-        t:SetGradient("HORIZONTAL", CreateColor(1, 0.82, 0.25, i - 1), CreateColor(1, 0.82, 0.25, 2 - i))
+-- A gold card: faint rays behind its icon, two stars turning slowly against each other, that breathe. By the clock, so a page
+-- drawn again does not disturb them, and on every card at another time.
+local BREATH, FAINT, BRIGHT = 5, 0.12, 0.30 -- seconds from bright to bright, how bright
+local STARS = { { size = 2.5, turn = 50 }, { size = 2.0, turn = -70 } } -- in icons; seconds for a turn
+local function MakeRays(f, size)
+    local mask = f:CreateMaskTexture() -- keeps them inside the edge
+    mask:SetTexture("Interface/Buttons/WHITE8x8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetPoint("TOPLEFT", 2, -2)
+    mask:SetPoint("BOTTOMRIGHT", -2, 2)
+    local rays = {}
+    for i, star in ipairs(STARS) do
+        local t = f:CreateTexture(nil, "BORDER") -- over the ground, under the icon
+        t:SetTexture("Interface/Cooldown/star4")
+        t:SetVertexColor(1, 0.80, 0.30)
         t:SetBlendMode("ADD")
-        t:SetSize(half, size.h)
-        halves[i] = { t = t, side = side }
+        t:SetSize(size.icon * star.size, size.icon * star.size)
+        t:SetPoint("CENTER", f.icon)
+        t:AddMaskTexture(mask)
+        rays[i] = t
     end
-    clip:SetScript("OnUpdate", function()
-        local at = (GetTime() + f.card.id * 0.37) % SHINE_EVERY / SHINE_TIME -- 0..1: on its way
-        for _, h in ipairs(halves) do
-            h.t:SetShown(at < 1)
-            if at < 1 then
-                h.t:ClearAllPoints()
-                h.t:SetPoint(h.side, clip, "LEFT", -half + (size.w + 2 * half) * at, 0)
-                h.t:SetAlpha(SHINE_ALPHA * math.sin(math.pi * at))
-            end
-        end
-    end)
-    return clip
+    return rays
+end
+
+local function Breathe(f)
+    local now = GetTime() + f.card.id * 0.37
+    local alpha = FAINT + (BRIGHT - FAINT) * (0.5 - 0.5 * math.cos(now / BREATH * 2 * math.pi))
+    for i, t in ipairs(f.rays) do
+        t:SetRotation(now / STARS[i].turn * 2 * math.pi)
+        t:SetAlpha(alpha)
+    end
 end
 
 local function MakeCard(row, size)
@@ -251,8 +252,10 @@ for kind, size in pairs(SIZES) do
                 f.edge:SetColorTexture(color[1], color[2], color[3], 1)
                 f.back:SetColorTexture(c.on and color[1] * 0.35 or 0.08, c.on and color[2] * 0.35 or 0.08, c.on and color[3] * 0.35 or 0.08, 0.95)
                 local gold = c.tier ~= nil and c.tier.key == "gold"
-                if gold and not f.shine then f.shine = MakeShine(f, size) end
-                if f.shine then f.shine:SetShown(gold) end
+                if gold and not f.rays then f.rays = MakeRays(f, size) end
+                for _, t in ipairs(f.rays or {}) do t:SetShown(gold) end
+                f:SetScript("OnUpdate", gold and Breathe or nil)
+                if gold then Breathe(f) end
                 f.icon:SetTexture(c.icon)
                 f.icon:SetDesaturated(not c.tier)
                 f.icon:SetAlpha(c.tier and 1 or 0.5)
