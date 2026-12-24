@@ -10,7 +10,7 @@ WorldMapFrame.IsShown = function() return shown end
 local hooks = {}
 hooksecurefunc = function(_, _, fn) hooks[#hooks + 1] = fn end
 ITEM_QUALITY_COLORS = { [3] = { r = 0, g = 0.4, b = 1 } }
-local ns = { poolPlaces = {}, tournamentPlaces = {}, poolTiers = {}, ItemIcon = function() return 5 end, ItemName = function(id) return "trunk " .. id end, route = { World = function() end, Journal = function() end, At = function() end, changes = 0 }, boxes = { Is = function(id) return id == 21150 end },
+local ns = { poolPlaces = {}, tournamentPlaces = {}, poolTiers = {}, poolKinds = {}, ItemIcon = function() return 5 end, ItemName = function(id) return "trunk " .. id end, route = { World = function() end, Journal = function() end, At = function() end, changes = 0 }, boxes = { Is = function(id) return id == 21150 end },
     OnLogin = function(fn) login[#login + 1] = fn end, On = function() end,
     IsPoolName = function(n) return n:find("School") ~= nil or n:find("Wreckage") ~= nil end,
     ItemIcon = function(id) return "icon" .. id end,
@@ -135,6 +135,16 @@ ns.poolTiers[7] = "204"; Again(); tip = {}; first.scripts.OnEnter(first); assert
 ns.poolPlaces[7], ns.poolTiers[7] = nil, nil; Again(); assert(Tiers() == "- -", "a zone the addon does not know: " .. Tiers())
 ns.db.poolSpots[7][1].trunks = { [21150] = 2, [21228] = 1 }; Again(); assert(Tiers() == "3 -", "what came out of this very one: " .. Tiers())
 ns.poolPlaces[7], ns.poolTiers[7] = { 42000, 45000, 70000, 75000 }, "44"; Again(); assert(Tiers() == "3 4", "surer than the list: " .. Tiers()); ns.poolPlaces[7], ns.poolTiers[7] = nil, nil
+-- the pools that can appear at a place: what was fished there stands with its catches, the rest below
+ns.poolPlaces[7], ns.poolKinds[7] = { 42000, 45000, 70000, 75000, 90000, 90000 }, "dh gh -"; Again()
+local function Lines(i) tip = {}; row.poolPins[i].scripts.OnEnter(row.poolPins[i]); return table.concat(tip, " / ") end
+assert(Lines(1):find("Sagefish School: 1 catches, fished 1 times / Can also appear here: / Floating Wreckage", 1, true), Lines(1))
+ns.db.poolSpots[7] = nil; Again(); assert(Lines(1) == "Not fished yet / Can appear here: / Sagefish School / Floating Wreckage", Lines(1))
+assert(Lines(2):find("School of Tastyfish (tournament) / Floating Wreckage", 1, true), Lines(2)); assert(Lines(3) == "Not fished yet", Lines(3))
+local fish, own = ns.poolMap.Fish(7); assert(fish[21071] == 1 and fish[19807] == 1 and not fish[6358] and not own, "places per fish")
+ns.poolPlaces[7], ns.poolKinds[7] = nil, nil
+ns.db.poolSpots[7] = { { name = "Sagefish School", x = 0.42, y = 0.45, n = 1, visits = 1 }, { name = "Sagefish School", x = 0.7, y = 0.75, n = 1, visits = 1 } }
+fish, own = ns.poolMap.Fish(7); assert(fish[21071] == 2 and own, "a zone without data: the own places")
 -- a zone without data (the Riverglades): only what came out of the very spot; the old catch log is counted in, once
 local function Line(n, pool, x, item)
     local f = {}
@@ -156,6 +166,7 @@ local places = 0
 for map, list in pairs(ns.poolPlaces) do
     for _, i in ipairs(ns.tournamentPlaces[map] or {}) do assert(list[2 * i], "a place of the list: " .. i) end
     assert(#ns.poolTiers[map] == #list / 2 and not ns.poolTiers[map]:find("[^0-4]"), "a trunk for every place: " .. map)
+    local _, kinds = ns.poolKinds[map]:gsub("%S+", ""); assert(kinds == #list / 2 and not ns.poolKinds[map]:find("[^a-k %-]"), "kinds for every place: " .. map)
     assert(#list > 0 and #list % 2 == 0, "pairs: " .. map); places = places + #list / 2
     for _, v in ipairs(list) do assert(v > 0 and v < 100000, "inside the map: " .. map) end
 end

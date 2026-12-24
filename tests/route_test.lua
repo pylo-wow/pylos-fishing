@@ -39,6 +39,7 @@ C_Map = { GetAreaInfo = function(id) return "Area " .. id end }
 fm.settings = { POOL_ICONS = { {}, {} }, Slider = function() return function() end end }
 fm.char = {}
 -- a square of four places, given crosswise, and one that belongs to the tournament
+fm.poolKinds = {}
 fm.poolPlaces = { [7] = { 20000, 20000, 80000, 80000, 80000, 20000, 20000, 80000, 50000, 50000 } }
 fm.tournamentPlaces, fm.poolTiers = { [7] = { 5 } }, {}
 for _, name in ipairs({ "PoolMap", "Route" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm) end

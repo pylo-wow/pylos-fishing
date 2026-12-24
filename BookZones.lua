@@ -13,6 +13,7 @@ local newOpen = false          -- the zones not fished yet are shown
 local filter = nil                 -- the camp buff the catches are shown for
 local group = nil                  -- waters, sub-zones or pools
 local opened = {}                  -- [key] = true: the places that show their items
+local missingShut = false          -- the fish not caught in the zone yet are folded
 local showAll = {}                 -- the groups of the gear with every item
 
 --------------------------------------------------------------------
@@ -210,6 +211,28 @@ end
 -- Catches: all, or those with a camp buff on
 --------------------------------------------------------------------
 
+-- The fish of the zone still to catch there. One without a card is not named, as in the collection.
+local function Missing(lines, z)
+    local known, ids = fm.spots.Known(z.id), {}
+    for _, id in ipairs(fm.data.FISH) do if known[id] and (z.items[id] or 0) == 0 then ids[#ids + 1] = id end end
+    if #ids == 0 then return end
+    lines[#lines + 1] = { gap = 8 }
+    lines[#lines + 1] = { head = L("Not caught here yet"), count = #ids, arrow = missingShut and "closed" or "open",
+        click = function() missingShut = not missingShut; book.Refresh() end, cells = { { text = L("Each"), width = 66, color = GREY }, { text = "", width = 76 } } }
+    if missingShut then return end
+    local secret = 0
+    for _, id in ipairs(ids) do
+        if fm.FishCaught(id) > 0 then
+            local row, price = parts.Item(id), parts.Price(id)
+            row.color, row.cells = GREY, { { text = price and Money(price) or "-", width = 66, color = GREY }, { text = "", width = 76 } }
+            lines[#lines + 1] = row
+        else
+            secret = secret + 1
+        end
+    end
+    for _ = 1, secret do lines[#lines + 1] = { name = "???", icon = parts.QUESTION, color = GREY } end
+end
+
 local function Catches(z)
     local items, switch = z.items, { { name = L("All catches"), on = true, click = function() filter = nil; book.Refresh() end } }
     for _, buff in ipairs(fm.data.CAMP_BUFFS) do
@@ -223,6 +246,7 @@ local function Catches(z)
     local lines = {}
     if #switch > 1 then lines[1] = { switch = switch } end
     for _, line in ipairs(parts.Loot(items)) do lines[#lines + 1] = line end
+    if items == z.items then Missing(lines, z) end -- not for those with a camp buff
     return lines
 end
 

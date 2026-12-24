@@ -68,6 +68,8 @@ UnitLevel = function() return 60 end
 fm.check = { Hint = function() return "Get a lure." end, Look = function(place) return place end, Lines = function(place, all, toggle)
     fm.asked = place or "here"; return { { note = "gear" }, { name = "Show all 9", click = function() toggle("Lure") end }, { note = all.Lure and "every lure" or "four" } }
 end }
+fm.zoneFish = { [1] = { 10, 99, 88 }, [4] = { 10 } } -- Tanaris, Winterspring
+fm.poolMap = { Fish = function(map) return map == 1 and { [10] = 3 } or map == 4 and { [10] = 1, [88] = 2 } or map == 2 and { [10] = 6 } or {}, map == 2 end }
 for _, name in ipairs({ "Window", "List", "Pick", "Skill", "Cards", "CatchMap", "Waters", "WaterMap", "Book", "BookParts", "Journal", "BookZones", "BookCollection", "BookHistory" }) do
     if name == "Window" then fm.FadeTogether = function() end; fm.NewDialog = function(n, r) local f = CreateFrame("Frame", n); f:Hide(); fm.AddWindow(f, r); return f end end
     assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm)
@@ -197,6 +199,11 @@ Click("Not fished yet"); raw.Go({ tab = "zones", entry = 1 }); Settle(); Same("z
 raw.Go({ tab = "history" }, true); raw.Go({ tab = "zones" }, true); Has("Zone | Gold/h")
 
 -- catches: groups with sums, folded by a click; the camp buff
+-- what the zone is known for and was not caught there: one without a card is not named
+Click("Tanaris"); View("Catches"); Has("Not caught here yet (2) | Each"); Has("???"); HasNot("item99", "a fish without a card")
+Click("Not caught here yet"); HasNot("???", "folded"); Click("Not caught here yet"); Has("???")
+raw.Go({ tab = "zones", entry = 4, view = "loot" }); Settle(); Has("Not caught here yet (2)"); Has("item10 | 7c", "a zone never fished: the fish with a card by name")
+raw.Go({ tab = "zones" }); Settle()
 Click("Tanaris"); View("Catches")
 Has("Fish (1) | 40 | 67% |  | 280c"); Has("Junk (1) | 15 | 25%"); Has("Containers (1)"); Has("item10 | 40 | 67% | 7c | 280c")
 Click("Junk"); HasNot("item12", "folded"); Click("Junk"); Has("item12")
@@ -265,9 +272,11 @@ Tab("collection"); eq(title, "Journal - Collection", "another tab"); eq(j.back.s
 eq(Views(), "<Fish 3> Containers 1 Pools 1", "views"); Has("1/3 collected | 1 Bronze | 0 Silver | 0 Gold | 0 Diamond"); Has("item10=57/100 | ???= | ???=")
 Search("item10"); HasNot("???", "one not caught has no name to find"); Search("zzz"); Has("Nothing found."); Search("")
 local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
-Has("item10/Bronze, 43 to Silver"); Has("57 caught | 7c average price | 399c total worth | 3 zones"); Has("Tanaris | 40 | Map"); Has("The Barrens | 8")
+Has("item10/Bronze, 43 to Silver"); Has("57 caught | 7c average price | 399c total worth | 3/4 zones"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8")
+Has("Also found in (1)"); Has("Winterspring | - | 1 place | yes | Map")
 eq(Views(), "<Overview> Map Time of day", "views of a fish")
 Click("Tanaris | 40"); Has("Port | 30"); Has("(no sub-zone) | 10"); Click("Tanaris | 40"); HasNot("Port")
+Cell("Winterspring", "Map"); eq(title, "Journal - Winterspring", "the map of the zone"); eq(Views():match("<(.-)>"), "Map", "its map"); j.back.scripts.OnClick(); Has("Also found in (1)")
 Cell("Feralas | 9", "Map"); eq(j.map.map.item, 10, "the map of the fish"); eq(j.map.map.id, 2, "in that zone"); eq(#j.map.map.fields, 1, "its place")
 j.back.scripts.OnClick(); Has("Where caught", nil); View("Time of day"); Has("Tanaris: chance per cast | 40 casts counted")
 local charts = 0; for _, f in ipairs(j.detail.shownLines) do if f.columns then charts = charts + 1; eq(#f.columns, 24, "hours") end end; eq(charts, 2, "all zones and Tanaris")

@@ -116,6 +116,15 @@ function spots.Zones(id)
     return out
 end
 
+-- The fish a zone is known for, without its own catches: { [id] = true }: its open water (ZoneFish.lua) and its pools.
+-- Empty for a zone the addon has no list for.
+function spots.Known(mapID)
+    local out = {}
+    for _, id in ipairs(fm.zoneFish[mapID] or {}) do out[id] = true end
+    if next(out) then for id in pairs(fm.poolMap.Fish(mapID)) do out[id] = true end end
+    return out
+end
+
 -- Where in the map a field is: the average place of its casts, without one its middle.
 local function PlaceOf(key, field)
     if field.at then return field.at[2] / field.at[1] / 10000, field.at[3] / field.at[1] / 10000 end

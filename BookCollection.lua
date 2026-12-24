@@ -89,24 +89,62 @@ local function CaughtIn(id) -- every zone it was caught in, the most first
     return zones
 end
 
-local function WhereCaught(lines, id)
-    local zones, mapped = CaughtIn(id), {}
+-- Zones the fish is known for and was not caught in yet, by name.
+local function AlsoIn(id, zones)
+    local seen, out = {}, {}
+    for _, z in ipairs(zones) do seen[z.name], seen[z.id or 0] = true, true end
+    for map in pairs(fm.zoneFish) do
+        local info = fm.spots.Known(map)[id] and C_Map.GetMapInfo(map)
+        if info and not seen[info.name] and not seen[map] then out[#out + 1] = { id = map, name = info.name } end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
+-- in how many places its pools can appear, and whether it bites in open water; a fish only
+local function Waters(id, map)
+    local places, own = nil, nil
+    if map then places, own = fm.poolMap.Fish(map) end
+    local n, open = places and places[id], false
+    for _, fish in ipairs(fm.zoneFish[map] or {}) do open = open or fish == id end
+    for _, field in ipairs(map and fm.spots.Fields(id, map) or {}) do open = open or field.open > 0 end
+    return { text = n and LF(own and "%d own" or n == 1 and "%d place" or "%d places", n) or "-", width = 92, color = not n and GREY or nil },
+        { text = open and L("yes") or "-", width = 92, color = open and list.GREEN or GREY }
+end
+
+local function WhereCaught(lines, id, also)
+    local zones, mapped, fish = CaughtIn(id), {}, fm.data.IS_FISH[id]
     for _, z in ipairs(fm.spots.Zones(id)) do mapped[tonumber(z.key) or z.key] = z.key end
     if #zones == 0 then return end
-    lines[#lines + 1] = { head = L("Where caught"), cells = { { text = "", width = 120 }, { text = L("Caught"), width = 60 }, { text = "", width = 70 } } }
+    lines[#lines + 1] = { head = L("Where caught"), cells = fish and { { text = L("Caught"), width = 60 }, { text = L("Pools"), width = 92 },
+        { text = L("Open water"), width = 92 }, { text = "", width = 70 } } or { { text = "", width = 120 }, { text = L("Caught"), width = 60 }, { text = "", width = 70 } } }
     for _, z in ipairs(zones) do
         local map, key = z.id and mapped[z.id], id .. "/" .. z.name
+        local go = map and { text = L("Map"), width = 70, arrow = true, color = list.GOLD, click = function() picked[id] = map; Go(id, "map") end } or { text = "", width = 70 }
+        local cells = { { bar = z.n / zones[1].n, width = 120 }, { text = tostring(z.n), width = 60 }, go }
+        if fish then
+            local pools, open = Waters(id, z.id)
+            cells = { { text = tostring(z.n), width = 60 }, pools, open, go }
+        end
         lines[#lines + 1] = { name = z.name, arrow = map and (opened[key] and "open" or "closed") or nil,
             click = map and function() opened[key] = not opened[key] or nil; book.Refresh() end or nil,
-            cells = { { bar = z.n / zones[1].n, width = 120 }, { text = tostring(z.n), width = 60 },
-                map and { text = L("Map"), width = 70, arrow = true, color = list.GOLD, click = function() picked[id] = map; Go(id, "map") end } or { text = "", width = 70 } } }
+            cells = cells }
         if map and opened[key] then
             local _, subs = fm.spots.Fields(id, map)
             for _, s in ipairs(subs) do
                 lines[#lines + 1] = { name = s.key ~= "" and s.key or L("(no sub-zone)"), indent = 24, color = GREY,
-                    cells = { { text = tostring(s.n), width = 60 }, { text = "", width = 70 } } }
+                    cells = fish and { { text = tostring(s.n), width = 60 }, { text = "", width = 92 }, { text = "", width = 92 }, { text = "", width = 70 } }
+                        or { { text = tostring(s.n), width = 60 }, { text = "", width = 70 } } }
             end
         end
+    end
+    if #also == 0 then return end
+    lines[#lines + 1] = { gap = 8 }
+    lines[#lines + 1] = { head = L("Also found in"), count = #also }
+    for _, z in ipairs(also) do
+        local pools, open = Waters(id, z.id)
+        lines[#lines + 1] = { name = z.name, color = GREY, cells = { { text = "-", width = 60, color = GREY }, pools, open,
+            { text = L("Map"), width = 70, arrow = true, color = list.GOLD, click = function() book.Go({ tab = "zones", entry = z.id, view = "map" }) end } } }
     end
 end
 
@@ -115,12 +153,14 @@ local function Overview(card, inside)
     if not tier then return { { title = "???", sub = L("Locked"), icon = parts.QUESTION }, { gap = 6 }, { note = L("Catch this fish once to unlock its card.") } } end
     local nextTier = fm.CardNext(card.n)
     local price = parts.Price(id)
+    local zones = CaughtIn(id)
+    local also = fm.data.IS_FISH[id] and AlsoIn(id, zones) or {}
     local lines = {
         { title = card.name, sub = L(tier.name) .. ", " .. (nextTier and LF("%d to %s", nextTier.n - card.n, L(nextTier.name)) or L("Complete")), icon = card.icon },
         { gap = 6 },
         { progress = nextTier and (card.n - tier.n) / (nextTier.n - tier.n) or 1, color = nextTier and nextTier.color or tier.color },
         { tiles = { { tostring(card.n), "caught" }, { price and Money(price) or "-", "average price" }, { price and Money(price * card.n) or "-", "total worth" },
-            { tostring(#CaughtIn(id)), "zones" } } },
+            { #also > 0 and #zones .. "/" .. #zones + #also or tostring(#zones), "zones" } } },
         { gap = 6 },
     }
     if inside and #inside.list > 0 then
@@ -132,7 +172,7 @@ local function Overview(card, inside)
         end
         lines[#lines + 1] = { gap = 8 }
     end
-    WhereCaught(lines, id)
+    WhereCaught(lines, id, also)
     local head, cook
     if fm.CookLines then head, cook = fm.CookLines(id) end -- (an "and" would keep only the first value)
     if head then -- what cooking it would bring
