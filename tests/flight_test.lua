@@ -390,7 +390,7 @@ Run(0.3)
 local card = made[first]
 assert(card.name and not card.shown, "card made, waits for the catch line")
 Run(0.2 + 0.45 + 0.45 + 0.4)
-assert(card.shown and card.name.text == "item7" and card.count.text == "First catch!" and card.banner.text == "NEW CARD", "first card face up")
+assert(card.shown and card.name.text == "item7" and card.count.text == "NEW CARD" and card.banner.text == "FIRST CATCH!", "first card face up")
 assert(card.icon.shown and not card.mark.shown, "front shown after the flip")
 Run(2.6 + 0.6)
 assert(card.name.text == "item8" and card.banner.text == "GOLD CARD" and card.count.text == "1000 caught", "second card next")

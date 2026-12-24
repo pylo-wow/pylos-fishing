@@ -25,7 +25,7 @@ local SHINE_W = 34
 -- tier has more of them (measured from the files: every one louder and longer than the one before); sign = the one it is known by: a card
 -- that gets a star turns over with this alone
 local REVEAL_TIER = {
-    bronze = { hold = 2.6, burst = 50, rays = 2.0, shower = 0, sweep = 0, banner = "NEW CARD",
+    bronze = { hold = 2.6, burst = 50, rays = 2.0, shower = 0, sweep = 0, banner = "FIRST CATCH!",
         sign = 44294, sounds = { { -0.2, 44294 }, { -0.2, 116233 } } }, -- bright ones, without a thud: a mission complete, an azerite trait
     silver = { hold = 3.0, burst = 80, rays = 2.4, shower = 14, sweep = 0, banner = "SILVER CARD",
         sign = 118264, sounds = { { -0.3, 44295 }, { -0.25, 118264 }, { -0.2, 54125 } } }, -- a building done, a flourish, a golden trait
@@ -205,7 +205,7 @@ local function DressReveal(r)
     for i, t in ipairs(c.stars) do fm.parts.Star(t, i < (r.star or 1)) end -- those it had
     c.newStar:Hide()
     c.starGlow:Hide()
-    c.count:SetText(r.n == 1 and L("First catch!") or LF("%d caught", r.n))
+    c.count:SetText(r.tier.key == "bronze" and not r.star and L("NEW CARD") or LF("%d caught", r.n))
     c.banner:SetText(L(r.star and "NEW STAR" or look.banner))
     c.banner:SetTextColor(col[1], col[2], col[3])
     c.flash:SetAlpha(0)
