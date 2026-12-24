@@ -31,7 +31,7 @@ local tabs, byKey = {}, {}
 local frame
 local now                                -- the route shown
 local last = {}                          -- [tab] = its route when it was left
-local over                               -- { zone, fish }: the map over the page (BookZones.lua), nil: none
+local over                               -- { zone, fish } or { session }: the map over the page (BookZones.lua, BookHistory.lua), nil: none
 local query = {}                         -- [tab] = text of its search line
 local offsets = {}                       -- [table or list] = how far it is scrolled
 local reveal                             -- the chosen entry has to be scrolled into sight
@@ -100,9 +100,9 @@ function book.Toggle(entry)
     book.Go({ tab = now.tab, view = now.view, entry = now.entry ~= entry and entry or nil, part = now.part })
 end
 
--- The map of a zone over the page, with a fish or container chosen or none.
-function book.OpenMap(zone, fish)
-    over = { zone = zone, fish = fish }
+-- The map of a zone over the page, with a fish or container chosen or none; session: the key of one, only its places.
+function book.OpenMap(zone, fish, session)
+    over = { zone = zone, fish = fish, session = session }
     book.Refresh()
 end
 
@@ -344,8 +344,8 @@ end
 function book.Refresh()
     if not (frame and frame:IsShown() and now) then return end
     local tab = byKey[now.tab]
-    local page = over and byKey.zones.Map(over)
-    if not page then over, page = nil, tab.Page(now, query[now.tab] or "") end -- no such zone: no map to close
+    local page = over and byKey[over.session and "history" or "zones"].Map(over)
+    if not page then over, page = nil, tab.Page(now, query[now.tab] or "") end -- no such zone or session: no map to close
     frame:SetTitle(L("Journal") .. " - " .. (page.title or L(tab.name)))
     for _, side in ipairs(frame.tabs) do side:SetChecked(side.key == now.tab) end
     frame.search:SetShown(page.search ~= false and not page.map)

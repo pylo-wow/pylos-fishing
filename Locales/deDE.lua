@@ -648,6 +648,12 @@ de["Catches per hour, share of misses, value of a catch and the way you covered.
 
 ---------------------------------------------------------------- the journal (Book*.lua)
 de["Nothing caught yet."] = "Noch nichts gefangen."
+de["Nothing caught"] = "Nichts gefangen"
+de["1 cast"] = "1 Wurf"
+de["%d casts"] = "%d Würfe"
+de["Open water"] = "Offenes Wasser"
+de["Not known if from a pool"] = "Unklar, ob aus einem Fischgrund"
+de["No places known for this session"] = "Für diese Sitzung sind keine Stellen bekannt"
 de["Count"] = "Anzahl"
 de["Share"] = "Anteil"
 de["all %d"] = "alle %d"

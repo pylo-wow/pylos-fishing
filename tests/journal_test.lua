@@ -8,7 +8,7 @@ date = function() return "09.12 14:00" end
 InCombatLockdown = function() return combat end
 GameTooltip = Frame("tip")
 local map, mapName = 100, "Tanaris"
-local handlers, ticks, inits = {}, {}, {}
+local handlers, ticks, inits, listens = {}, {}, {}, {}
 local ns = { boxes = {},
     line = { IsOut = function() return true end }, mode = { on = false },
     worth = { Spend = function() end, Spent = function() return 0 end, Session = function(s) return s.value or 0 end, Sum = function(items) local t = 0 for _, n in pairs(items) do t = t + n end return t end },
@@ -20,7 +20,7 @@ local ns = { boxes = {},
     Redraw = function() end, 
     SkillsBackground = function() end, StretchArt = function() end, ShortMoney = function(c) return c .. "c" end,
     Duration = function(sec) return math.floor(sec) .. "s" end,
-    Listen = function() end, data = { FISH = { 10, 99 }, IS_FISH = { [10] = true, [99] = true }, CAMP_BUFF_IDS = { [1280341] = true, [1280342] = true } },
+    Listen = function(name, fn) listens[name] = fn end, MapYards = function() return 1000, 1000 end, data = { FISH = { 10, 99 }, IS_FISH = { [10] = true, [99] = true }, CAMP_BUFF_IDS = { [1280341] = true, [1280342] = true } },
     ItemName = function(id) return "item" .. id end, ItemIcon = function(id) return "icon" .. id end, ItemCount = function() return 3 end,
 }
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
@@ -161,4 +161,22 @@ for _ = 1, 45 do ns.CountSubZone(7, "Port", "catch", {}); ns.CountSubZone(7, "Ba
 away, of = ns.RecentEscapes(db.zoneStats["7"]); assert(away == 10 and of == 100, "ten of them are older than 100 casts")
 away, of = ns.RecentEscapes(db.subFishing[7].Port); assert(away == 20 and of == 65, "the sub-zone has its own")
 away, of = ns.RecentEscapes(nil); assert(away == 0 and of == 0, "none yet")
+ns.worth.Claim = function() end
+-- where a session fished: casts by place, the catch once, from a pool or not as soon as that is known
+db.journal, ns.session, ns.mode.on, map, mapName = {}, nil, true, 100, "Tanaris"; ns.NewSession(); s = ns.session
+local function Cast(x, y, again)
+    if not again then handlers.UNIT_SPELLCAST_CHANNEL_START("player"); s.casts = s.casts + 1 end
+    local cast = { ctx = { map = map, x = x, y = y, items = { { id = 10, qty = 2 } } } }
+    listens.LINE_OUT(cast, again); return cast.ctx
+end
+local a, b, c = Cast(0.5, 0.5), Cast(0.51, 0.5), Cast(0.6, 0.5)
+assert(#s.places == 2 and s.places[1].casts == 2 and s.places[2].casts == 1, "10 yards further is the same place, 90 are not")
+ns.CountPlace(a); assert(s.places[1].items[10] == 2, "not known yet")
+ns.CountPlace(a, false); assert(not s.places[1].items[10] and s.places[1].open[10] == 2, "open water, moved over")
+ns.CountPlace(b, "Eel Swarm"); assert(not s.places[1].pools, "not before the cast is finished"); ns.CountPlace(b); assert(s.places[1].pools["Eel Swarm"][10] == 2 and not s.places[1].items[10], "a pool")
+Cast(0.5, 0.5, true); assert(s.places[1].casts == 2, "a reload during a cast does not count it again"); Cast(nil, nil); Cast(0, 0); assert(#s.places == 2, "no place known")
+map, mapName = 200, "Feralas"; local d = Cast(0.6, 0.5); assert(#s.places == 1 and #s.parts[1].places == 2, "each zone has its own")
+ns.CountPlace(c); ns.CountPlace(c, false); assert(s.parts[1].places[2].open[10] == 2, "a late catch goes to the old zone")
+ns.StopClock(); listens.LINE_OUT({ ctx = { map = 200, x = 0.6, y = 0.5 } }); assert(s.places[1].casts == 1, "a paused session does not count")
+ns.NewSession(); ns.CountPlace(d); ns.CountPlace(d, "Eel Swarm"); assert(db.journal[2].places[1].pools["Eel Swarm"][10] == 2, "answered after the session ended"); assert(not ns.session.places, "the next one begins without")
 print("journal tests ok")

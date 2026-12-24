@@ -153,11 +153,10 @@ local function Middle(g, width, height)
     end
 end
 
--- Places whose icons would come closer than GAP pixels on a map `width` x `height` as one, until none do; a place has an icon
--- of `size`, several one of `big`. Gives what Clusters gives, with count = how many places, new = how many of them were not
--- fished yet, tiers = the trunks there; tier only when there is but one.
-local function Bundles(clusters, width, height, size, big)
-    local groups, out = {}, {}
+-- Places whose icons would come closer than GAP pixels on a map `width` x `height` in one group, until none do; a place has an
+-- icon of `size`, several one of `big`.
+local function Groups(clusters, width, height, size, big)
+    local groups = {}
     for i, c in ipairs(clusters) do groups[i] = { c, x = c.x, y = c.y } end
     local merged
     repeat
@@ -180,7 +179,14 @@ local function Bundles(clusters, width, height, size, big)
             end
         end
     until not merged
-    for i, g in ipairs(groups) do
+    return groups
+end
+
+-- The groups of pools as places: what Clusters gives, with count = how many places, new = how many of them were not
+-- fished yet, tiers = the trunks there; tier only when there is but one.
+local function Bundles(clusters, width, height, size, big)
+    local out = {}
+    for i, g in ipairs(Groups(clusters, width, height, size, big)) do
         if #g == 1 then
             out[i] = g[1]
         else
@@ -210,6 +216,26 @@ local function Bundles(clusters, width, height, size, big)
     return out
 end
 
+-- The places of a session (Journal.lua) grouped the same way: { x, y, casts, count = how many when several, open, pools, items }.
+local function Fishings(places, width, height, big)
+    local out = {}
+    local function Add(to, items) for id, n in pairs(items or {}) do to[id] = (to[id] or 0) + n end end
+    for i, g in ipairs(Groups(places, width, height, big, big)) do
+        local b = { x = g.x, y = g.y, casts = 0, count = g[2] and #g or nil, open = {}, pools = {}, items = {} }
+        for _, p in ipairs(g) do
+            b.casts = b.casts + p.casts
+            Add(b.open, p.open)
+            Add(b.items, p.items)
+            for name, items in pairs(p.pools or {}) do
+                b.pools[name] = b.pools[name] or {}
+                Add(b.pools[name], items)
+            end
+        end
+        out[i] = b
+    end
+    return out
+end
+
 -- [fish] = at how many places of a map its pools can appear. Second value true: a zone the addon has no places for, these are
 -- the ones fished so far.
 function fm.poolMap.Fish(mapID)
@@ -233,20 +259,53 @@ function fm.poolMap.Fish(mapID)
     return out, true
 end
 
+local function Named(id)
+    return ("|T%s:16:16|t %s"):format(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark", fm.ItemName(id) or "?")
+end
+
+-- what a session fished at a place: from open water, from each pool, and what is not known of
+local function FishingTip(tip, c)
+    tip:SetText(c.casts == 1 and L("1 cast") or LF("%d casts", c.casts), 1, 0.82, 0)
+    if c.count then tip:AddLine(LF("%d places", c.count), 0.6, 0.6, 0.6) end
+    local any = false
+    local function Items(head, items)
+        local ids = {}
+        for id in pairs(items) do ids[#ids + 1] = id end
+        if not ids[1] then return end
+        any = true
+        table.sort(ids, function(a, b) if items[a] ~= items[b] then return items[a] > items[b] end return a < b end)
+        tip:AddLine(head, 1, 0.82, 0)
+        for _, id in ipairs(ids) do tip:AddDoubleLine(Named(id), tostring(items[id]), 1, 1, 1, 1, 1, 1) end
+    end
+    Items(L("Open water"), c.open)
+    local names = {}
+    for name in pairs(c.pools) do names[#names + 1] = name end
+    table.sort(names)
+    for _, name in ipairs(names) do Items(name, c.pools[name]) end
+    Items(L("Not known if from a pool"), c.items)
+    if not any then tip:AddLine(L("Nothing caught"), 0.6, 0.6, 0.6) end
+    tip:Show()
+end
+
+local PICTURES = "Interface/AddOns/PylosFishing/Media/"
+local function Picture(pin, name)
+    if pin.picture == name then return end
+    pin.picture = name
+    for _, texture in ipairs({ pin.icon, pin.glow }) do texture:SetTexture(PICTURES .. name .. ".blp", nil, nil, "TRILINEAR") end
+end
+
 local function Pin(parent)
     local pin = CreateFrame("Button", nil, parent)
     pin.ground = parent
-    -- one round picture of its own (Media/pool.blp, made by tools/make_pool_icon.lua): gold
+    -- round pictures of its own (Picture; made by tools/make_pool_icon.lua): gold
     -- fish and bronze rim on a night blue disc, readable down to 8 px; the rim is part of the picture
     pin.icon = pin:CreateTexture(nil, "ARTWORK")
     pin.icon:SetAllPoints()
-    pin.icon:SetTexture("Interface/AddOns/PylosFishing/Media/pool.blp", nil, nil, "TRILINEAR")
     pin.rim = pin:CreateTexture(nil, "OVERLAY", nil, -1) -- in the colour of the trunk
     pin.rim:SetAllPoints()
-    pin.rim:SetTexture("Interface/AddOns/PylosFishing/Media/poolrim.blp", nil, nil, "TRILINEAR")
+    pin.rim:SetTexture(PICTURES .. "poolrim.blp", nil, nil, "TRILINEAR")
     pin.glow = pin:CreateTexture(nil, "OVERLAY") -- the same disc, added on top while the mouse is over it
     pin.glow:SetAllPoints()
-    pin.glow:SetTexture("Interface/AddOns/PylosFishing/Media/pool.blp", nil, nil, "TRILINEAR")
     pin.glow:SetBlendMode("ADD")
     pin.glow:SetAlpha(0.35)
     pin.glow:Hide()
@@ -255,11 +314,11 @@ local function Pin(parent)
         if not c then return end
         local GameTooltip = tip or fm.Tooltip()
         GameTooltip:SetOwner(tip and pin.ground or pin, tip and "ANCHOR_NONE" or "ANCHOR_RIGHT")
+        if c.casts then return FishingTip(GameTooltip, c) end
         GameTooltip:SetText(c.count and LF("%d fishing pools", c.count) or L("Fishing pool"), 1, 0.82, 0)
         for _, tier in ipairs(c.tiers or TRUNKS[c.tier] and { c.tier } or {}) do
             local trunk = TRUNKS[tier]
-            GameTooltip:AddLine(("|T%s:16:16|t %s"):format(fm.ItemIcon(trunk[1]) or "Interface/Icons/INV_Misc_QuestionMark", fm.ItemName(trunk[1]) or "?"),
-                trunk[2], trunk[3], trunk[4])
+            GameTooltip:AddLine(Named(trunk[1]), trunk[2], trunk[3], trunk[4])
         end
         if not c.names[1] then GameTooltip:AddLine(L("Not fished yet"), 0.6, 0.6, 0.6)
         elseif c.count and c.new > 0 then GameTooltip:AddLine(LF("%d not fished yet", c.new), 0.6, 0.6, 0.6) end
@@ -284,8 +343,10 @@ end
 
 local function Fill(pin, c) -- grey where you have not fished, the others lie over them
     if pin.cluster == c then return end
-    local fished = c.names[1] ~= nil
+    local fished = c.casts ~= nil or c.names[1] ~= nil
     pin.cluster = c
+    -- a session: the hook for open water, the fish for pools, half and half for both
+    Picture(pin, not c.casts and "pool" or not next(c.pools) and "openwater" or next(c.open) and "poolopen" or "pool")
     pin.icon:SetDesaturated(not fished)
     pin.glow:SetDesaturated(not fished)
     local trunk = TRUNKS[c.tier]
@@ -356,8 +417,8 @@ function fm.LightPools(row)
 end
 
 -- The pools of a map on a row of CatchMap.lua, its canvas is `width` x `height`; the pins move with it. item: only the
--- places with this fish or trunk.
-function fm.DrawPoolPins(row, mapID, width, height, item)
+-- places with this fish or trunk. places: those of a session, instead of the pools.
+function fm.DrawPoolPins(row, mapID, width, height, item, places)
     local spots = fm.db.poolSpots and fm.db.poolSpots[mapID] or {}
     local count, named = 0, 0 -- new catches change the tooltip, a spot gets its name later
     for _, spot in ipairs(spots) do
@@ -365,16 +426,26 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
         if spot.name then named = named + 1 end
     end
     local shows = table.concat({ mapID, width, item or 0, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity, tostring(fm.db.poolKnown), tostring(fm.db.poolMap) }, ":")
+    if places then
+        shows = { "session", mapID, width, fm.db.poolMapSize, fm.db.poolMapOpacity }
+        for _, p in ipairs(places) do
+            local function Sum(items) local n = 0 for _, k in pairs(items or {}) do n = n + k end shows[#shows + 1] = n end
+            shows[#shows + 1] = p.x .. "," .. p.y .. "," .. p.casts
+            Sum(p.open) Sum(p.items)
+            for name, items in pairs(p.pools or {}) do shows[#shows + 1] = name; Sum(items) end
+        end
+        shows = table.concat(shows, ":")
+    end
     if row.poolShows == shows then return end
     row.poolShows, row.poolPins = shows, row.poolPins or {}
-    local all, clusters = Clusters(mapID), {}
-    for _, c in ipairs(fm.db.poolMap and all or {}) do
+    local all, clusters = places or Clusters(mapID), {}
+    for _, c in ipairs(not places and fm.db.poolMap and all or {}) do
         if not item or Held(c, {})[item] then clusters[#clusters + 1] = c end
     end
     -- close ones are one icon with their number, closer in fewer are
     local size = fm.db.poolMapSize * (row.cover and 2 / 3 or 1) -- the small map
     local big = math.max(BUNDLE, size * 1.2)
-    clusters = Bundles(clusters, width, height, size, big)
+    clusters = places and Fishings(places, width, height, big) or Bundles(clusters, width, height, size, big)
     fm.water.Keep(row, clusters)
     for i, c in ipairs(clusters) do
         local pin = row.poolPins[i]
@@ -391,12 +462,13 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
             row.poolPins[i] = pin
         end
         Fill(pin, c)
-        pin:SetSize(c.count and big or size, c.count and big or size)
-        if c.count and not pin.number then
+        local number = c.casts or c.count
+        pin:SetSize(number and big or size, number and big or size)
+        if number and not pin.number then
             pin.number = pin:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
             pin.number:SetPoint("BOTTOMRIGHT", 4, -3)
         end
-        if pin.number then pin.number:SetText(c.count or "") end
+        if pin.number then pin.number:SetText(number or "") end
         pin:SetAlpha(fm.db.poolMapOpacity / 100)
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", row.canvas, "TOPLEFT", c.x * width, -c.y * height)
@@ -406,7 +478,7 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
     fm.LightPools(row)
     if all[1] and not row.poolControls and not row.cover then row.poolControls = Controls(row) end
     if row.poolControls then
-        row.poolControls:SetShown(all[1] ~= nil and fm.db.poolMap)
+        row.poolControls:SetShown(all[1] ~= nil and (places ~= nil or fm.db.poolMap))
         row.poolControls.Refresh()
     end
 end

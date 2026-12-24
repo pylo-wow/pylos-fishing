@@ -28,6 +28,7 @@ local function Entry(s)
         walked = s.walked, -- nil: older than this number
         casts = s.casts or 0, catches = s.catches or 0, escapes = s.escapes or 0,
         value = math.max(fm.worth and fm.worth.Session(s) or 0, s.savedValue or 0), items = items,
+        places = s.places, -- no copy: the last catch may still come in after the zone changed or the session ended
     }
 end
 
@@ -66,6 +67,62 @@ function fm.ClosePart(s)
     e.seconds = e.seconds - math.max(0, fm.FishingTime(s) - (s.fishAtCast or fm.FishingTime(s))) -- the gap belongs to the new zone
     s.parts = s.parts or {}
     s.parts[#s.parts + 1] = e
+    s.places = nil
+end
+
+--------------------------------------------------------------------
+-- Where a session fished
+--------------------------------------------------------------------
+
+-- s.places, of the zone it is in: { { x, y = where you stood, casts, open = { [id] = n }, pools = { [name] = { [id] = n } }, items =
+-- what is in neither, not known whether from a pool }, ... }. Older sessions have none.
+local PLACE_YARDS = 15 -- casts this close are one place, as with the pools (PoolMap.lua)
+
+fm.Listen("LINE_OUT", function(cast, again)
+    local s, ctx = again and fm.session or fm.RunningSession(), cast.ctx
+    local x, y = ctx and ctx.x, ctx and ctx.y
+    if not (s and x and y) or x == 0 and y == 0 or ctx.map ~= s.mapID then return end
+    local w, h = fm.MapYards(ctx.map)
+    local place, near = nil, PLACE_YARDS * PLACE_YARDS
+    for _, p in ipairs(s.places or {}) do
+        local dx, dy = (p.x - x) * (w or 1000), (p.y - y) * (h or 1000)
+        if dx * dx + dy * dy <= near then place, near = p, dx * dx + dy * dy end
+    end
+    if not place then
+        if again then return end
+        place = { x = math.floor(x * 10000 + 0.5) / 10000, y = math.floor(y * 10000 + 0.5) / 10000, casts = 0 }
+        s.places = s.places or {}
+        s.places[#s.places + 1] = place
+    end
+    if not again then place.casts = place.casts + 1 end
+    ctx.place = place
+end)
+
+local function PutItems(place, from, items, sign) -- from: the name of a pool, false: open water, nil: not known
+    local key = from and "pools" or from == false and "open" or "items"
+    local list = place[key] or {}
+    place[key] = list
+    if from then list[from] = list[from] or {}; list = list[from] end
+    for _, item in ipairs(items) do
+        local n = (list[item.id] or 0) + sign * item.qty
+        list[item.id] = n > 0 and n or nil
+    end
+end
+
+-- A finished cast with all its items (Stats.lua, without from), and where its catch came from once that is decided (Pools.lua):
+-- before or after.
+function fm.CountPlace(ctx, from)
+    if not ctx.place then return end
+    if from == nil then
+        ctx.placed = true
+        PutItems(ctx.place, ctx.from, ctx.items, 1)
+    else
+        if ctx.placed then
+            PutItems(ctx.place, ctx.from, ctx.items, -1)
+            PutItems(ctx.place, from, ctx.items, 1)
+        end
+        ctx.from = from
+    end
 end
 
 local function Fished(e) return e.casts > 0 or e.catches > 0 end

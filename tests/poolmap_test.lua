@@ -217,6 +217,23 @@ ns.db.trunksFromLog = nil; login[1](); login[1]()
 local got = {}; for i, c in ipairs(ns.poolMap.Clusters(2548)) do got[i] = c.tier or "-" end
 assert(table.concat(got, " ") == "3 4 - -", "another pool, too far, old line: not counted: " .. table.concat(got, " "))
 assert(ns.db.poolSpots[2548][1].trunks[21150] == 1, "once")
+-- the places of a session: one icon each with its casts, the picture says from what; close ones together
+ns.db.poolMap, ns.db.poolMapSize, ns.db.poolMapOpacity, ns.db.poolSpots[7] = false, 10, 100, { { name = "Sagefish School", x = 0.5, y = 0.2, n = 3 } }
+local fished = { { x = 0.1, y = 0.1, casts = 3, open = { [5] = 2 } }, { x = 0.5, y = 0.5, casts = 4, pools = { ["Eel Swarm"] = { [5] = 1, [6] = 3 } } }, { x = 0.9, y = 0.9, casts = 1 } }
+local function Icons(width) ns.DrawPoolPins(row, 7, width, width, nil, fished)
+    local out = {}
+    for _, p in ipairs(row.poolPins) do if p.shown then out[#out + 1] = p.picture .. " " .. p.number.text end end
+    table.sort(out); return table.concat(out, ", ")
+end
+assert(Icons(1000) == "openwater 1, openwater 3, pool 4", "hook and fish, also with the pools switched off: " .. Icons(1000))
+fished[3].x, fished[3].y, fished[3].pools = 0.505, 0.5, { ["Eel Swarm"] = { [6] = 1 } }; fished[3].open = { [7] = 1 }
+assert(Icons(1000) == "openwater 3, poolopen 5", "both at one place: half and half, the casts of all: " .. Icons(1000)); assert(Icons(9000) == "openwater 3, pool 4, poolopen 1", "zoomed in they part: " .. Icons(9000))
+Icons(1000); tip = {}
+ns.Tooltip = function() return { SetOwner = function() end, SetText = function(_, s) tip[#tip + 1] = s end, AddLine = function(_, s) tip[#tip + 1] = s end, AddDoubleLine = function(_, s, n) tip[#tip + 1] = s:gsub("|T.-|t ", "") .. " x" .. n end, Show = function() end } end
+for _, p in ipairs(row.poolPins) do if p.picture == "poolopen" and p.shown then p.Tip() end end
+assert(table.concat(tip, "; ") == "5 casts; 2 places; Open water; trunk 7 x1; Eel Swarm; trunk 6 x4; trunk 5 x1", table.concat(tip, "; "))
+fished[1].open[5] = 9; local old = row.poolPins[1].cluster; Icons(1000); assert(row.poolPins[1].cluster ~= old, "a new catch: drawn again")
+ns.db.poolMap = true; ns.DrawPoolPins(row, 7, 1000, 1000); assert(row.poolPins[1].picture == "pool" and row.poolPins[1].number.text == "", "the pools of the zone again")
 -- the data itself: pairs inside the map
 ns.poolPlaces = nil; assert(loadfile(dir .. "/PoolPlaces.lua"))("PylosFishing", ns)
 local places = 0

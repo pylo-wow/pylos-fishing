@@ -60,14 +60,14 @@ function parts.Item(id) return { name = parts.Label(id), icon = parts.Icon(id), 
 -- The box with the details
 --------------------------------------------------------------------
 
--- the small map: a zone with the waters and pools of this fish, `width` wide; without one, or if none are known for it (the trophy fish), with all of them
+-- the small map: one made already (spots.DrawMap), or a zone with the waters and pools of this fish, `width` wide; without one, or if none are known for it (the trophy fish), with all of them
 local small
 local function SmallMap(map, id, width)
     if not small then
         small = CreateFrame("Frame", nil, fm.book.Frame())
-        fm.spots.MakeMap(small, function() fm.book.OpenMap(small.map.id, small.map.item) end)
+        fm.spots.MakeMap(small, function() fm.book.OpenMap(small.map.id, small.map.item, small.map.session) end)
     end
-    fm.spots.DrawMap(small, fm.spots.MapOf(map, id and fm.spots.OnMap(map)[id] and id or nil), width)
+    fm.spots.DrawMap(small, type(map) == "table" and map or fm.spots.MapOf(map, id and fm.spots.OnMap(map)[id] and id or nil), width)
     return { host = small, height = fm.spots.Height(width) }
 end
 

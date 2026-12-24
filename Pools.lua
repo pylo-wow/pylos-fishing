@@ -413,6 +413,7 @@ local function Track(ctx, name)
     if ctx.tracked then return end
     ctx.tracked = true
     if fm.spots then fm.spots.Water(ctx, name ~= nil) end
+    if fm.CountPlace then fm.CountPlace(ctx, name or false) end
     local now = GetTime()
     local secs = lastTrack and math.min(now - lastTrack, TRACK_MAX) or math.min(ctx.seconds or 20, TRACK_MAX)
     lastTrack = now

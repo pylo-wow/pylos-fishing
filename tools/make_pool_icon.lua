@@ -2,8 +2,11 @@
 -- rim), 128 x 128 with all smaller sizes (mipmaps) drawn on their own, so the fish stays clear down to 8 px. BLP2, plain
 -- BGRA. Run: luajit tools/make_pool_icon.lua Media/pool.blp
 -- With "rim" as second word only a white ring, to be coloured over its rim: luajit tools/make_pool_icon.lua Media/poolrim.blp rim
+-- "hook": a fishing hook instead of the fish, for open water: luajit tools/make_pool_icon.lua Media/openwater.blp hook
+-- "both": hook and fish, each on its half of the disc, which is golden behind the hook: luajit tools/make_pool_icon.lua Media/poolopen.blp both
 local out = arg[1] or "Media/pool.blp"
-local RIM = arg[2] == "rim"
+local WHAT = arg[2] or "fish"
+local RIM = WHAT == "rim"
 local N = RIM and 64 or 128
 
 local function rgb(hex) return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 } end
@@ -38,13 +41,37 @@ end
 
 local function circle(cx, cy, r, x, y) return (x - cx) ^ 2 + (y - cy) ^ 2 <= r * r end
 
+local function fish(x, y, eye)
+    if eye and circle(-14, -4, 3.4, x, y) then return NIGHT end
+    return (inside(body, x, y) or inside(tail, x, y)) and GOLD or nil
+end
+
+-- eye at the top right, round bend at the bottom, the point with its barb at the left
+local barb = { { -18.5, -10 }, { -8, 2 }, { -11.5, 2 }, { -11.5, 8 }, { -18.5, 8 } }
+local function hook(x, y)
+    local d = math.sqrt((x + 3) ^ 2 + (y - 7) ^ 2) -- the bend: a half ring round -3, 7
+    if y >= 7 and d >= 8.5 and d <= 15.5 or x >= 5.5 and x <= 12.5 and y >= -14 and y <= 7 then return GOLD end
+    d = math.sqrt((x - 9) ^ 2 + (y + 17) ^ 2)
+    if d <= 7.5 and d >= 3 or inside(barb, x, y) then return GOLD end
+end
+
+local SMALL = 0.6 -- the two pictures on one disc
+-- the fish on its night blue half at the top right, the hook dark on a golden one: two colours tell it from the others where the
+-- pictures are too small to make out
+local function both(x, y, eye)
+    if x > y then return fish((x - 9.5) / SMALL, (y + 11.5) / SMALL, eye) end
+    return hook((x + 10) / SMALL, (y - 8.5) / SMALL) and NIGHT or x * x + y * y < 29.5 * 29.5 and GOLD or nil
+end
+
+local draws = ({ fish = fish, hook = hook, both = both })[WHAT]
+
 -- colour (nil: clear) at a point of the picture
 local function at(x, y, eye)
     local d2 = x * x + y * y
     if d2 > 32 * 32 then return nil end
     if RIM then return d2 >= 27 * 27 and { 1, 1, 1 } or nil end
-    if eye and circle(-14, -4, 3.4, x, y) then return NIGHT end
-    if inside(body, x, y) or inside(tail, x, y) then return GOLD end
+    local color = draws(x, y, eye)
+    if color then return color end
     if d2 >= 29.5 * 29.5 then return BRONZE end -- the rim
     return NIGHT
 end

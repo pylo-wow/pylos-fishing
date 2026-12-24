@@ -55,8 +55,8 @@ local function settle(cast)
     finish(cast, result)
 end
 
--- the line went out at `since` (GetTime)
-local function Begin(since)
+-- the line went out at `since` (GetTime); again: before a reload, the cast is counted already
+local function Begin(since, again)
     local _, _, _, startMs, endMs = UnitChannelInfo("player")
     serial = serial + 1
     local cast = { id = serial, start = since, ctx = fm.CastContext() }
@@ -65,7 +65,7 @@ local function Begin(since)
         cast.duration = cast.ends - cast.start
     end
     line.outSince, line.bobber, line.cast = since, "flying", cast
-    fm.Fire("LINE_OUT", cast)
+    fm.Fire("LINE_OUT", cast, again)
 end
 
 fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
@@ -78,7 +78,7 @@ end)
 fm.On("PLAYER_ENTERING_WORLD", function(_, isReload)
     if not isReload or line.outSince or not line.IsOut() then return end
     local _, _, _, startMs = UnitChannelInfo("player")
-    Begin(startMs and not fm.IsHidden(startMs) and startMs / 1000 or GetTime())
+    Begin(startMs and not fm.IsHidden(startMs) and startMs / 1000 or GetTime(), true)
 end)
 
 fm.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)

@@ -51,7 +51,22 @@ local function SessionTable(sessions, chosen)
     end })
 end
 
--- What was caught and used up; at the right what the table does not say, and the zone.
+local function Title(e) return ZoneOf(e) .. ", " .. (e.date or "?") end
+
+-- the empty map of its zone with the places you fished at; nil: the zone is not known
+local function PlacesMap(e)
+    local id = tonumber(e.mapID)
+    return id and { id = id, places = e.places or {}, session = e.key } or nil
+end
+
+-- the same large (book.OpenMap)
+local function Map(over)
+    for _, e in ipairs(Sessions()) do
+        if e.key == over.session then return { title = Title(e), map = PlacesMap(e) } end
+    end
+end
+
+-- What was caught and used up; at the right what the table does not say, and where you fished.
 local function SessionBox(e)
     local lines, costs, spent = parts.Loot(e.items, true), {}, e.cost or 0
     for id, c in pairs(e.costs or {}) do costs[#costs + 1] = { id = id, n = c.n, spent = c.spent or 0 } end
@@ -63,7 +78,7 @@ local function SessionBox(e)
     end
     local tiles = { { Loss(e.value - spent), "left over" }, { tostring(e.escapes or 0), "got away" },
         { e.seconds > 0 and ("%.0f"):format(e.catches / e.seconds * 3600) or "-", "catches per hour" } }
-    local sides, width = parts.Sides(book.BOX, lines, tiles, tonumber(e.mapID))
+    local sides, width = parts.Sides(book.BOX, lines, tiles, PlacesMap(e))
     return { panel = sides, left = width }
 end
 
@@ -175,9 +190,9 @@ local function Page(route, query)
     if events then
         for _, w in ipairs(weeks) do if w.day == route.entry then page.title, page.box = WeekName(w), WeekBox(w) end end
     else
-        for _, e in ipairs(sessions) do if e.key == route.entry then page.title, page.box = ZoneOf(e) .. ", " .. (e.date or "?"), SessionBox(e) end end
+        for _, e in ipairs(sessions) do if e.key == route.entry then page.title, page.box = Title(e), SessionBox(e) end end
     end
     return page
 end
 
-book.Add{ key = "history", name = "History", icon = ICON, order = 5, Page = Page }
+book.Add{ key = "history", name = "History", icon = ICON, order = 5, Page = Page, Map = Map }

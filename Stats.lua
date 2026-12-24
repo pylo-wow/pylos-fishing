@@ -175,6 +175,7 @@ local function CountCasts(all)
         NotePrices(ctx)
         if fm.CountSubZone then fm.CountSubZone(ctx.map, ctx.sub, ctx.result, ctx.items) end
         if fm.spots then fm.spots.Count(ctx) end
+        if fm.CountPlace then fm.CountPlace(ctx) end
         if fm.CountCamp then fm.CountCamp(ctx.map, ctx.buffs, ctx.result == "catch", ctx.items) end
     end
 end

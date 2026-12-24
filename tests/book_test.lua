@@ -339,6 +339,9 @@ Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
 Has("Feralas | 02.12 10:00 | 1800s | 250yd | 3600c | 7200c | 10 | 9 | 500c"); Has("Tanaris | 01.12 10:00 | 3600s | - | 3600c | 3600c | 50 | 30 | -")
 Cell("Zone | Date", "Used up"); Order("Feralas | 02.12 10:00", "Feralas | 02.12 11:00", "Tanaris"); Cell("Zone | Date", "Date"); Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
 Click("Feralas | 02.12 10:00"); Has("3100c left over | 0 got away | 18 catches per hour"); Has("item10 | 9 | 100%"); Has("Used up | 500c"); Has("item70 | 2 |  | 500c"); eq(Map().map.id, 2, "the map of its zone")
+eq(Map().map.waters, nil, "empty"); eq(Map().note.shown, true, "an old one: no places known"); fm.db.journal[2].places = { { x = 0.5, y = 0.5, casts = 10 } }; book.Refresh()
+eq(#Map().map.places, 1, "where you fished"); eq(Map().note.shown, false, "no note"); Map().open.scripts.OnClick(); eq(j.map.shown and #j.map.map.places, 1, "the same large"); eq(j.map.map.waters, nil, "empty too"); eq(j.map.filter.shown or j.choose.shown, false, "nothing to choose")
+eq(title, "Journal - Feralas, 02.12 10:00", "its title"); book.Refresh(); eq(j.map.shown, true, "it stays"); Cross(); eq(j.box.shown, true, "back to the box"); fm.db.journal[2].places = nil; book.Refresh()
 fm.session = { id = 3, date = "03.12", zone = "Tanaris", mapID = 1, casts = 1, catches = 0, items = {}, elapsed = 10, real = 10 }
 book.Refresh(); eq(title, "Journal - Feralas, 02.12 10:00", "a new session does not move the box"); fm.session = nil
 View("Tournaments"); Has("2 attended | 1 won | 1700s fastest win"); Has("Won in 1700s | 52 | 1400s | 1700s"); Has("No win | 12"); eq(#j.full.shownLines[2].prizes, 1, "the rare fish")
