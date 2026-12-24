@@ -6,15 +6,15 @@ local _, fm = ...
 local GAP = 5.5 -- seconds from one to the next: the longest stands 4.6
 -- what the chat says, the items = { id, pieces, copper of one, quality }, box = the container they come out of
 local SHOW = {
-    { "a common fish, 4 copper: silent", { { 6291, 1, 4, 1 } } },
-    { "from 5 silver: coins", { { 13758, 1, 850, 1 } } },
+    { "a common fish, 4 copper: coins", { { 6291, 1, 4, 1 } } },
+    { "from 5 silver", { { 13758, 1, 850, 1 } } },
     { "from 50 silver", { { 13422, 1, 7500, 1 } } },
     { "from 5 gold", { { 13888, 1, 125000, 1 } } },
     { "a green item of little worth: like 5 silver", { { 5498, 1, 200, 2 } } },
     { "a blue item: like 50 silver", { { 19979, 1, 25000, 3 } } },
     { "an epic item: like 5 gold", { { 19970, 1, 40000, 4 } } },
     { "several at once: one sound, that of the best", { { 6291, 3, 4, 1 }, { 13758, 2, 850, 1 }, { 13422, 1, 7500, 1 } } },
-    { "without a price", { { 18365, 1, 0, 0 } } },
+    { "without a price: silent", { { 18365, 1, 0, 0 } } },
     { "a container: what one gives on average, no sound", { { 21228, 1, 8500, 1 } } },
     { "a container is opened, little in it", { { 6522, 2, 40, 1 }, { 7974, 1, 60, 1 } }, box = 21150 },
     { "a container is opened, a treasure in it", { { 6522, 2, 40, 1 }, { 7080, 1, 32000, 2 }, { 13926, 1, 85000, 2 } }, box = 21228 },

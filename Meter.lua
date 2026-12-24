@@ -858,7 +858,7 @@ fm.On("UNIT_AURA", function(unit)
     if left and left >= 30 then -- the buff is there (an old one about to run out is being renewed): the meal is nothing to wait for any more
         if act and act.kind == "food" and not act.result then
             act.result, hideAt = "done", GetTime() + KEEP.food
-            if fm.mode.on and fm.db.alertSound ~= false and PlaySound then pcall(PlaySound, 878) end -- fishing can go on (a quest is complete)
+            if fm.mode.on and fm.db.alertSound ~= false and PlaySound then pcall(PlaySound, 73919) end -- fishing can go on (a recipe learned: short)
             Soon()
         end
         return

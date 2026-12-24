@@ -27,12 +27,13 @@ local FADE = 0.2                 -- the texts fade once the icon has left
 local RAYS = "Interface/Cooldown/star4"
 -- What a line is worth (copper, the whole stack) decides how loud it is: `rays` = their size in icons (0 = none),
 -- `sparks` thrown at the start, `slam` = how much too big the icon comes in, `hold` = seconds longer on screen,
--- `flash` = a burst of light, `shower` = sparks per second while it stands, `sound` = sound kit of the game.
+-- `flash` = a burst of light, `shower` = sparks per second while it stands, `sound` = sound kit of the
+-- game (measured from the files: every one louder and longer than the one before).
 local TIERS = {
-    { from = 0, rays = 0, sparks = 4, slam = 0, hold = 0 },
-    { from = 500, rays = 2, sparks = 16, slam = 0.3, hold = 0, sound = 120 },                        -- 5 silver: the clink of coins
-    { from = 5000, rays = 2.8, sparks = 40, slam = 0.8, hold = 0.8, flash = 3.5, gold = true, sound = 31578 }, -- 50 silver: an epic item
-    { from = 50000, rays = 3.8, sparks = 80, slam = 1.6, hold = 1.8, flash = 6, gold = true, shower = 45, sound = 63971 }, -- 5 gold: a legendary one
+    { from = 0, rays = 0, sparks = 4, slam = 0, hold = 0, sound = 120 },                             -- the clink of coins
+    { from = 500, rays = 2, sparks = 16, slam = 0.3, hold = 0, sound = 31578 },                      -- 5 silver
+    { from = 5000, rays = 2.8, sparks = 40, slam = 0.8, hold = 0.8, flash = 3.5, gold = true, sound = 118238 }, -- 50 silver
+    { from = 50000, rays = 3.8, sparks = 80, slam = 1.6, hold = 1.8, flash = 6, gold = true, shower = 45, sound = 63971 }, -- 5 gold
 }
 local QUALITY_TIER = { [2] = 2, [3] = 3, [4] = 4, [5] = 4 } -- a green or better item is never a quiet one
 local GOLD, WHITE = { 1, 0.8, 0.2 }, { 1, 1, 1 }
@@ -502,8 +503,8 @@ local function StepCard(c, now)
         if not c.sparked then
             c.sparked = true
             for _ = 1, t.sparks do Emit(c.iconX, y, 0, 30, 60 + 30 * c.tier) end
-            -- one sound per catch, that of its best line (it comes first); again only when a better one joins
-            if t.sound and c.tier > (c.batch.rang or 0) and fm.db.catchSound ~= false and PlaySound then
+            -- one sound per catch, that of its best line (it comes first); again only when a better one joins; none without a price
+            if (c.tier > 1 or c.price > 0 and not c.container) and c.tier > (c.batch.rang or 0) and fm.db.catchSound ~= false and PlaySound then
                 c.batch.rang = c.tier
                 pcall(PlaySound, t.sound)
             end

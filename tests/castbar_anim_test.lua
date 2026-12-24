@@ -247,7 +247,7 @@ do
     local played = {}; PlaySound = function(id) played[#played + 1] = id end
     Outcome("meal cut", Meal, function() auras[1127] = nil; fire("UNIT_AURA", "player") end, false)
     Outcome("meal", Meal, function() auras[1249521] = { expirationTime = now + 900 }; auras[1127] = nil; fire("UNIT_AURA", "player") end, true)
-    PlaySound = nil; assert(#played == 1 and played[1] == 878, "one sound when the buff is there, none for a meal cut off")
+    PlaySound = nil; assert(#played == 1 and played[1] == 73919, "one sound when the buff is there, none for a meal cut off")
     C_Timer.After = function() end
 end
 -- cast again in the yellow start, the new line a few pictures later: nothing red, no shake
