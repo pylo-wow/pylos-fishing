@@ -59,7 +59,7 @@ for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do
 end end
 
 -- what the audit brought in: nothing is only a command or only a button of the fish window
-for _, field in ipairs({ "loudSplash", "poolAsk", "poolKnown", "chartData", "poolMapSize", "poolMapOpacity", "poolMiniSize", "poolMiniOpacity", "autoSupplies", "autoWalk", "keyMount", "keyWalk", "extraWindow", "cardReveal", "cardSound", "alertSound" }) do
+for _, field in ipairs({ "loudSplash", "poolAsk", "poolKnown", "poolMapSize", "poolMapOpacity", "poolMiniSize", "poolMiniOpacity", "autoSupplies", "autoWalk", "keyMount", "keyWalk", "extraWindow", "cardReveal", "cardSound", "alertSound" }) do
     assert(option(field), "option: " .. field)
 end
 assert(not option("windowOpen") and not option("resumeMode") and not option("keyPrepares") and not option("keyReels") and not option("recastEarly"), "state and always-on things are no options")
@@ -87,7 +87,7 @@ local runs = 0
 fm.keys.Refresh = function() runs = runs + 1 end -- several options share this follow-up
 fm.db.castTimer = false
 -- reset: options back to the standard, keys and records stay, changed runs
-fm.db.chartData, fm.db.poolMapSize, fm.db.volumeMusic, fm.db.hideBar3 = false, 40, 80, false
+fm.db.poolMapSize, fm.db.volumeMusic, fm.db.hideBar3 = 40, 80, false
 fm.db.cardReveal, fm.db.windowScale, fm.db.castKey, fm.db.zoneStats = false, 130, "F", { a = 1 }
 local reset = option(nil, "Options").buttons[1]
 reset[3](); assert(asked.title and asked.text and fm.db.windowScale == 130, "a question first"); asked.run()
@@ -96,7 +96,7 @@ assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
 assert(fm.db.castTimer == true, "the cast timer is back on")
 assert(fm.db.hideBar3 == true, "the choice of bars too")
 assert(fm.db.volumeMusic == nil, "the volume follows the player's own again")
-assert(fm.db.chartData == true and fm.db.poolMapSize == 24 and calls.pins == 1, "charts and pool icons too, the pins once")
+assert(fm.db.poolMapSize == 24 and calls.pins == 1, "pool icons too, the pins once")
 assert(runs == 1, "the shared follow-up runs once: " .. runs)
 assert(calls.place >= 1 and calls.redraw >= 1, "the changed functions ran")
 

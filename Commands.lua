@@ -13,7 +13,6 @@ local HELP = { -- also in the settings, under Help
     "route: choose a route over the pools of this zone, or end it.",
     "minimap: the button on the minimap.",
     "news: what the last update brought.",
-    "chart: the journal's column charts with or without how much was measured behind each column.",
     "wipe: erase every record, after a question.",
 }
 fm.HELP = HELP
@@ -126,10 +125,6 @@ local COMMANDS = {
         fm.db.minimapButton = not fm.db.minimapButton
         fm.mapButton.Refresh()
         fm.Print(L("minimap button") .. ": " .. L(fm.db.minimapButton and "on" or "off"))
-    end,
-    chart = function()
-        fm.db.chartData = fm.db.chartData == false
-        fm.Print(L("charts: how much was measured") .. ": " .. L(fm.db.chartData and "on" or "off")) -- the journal redraws every second
     end,
     wipe = function() fm.AskWipe() end,
 }

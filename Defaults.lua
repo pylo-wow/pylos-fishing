@@ -90,9 +90,8 @@ fm.DEFAULTS.account = {
     extraDone = {},            -- [rare fish id] = its Fishbot quest was handed in
     poolSpots = {},                -- [mapID] = { { entry, x, y, n catches, visits, last, name, trunks = { [item id] = how many were caught there } }, ... }: spots where the loot window named a pool (Pools.lua)
     catchHours = {},           -- [item id] = { server = { [hour] = catches }, months = { [month] = catches } }; id 0 counts every catch (Stats.lua)
-    zoneBites = {},            -- [mapID] = { casts = { [hour] = casts }, fish = { [item id] = { [hour] = catches } }, months = { [item id] = { [month] = catches } } }: when which fish was caught where, server hours (Stats.lua, Journal "Time of day")
+    zoneBites = {},            -- [mapID] = { casts = { [hour] = casts }, fish = { [item id] = { [hour] = catches } }, months = { [item id] = { [month] = catches } } }: when which fish was caught where, server hours (Stats.lua); shown nowhere
     zoneBitesFromLog = false,  -- the cast log was counted into zoneBites once (Stats.lua)
-    chartData = true,          -- journal charts: a grey column behind each says how much was measured
     zoneBitesClams = false,    -- the clams of the cast log were counted into zoneBites once (Stats.lua)
     catchSpots = {},           -- [mapID][field] = { sub = sub-zone, items = { [id] = caught }, pool = { [id] = of these from a pool }, open = { ... }, at = { casts, x, y } }: the map in the collection (CatchMap.lua)
     waterCatches = {},         -- [mapID][water] = { items = { [id] = caught }, pool = { [id] = of these from a pool }, open = { ... } }: the waters on the zone page (WaterMap.lua)

@@ -172,6 +172,12 @@ local function Overview(card, inside)
         end
         lines[#lines + 1] = { gap = 8 }
     end
+    local bites = fm.data.BITES[id]
+    if bites then
+        lines[#lines + 1] = { head = L("When it bites") }
+        lines[#lines + 1] = { name = L(bites) }
+        lines[#lines + 1] = { gap = 8 }
+    end
     WhereCaught(lines, id, also)
     local head, cook
     if fm.CookLines then head, cook = fm.CookLines(id) end -- (an "and" would keep only the first value)
@@ -180,38 +186,6 @@ local function Overview(card, inside)
         lines[#lines + 1] = { head = head }
         for _, row in ipairs(cook) do lines[#lines + 1] = { name = row[1], cells = { { text = row[2], width = 230 } } } end
     end
-    return lines
-end
-
--- When it was caught: its share of all catches, and in each zone the chance per cast. Not for trophy and tournament fish
--- (data.TIME_FISH): their few catches say nothing.
-local function TimeOfDay(card)
-    local lines, id = { { title = card.name, sub = L("Hours of the server clock"), icon = card.icon }, { gap = 6 } }, card.id
-    local times = fm.CatchTimes(id) or {}
-    if times.hours then
-        lines[#lines + 1] = { head = L("All zones: share of all catches"), cells = { { text = L("by hour"), width = 90, color = GREY } } }
-        lines[#lines + 1] = { chart = times.hours }
-    end
-    if times.months then
-        lines[#lines + 1] = { head = L("All zones: share of all catches"), cells = { { text = L("by month"), width = 90, color = GREY } } }
-        lines[#lines + 1] = { chart = times.months }
-    end
-    local zones = {}
-    if (fm.data.TIME_FISH or {})[id] or (fm.data.CLAMS or {})[id] then
-        for map, zb in pairs(fm.db.zoneBites or {}) do
-            local n = zb.casts and zb.fish and parts.Sum(zb.fish[id]) or 0
-            if n > 0 then
-                local info = C_Map.GetMapInfo(tonumber(map))
-                zones[#zones + 1] = { name = info and info.name or "?", zb = zb, n = n }
-            end
-        end
-        table.sort(zones, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
-    end
-    for _, z in ipairs(zones) do
-        lines[#lines + 1] = { head = LF("%s: chance per cast", z.name), cells = { { text = LF("%d casts counted", parts.Sum(z.zb.casts)), width = 160, color = GREY } } }
-        lines[#lines + 1] = { chart = parts.Hours(z.zb.casts, function(h) return z.zb.fish[id][h] or 0 end) }
-    end
-    if #lines == 2 then lines[3] = { note = L("No catch with a time recorded yet.") } end
     return lines
 end
 
@@ -268,7 +242,6 @@ local function CardPage(route, cards, query)
     local zones = card.tier and fm.spots.Zones(id) or {}
     local views = { { "overview", L("Overview") } }
     if #zones > 0 then views[#views + 1] = { "map", L("Map") } end
-    if card.tier then views[#views + 1] = { "time", L("Time of day") } end
     local view = "overview"
     for _, v in ipairs(views) do if v[1] == route.view then view = route.view end end
     local page = { title = card.name, views = views, view = view }
@@ -284,7 +257,7 @@ local function CardPage(route, cards, query)
         return page
     end
     page.list = CardList(cards, id, route.view, query)
-    page.detail = view == "time" and TimeOfDay(card) or Overview(card, isBox and fm.ContainerContents(id) or nil)
+    page.detail = Overview(card, isBox and fm.ContainerContents(id) or nil)
     return page
 end
 

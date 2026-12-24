@@ -133,16 +133,6 @@ db.journal = { Entry("Tanaris", 1, 3600, { [10] = 30, [11] = 6 }), Entry("Ferala
 local zones = ns.JournalZones()
 assert(#zones == 2 and zones[1].name == "Tanaris" and zones[1].n == 2 and zones[1].seconds == 7200, "zones: one entry each, longest fished first")
 db.journal = { Entry("Tanaris", 1, 3600, { [10] = 30 }) }
--- when a fish was caught
-db.catchHours = { [0] = { server = { [2] = 8, [14] = 2 }, pc = { [3] = 10 }, months = { [4] = 10 } },
-    [10] = { server = { [2] = 4 }, pc = { [3] = 4 }, months = { [4] = 4 } } }
-local when = ns.CatchTimes(10)
-assert(#when.hours == 24 and when.hours[3].n == 4 and when.hours[3].total == 8 and when.hours[15].n == 0, "per server hour: of it and of all")
-assert(not when.months, "one month only: no month chart")
-db.catchHours[0].months[5] = 2
-assert(ns.CatchTimes(10).months[4].n == 4 and ns.CatchTimes(10).months[5].total == 2, "two months: a chart of them")
-db.catchHours[0].months[5] = nil
-assert(ns.CatchTimes(99) == nil, "a fish without records")
 -- a container: what was in it and how likely
 db.containerHits = { [11] = { opens = 4, [500] = 3, [501] = 1 } }
 db.boxContents = { [11] = { opened = 6, [500] = 9, [501] = 1, [502] = 3 } }

@@ -9,11 +9,11 @@ local _, fm = ...
 
 -- The hour of every catch, to find out when which fish bites (some only bite by day, by night or in one season):
 -- db.catchHours[item id] = { server, months }.
--- Id 0 counts every catch, so the Journal can show the share of a fish among all catches of that hour.
+-- Id 0 counts every catch, so the share of a fish among all catches of that hour can be told.
 local function Bump(tbl, key) tbl[key] = (tbl[key] or 0) + 1 end
 
--- Per zone: the casts and the fish and clams caught by server hour (and by month), the numbers behind the Journal's
--- "Time of day" block. Small by design: zones times fish times 24 hours, no log.
+-- Per zone: the casts and the fish and clams caught by server hour (and by month), shown nowhere, kept to check
+-- data.BITES. Small by design: zones times fish times 24 hours, no log.
 local function ZoneBites(mapID)
     if not mapID or fm.IsHidden(mapID) then return nil end
     local all = fm.db.zoneBites

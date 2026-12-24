@@ -145,32 +145,6 @@ function fm.JournalZones()
     return list
 end
 
--- When item `id` was caught, as columns of a chart: { hours = 24 of the server clock, months = 12 or nil (only one
--- month recorded so far) }, a column = { label, tick, n = catches of it, total = all catches then }. nil before a
--- catch was recorded.
-function fm.CatchTimes(id)
-    local hours = fm.db.catchHours
-    local mine, all = hours and hours[id], hours and hours[0]
-    if not mine or not all then return nil end
-    local out, months = {}, 0
-    if next(mine.server or {}) then
-        out.hours = {}
-        for hour = 0, 23 do
-            out.hours[hour + 1] = { label = ("%02d-%02d h"):format(hour, hour + 1), tick = hour % 6 == 0 and tostring(hour) or nil,
-                n = mine.server[hour] or 0, total = (all.server or {})[hour] or 0 }
-        end
-    end
-    for _ in pairs(all.months or {}) do months = months + 1 end
-    if months > 1 then
-        out.months = {}
-        for month = 1, 12 do
-            out.months[month] = { label = L("Month") .. " " .. month, tick = tostring(month), n = (mine.months or {})[month] or 0,
-                total = all.months[month] or 0 }
-        end
-    end
-    return out
-end
-
 -- What came out of container `cid` so far: { opens, list = { { id, text }, ... } }, the likeliest first. The chance is
 -- the share of the openings the item was in (counted since the journal exists); containers opened before have only
 -- the average amount per opening.

@@ -7,7 +7,7 @@
 --   tiles:    { tiles = { { value, label, color }, ... } }
 --   title:    { title, sub, icon }          cap:  { cap = small grey line }
 --   note:     { note = grey text, wraps }   advice: { advice = gold text with a bar at its left, wraps }
---   progress: { progress = 0..1, color }    chart: { chart = columns }      gap: { gap = height }
+--   progress: { progress = 0..1, color }    gap: { gap = height }
 --   switch:   { switch = { { name, on, click }, ... } }: buttons in a row
 --   prizes:   { prizes = { { id, reward, name, icon, got }, ... } }: icons, each with its name
 --   pair:     { pair = { lines, lines } }: two columns
@@ -33,7 +33,7 @@ local GOLD, GREY, WHITE = { 1, 0.82, 0 }, { 0.6, 0.6, 0.6 }, { 1, 1, 1 }
 list.GOLD, list.GREY, list.WHITE = GOLD, GREY, WHITE
 list.GREEN, list.ORANGE, list.RED = { 0.25, 1, 0.25 }, { 1, 0.6, 0.2 }, { 1, 0.25, 0.25 }
 
-local HEIGHTS = { row = ROW, head = HEAD, tiles = TILE + 8, title = 52, cap = 20, progress = 26, chart = 92, switch = 32, prizes = 84, cards = 123, check = 54 }
+local HEIGHTS = { row = ROW, head = HEAD, tiles = TILE + 8, title = 52, cap = 20, progress = 26, switch = 32, prizes = 84, cards = 123, check = 54 }
 
 --------------------------------------------------------------------
 -- Drawing helpers
@@ -498,7 +498,7 @@ end
 local function Class(line)
     if line.head then return "head" end
     if line.host then return "host" end
-    for _, key in ipairs({ "tiles", "title", "cap", "progress", "switch", "prizes", "chart", "cards", "check" }) do
+    for _, key in ipairs({ "tiles", "title", "cap", "progress", "switch", "prizes", "cards", "check" }) do
         if line[key] then return key end
     end
     if line.note or line.advice then return "text" end

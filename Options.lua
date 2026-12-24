@@ -144,8 +144,6 @@ local function fishing()
         { name = "Session and data", empty = { "Prices", "With the addon TradeSkillMaster or Auctionator your catches count at their auction price, and the options for it stand here. Without one they count at what a vendor pays." }, options = {
             { kind = "step", field = "sessionGapMin", label = "Session ends after a break of", min = 5, max = 60, step = 5, unit = " min",
               tip = "Break: fishing mode off, or on without a cast. Reloads do not count." },
-            { kind = "check", field = "chartData", label = "Measured amount in the charts",
-              tip = "In the journal's column charts a grey column behind each one shows how much was measured." },
             { kind = "check", field = "useBaganator", label = "Use the bank data of Baganator", visible = fm.HasBaganator,
               tip = "The view Gear in the journal takes what is in your bank from Baganator. Off, or when Baganator has not seen this bank: what this addon found at your last visit." },
             { kind = "choice", section = "Prices", field = "tsmSource", label = "TSM price source", changed = reprice, options = fm.worth.SOURCES, visible = haveTSM,
