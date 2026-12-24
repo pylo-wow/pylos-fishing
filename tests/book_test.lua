@@ -73,7 +73,7 @@ for _, name in ipairs({ "Window", "List", "Pick", "Skill", "Cards", "CatchMap", 
     assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm)
 end
 local weeks = { { day = "2026-12-20", time = 1, fish = 52, won = true, rares = { [88] = 2 }, mace = 1, bought = { [60] = 1 } }, { day = "2026-12-13", time = 1, fish = 12, rares = {} }, { day = "2026-12-06", fish = 0, rares = {} } }
-fm.extra = { Day = function() return "20.12." end, NEEDED = 40, TASTY = 90, MACE = 91, RARE = { { fish = 88 } }, Weeks = function() return weeks end, Spans = function(w) if w.won then return 1400, 1700 end end,
+fm.extra = { Day = function(_, format) return format and "server date" or "server day" end, NEEDED = 40, TASTY = 90, MACE = 91, RARE = { { fish = 88 } }, Weeks = function() return weeks end, Spans = function(w) if w.won then return 1400, 1700 end end,
     Rares = function() return { { fish = 88, reward = 60, caught = 2, bag = 0 } } end }
 fm.settings = { State = function() return nil end, Reopen = function() end }
 local book, db = fm.book, fm.db
@@ -286,6 +286,9 @@ Click("Feralas | 02.12 10:00"); Has("7200c gold per hour | 3600c value of the ca
 fm.session = { id = 3, date = "03.12", zone = "Tanaris", mapID = 1, casts = 1, catches = 0, items = {}, elapsed = 10, real = 10 }
 book.Refresh(); eq(title, "Journal - Feralas, 02.12 10:00", "a new session does not move the page"); fm.session = nil
 j.back.scripts.OnClick(); View("Tournaments"); Has("2 attended | 1 won | 1700s fastest win"); Has("Won in 1700s | 52 | 1400s | 1700s"); Has("No win | 12"); eq(#j.full.shownLines[2].prizes, 1, "the rare fish")
+-- the days are the server's: the name of a week, and which one is today's (still on)
+weeks[4] = { day = "server day", time = 1, fish = 7, rares = {} }; fm.extraWindow = { END = 200, ServerNow = function() return nil, 100 end }
+book.Refresh(); Has("server date"); Has("7/40 fish"); weeks[4], fm.extraWindow = nil, nil; book.Refresh()
 Click("Won in"); Has("item88 | 2"); Has("item60 | 1"); Has("item91 | 1"); j.back.scripts.OnClick(); eq(Views(), "Sessions 3 <Tournaments 2>", "back to them")
 
 -- a tab comes back to its page; a click on the open one leads to its table

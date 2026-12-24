@@ -91,4 +91,8 @@ GetServerTime = function() return sunday + 17 * 3600 end
 eq(win.Status().phase, "over", "6 pm server time: over")
 GetServerTime = function() return sunday + 12 * 3600 + 59 * 60 + 30 end
 eq(win.Status().clock, "0:00:30", "before: counts to 2 pm")
+-- the PC's date is already Monday, the server (UTC-8) still has Sunday evening: the window came for Sunday
+fm.db.serverOffset, fm.db.extrasAuto = -8 * 3600, nil
+time = function() return sunday + 86400 + 1800 end; GetServerTime = time
+win.Refresh(); eq(fm.db.extrasAuto.extravaganza:sub(1, 10), os.date("!%Y-%m-%d", sunday), "the day by the server clock")
 print("server clock ok")
