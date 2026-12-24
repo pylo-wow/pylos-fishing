@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.4.0
+
+### Journal
+- Zones: open water and pools are rated apart, each with its gold per hour, and the zone tells from how many pools an hour on they are worth the way. Standing around does not count, containers count with what they give on average.
+- New table of pools in the Zones tab: what one pool of each kind is worth and what is in it. The Stranglethorn Extravaganza is left out of all pool figures.
+- History: how much of a session you spent at pools, the places you fished on a map, and what came out of each container. A filter shows sessions over 20 minutes, mainly at pools or mainly in open water.
+- Details open in a box under the table. No more pages that slide in, no Back button.
+- "Got away" counts your last 100 casts instead of all casts ever.
+- The Collection is the first tab. Shift-click links an item in the chat.
+
+### Collector cards
+- Six metals from bronze to arcanite, with three stars each on the way to the next. Rare fish need only a few catches.
+- Trophies, the rare fish, have a table of their own.
+- A card shows when the fish bites and where you caught it. A fish you have not caught yet shows the zones it lives in.
+- Containers show what an opening brings on average and the chance of each item.
+
+### Maps
+- Known places of pools are on the world map, the minimap and the journal's maps, grey until you fish there. The rim shows which trunk a pool can hold, the tooltip which pools can appear.
+- One map for each zone, with a choice of fish: only the waters and pools that have it stand out.
+- Click a water or a pool to see what can be caught there. Close pools are one icon with their number until you zoom in.
+
+### Fishing
+- A sound for valuable catches, in three steps. What is valuable goes by the usual catch of the zone.
+- A sound when a meal is finished or a lure is on.
+- A second cast key.
+- The session clocks stand still while the game marks you as away.
+
+### Prices
+- The average price of an item comes from the last 14 days.
+- Trophies count with the vendor price only.
+
+### Removed
+- The time of day view with its charts and `/pf chart`. When a fish bites is on its card.
+
+### Fixes
+- The auction house cut was taken off twice in the profession window.
+- Reeling in too early is no longer counted as a miss.
+- Fishing mode no longer casts without lure and food right after it starts.
+- Your usual armor is remembered until it is worn again.
+- The music setting survives a /reload, and loot that arrives late is counted.
+
 ## 1.3.0
 
 Restart the game once after this update: a /reload does not load the new pictures.

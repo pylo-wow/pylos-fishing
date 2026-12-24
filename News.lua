@@ -8,22 +8,22 @@ local L, LF = fm.L, fm.LF
 local news = {}
 fm.news = news
 
-news.version = "1.3.0"
+news.version = "1.4.0"
 news.points = { -- { icon, title, one sentence }
-    { "INV_Misc_Book_09", "A new journal",
-        "All in one window: tables that open into pages, a side list, a search and a way back. Settings and help are a tab of it." },
-    { "INV_Misc_Map_01", "Maps of all waters",
-        "The journal draws the lakes, rivers and coasts of every zone. Each one shows what you caught in it and the pools you know." },
-    { "INV_Misc_Spyglass_02", "Hide the game interface while fishing",
-        "Choose what goes: action bars, chat, minimap, buffs, names and more. In a fight all of it is back. Settings, Display, Game UI." },
-    { "Trade_Fishing", "New zone block",
-        "The fish window shows your chance to land a fish here on one bar and says what raises it." },
-    { "INV_Misc_Fish_02", "Pools on the minimap",
-        "The pools you have fished before are on the minimap too. Their new icon stays clear when it is small." },
-    { "INV_Misc_Bell_01", "Your own volumes while fishing",
-        "A slider each for master, effects, music, ambience and dialog, with example sounds." },
-    { "INV_Misc_Coin_01", "Clearer session figures",
-        "Catches per hour, share of misses, value of a catch and the way you covered." },
+    { "INV_Misc_Coin_01", "Pools or open water?",
+        "The journal rates both apart in every zone and says from how many pools an hour on they are worth the way." },
+    { "INV_Misc_Map_01", "Known places of pools",
+        "World map, minimap and journal show where pools can appear, grey until you fish there. The rim shows the trunk they can hold." },
+    { "INV_Misc_Fish_02", "New collector cards",
+        "Six metals with three stars each, a table for the trophies, and the zones of every fish you still miss." },
+    { "INV_Misc_PocketWatch_01", "Sessions in detail",
+        "Where you fished, how long at pools and what your containers gave, with a filter over the table." },
+    { "INV_Misc_Spyglass_02", "One map for each zone",
+        "Choose a fish and its waters and pools stand out. Click a water to see what can be caught in it." },
+    { "INV_Misc_Bell_01", "Sounds for good catches",
+        "The more a catch is worth against the usual one of the zone, the bigger the sound. Another one says when a meal is finished." },
+    { "Trade_Fishing", "A second cast key",
+        "Set it in the settings under Keybinds. It does the same as the first." },
 }
 
 local win

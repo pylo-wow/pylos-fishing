@@ -3,7 +3,7 @@
 ## Category: Pylos
 ## Notes: Fish with one key or controller button. Shows when the next bite is due, keeps lures and food up, and records every catch, session and pool.
 ## Author: Pylo
-## Version: 1.3.0
+## Version: 1.4.0
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\Icons\Trade_Fishing
 ## OptionalDeps: Auctionator
