@@ -829,6 +829,11 @@ fm.On("UNIT_SPELLCAST_START", function(caster, guid, spell)
     Open()
 end)
 
+-- the lure is on, the meal is eaten: fishing can go on (the sound of a recipe learned: short)
+local function ReadySound()
+    if fm.mode.on and fm.db.alertSound ~= false and PlaySound then pcall(PlaySound, 73919) end
+end
+
 for event, result in pairs({ UNIT_SPELLCAST_SUCCEEDED = "done", UNIT_SPELLCAST_INTERRUPTED = "failed",
     UNIT_SPELLCAST_FAILED = "failed" }) do
     fm.On(event, function(caster, guid, spell)
@@ -836,6 +841,7 @@ for event, result in pairs({ UNIT_SPELLCAST_SUCCEEDED = "done", UNIT_SPELLCAST_I
         if caster == "player" and running and not fm.IsHidden(spell) and act.spell == spell
             and (not act.guid or not Guid(guid) or act.guid == guid) then -- pressed again while it runs: that second one fails, not this one
             act.result, act.stopped, hideAt = result, GetTime(), GetTime() + KEEP[act.kind]
+            if act.kind == "lure" and result == "done" then ReadySound() end
             Soon()
         end
     end)
@@ -858,7 +864,7 @@ fm.On("UNIT_AURA", function(unit)
     if left and left >= 30 then -- the buff is there (an old one about to run out is being renewed): the meal is nothing to wait for any more
         if act and act.kind == "food" and not act.result then
             act.result, hideAt = "done", GetTime() + KEEP.food
-            if fm.mode.on and fm.db.alertSound ~= false and PlaySound then pcall(PlaySound, 73919) end -- fishing can go on (a recipe learned: short)
+            ReadySound()
             Soon()
         end
         return

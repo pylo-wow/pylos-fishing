@@ -136,7 +136,7 @@ de["For a green item or a line worth 5 times the usual catch of the zone; other 
 de["Sound of the card reveal"] = "Ton der Kartenenthüllung"
 de["The sounds that go with the reveal."] = "Die Töne zur Enthüllung."
 de["Alert sound"] = "Warnton"
-de["Sound for announcements, when a meal is finished and for the ping when the bobber is far away."] = "Ton für Meldungen, wenn eine Mahlzeit fertig ist und für den Ping, wenn der Schwimmer weit weg ist."
+de["Sound for announcements, when a meal is finished or a lure is on and for the ping when the bobber is far away."] = "Ton für Meldungen, wenn eine Mahlzeit fertig oder ein Köder angelegt ist und für den Ping, wenn der Schwimmer weit weg ist."
 de["Own window places"] = "Eigene Fensterplätze"
 de["Windows moved in immersion mode keep that place only there."] = "Im Immersionsmodus verschobene Fenster behalten den Platz nur dort."
 de["Fade the windows"] = "Fenster ausblenden"

@@ -240,7 +240,7 @@ local function display()
             { kind = "check", field = "cardSound", label = "Sound of the card reveal", dep = "cardReveal",
               tip = "The sounds that go with the reveal." },
             { kind = "check", field = "alertSound", label = "Alert sound",
-              tip = "Sound for announcements, when a meal is finished and for the ping when the bobber is far away." },
+              tip = "Sound for announcements, when a meal is finished or a lure is on and for the ping when the bobber is far away." },
         } },
     } }
 end
