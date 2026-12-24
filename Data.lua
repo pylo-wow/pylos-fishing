@@ -147,10 +147,10 @@ data.FISH = {
 data.IS_FISH = Set(data.FISH)
 -- When a fish bites, hours of the server clock (vmangos, game events 45 to 48; the catches seen so far fit); what is not here
 -- bites at any time. false = not known: the hours of vmangos for Raw Plated Armorfish (18 to 12) are wrong in Forever, it bit
--- at 17 too, and Whimsyfin is new.
+-- at 17 too.
 data.BITES = {
     [13759] = "18:00 - 12:00", [13760] = "6:00 - 24:00", [13757] = "6:00 - 24:00", [13756] = "Mar - Sep", [13755] = "Sep - Mar",
-    [19803] = "Tournament", [19805] = "Tournament", [19806] = "Tournament", [19807] = "Tournament", [13890] = false, [251524] = false,
+    [19803] = "Tournament", [19805] = "Tournament", [19806] = "Tournament", [19807] = "Tournament", [13890] = false,
 }
 -- the clam meat of the clams (cooking reagents, checked in the client data)
 data.CLAM_MEAT = Set({ 4655, 5503, 5504, 7974, 15924 })
