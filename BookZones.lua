@@ -34,7 +34,7 @@ local function At(saved, id) return saved and id and (saved[id] or saved[tostrin
 
 local function Gold(z) return z.journal and z.journal.goldPerHour or 0 end
 
--- Every zone: { id, name, casts, catches, escapes, items, journal = its sessions (fm.JournalZones), fished, subs =
+-- Every zone: { id, name, casts, catches, recent = its record with the last casts, items, journal = its sessions (fm.JournalZones), fished, subs =
 -- { { key, name } } with a skill of their own }: the fished ones, the most gold per hour first, and the others by name.
 local function Zones()
     local by, fished, new, seen = {}, {}, {}, {}
@@ -42,7 +42,7 @@ local function Zones()
         id = tonumber(id) or id
         local z = by[id]
         if not z then
-            z = { id = id, casts = 0, catches = 0, escapes = 0, items = {}, fished = true, subs = {} }
+            z = { id = id, casts = 0, catches = 0, items = {}, fished = true, subs = {} }
             by[id], fished[#fished + 1] = z, z
         end
         z.name = z.name or name
@@ -50,7 +50,7 @@ local function Zones()
     end
     for key, c in pairs(fm.db.zoneStats or {}) do
         local z = Zone(c.mapID or key, c.name)
-        z.casts, z.catches, z.escapes, z.items = c.casts or 0, c.catches or 0, c.escapes or 0, c.items or {}
+        z.casts, z.catches, z.recent, z.items = c.casts or 0, c.catches or 0, c, c.items or {}
     end
     for _, j in ipairs(fm.JournalZones()) do if j.mapID then Zone(j.mapID, j.name).journal = j end end
     for _, z in ipairs(fished) do
@@ -63,7 +63,7 @@ local function Zones()
     for _, id in ipairs(ids) do -- a zone with two maps is there once
         local name = MapName(id)
         if name and not seen[name] then
-            seen[name], by[id] = true, { id = id, name = name, casts = 0, catches = 0, escapes = 0, items = {}, subs = {} }
+            seen[name], by[id] = true, { id = id, name = name, casts = 0, catches = 0, items = {}, subs = {} }
             new[#new + 1] = by[id]
         end
     end
@@ -99,7 +99,7 @@ end
 local function Resolve(entry, by)
     if entry == HERE then
         local id, name, sub = Here()
-        return by[id] or { id = id, name = name, casts = 0, catches = 0, escapes = 0, items = {}, subs = {} }, sub, nil
+        return by[id] or { id = id, name = name, casts = 0, catches = 0, items = {}, subs = {} }, sub, nil
     end
     local map = type(entry) == "string" and tonumber(entry:match("^(%d+):%d+$"))
     if map and by[map] then
@@ -161,7 +161,7 @@ local function SubZones(id)
     local subs = {}
     for name, s in pairs(At(fm.db.subFishing, id) or {}) do
         subs[#subs + 1] = { key = name, sub = name, name = name ~= "" and name or L("(no sub-zone)"), casts = s.casts or 0, catches = s.catches or 0,
-            escapes = s.escapes or 0, items = s.items or {} }
+            recent = s, items = s.items or {} }
     end
     table.sort(subs, function(a, b) if a.casts ~= b.casts then return a.casts > b.casts end return a.name < b.name end)
     return subs
@@ -195,7 +195,8 @@ local function Overview(z, sub, place)
     end
     if z.casts > 0 then
         Add({ cap = LF("From all %d casts", z.casts) })
-        Add({ tiles = { { tostring(z.catches), "catches" }, { z.escapes > 0 and ("%d (%s)"):format(z.escapes, Percent(z.escapes, z.catches + z.escapes)) or "0", "got away" }, needs } })
+        local away, of = fm.RecentEscapes(z.recent)
+        Add({ tiles = { { tostring(z.catches), "catches" }, of > 0 and { Percent(away, of), LF("got away, last %d casts", of) } or { "-", "got away" }, needs } })
     else
         Add({ gap = 6 })
         Add({ tiles = { needs } })
@@ -304,9 +305,8 @@ local function Places(z)
                 { text = isSub and Percent(p.catches, p.casts) or Percent(p.n, all), width = 56, color = GREY },
                 not isPool and { text = tostring(Safe(z.id, p.sub) or "-"), width = 74 } or nil } }
         if open then
-            if isSub and p.escapes > 0 then
-                lines[#lines + 1] = { note = "     " .. LF("%d got away (%s of the fish hooked)", p.escapes, Percent(p.escapes, p.catches + p.escapes)) }
-            end
+            local away, of = fm.RecentEscapes(isSub and p.recent or nil)
+            if away > 0 then lines[#lines + 1] = { note = "     " .. LF("%s got away in the last %d casts", Percent(away, of), of) } end
             local total = parts.Sum(p.items)
             for _, item in ipairs(parts.Sorted(p.items)) do
                 local row = parts.Item(item.id)

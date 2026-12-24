@@ -45,7 +45,7 @@ fm.worth = { Spent = function() return 0 end, Session = function(s) return s.val
 fm.rod = { bonus = 0 }
 fm.FishingTime, fm.RealSeconds = function(s) return s.elapsed or 0 end, function(s) return s.real or 0 end
 fm.db = { reopen = true, zoneStats = {
-        ["1"] = { name = "Tanaris", mapID = 1, casts = 100, catches = 60, escapes = 5, items = { [10] = 40, [12] = 15, [50] = 5 } },
+        ["1"] = { name = "Tanaris", mapID = 1, casts = 100, catches = 60, escapes = 5, recent = ("o"):rep(92) .. ("x"):rep(8), items = { [10] = 40, [12] = 15, [50] = 5 } },
         ["2"] = { name = "Feralas", mapID = "2", casts = 10, catches = 9, items = { [10] = 9 } },
         Drowned = { name = "The Drowned City", casts = 2, catches = 1, items = {} },
         ["1413"] = { name = "The Barrens", mapID = 1413, casts = 8, catches = 8, items = { [10] = 8 } } },
@@ -53,7 +53,7 @@ fm.db = { reopen = true, zoneStats = {
         { id = 1, date = "01.12 10:00", zone = "Tanaris", mapID = 1, seconds = 3600, casts = 50, catches = 30, escapes = 2, value = 3600, items = { [10] = 30 }, costs = {} },
         { id = 2, date = "02.12 10:00", zone = "Feralas", mapID = 2, seconds = 1800, walked = 250, casts = 10, catches = 9, escapes = 0, value = 3600, items = { [10] = 9 }, cost = 500, costs = { [70] = { n = 2, spent = 500 } } },
         { id = 2, date = "02.12 11:00", zone = "Feralas", mapID = 2, seconds = 600, casts = 5, catches = 4, escapes = 0, value = 10, items = {}, costs = {} } },
-    subFishing = { [1] = { Port = { casts = 60, catches = 40, escapes = 3, items = { [10] = 40 } }, [""] = { casts = 40, catches = 20, escapes = 2, items = {} } } },
+    subFishing = { [1] = { Port = { casts = 60, catches = 40, escapes = 3, recent = ("ooox"):rep(10), items = { [10] = 40 } }, [""] = { casts = 40, catches = 20, escapes = 2, items = {} } } },
     campFishing = { [1280341] = { [1] = { casts = 4, catches = 2, items = { [99] = 2 } } } },
     outcomes = { [1] = { [""] = { [200] = { 5, 2, 0, 0 }, [180] = { 5, 1, 0, 0 } } } },
     poolSpots = { [1] = { { name = "Big Wreckage", n = 5, visits = 1 }, { name = "Big Wreckage", n = 2, visits = 1 }, { name = "Fishing Bobber", n = 9 } } },
@@ -152,7 +152,7 @@ eq(j.back.shown, false, "no way back from the table")
 Click("Tanaris")
 eq(title, "Journal - Tanaris", "title"); eq(j.back.shown, true, "back"); eq(Views(), "<Overview> Catches Places Map Gear", "views")
 Has("\nTanaris/\n", "the name alone"); Has("3600c gold per hour | 3600s fished | 30 catches per hour | 3600c value of the catches")
-Has("From all 100 casts"); Has("60 catches | 5 (8%) got away | 130 / 225 skill: catch / safe"); HasNot("chance now")
+Has("From all 100 casts"); Has("60 catches | 8% got away, last 100 casts | 130 / 225 skill: catch / safe"); HasNot("chance now")
 Has("Get a lure."); Has("item10 | 40 | 67%"); HasNot("item12", "no junk among the most caught"); Has("Port | 60 | 67%"); Has("(no sub-zone) | 40 | 50%"); HasNot("180 (1)", "not at which skill they got away")
 eq(RowText(j.list.shownLines[1]), "Zone | Gold/h", "the list begins as the table"); Has("Not fished yet (2)")
 Click("Feralas", j.list); eq(title, "Journal - Feralas", "the next one of the list"); eq(j.detail.offset, 0, "from its top")
@@ -215,7 +215,7 @@ eq(tip[1], nil, "no tooltip yet"); local r = Row("item10"); r.scripts.OnEnter(r)
 
 -- places: three counters, one at a time, a line opens
 View("Places"); Has("[Waters 0] | <Sub-zones 2> | [Pools 1]", "the first with something in it")
-Has("Port | 60 | 67% | 225"); Click("Port"); Has("3 got away (7% of the fish hooked)"); Has("item10 | 40 | 100%"); Click("Port"); HasNot("got away")
+Has("Port | 60 | 67% | 225"); Click("Port"); Has("25% got away in the last 40 casts"); Has("item10 | 40 | 100%"); Click("Port"); HasNot("got away")
 Row("Waters 0").buttons[3].scripts.OnClick(Row("Waters 0").buttons[3]); Has("Big Wreckage | 7 | 100%"); HasNot("Bobber")
 Click("The Barrens", j.list); eq(Views():match("<(.-)>"), "Places", "the view stays in the list")
 

@@ -152,4 +152,13 @@ assert(db.campFishing[1280341][1].casts == 2 and db.campFishing[1280341][1].catc
 db.journal = {}
 ns.ArchiveSession({ id = 9, date = "01.01", mapID = 1, casts = 1, catches = 1, items = {}, value = 0, savedValue = 700 })
 assert(db.journal[1].value == 700, "value from the logout")
+-- the last 100 casts: old getaways drop out, a cancelled cast does not count, a zone has all its sub-zones
+db.subFishing, db.zoneStats = {}, { ["7"] = {} }
+for _ = 1, 20 do ns.CountSubZone(7, "Port", "escape", {}) end
+local away, of = ns.RecentEscapes(db.subFishing[7].Port); assert(away == 20 and of == 20, "fewer than 100 yet")
+ns.CountSubZone(7, "Port", "cancelled", {})
+for _ = 1, 45 do ns.CountSubZone(7, "Port", "catch", {}); ns.CountSubZone(7, "Bay", "missed", {}) end
+away, of = ns.RecentEscapes(db.zoneStats["7"]); assert(away == 10 and of == 100, "ten of them are older than 100 casts")
+away, of = ns.RecentEscapes(db.subFishing[7].Port); assert(away == 20 and of == 65, "the sub-zone has its own")
+away, of = ns.RecentEscapes(nil); assert(away == 0 and of == 0, "none yet")
 print("journal tests ok")

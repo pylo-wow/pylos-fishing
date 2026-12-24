@@ -267,8 +267,22 @@ function fm.CountCamp(mapID, buffs, caught, items)
 end
 
 -- casts per sub-zone for the zones tab: db.subFishing[mapID][sub-zone] =
--- { casts, catches, escapes, early, missed, items = { [id] = n } }.
+-- { casts, catches, escapes, early, missed, items = { [id] = n }, recent = text }.
 local RESULT_FIELD = { catch = "catches", escape = "escapes", early = "early", missed = "missed" }
+
+-- How the last 100 casts ended, of a zone (db.zoneStats) and of a sub-zone: `recent`, a letter for each, the newest last.
+-- All casts ever would say how it was with the skill of back then. Cancelled casts do not count.
+local RECENT = 100
+
+local function NoteRecent(record, result)
+    if record and RESULT_FIELD[result] then record.recent = ((record.recent or "") .. (result == "escape" and "x" or "o")):sub(-RECENT) end
+end
+
+-- How many of the last casts there lost a fish, and how many casts that are (up to 100).
+function fm.RecentEscapes(record)
+    local recent = record and record.recent or ""
+    return select(2, recent:gsub("x", "")), #recent
+end
 
 function fm.CountSubZone(mapID, sub, result, items)
     local all = fm.db.subFishing
@@ -279,6 +293,8 @@ function fm.CountSubZone(mapID, sub, result, items)
     z.casts = z.casts + 1
     local field = RESULT_FIELD[result]
     if field then z[field] = z[field] + 1 end
+    NoteRecent(z, result)
+    NoteRecent((fm.db.zoneStats or {})[tostring(mapID)], result)
     for _, drop in ipairs(items) do z.items[drop.id] = (z.items[drop.id] or 0) + drop.qty end
 end
 
