@@ -259,5 +259,5 @@ local function Page(route, query)
         full = view == "pools" and PoolTable(pools, query) or CardTable(view == "boxes" and boxes or fish, query) }
 end
 
-book.Add{ key = "collection", name = "Collection", icon = "Interface/Icons/INV_Misc_Note_02", order = 2, Page = Page,
+book.Add{ key = "collection", name = "Collection", icon = "Interface/Icons/INV_Misc_Note_02", order = 1, Page = Page,
     TableView = function(entry) return type(entry) == "string" and "pools" or type(entry) == "number" and fm.boxes.Is(entry) and "boxes" or nil end }

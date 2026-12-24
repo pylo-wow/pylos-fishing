@@ -132,7 +132,7 @@ H.combat = true
 fm.ToggleJournal()
 j = book.Frame(); j.SetTitle = function(_, text) title = text end; book.Refresh()
 eq(j.shown, true, "opens in a fight, without the fish window"); H.combat = false
-eq(j.w .. "x" .. j.h, "840x600", "size"); eq(title, "Journal - Zones", "the first tab, the title says it")
+eq(j.w .. "x" .. j.h, "840x600", "size"); eq(title, "Journal - Collection", "the first tab, the title says it"); eq(j.tabs[1].key .. " " .. j.tabs[2].key, "collection zones", "their order"); Tab("zones")
 eq(#j.tabs, 3, "tabs")
 
 -- the table of the zones: gold per hour first, one line each, the others folded; heads sort
@@ -310,6 +310,11 @@ Click("Won in"); Has("item88 | 2"); Has("item60 | 1"); Has("item91 | 1"); j.back
 Tab("collection"); eq(title, "Journal - Big Wreckage", "where it was left"); eq(j.back.shown, true, "with a way back"); Tab("collection"); eq(title, "Journal - Collection", "its table")
 -- the last page of all is there at the next opening
 Tab("zones"); Tab("zones"); Click("Tanaris"); fm.ToggleJournal(); fm.ToggleJournal(); eq(title, "Journal - Tanaris", "the last page")
+-- never the settings: the collection, also while they are open
+book.Add{ key = "settings", name = "Settings", order = 6, Page = function() return { full = {} } end }
+book.OpenTab("settings"); eq(title, "Journal - Settings", "open"); fm.ToggleJournal(); eq(j.shown, true, "not closed"); eq(title, "Journal - Collection", "the journal instead")
+book.OpenTab("settings"); book.Close(); fm.ToggleJournal(); eq(title, "Journal - Collection", "closed with the settings open"); fm.ToggleJournal(); eq(j.shown, false, "the next click closes")
+book.Open({ tab = "zones", entry = 1 })
 
 -- the wheel goes by pixels, the place stays while the page is drawn again, the bar only where it is needed
 for i = 1, 40 do db.zoneStats["x" .. i] = { name = "X" .. i, casts = 1, catches = 0, items = {} } end
@@ -384,10 +389,10 @@ local function Reload(isReload) j:Hide(); H.emit(fm, "PLAYER_ENTERING_WORLD", no
 book.Open({ tab = "zones", entry = 1, view = "places" }); H.emit(fm, "PLAYER_LOGOUT"); book.Open({ tab = "history" })
 H.combat = true; Reload(true); eq(j.shown, true, "in a fight"); eq(title, "Journal - Tanaris", "the page"); eq(j.back.shown, true, "with its way back"); eq(shows, 0, "the fish window was closed"); eq(fm.char.reopen, nil, "once"); H.combat = false
 panel.shown = true; H.emit(fm, "PLAYER_LOGOUT"); panel.shown = false; H.combat = true; Reload(true); eq(shows, 0, "the fish window waits for the end of the fight"); H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(shows, 1, "then it comes")
-H.emit(fm, "PLAYER_LOGOUT"); Reload(false); eq(j.shown, false, "not after a login")
+H.emit(fm, "PLAYER_LOGOUT"); eq(db.journalView ~= nil, true, "a page is kept"); H.emit(fm, "PLAYER_ENTERING_WORLD", false, false); eq(db.journalView ~= nil, true, "a loading screen changes nothing"); Reload(false); eq(j.shown, false, "not after a login"); eq(db.journalView, nil, "which begins with the first tab")
 fm.char.reopen = { journal = { view = "zones", offset = 3 } }; Reload(true); eq(j.shown, false, "a page saved by an older version is dropped")
 db.reopen = false; book.Open(); H.emit(fm, "PLAYER_LOGOUT"); eq(fm.char.reopen, nil, "switched off")
 -- a saved page of an older version, or one that is gone
-db.journalView = "collection"; book.Open("extravaganza"); eq(title, "Journal - Zones", "unknown: the zones")
+db.journalView = "collection"; book.Open("extravaganza"); eq(title, "Journal - Collection", "unknown: the first tab")
 book.Open({ tab = "zones", entry = 777 }); eq(Views(), "", "a zone that is not known: the table")
 print("book tests ok")

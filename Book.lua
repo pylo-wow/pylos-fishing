@@ -473,7 +473,10 @@ end
 -- on the page this tab was left on
 function book.OpenTab(key) book.Open(last[key] or { tab = key }) end
 
+-- The icon of the fish window: the last page, but never the settings, which have a click of their own.
 function fm.ToggleJournal()
+    local route = now or fm.db.journalView
+    if type(route) == "table" and route.tab == "settings" then return book.Open({ tab = "collection" }) end
     if book.IsShown() then book.Close() else book.Open() end
 end
 
@@ -510,7 +513,8 @@ local function ReopenPanel()
     fm.ShowWindow(true)
 end
 
-fm.On("PLAYER_ENTERING_WORLD", function(_, isReload)
+fm.On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
+    if isLogin then fm.db.journalView = nil end -- the first page after a login is the first tab, after a reload the last one
     local saved = isReload and fm.char.reopen
     fm.char.reopen = nil
     if not saved then return end
