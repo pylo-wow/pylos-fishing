@@ -38,7 +38,7 @@ fm.Whereabouts = function() return whereID, whereName end
 GetSubZoneText = function() return subText end
 date = function() return "20.12." end
 time = function() return 5000 end
-fm.data = { TROPHY = {}, RARE = { [103] = true }, MORE_IN = { [99] = { 4 } }, FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, BITES = { [10] = "6:00 - 24:00" }, CLAMS = {},
+fm.data = { TROPHY = {}, RARE = { [203] = true }, MORE_IN = { [99] = { 4 } }, FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, BITES = { [10] = "6:00 - 24:00" }, CLAMS = {},
     ZONE_BASE = { [1] = 130, [2] = 205, [3] = 205, [4] = 330, [1413] = -20 }, SUBZONE_BASE = { [3] = { [1227] = 330 } }, NEXT_RANK = {},
     CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } } }
 assert(loadfile(dir .. "/Worth.lua"))("PylosFishing", fm)
@@ -257,7 +257,7 @@ book.Go({ tab = "zones", entry = 4 })
 
 -- the collection
 Tab("collection"); eq(title, "Journal - Collection", "another tab"); eq(j.box.shown, false, "without a box")
-eq(Views(), "<Fish 3> Containers 1 Pools 1", "views"); Has("1/3 collected | 1 Bronze | 0 Silver | 0 Gold | 0 Mithril | 0 Thorium | 0 Arcanite"); Has("item10=57/75 | ???= | ???=")
+eq(Views(), "<Fish 3> Trophies 0 Containers 1 Pools 1", "views"); Has("1/3 collected | 1 Bronze | 0 Silver | 0 Gold | 0 Mithril | 0 Thorium | 0 Arcanite"); Has("item10=57/75 | ???= | ???=")
 Search("item10"); HasNot("???", "one not caught has no name to find"); Search("zzz"); Has("Nothing found."); Search("")
 do -- a tile over the cards: only those of its level, a second click all again
     local function Tile(i) return Row("1/3 collected").tiles[i] end
@@ -273,7 +273,7 @@ local function Small() for _, f in ipairs(j.full.inner[2].shownLines) do if f.op
 eq(Small().map.id .. " " .. Small().map.item, "1 10", "the map of the first zone, with the fish"); eq(Row("Tanaris | 40").back.shown, true, "its line is marked"); Fills(); do GetCursorPosition = function() return 0, 0 end; local clicked, Was = nil, fm.water.Click; fm.water.Click = function(row) clicked = row end; local b = Small().box; b.scripts.OnMouseDown(b, "LeftButton"); b.scripts.OnMouseUp(b, "LeftButton"); eq(clicked, Small(), "a click opens the tooltip of what is there"); eq(j.map.shown, false, "not the large map"); fm.water.Click = Was end
 Click("The Barrens | 8"); eq(Small().map.id, 1, "nothing to show there")
 Click("Feralas | 9"); eq(Small().map.id, 2, "a click on another zone"); eq(Row("Tanaris | 40").back.shown, false, "no more"); eq(j.full.shown, true, "still the box")
-eq(title .. Views(), "Journal - Collection<Fish 3> Containers 1 Pools 1", "the same page"); Has("item10=57/75 | ???= | ???=", "with its cards"); eq(j.list.shown or j.detail.shown or j.box.shown, false, "nothing beside it")
+eq(title .. Views(), "Journal - Collection<Fish 3> Trophies 0 Containers 1 Pools 1", "the same page"); Has("item10=57/75 | ???= | ???=", "with its cards"); eq(j.list.shown or j.detail.shown or j.box.shown, false, "nothing beside it")
 local function Sign() local f = Row("Tanaris | 40").folder; f.scripts.OnClick(f) end
 Click("Tanaris | 40"); HasNot("Port", "a click on the line does not fold"); Sign(); Has("Port | 30"); Has("(no sub-zone) | 10"); eq(Row("Port").folder == nil or not Row("Port").folder.shown, true, "nothing to fold there"); Sign(); HasNot("Port")
 Click("Winterspring"); Small().open.scripts.OnClick(); eq(title, "Journal - Winterspring", "the map of the zone"); eq(book.Route().tab, "collection", "over the collection"); eq(j.map.map.item, 10, "with the fish chosen"); Cross(); Has("Zones 3/4")
@@ -288,7 +288,7 @@ do local real = fm.zoneFish; fm.zoneFish = {}; book.Refresh(); Has("Catch this f
 cards = Row("item10=57").cards
 cards[2].scripts.OnClick(cards[2]); HasNot("Catch this fish once", "a second click closes it"); View("Containers"); Has("item50=5/25"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75.0%"); Has("- value per opening", "no amounts known"); db.boxContents = { [50] = { opened = 4, copper = 20, [500] = 6 } }; book.Refresh(); Has("15c value per opening", "coins and items, not its own price"); db.boxContents = nil; book.Refresh()
 Cell("Tanaris | 5", "Map"); eq(j.map.map.item, 50, "a container is chosen too"); Cross(); Has("Inside | 4 opened")
-eq(Views(), "Fish 3 <Containers 1> Pools 1", "among the containers")
+eq(Views(), "Fish 3 Trophies 0 <Containers 1> Pools 1", "among the containers")
 do -- the box has two sides, each scrolls for itself, the head of the left one stays
     local real, hold = fm.ContainerContents, { opens = 4, list = {} }
     fm.ContainerContents = function() return hold end
@@ -330,7 +330,9 @@ do -- 14 cards in three rows, the details under the row
     local star = fm.parts.Star; fm.parts.Star = function(t, on) t.lit = on end
     local function Stars(id) local n = 0; for _, t in ipairs(Card(id).stars) do if t.shown and t.lit then n = n + 1 end end return n .. " " .. Card(id).count.text end
     for _, at in ipairs({ { 24, "0 24/25" }, { 60, "2 60/75" }, { 75, "3 75/100" }, { 640, "1 640/750" }, { 5000, "0 5000/7500" }, { 15000, "3 15000" } }) do many[1].n = at[1]; book.Refresh(); eq(Stars(10), at[2], "stars") end
-    many[2].n = 0; many[2].tier = nil; book.Refresh(); eq(Card(102).stars[1].shown, false, "locked: no stars"); many[3].n = 3; book.Refresh(); eq(tostring(Card(103).stars[1].shown) .. tostring(Card(103).holes[1].shown) .. Card(103).count.text, "falsefalse3/5", "a rare fish: its own steps, no stars"); fm.parts.Star = star
+    many[2].n = 0; many[2].tier = nil; book.Refresh(); eq(Card(102).stars[1].shown, false, "locked: no stars"); fm.parts.Star = star
+    many[15] = { id = 203, n = 3 }; book.Refresh(); eq(pcall(Card, 203), false, "a rare fish: not among the others"); View("Trophies"); eq(Views(), "Fish 14 <Trophies 1> Containers 1 Pools 1", "a table of its own"); Has("1/1 collected | 0 Bronze | 0 Silver | 1 Gold")
+    eq(tostring(Card(203).stars[1].shown) .. tostring(Card(203).holes[1].shown) .. Card(203).count.text, "falsefalse3/5", "its own steps, no stars"); Press(203); Rest(); eq(Panel().line.of, 203, "its box"); Press(203); Rest(); View("Fish"); many[15] = nil
     many[1].n = 45; book.Refresh(); if Panel() then Shut(); Rest() end
     Press(10); Rest(); eq(j.full.offset > 0, true, "in a later row"); Fills()
     eq(Small().map.item, 10, "with the fish"); local on = fm.spots.OnMap; fm.spots.OnMap = function() return {} end; book.Refresh()

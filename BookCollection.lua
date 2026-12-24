@@ -1,4 +1,4 @@
--- BookCollection.lua: the tab "Collection" of the journal: a card for each fish (Cards.lua) and each container, and the
+-- BookCollection.lua: the tab "Collection" of the journal: a card for each fish (Cards.lua), the rare ones (data.RARE) apart, and each container, and the
 -- pools. What is open in it, a card or a pool, is the entry of the route; its details stand in a box under it.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -7,7 +7,7 @@ local Money, Rate = parts.Money, parts.Rate
 local GREY = list.GREY
 
 local poolSort = { by = 3 }  -- gold per hour
-local level = {}             -- ["fish" or "boxes"] = the tile chosen over the cards: the key of a tier, or "all" caught; nil: every card
+local level = {}             -- ["fish", "rare" or "boxes"] = the tile chosen over the cards: the key of a tier, or "all" caught; nil: every card
 local opened = {}            -- [item/zone] = true: the zones that show their sub-zones
 
 --------------------------------------------------------------------
@@ -27,10 +27,13 @@ local function InOrder(cards)
     return cards
 end
 
-local function Fish()
-    local out = {}
-    for i, c in ipairs(fm.Cards()) do out[i] = Card(c.id, c.n) end
-    return InOrder(out)
+local function Fish() -- the usual ones, the rare ones
+    local usual, rare = {}, {}
+    for _, c in ipairs(fm.Cards()) do
+        local into = fm.data.RARE[c.id] and rare or usual
+        into[#into + 1] = Card(c.id, c.n)
+    end
+    return InOrder(usual), InOrder(rare)
 end
 
 local function Boxes() -- only those that were fished: some clams come from creatures alone
@@ -274,11 +277,12 @@ end
 
 local function Page(route, query)
     local pools = fm.JournalPools()
-    local fish, boxes = Fish(), Boxes()
-    local view = (route.view == "boxes" or route.view == "pools") and route.view or "fish"
-    local page = { views = { { "fish", L("Fish") .. " " .. #fish }, { "boxes", L("Containers") .. " " .. #boxes }, { "pools", L("Pools") .. " " .. #pools } }, view = view }
-    if view ~= "pools" then
-        CardTable(page, view == "boxes" and boxes or fish, query, view, route.entry)
+    local cards = { boxes = Boxes() }
+    cards.fish, cards.rare = Fish()
+    local view = (cards[route.view] or route.view == "pools") and route.view or "fish"
+    local page = { views = { { "fish", L("Fish") .. " " .. #cards.fish }, { "rare", L("Trophies") .. " " .. #cards.rare }, { "boxes", L("Containers") .. " " .. #cards.boxes }, { "pools", L("Pools") .. " " .. #pools } }, view = view }
+    if cards[view] then
+        CardTable(page, cards[view], query, view, route.entry)
         return page
     end
     page.full = PoolTable(pools, query, route.entry)
