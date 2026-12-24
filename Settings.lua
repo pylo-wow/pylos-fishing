@@ -204,19 +204,20 @@ function builders.choice(option, row)
         end
         return option.options[1]
     end
-    local button = fm.list.Dropdown(row, function(self)
+    local button = fm.list.Dropdown(row)
+    local function menu()
         local items = {}
         for i, choice in ipairs(option.options) do items[i] = { key = choice[1], name = L(choice[2]) } end
-        fm.Pick({ title = L(option.label), items = items, chosen = current()[1], anchor = self, pick = function(item)
+        return items, current()[1], function(item)
             fm.db[option.field] = item.key
             changed(option, item.key)
             allRefresh()
-        end })
-    end)
+        end
+    end
     button:SetPoint("RIGHT", -EDGE, 0)
     makeLabel(row, button):SetText(L(option.label))
     attachTip(button, option.label, option.tip)
-    return function() button.Write(L(current()[2])) end
+    return function() button.Write(L(current()[2]), menu) end
 end
 
 ---------------------------------------------------------------- binding a key

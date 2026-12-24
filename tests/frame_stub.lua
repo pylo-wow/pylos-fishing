@@ -75,11 +75,17 @@ local TEMPLATES = {
     end,
     WowStyle1DropdownTemplate = function(f) -- the game's dropdown: SetupMenu, GenerateMenu builds the radio entries
         f.SetupMenu = function(self, fn) self.menuFn = fn; self:GenerateMenu() end
+        f.OverrideText = function(self, text) self.text = text end
         f.GenerateMenu = function(self)
-            self.radios = {}
-            self.menuFn(self, { CreateRadio = function(_, text, isSelected, setSelected, data)
+            self.radios, self.columns = {}, 1
+            self.menuFn(self, { SetGridMode = function(_, _, columns) self.columns = columns end, CreateRadio = function(_, text, isSelected, setSelected, data)
                 self.radios[#self.radios + 1] = { text = text, selected = isSelected(data), isSelected = isSelected, pick = function() setSelected(data) end }
             end })
+        end
+        f.Choose = function(self, text) -- opens it and takes the first entry with this text
+            self:GenerateMenu()
+            for _, r in ipairs(self.radios) do if r.text:find(text, 1, true) then r.pick() return end end
+            error("no entry " .. text)
         end
     end,
     SkillsBarTemplate = function(f) f.Fill = Frame() end,
@@ -95,6 +101,8 @@ return function()
         return f
     end
     UIParent, WorldFrame = Frame("UIParent"), Frame("WorldFrame")
+    MenuConstants = { VerticalGridDirection = 1 }
+    Menu = { GetManager = function() return { HandleESC = function() return false end } end }
     MinimalSliderWithSteppersMixin = { Event = { OnValueChanged = "OnValueChanged", OnInteractStart = "OnInteractStart", OnInteractEnd = "OnInteractEnd" },
         Label = { Left = 1, Right = 2, Top = 3, Min = 4, Max = 5 } }
     CreateMinimalSliderFormatter = function(_, fn) return fn end

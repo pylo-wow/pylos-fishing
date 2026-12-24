@@ -3,7 +3,7 @@ local dir = arg[1]
 local Frame = dofile(dir .. "/tests/frame_stub.lua")()
 local logins, shown = {}, {}
 local tip = { SetOwner = function() end, SetText = function(_, s) shown.title = s end, AddLine = function(_, s) shown[#shown + 1] = s end, Show = function() end }
-local ns = { list = { Dropdown = function(_, click) local b = Frame(); b.Write = function(text) b.text = text end; b:SetScript("OnClick", click); return b end }, areaFish = {}, L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function(fn) logins[#logins + 1] = fn end,
+local ns = { list = { Dropdown = function() local b = Frame(); b.Write = function(text, menu) b.text, b.menu = text, menu end; return b end }, areaFish = {}, L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function(fn) logins[#logins + 1] = fn end,
     data = { IS_FISH = { [5] = true, [9] = true } }, boxes = { Is = function(id) return id == 7 end },
     Tooltip = function() return tip end, HideTooltip = function() end, db = { catchSpots = {}, waterCatches = {} } }
 assert(loadfile(dir .. "/CatchMap.lua"))("PylosFishing", ns)
@@ -103,8 +103,8 @@ assert(part.file == 202 and part.x == 133 and part.y == -10 and part.w == 22 and
 spots.DrawMap(row, rows3, 500); assert(reads == 3, "the art is set once per zoom")
 -- the choice in the corner: only where there is one; another fish leaves the part shown as it is
 assert(not row.filter.shown, "none")
-local asked; rows3.filter = { text = "Eel", click = function(button) asked = button end }
-spots.DrawMap(row, rows3, 500); assert(row.filter.shown and row.filter.text == "Eel"); row.filter.scripts.OnClick(row.filter); assert(asked == row.filter, "clicked")
+rows3.filter = { text = "Eel", menu = function() end }
+spots.DrawMap(row, rows3, 500); assert(row.filter.shown and row.filter.text == "Eel"); assert(row.filter.menu == rows3.filter.menu, "with its choices")
 local function At(x, y) return { key = 1, x = x, y = y, n = 1, sub = "", open = 0 } end
 spots.DrawMap(row, { id = 2, item = 9, fields = { At(0.6, 0.5), At(0.7, 0.4) } }, 300)
 assert(row.zoom.text == "Only the places" and at.w == 300, "another zone: the whole of it again"); row.zoom.scripts.OnClick()

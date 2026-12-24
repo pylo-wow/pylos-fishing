@@ -256,25 +256,21 @@ fm.OpenSkillCheck(); eq(j.shown, false, "a second click closes"); fm.OpenSkillCh
 -- the map: as high as the body, a choice of zones in place of the search
 Click("The Barrens"); View("Map")
 eq(j.map.shown, true, "map"); eq(j.map.width .. "x" .. j.map.h, "783x522", "as high as the body"); eq(j.w .. "x" .. j.h, "840x600", "the window stays as it is"); eq(j.search.shown, false, "no search"); eq(j.list.shown or j.detail.shown or j.full.shown, false, "no lists")
-eq(j.choose.label.text, "The Barrens", "the choice"); assert(j.map.map.waters, "its waters")
-j.choose.GetBottom = function() return 700 end; j.choose.IsVisible = function() return true end
-j.choose.scripts.OnClick(j.choose)
-local pick = frame_PylosFishingPick
-eq(pick.shown, true, "list of the zones"); eq(pick.search.shown, false, "five: no search")
-local function PickRow(text) for _, f in ipairs(pick.list.shownLines) do if RowText(f):find(text, 1, true) then return f end end end
-local w = PickRow("Winterspring"); w.scripts.OnClick(w)
-eq(pick.shown, false, "picked"); eq(title, "Journal - Winterspring", "another zone"); eq(j.map.map.waters ~= nil, fm.water.Of(4) ~= nil, "a zone without shapes has a map too")
+eq(j.choose.text, "The Barrens", "the choice"); assert(j.map.map.waters, "its waters")
+j.choose:GenerateMenu(); eq(#j.choose.radios .. "/" .. j.choose.columns, "5/1", "list of the zones")
+for _, r in ipairs(j.choose.radios) do eq(r.selected, r.text == "The Barrens", "the shown one is marked: " .. r.text) end
+j.choose:Choose("Winterspring"); eq(title, "Journal - Winterspring", "another zone"); eq(j.map.map.waters ~= nil, fm.water.Of(4) ~= nil, "a zone without shapes has a map too")
 View("Overview"); Has("Winterspring/"); HasNot("casts", "nothing counted")
 View("Map"); j.back.scripts.OnClick(); eq(Views():match("<(.-)>"), "Overview", "back from the map: where it was opened")
 View("Map"); View("Overview")
 -- the fish to look for: those with a card; it stays with another zone that has it, and does not cost the way back
-View("Map"); eq(j.map.filter.shown, true, "the choice"); eq(j.map.filter.label.text, "All fish", "all of them first"); eq(j.map.map.item, nil, "nothing stands out")
-j.map.filter.scripts.OnClick(j.map.filter); local names = {}; for i, f in ipairs(pick.list.shownLines) do names[i] = RowText(f) end
-eq(table.concat(names, ", "), "All fish, item10", "one without a card is not named"); local eel = PickRow("item10"); eel.scripts.OnClick(eel)
-eq(j.map.map.item, 10, "chosen"); eq(Plain(j.map.filter.label.text), "item10", "it says so"); eq(j.map.map.id, 4, "the same zone")
-j.choose.scripts.OnClick(j.choose); w = PickRow("Tanaris"); w.scripts.OnClick(w); eq(j.map.map.id .. "/" .. j.map.map.item, "1/10", "goes along")
-j.map.filter.scripts.OnClick(j.map.filter); names = {}; for i, f in ipairs(pick.list.shownLines) do names[i] = RowText(f) end; eq(table.concat(names, ", "), "All fish, item10 | 40 caught, item50 | 5 caught", "the most caught first, containers too")
-w = PickRow("All fish"); w.scripts.OnClick(w); eq(j.map.map.item, nil, "all again"); j.back.scripts.OnClick(); eq(title .. " " .. Views():match("<(.-)>"), "Journal - Tanaris Overview", "back: where the map was opened")
+View("Map"); eq(j.map.filter.shown, true, "the choice"); eq(j.map.filter.text, "All fish", "all of them first"); eq(j.map.map.item, nil, "nothing stands out")
+local function Names() j.map.filter:GenerateMenu(); local names = {}; for i, r in ipairs(j.map.filter.radios) do names[i] = Plain(r.text) end return table.concat(names, ", ") end
+eq(Names(), "All fish, item10", "one without a card is not named"); j.map.filter:Choose("item10")
+eq(j.map.map.item, 10, "chosen"); eq(Plain(j.map.filter.text), "item10", "it says so"); eq(j.map.map.id, 4, "the same zone")
+j.choose:Choose("Tanaris"); eq(j.map.map.id .. "/" .. j.map.map.item, "1/10", "goes along")
+eq(Names(), "All fish, item10  40 caught, item50  5 caught", "the most caught first, containers too")
+j.map.filter:Choose("All fish"); eq(j.map.map.item, nil, "all again"); j.back.scripts.OnClick(); eq(title .. " " .. Views():match("<(.-)>"), "Journal - Tanaris Overview", "back: where the map was opened")
 book.Go({ tab = "zones", entry = 4 }, true)
 
 -- the collection
@@ -328,6 +324,8 @@ local standIn = _G["frame_" .. UISpecialFrames[1]]
 local function Escape() standIn:Hide(); H.advance(0) end
 local ask = fm.NewDialog("AskTest", fm.RANK_ASK); ask:Show()
 fm.Pick({ title = "T", items = { { key = 1, name = "one" } }, pick = function() end })
+local pick = frame_PylosFishingPick
+local function PickRow(text) for _, f in ipairs(pick.list.shownLines) do if RowText(f):find(text, 1, true) then return f end end end
 eq(standIn.shown, true, "listening")
 Escape(); eq(pick.shown, false, "the choice first"); eq(ask.shown and j.shown, true, "nothing else")
 Escape(); eq(ask.shown, false, "then the question"); eq(j.shown, true, "not the journal")
@@ -343,6 +341,13 @@ local many, got = {}, nil
 for i = 1, 14 do many[i] = { key = i, name = "Mount " .. i } end
 fm.Pick({ title = "Mount", items = many, chosen = 3, pick = function(item) got = item.key end })
 eq(pick.search.shown, true, "search"); eq(PickRow("Mount 3").line.on, true, "the chosen one"); pick.search:SetText("t 14"); pick.search.scripts.OnTextChanged(pick.search); pick.search.scripts.OnEnterPressed(); eq(got, 14, "Enter"); eq(pick.shown, false, "closed")
+-- the game's dropdown: a long list stands in columns, with icon and note
+do
+    local long, took = {}, nil; for i = 1, 43 do long[i] = { key = i, name = "Zone " .. i, icon = i == 2 and "fish" or nil, note = i == 2 and "9 caught" or nil } end
+    local d = fm.list.Dropdown(j); d.Write("Zone 3", function() return long, 3, function(item) took = item.key end end); d:GenerateMenu()
+    eq(d.columns, 3, "43 in three columns"); eq(d.radios[3].selected and not d.radios[4].selected, true, "marked"); eq(d.radios[2].text, "|Tfish:16:16|t Zone 2  |cff9999999 caught|r", "icon and note")
+    d:Choose("Zone 43"); eq(took, 43, "taken")
+end
 local runs = 0
 fm.Ask({ title = "Erase", text = "All?", yes = "Erase", run = function() runs = runs + 1 end }); eq(pick.text.shown and not pick.list.shown, true, "a question"); pick.no.scripts.OnClick(pick.no); eq(runs, 0, "no")
 fm.Ask({ title = "Erase", text = "All?", yes = "Erase", run = function() runs = runs + 1 end }); pick.yes.scripts.OnClick(pick.yes); eq(runs .. tostring(pick.shown), "1false", "yes")

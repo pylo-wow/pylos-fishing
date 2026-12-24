@@ -8,7 +8,7 @@
 -- the left, the entry at the right. book.Go(route) opens it. A page is a table made anew with every draw:
 --   { title, views = { { key, name }, ... } (buttons at the upper right), view = the shown one, search = false (no search
 --     line) or its hint, full = lines, or list = lines and detail = lines (List.lua), or map = a map (CatchMap.lua): in
---     place of the search line stands the button choose = { text, click(button) } }
+--     place of the search line stands the button choose = { text, menu (list.Dropdown) } }
 -- From a table to a page of the same tab the page slides in from the right, over the table, and out again on the way back
 -- (StartSlide). So the list beside a page is the same table made narrow (list.Table with `beside`), and its lines
 -- have ids.
@@ -372,7 +372,7 @@ local function Build()
     search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     frame.search = search
     frame.views = {}
-    local choose = fm.list.Dropdown(frame, function(self) self.pick(self) end)
+    local choose = fm.list.Dropdown(frame)
     choose:SetPoint("TOPLEFT", PAD, -TOOL_Y - 1)
     frame.choose = choose
 
@@ -447,8 +447,7 @@ function book.Refresh()
     frame.map:SetShown(page.map ~= nil)
     frame.choose:SetShown(page.choose ~= nil)
     if page.choose then
-        frame.choose.Write(page.choose.text)
-        frame.choose.pick = page.choose.click
+        frame.choose.Write(page.choose.text, page.choose.menu)
     end
     if page.map then fm.spots.DrawMap(frame.map, page.map, MAP_W) end
     if page.full then frame.full:Draw(page.full) end

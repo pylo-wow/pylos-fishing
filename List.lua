@@ -87,30 +87,25 @@ function list.Button(parent, text, click)
     return b
 end
 
--- A button that opens a list (fm.Pick), with the art of the game's dropdowns (WowStyle1DropdownTemplate).
-function list.Dropdown(parent, click)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetHeight(25)
-    local back = b:CreateTexture(nil, "BACKGROUND")
-    back:SetAtlas("common-dropdown-textholder")
-    back:SetPoint("TOPLEFT", -8, 7)
-    back:SetPoint("BOTTOMRIGHT", 8, -9)
-    b.arrow = b:CreateTexture(nil, "OVERLAY")
-    b.arrow:SetAtlas("common-dropdown-a-button", true)
-    b.arrow:SetPoint("RIGHT", 1, -3)
-    b:SetHighlightAtlas("common-dropdown-a-button-hover", "BLEND")
-    local light = b:GetHighlightTexture()
-    if light then
-        light:ClearAllPoints()
-        light:SetAllPoints(b.arrow)
+-- The game's own dropdown. Write(text, menu) sets what it shows; menu(): items = { { key, name, icon, note = grey text behind the
+-- name }, ... }, the chosen key, pick(item). A long list stands in columns, all of it in sight.
+local IN_COLUMN = 16
+function list.Dropdown(parent)
+    local b = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+    b.resizeToText, b.resizeToTextPadding = true, 44
+    b:SetupMenu(function(_, root)
+        if not b.menuItems then return end
+        local items, chosen, pick = b.menuItems()
+        local function On(item) return item.key == chosen end
+        for _, item in ipairs(items) do
+            root:CreateRadio((item.icon and ("|T%s:16:16|t "):format(item.icon) or "") .. item.name .. (item.note and "  |cff999999" .. item.note .. "|r" or ""), On, pick, item)
+        end
+        if #items > IN_COLUMN then root:SetGridMode(MenuConstants.VerticalGridDirection, math.ceil(#items / IN_COLUMN)) end
+    end)
+    function b.Write(text, menu)
+        b.menuItems = menu
+        b:OverrideText(text)
     end
-    b.label = Text(b)
-    b.label:SetPoint("LEFT", 9, 0)
-    function b.Write(what)
-        b.label:SetText(what)
-        b:SetWidth(math.ceil(b.label:GetStringWidth() or 60) + 44)
-    end
-    b:SetScript("OnClick", click)
     return b
 end
 

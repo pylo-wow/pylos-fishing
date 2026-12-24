@@ -350,9 +350,8 @@ local function Map(z, route)
     for _, item in ipairs(items) do if item.key == route.fish then shown = item end end
     table.insert(items, 1, { key = 0, name = L("All fish") })
     local map = fm.spots.MapOf(z.id, shown and shown.key)
-    map.filter = { text = shown and ("|T%s:16:16|t %s"):format(shown.icon, shown.name) or L("All fish"), click = function(button)
-        fm.Pick({ title = L("What are you looking for?"), items = items, chosen = shown and shown.key or 0, anchor = button,
-            pick = function(item) book.Go({ tab = "zones", entry = route.entry, view = "map", fish = item.key }) end })
+    map.filter = { text = shown and ("|T%s:16:16|t %s"):format(shown.icon, shown.name) or L("All fish"), menu = function()
+        return items, shown and shown.key or 0, function(item) book.Go({ tab = "zones", entry = route.entry, view = "map", fish = item.key }) end
     end }
     return map
 end
@@ -390,10 +389,8 @@ local function Page(route, query)
     if view ~= "gear" and route.entry ~= HERE then sub, place = nil, { map = z.id } end -- the others are about the whole zone
     if view == "map" then
         page.map = Map(z, route)
-        page.choose = { text = z.name, click = function(button)
-            fm.Pick({ title = L("Zone"), items = Choices(fished, new), chosen = z.id, anchor = button, pick = function(item)
-                book.Go({ tab = "zones", entry = item.key, view = "map", fish = route.fish })
-            end })
+        page.choose = { text = z.name, menu = function()
+            return Choices(fished, new), z.id, function(item) book.Go({ tab = "zones", entry = item.key, view = "map", fish = route.fish }) end
         end }
         return page
     end

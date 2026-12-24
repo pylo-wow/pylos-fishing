@@ -128,11 +128,9 @@ click(play); H.eq(sounds.on, "loud", "plays"); H.eq(play.atlas:find("pause", 1, 
 
 -- choice: opens the list, an unknown value counts as the first
 local drop = ofRow(style, function(f) return f.Write ~= nil end)
-drop.IsVisible, drop.GetBottom = function() return true end, function() return 500 end
-H.eq(drop.label.text, "Alpha", "unknown shown as the first"); click(drop)
-local pick = frame_PylosFishingPick
-H.eq(pick.shown, true, "the list"); H.eq(pick.list.shownLines[1].line.on, true, "the chosen one"); click(pick.list.shownLines[2])
-H.eq(fm.db.style, "b", "picked"); H.eq(drop.label.text, "Beta", "shown"); H.eq(pick.shown, false, "closed")
+H.eq(drop.text, "Alpha", "unknown shown as the first"); drop:GenerateMenu()
+H.eq(drop.radios[1].selected and not drop.radios[2].selected, true, "the chosen one"); drop:Choose("Beta")
+H.eq(fm.db.style, "b", "picked"); H.eq(drop.text, "Beta", "shown")
 
 -- binding a key
 group("Keys"); H.eq(find(win.detail, "Second part") ~= nil, true, "a section has its title"); H.eq(find(win.detail, "Its note.") ~= nil, true, "and its note"); H.eq(title, "Journal - Settings: Keys", "another group"); H.eq(quick.shown, false, "the other rows are gone")
@@ -172,7 +170,7 @@ click(b1); group("Danger"); H.eq(padStops, 1, "another group ends the wait")
 
 -- buttons with a question; a group without options; a page of text
 local wipe = button(hosts()[1], "Wipe everything"); wipe.IsVisible, wipe.GetBottom = function() return true end, function() return 500 end
-click(wipe); H.eq(pick.shown and wiped, 0, "it asks first"); click(pick.no); H.eq(wiped, 0, "no"); click(wipe); click(pick.yes); H.eq(wiped, 1, "yes")
+click(wipe); local pick = frame_PylosFishingPick; H.eq(pick.shown and wiped, 0, "it asks first"); click(pick.no); H.eq(wiped, 0, "no"); click(wipe); click(pick.yes); H.eq(wiped, 1, "yes")
 group("Prices"); H.eq(find(win.detail, "No prices.") ~= nil, true, "says why it is empty")
 group("Reading"); H.eq(find(win.detail, "A page of text.") ~= nil, true, "text")
 

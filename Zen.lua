@@ -213,7 +213,7 @@ local function ListenForEsc(on)
             end
         end)
         local esc = CreateFrame("Button", "PylosFishingZenEsc", keys)
-        esc:SetScript("OnClick", function() if not fm.CloseTopWindow() then fm.Immerse(false) end end)
+        esc:SetScript("OnClick", function() if not Menu.GetManager():HandleESC() and not fm.CloseTopWindow() then fm.Immerse(false) end end)
     end
     if not keys then return end
     keys:EnableKeyboard(on)

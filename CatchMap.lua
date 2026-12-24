@@ -275,7 +275,7 @@ function spots.MakeMap(row)
     end)
     row.closer = Button(24, "BOTTOMRIGHT", -4, 26, "+", function() Zoom(row, 1 / STEP) end)
     row.wider = Button(24, "BOTTOMRIGHT", -4, 4, "-", function() Zoom(row, STEP) end)
-    row.filter = fm.list.Dropdown(row.box, function(self) row.map.filter.click(self) end)
+    row.filter = fm.list.Dropdown(row.box)
     row.filter:SetPoint("TOPLEFT", 8, -8)
     row.box:EnableMouseWheel(true)
     row.box:SetScript("OnMouseWheel", function(_, delta)
@@ -313,7 +313,7 @@ function spots.MakeMap(row)
     end)
 end
 
--- map: see spots.MapOf; filter = { text, click(button) }: the choice in its corner, or none
+-- map: see spots.MapOf; filter = { text, menu (list.Dropdown) }: the choice in its corner, or none
 function spots.DrawMap(row, map, width)
     local height = spots.Height(width)
     if row.shows ~= map.id then row.view = { 0, 0, 1 } end -- another zone begins with the whole zone
@@ -327,7 +327,7 @@ function spots.DrawMap(row, map, width)
     row.closer:SetEnabled(size > NEAREST)
     row.wider:SetEnabled(size < 1)
     row.filter:SetShown(map.filter ~= nil)
-    if map.filter then row.filter.Write(map.filter.text) end
+    if map.filter then row.filter.Write(map.filter.text, map.filter.menu) end
     for _, b in ipairs({ row.zoom, row.closer, row.wider, row.filter }) do b:SetFrameLevel(row.box:GetFrameLevel() + 10) end -- over the pool icons
     local mapW, mapH = width / size, height / size
     row.box:SetSize(width, height)
