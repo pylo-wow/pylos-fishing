@@ -60,7 +60,7 @@ local barrens = water.Of(1413)
 assert(water.Near(barrens, 0.5598, 0.4245, 60).name == "area388" and water.Near(barrens, 0.553, 0.424, 60).name == "area388", "The Stagnant Oasis, whichever side")
 assert(water.Near(barrens, 0.6341, 0.3672, 60).name == "area392", "Ratchet")
 assert(water.Near(water.Of(1446), 0.6756, 0.2076, 60).name == "area440 (sea)", "Steamwheedle Port: the coast of Tanaris is one")
-assert(water.Near(water.Of(1434), 0.274, 0.745, 60).name == "area35", "Booty Bay")
+assert(water.Near(water.Of(1434), 0.274, 0.745, 60).name == "area33 (sea)" and water.Near(water.Of(1434), 0.39, 0.78, 60).name == "area297" and water.Near(water.Of(1434), 0.415, 0.18, 60).name == "area37", "Booty Bay: one coast in Stranglethorn too, but for Jaguero Isle and others with other fish or another skill")
 assert(water.Near(water.Of(1454), 0.359, 0.842, 10) and water.Near(water.Of(1455), 0.47, 0.188, 10) and water.Near(water.Of(1453), 0.47, 0.6, 10) and water.Near(water.Of(1453), 0.7, 0.64, 10), "water in buildings: Orgrimmar, Ironforge, the canals of Stormwind")
 assert(water.Near(barrens, 0.5, 0.7, 60) == nil, "no water there")
 
@@ -103,7 +103,7 @@ assert(#fished == 2 and fished[1].one == zone[1] and fished[1].n == 8 and fished
 db.waterCatches[9][1112] = { items = { [5] = 1 }, pool = {}, open = {} } -- a key of older shapes
 assert(water.Fished(9)[1].n == 9, "found by its place"); db.waterCatches[9][1112] = nil
 
--- the map: the fished ones are coloured, the one under the mouse golden, on the map and in the list
+-- the map: all waters are blue, fished or not, the one under the mouse golden, on the map and in the list
 local row = Frame()
 spots.MakeMap(row)
 local laid = 0
@@ -122,12 +122,12 @@ spots.DrawMap(row, map, 300)
 assert(row.size == 1 and row.zoom.shown, "the whole zone first")
 local pond = row.waterTiles[1]
 local side = 30 * 300 / 1002
-assert(laid == 9 and pond.shown and pond.red == 0.27 and math.abs(pond.x - side) < 1e-6 and math.abs(pond.y + 2 * side) < 1e-6 and math.abs(pond.w - side) < 1e-6, "every water, fill and rim, the fished ones blue")
+assert(laid == 9 and pond.shown and pond.red == 0.27 and math.abs(pond.x - side) < 1e-6 and math.abs(pond.y + 2 * side) < 1e-6 and math.abs(pond.w - side) < 1e-6, "every water, fill and rim")
 assert(pond.file == "Interface/AddOns/PylosFishing/Media/waters9.blp" and pond.l == 1 / 1024 and pond.o == 1 / 128 and pond.u == 31 / 128 and row.waterTiles[2].l == 33 / 1024, "their tiles in the picture")
 assert(row.waterTiles[6].l == (7 * 32 + 1) / 1024 and row.waterTiles[6].red == 0.27, "the tiles of the waters before it are counted")
 spots.DrawMap(row, map, 300); assert(laid == 9, "not again")
 local sea = row.waterTiles[3]
-assert(sea.shown and sea.red == 0.85 and row.waterTiles[8].red == 0.85, "nothing caught there yet: faint")
+assert(sea.shown and sea.red == 0.27 and row.waterTiles[8].red == 0.27, "nothing caught there yet: blue too")
 local mx, my = 36, -40
 GetCursorPosition = function() return mx, my end
 row.box.GetEffectiveScale = function() return 1 end
@@ -158,8 +158,8 @@ do
     pin.cluster = again; Click(); assert(not own.open and not water.Picked(), "again: closed")
     Click(); water.Keep(row, { { x = 0.1, y = 0.1 } }); assert(not own.open, "not together any more"); row.poolOver = nil
 end
-mx = 290; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85, "far out, where the sea has faded: nothing")
-mx = 200; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85, "beside it: nothing")
+mx = 290; row.watch.scripts.OnUpdate(); assert(sea.red == 0.27, "far out, where the sea has faded: nothing")
+mx = 200; row.watch.scripts.OnUpdate(); assert(sea.red == 0.27, "beside it: nothing")
 water.Point(zone[1]); assert(pond.red == 1); spots.DrawMap(row, map, 330); assert(pond.red == 1 and row.waterTiles[3].shown and row.waterUsed == 10, "resized: still golden"); spots.DrawMap(row, map, 300); row.box.scripts.OnLeave(); assert(pond.red == 0.27 and not row.watch.shown, "gone")
 row.closer.scripts.OnClick(); assert(math.abs(pond.w - 1.5 * side) < 1e-6, "zoomed with the map")
 -- two zones opened, two maps: a water lights up only on its own
@@ -181,7 +181,7 @@ local function Blue(item)
     for i, one in ipairs(zone) do out[i] = row.waterTiles[row.waterAt[one][1][1]].red == 0.27 and "x" or "-" end
     return table.concat(out)
 end
-assert(Blue(nil) == "x-x-", "without one: where something was caught: " .. Blue(nil))
+assert(Blue(nil) == "xxxx", "without one: all, fished or not: " .. Blue(nil))
 assert(Blue(11) == "xx-x" and Blue(5) == "x---" and Blue(7) == "x---", "from the lists, a container from the catches: " .. Blue(11) .. " " .. Blue(5) .. " " .. Blue(7))
 ns.zoneFish, ns.poolMap = { [9] = { 11 } }, { Held = function(_, out) out[8] = true end }
 local on = spots.OnMap(9); assert(on[11] and on[5] and on[7] and on[9] and on[8] and not on[77], "to choose from: the lists, the catches, the pools"); assert(spots.OnMap(77)[8], "a zone without shapes")

@@ -61,7 +61,7 @@ local function Tiles(text, first)
     return out, first
 end
 
-water.LISTED = { [1446] = true } -- a test (Tanaris): its waters show only what is known of them, not your own catches
+water.LISTED = { [1446] = true, [1434] = true } -- Tanaris, Stranglethorn: their waters show only what is known of them, not your own catches
 
 local read = {} -- [map id] = its waters: { { map, key, name, pieces, layers, sea, fish }, ... } with cols, rows, wide, tall and
 -- byKey; fish = what is known to be caught there (ZoneFish.lua), nil: not known
@@ -79,7 +79,7 @@ function water.Of(mapID)
         local pieces = Pieces(raw[i + 1])
         -- the key in the save is its first cell, so it is found again when the shapes were made anew
         local one = { map = mapID, key = pieces[2] * raw.cols + pieces[1], name = name, sub = area ~= raw.zone and name or "", pieces = pieces, sea = raw[i] < 0,
-            fish = fm.areaFish[area] or fm.areaFish[raw.zone] }
+            fish = fm.areaFish[raw[i]] or fm.areaFish[area] or fm.areaFish[raw.zone] }
         one.layers, tile = Tiles(raw[i + 2], tile)
         zone[#zone + 1], zone.byKey[one.key] = one, one
         for _, id in ipairs(one.fish or {}) do fm.ItemName(id) end -- the game loads a name it does not know yet: there for the tooltip
@@ -178,7 +178,7 @@ end
 --------------------------------------------------------------------
 
 -- the colours of fill, rim and glow
-local LIT = { { 0.27, 0.6, 1, 0.4 }, { 0.65, 0.84, 1, 0.65 } } -- with catches of yours; with a fish chosen: where it is caught
+local LIT = { { 0.27, 0.6, 1, 0.4 }, { 0.65, 0.84, 1, 0.65 } } -- with a fish chosen: where it is caught
 local EMPTY = { { 0.85, 0.93, 1, 0.12 }, { 0.85, 0.93, 1, 0.3 } } -- the others: faint
 local POINTED = { { 1, 0.8, 0.24, 0.5 }, { 1, 0.94, 0.67, 0.95 }, { 1, 0.8, 0.24, 0.9 } }
 local TILE, SHEET = 32, 1024 -- pixels: a tile in the picture, the width of the picture
@@ -213,7 +213,7 @@ local function Lay(row, one, n)
     return { from, row.waterUsed }
 end
 
--- colours a water: golden under the mouse and while its tooltip is open, else blue or faint
+-- colours a water: golden under the mouse and while its tooltip is open, else blue, or faint without the chosen fish
 local function Paint(row, one)
     local gold = one == pointed or one == picked
     local colors = gold and POINTED or row.waterLit[one] and LIT or EMPTY
@@ -363,13 +363,14 @@ function water.Close(row) -- the tooltip opened on this map
     if picked and pickedOn == row then Pick(row, nil) end
 end
 
--- The waters to colour: those with catches; with a fish chosen those it is known for or was caught in.
+-- The waters to colour: all, with a fish chosen those it is known for or was caught in.
 local function Lit(map, fished)
     local out = {}
-    for _, c in ipairs(fished) do if not map.item or not water.LISTED[map.id] and c.items[map.item] then out[c.one] = true end end
-    for _, one in ipairs(map.item and water.Of(map.id) or {}) do
+    for _, one in ipairs(water.Of(map.id) or {}) do
+        if not map.item then out[one] = true end
         for _, id in ipairs(one.fish or {}) do if id == map.item then out[one] = true end end
     end
+    for _, c in ipairs(water.LISTED[map.id] and {} or fished) do if c.items[map.item] then out[c.one] = true end end
     return out
 end
 
