@@ -14,7 +14,7 @@ fm.poolMap = {}
 local CLUSTER_YARDS = 15 -- spots of different pools this close are one icon: schools share their places
 local layer, pins, hooked = nil, {}, false
 
-local TRUNKS = { { 20708, 1, 1, 1 }, { 21113, 0.12, 1, 0 }, { 21150, 0.2, 0.55, 1 }, { 21228, 0.75, 0.35, 1 } } -- the trunk of a tier, its colour
+local TRUNKS = { { 20708, 0.12, 1, 0 }, { 21113, 0.12, 1, 0 }, { 21150, 0.2, 0.55, 1 }, { 21228, 0.75, 0.35, 1 } } -- the trunk of a tier, its colour (the two low ones share green)
 
 local TIER = {}
 for tier, trunk in ipairs(TRUNKS) do TIER[trunk[1]] = tier end
