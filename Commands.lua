@@ -82,7 +82,7 @@ local function Wipe()
     fm.db.containerHits = {}
     fm.db.zoneBites = {}
     fm.db.catchSpots, fm.db.waterCatches = {}, {}
-    fm.db.catchPrices = {}
+    fm.db.catchPrices, fm.db.catchValues = {}, {}
     fm.db.outcomes, fm.db.campFishing = {}, {}
     fm.db.subFishing = {}
     fm.db.poolSpots = {}

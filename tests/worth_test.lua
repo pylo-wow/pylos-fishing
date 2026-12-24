@@ -30,6 +30,14 @@ is(worth.Usual(60), 100, "average when caught"); is(worth.Usual(61), 30, "none: 
 is(worth.PerOpening(50), 125.5, "coins, 2 at 1 (the price now), 10 at 30, by 4"); is(worth.Usual(50), 125.5, "not its vendor price"); is(worth.PerOpening(51), nil, "nothing in it has a price"); is(worth.PerOpening(60), nil, "never opened")
 fm.db.catchPrices, fm.db.boxContents, vendor[60], vendor[61], vendor[50] = nil, nil, nil, nil, nil; worth.Reset()
 
+-- the steps of a catch: how much more than the usual one of the zone (the median), of a container than its average
+fm.db.catchValues = {}
+local function Steps(...) return table.concat(worth.Marks(...), " ") end
+for i = 1, 9 do worth.NoteCatch(7, 100) end; is(Steps(7), "inf inf inf", "too few: only the quality"); worth.NoteCatch(7, 90000); worth.NoteCatch(7, 0); worth.NoteCatch(nil, 5)
+is(#fm.db.catchValues[7], 10, "worth nothing or without a place: not counted"); is(Steps(7), "500 2000 10000", "a treasure does not move it"); is(Steps(8), "inf inf inf", "another zone on its own"); is(Steps(nil), "inf inf inf", "no zone")
+for i = 1, 50 do worth.NoteCatch(7, 8) end; is(#fm.db.catchValues[7], 50, "the last 50"); is(Steps(7), "100 160 800", "nothing special below 1 silver")
+fm.db.boxContents = { [50] = { opened = 4, copper = 4000 } }; is(Steps(7, 50), "inf inf inf", "opened too seldom"); fm.db.boxContents[50].opened = 5; is(Steps(7, 50), "800 1600 3200", "by its average"); fm.db.boxContents = nil
+
 -- SOURCES
 is(#worth.SOURCES, 9, "nine sources"); is(worth.SOURCES[1][1], "chain", "default first"); is(worth.SOURCES[1][2], "Default", "its label")
 is(worth.SOURCES[9][1], "DBRegionMinBuyoutAvg", "last value"); is(worth.SOURCES[9][2], "Region min buyout", "last label"); is(worth.SOURCES[5][1], "DBRecent", "recent value"); is(worth.SOURCES[5][2], "Recent value", "its label")

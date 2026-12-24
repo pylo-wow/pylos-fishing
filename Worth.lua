@@ -83,6 +83,43 @@ function worth.Average(id)
     if n > 0 then return sum / n, n end
 end
 
+-- What makes a catch special is no fixed sum but how much more it is worth than usual (Flight.lua): a line of a catch than the
+-- usual one of the zone, the median of its last catches (one treasure does not move it); a line out of a container than what
+-- that kind of container gives on average. Until enough are known only the quality counts.
+local CATCHES, CATCHES_MIN, CATCH_TIMES = 50, 10, { 5, 20, 100 }
+local OPENINGS_MIN, BOX_TIMES = 5, { 1, 2, 4 }
+local LEAST = 100 -- below 1 silver nothing is special, however little is usual
+
+-- db.catchValues[map] = the values of its last catches, without containers, the oldest first
+function worth.NoteCatch(map, value)
+    if not map or value <= 0 then return end
+    local all = fm.db.catchValues
+    local list = all[map] or {}
+    all[map] = list
+    list[#list + 1] = value
+    if #list > CATCHES then table.remove(list, 1) end
+end
+
+-- The copper from which a line is of the second, third and fourth step: out of container `boxID`, else caught on `map`.
+function worth.Marks(map, boxID)
+    local usual, times
+    if boxID then
+        local each, n = worth.PerOpening(boxID)
+        if each and n >= OPENINGS_MIN then usual, times = each, BOX_TIMES end
+    else
+        local list = map and fm.db.catchValues[map] or {}
+        if #list >= CATCHES_MIN then
+            local sorted = {}
+            for i, value in ipairs(list) do sorted[i] = value end
+            table.sort(sorted)
+            usual, times = sorted[math.ceil(#sorted / 2)], CATCH_TIMES
+        end
+    end
+    local marks = {}
+    for i = 1, 3 do marks[i] = usual and math.max(LEAST, usual * times[i]) or math.huge end
+    return marks
+end
+
 fm.OnLogin(function() -- older days go, and the averages without a date of versions up to 1.3
     local first = Today() - PRICE_DAYS + 1
     for id, days in pairs(fm.db.catchPrices) do

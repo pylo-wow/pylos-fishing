@@ -8,7 +8,8 @@ local session
 local noted = "" -- prices of catches
 local ns = { Facing = function() return 1.5 end, line = { IsOut = function() return true end, Note = function(kind) fired[#fired + 1] = { "MARK", kind } end },
     LootWindowKind = function() end, ContainerLootNow = function() end, NoteLootSource = function() end, mode = {},
-    rod = {}, skill = {}, supply = {}, worth = { Auction = function() end, Note = function(id, qty, price) noted = noted .. id .. " " .. qty .. " " .. price .. ", " end },
+    boxes = { Is = function() return false end }, rod = {}, skill = {}, supply = {}, worth = { Auction = function() end, Note = function(id, qty, price) noted = noted .. id .. " " .. qty .. " " .. price .. ", " end,
+        NoteCatch = function(map, value) noted = noted .. "map " .. map .. " " .. value .. ", " end },
     MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end,
     On = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end,
     Listen = function(ev, fn) local prev = handlers["bus:" .. ev]; handlers["bus:" .. ev] = prev and function(...) prev(...); fn(...) end or fn end,
@@ -163,7 +164,7 @@ assert(#counted == 2 and #late.items == 0, "a cast that just ended waits for its
 now = now + 4.9; lateTimer()
 assert(#counted == 3, "then it is counted too; a recast and a cast cut off are no result")
 assert(counted[1][1] == 2 and counted[1][2] == true and counted[1][3] == 2 and counted[2][2] == false, "buffs, catch, items")
-assert(noted == "5 2 100, 6 1 50, ", "prices of the catch: item, pieces, price of one: " .. noted)
+assert(noted == "5 2 100, 6 1 50, map 1 250, map 1 0, map 1 0, ", "prices of the catch: item, pieces, price of one: " .. noted)
 
 -- the game object the loot came from
 GetLootSourceInfo = function() return "GameObject-0-3726-0-6-180655-0000A5D1B3", 1 end

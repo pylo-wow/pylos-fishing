@@ -147,12 +147,17 @@ function fm.CastContext()
     return lastContext
 end
 
--- The unit price at the time of every catch (Worth.lua).
+-- The unit price at the time of every catch, and what the catch was worth (Worth.lua).
 local function NotePrices(ctx)
+    local value = 0
     for _, drop in ipairs(ctx.items) do
         local price = Number((fm.worth.Of(drop.id)))
-        if price and price > 0 then fm.worth.Note(drop.id, drop.qty, price) end
+        if price and price > 0 then
+            fm.worth.Note(drop.id, drop.qty, price)
+            if not fm.boxes.Is(drop.id) then value = value + price * drop.qty end
+        end
     end
+    fm.worth.NoteCatch(ctx.map, value)
 end
 
 -- Only casts that had their time: the pool and late items of a newer one are still to come. `all`: at logout.

@@ -25,15 +25,15 @@ local COUNT = 0.3                -- the total counts up at once, then
 local PUNCH, PUNCH_SIZE = 0.16, 0.3 -- it jumps: seconds, how much bigger
 local FADE = 0.2                 -- the texts fade once the icon has left
 local RAYS = "Interface/Cooldown/star4"
--- What a line is worth (copper, the whole stack) decides how loud it is: `rays` = their size in icons (0 = none),
+-- How much more than usual a line is worth (the whole stack, worth.Marks) decides how loud it is: `rays` = their size in icons (0 = none),
 -- `sparks` thrown at the start, `slam` = how much too big the icon comes in, `hold` = seconds longer on screen,
 -- `flash` = a burst of light, `shower` = sparks per second while it stands, `sound` = sound kit of the
 -- game (measured from the files: every one louder and longer than the one before).
 local TIERS = {
-    { from = 0, rays = 0, sparks = 4, slam = 0, hold = 0 },
-    { from = 500, rays = 2, sparks = 16, slam = 0.3, hold = 0, sound = 31578 },                      -- 5 silver
-    { from = 5000, rays = 2.8, sparks = 40, slam = 0.8, hold = 0.8, flash = 3.5, gold = true, sound = 118238 }, -- 50 silver
-    { from = 50000, rays = 3.8, sparks = 80, slam = 1.6, hold = 1.8, flash = 6, gold = true, shower = 45, sound = 63971 }, -- 5 gold
+    { rays = 0, sparks = 4, slam = 0, hold = 0 },
+    { rays = 2, sparks = 16, slam = 0.3, hold = 0, sound = 31578 },
+    { rays = 2.8, sparks = 40, slam = 0.8, hold = 0.8, flash = 3.5, gold = true, sound = 118238 },
+    { rays = 3.8, sparks = 80, slam = 1.6, hold = 1.8, flash = 6, gold = true, shower = 45, sound = 63971 },
 }
 local QUALITY_TIER = { [2] = 2, [3] = 3, [4] = 4, [5] = 4 } -- a green or better item is never a quiet one
 local GOLD, WHITE = { 1, 0.8, 0.2 }, { 1, 1, 1 }
@@ -290,17 +290,18 @@ local function Describe(c)
     if c.price > 0 then f.worth:SetTextColor(1, 1, 1) else f.worth:SetTextColor(0.6, 0.6, 0.6) end
 end
 
-local function TierOf(quality, value)
+-- marks = the values from which the second, third and fourth step begin
+local function TierOf(quality, value, marks)
     local tier = QUALITY_TIER[quality] or 1
-    for i, t in ipairs(TIERS) do
-        if i > tier and value >= t.from then tier = i end
+    for i, from in ipairs(marks) do
+        if i + 1 > tier and value >= from then tier = i + 1 end
     end
     return tier
 end
 
 -- The tier of a line. It can go up when more of the kind arrives: then it bursts again.
 local function Rank(c)
-    local tier = TierOf(c.quality, c.container and 0 or c.price * c.qty) -- a container shows what it has when it is opened
+    local tier = TierOf(c.quality, c.container and 0 or c.price * c.qty, c.batch.marks) -- a container shows what it has when it is opened
     if c.tier and tier > c.tier then c.sparked = false end
     c.tier = tier
     local color = TIERS[tier].gold and GOLD or COLORS[c.quality] or COLORS[1]
@@ -539,11 +540,11 @@ local function StepCard(c, now)
 end
 
 -- What matters on top: containers, then the rarest and most valuable. `list`: items or cards.
-local function Sort(list)
+local function Sort(list, marks)
     local rank = {}
     for i, item in ipairs(list) do
         local value = PriceOf(item) * item.qty
-        rank[item] = { fm.boxes and fm.boxes.Is(item.id) and 9 or TierOf(QualityOf(item.id), value), value, -i }
+        rank[item] = { fm.boxes and fm.boxes.Is(item.id) and 9 or TierOf(QualityOf(item.id), value, marks), value, -i }
     end
     table.sort(list, function(p, q)
         p, q = rank[p], rank[q]
@@ -553,7 +554,7 @@ local function Sort(list)
 end
 
 -- One entry per kind: the same item can sit in two loot slots.
-local function Merge(items)
+local function Merge(items, marks)
     local list, at = {}, {}
     for _, item in ipairs(items) do
         local i = at[item.id]
@@ -564,7 +565,7 @@ local function Merge(items)
             at[item.id] = #list
         end
     end
-    Sort(list)
+    Sort(list, marks)
     return list
 end
 
@@ -591,7 +592,7 @@ local function ShowItems(items, fx, session, append, boxID)
     local b = batch
     if not (append and b and not b.gone and not b.box) then
         -- the older catches stay where they are and slide up to make room; they do not end when a new one comes
-        b = { cards = {}, total = 0, more = 0, fx = fx, born = now, countAt = now, countFrom = 0, shown = 0, lift = 0, live = 0, dim = 1 }
+        b = { cards = {}, total = 0, more = 0, fx = fx, marks = fm.worth.Marks((fm.Whereabouts()), boxID), born = now, countAt = now, countFrom = 0, shown = 0, lift = 0, live = 0, dim = 1 }
         batch = b
         batches[#batches + 1] = b
         if boxID then -- the lines and the total wait until the container goes off
@@ -603,7 +604,7 @@ local function ShowItems(items, fx, session, append, boxID)
         b.countFrom, b.countAt = b.shown, now
     end
     local holding, added = false, 0
-    for _, item in ipairs(Merge(items)) do
+    for _, item in ipairs(Merge(items, b.marks)) do
         local c
         for _, card in ipairs(b.cards) do if card.id == item.id then c = card end end
         if c then
@@ -626,7 +627,7 @@ local function ShowItems(items, fx, session, append, boxID)
             b.total = b.total + PriceOf(item) * item.qty
         end
     end
-    Sort(b.cards) -- more of the same window may be worth more than what stands already
+    Sort(b.cards, b.marks) -- more of the same window may be worth more than what stands already
     for i, c in ipairs(b.cards) do c.at = c.at or (#b.cards - i) * (CARD_H + CARD_GAP) end
     local hold = b.fx.hold
     for _, c in ipairs(b.cards) do hold = math.max(hold, b.fx.hold + TIERS[c.tier].hold) end -- a treasure stays longer

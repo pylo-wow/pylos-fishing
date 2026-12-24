@@ -47,11 +47,12 @@ local bar = Region(); bar.w, bar.h = 270, 12; bar.mark = Region()
 function bar:GetCenter() return 800, 600 end
 function bar.mark:GetCenter() return 820, 600 end
 local refreshed = 0
+local asked -- the zone and container the steps were asked for
 local perBox = {} -- [container] = what one opening gave on average
 local held, released = {}, {}
-local ns = { boxes = { Is = function(id) return id == 3 or id == 21228 end },
+local ns = { Whereabouts = function() return 1446, "Tanaris" end, boxes = { Is = function(id) return id == 3 or id == 21228 end },
     castBar = { Frame = function() return meter end }, mode = {},
-    worth = { Of = function(id) return id == 1 and 0 or 100 * id end, PerOpening = function(id) return perBox[id] end },
+    worth = { Of = function(id) return id == 1 and 0 or 100 * id end, PerOpening = function(id) return perBox[id] end, Marks = function(map, box) asked = { map, box }; return { 500, 5000, 50000 } end },
     Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { catchEffects = true }, OnLogin = function(fn) login = fn end,
     Listen = function(ev, fn) listeners[ev] = fn end,
     CaughtTarget = function() if panelOpen then return 700, 300 end end,
@@ -155,7 +156,7 @@ Run(2.8); assert(rich.body.alpha == 1, "a treasure stays longer")
 Run(5); assert(not stage.shown)
 -- a catch, two containers right after each other, another catch: all of it on top of each other
 listeners.CATCH({ { id = 2, qty = 3 } }); Run(0.6); listeners.CONTAINER_OPENED(21228, { { id = 5, qty = 4 } }); Run(0.5)
-listeners.CONTAINER_OPENED(21228, { { id = 5, qty = 4 } }); Run(0.5); listeners.CATCH({ { id = 600, qty = 1 } })
+listeners.CONTAINER_OPENED(21228, { { id = 5, qty = 4 } }); Run(0.5); listeners.CATCH({ { id = 600, qty = 1 } }); assert(asked[1] == 1446 and not asked[2], "measured by the zone")
 Run(1.0); assert(stage.shown); Run(10); assert(not stage.shown, "all of it ends")
 
 -- a container shakes first, then its content shoots out of it
@@ -163,7 +164,7 @@ local function Box() local any; for _, fr in ipairs(made) do if fr.art then any 
 listeners.CONTAINER_OPENED(5000, { { id = 4, qty = 1 }, { id = 5, qty = 2 } })
 Run(0.3); assert(not stage.shown, "not in fishing mode: no animation")
 ns.mode.on = true
-listeners.CONTAINER_OPENED(5000, { { id = 4, qty = 1 }, { id = 5, qty = 2 } })
+listeners.CONTAINER_OPENED(5000, { { id = 4, qty = 1 }, { id = 5, qty = 2 } }); assert(asked[2] == 5000, "measured by the container")
 Run(0.25)
 assert(Box().shown and Box().art.tex == "icon5000" and Card("icon4").alpha == 0, "shaking, nothing out yet")
 Run(0.25); assert(Box().art.alpha < 1, "it goes off")

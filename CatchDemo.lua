@@ -1,18 +1,18 @@
 -- CatchDemo.lua: for looking at and listening to the catch display, not for a release: goes with its line in the toc,
 -- fm.flight.Show (Flight.lua) and tests/catchdemo_test.lua.
 -- /pf demo: every kind of catch, one after the other. /pf demo 4: only the fourth.
--- Only shown, nothing is saved or counted. The values and qualities are made up.
+-- Only shown, nothing is saved or counted. The values and qualities are made up: the usual catch is worth 1 silver, a container gives 20.
 local _, fm = ...
 local GAP = 5.5 -- seconds from one to the next: the longest stands 4.6
 -- what the chat says, the items = { id, pieces, copper of one, quality }, box = the container they come out of
 local SHOW = {
     { "a common fish, 4 copper: silent", { { 6291, 1, 4, 1 } } },
-    { "from 5 silver", { { 13758, 1, 850, 1 } } },
-    { "from 50 silver", { { 13422, 1, 7500, 1 } } },
-    { "from 5 gold", { { 13888, 1, 125000, 1 } } },
-    { "a green item of little worth: like 5 silver", { { 5498, 1, 200, 2 } } },
-    { "a blue item: like 50 silver", { { 19979, 1, 25000, 3 } } },
-    { "an epic item: like 5 gold", { { 19970, 1, 40000, 4 } } },
+    { "8 times the usual catch (from 5)", { { 13758, 1, 850, 1 } } },
+    { "75 times (from 20)", { { 13422, 1, 7500, 1 } } },
+    { "1250 times (from 100)", { { 13888, 1, 125000, 1 } } },
+    { "a green item of little worth: like 5 times", { { 5498, 1, 200, 2 } } },
+    { "a blue item: like 20 times", { { 19979, 1, 300, 3 } } },
+    { "an epic item: like 100 times", { { 19970, 1, 300, 4 } } },
     { "several at once: one sound, that of the best", { { 6291, 3, 4, 1 }, { 13758, 2, 850, 1 }, { 13422, 1, 7500, 1 } } },
     { "without a price: silent", { { 18365, 1, 0, 0 } } },
     { "a container: what one gives on average, no sound", { { 21228, 1, 8500, 1 } } },
@@ -29,12 +29,13 @@ local function Play(i)
     end
     fm.Print(i .. "/" .. #SHOW .. ": " .. SHOW[i][1])
     local worth, quality = fm.worth, fm.ItemQuality
-    local of, per = worth.Of, worth.PerOpening
+    local of, per, marks = worth.Of, worth.PerOpening, worth.Marks
     local function Price(id) return made[id][3] end
     -- the display asks for them only while it is given the items
     worth.Of, worth.PerOpening, fm.ItemQuality = Price, Price, function(id) return made[id][4] end
+    worth.Marks = function(_, box) return box and { 2000, 4000, 8000 } or { 500, 2000, 10000 } end
     local ok, err = pcall(fm.flight.Show, items, SHOW[i].box)
-    worth.Of, worth.PerOpening, fm.ItemQuality = of, per, quality
+    worth.Of, worth.PerOpening, worth.Marks, fm.ItemQuality = of, per, marks, quality
     if not ok then error(err, 0) end
 end
 

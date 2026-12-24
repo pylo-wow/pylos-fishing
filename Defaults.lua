@@ -86,6 +86,7 @@ fm.DEFAULTS.account = {
     boxContents = {},        -- [container id] = { opened, [item id] = amount }
     containerHits = {},        -- [container id] = { opens, [item id] = openings it came out in }
     catchPrices = {},          -- [item id][day] = { pieces caught with a price, sum of their unit prices }, the last 14 days (Worth.lua)
+    catchValues = {},          -- [map id] = copper of its last 50 catches, what is usual there (Worth.lua)
     outcomes = {},             -- [mapID][sub-zone] = { [effective skill] = { catches, escapes, too early, missed } }
     poolAsk = true,            -- ask when a catch may have come from a pool and nothing else can tell (Pools.lua)
     extravaganza = {},         -- [day] = one Stranglethorn Fishing Extravaganza (Extravaganza.lua)
