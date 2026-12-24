@@ -272,7 +272,7 @@ Tab("collection"); eq(title, "Journal - Collection", "another tab"); eq(j.back.s
 eq(Views(), "<Fish 3> Containers 1 Pools 1", "views"); Has("1/3 collected | 1 Bronze | 0 Silver | 0 Gold | 0 Diamond"); Has("item10=57/100 | ???= | ???=")
 Search("item10"); HasNot("???", "one not caught has no name to find"); Search("zzz"); Has("Nothing found."); Search("")
 local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
-Has("\nitem10/\n", "the name alone"); Has("57 caught | 7c average price | 6:00 - 24:00 bites (server time) | 3/4 zones"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8")
+Has("\nitem10/\n", "the name alone"); Has("57 caught | 7c average price | 6:00 - 24:00 bites | 3/4 zones"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8")
 Has("Also found in (1)"); Has("Winterspring | - | 1 place | yes | Map")
 eq(Views(), "<Overview> Map", "views of a fish")
 Click("Tanaris | 40"); Has("Port | 30"); Has("(no sub-zone) | 10"); Click("Tanaris | 40"); HasNot("Port")

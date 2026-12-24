@@ -158,7 +158,7 @@ local function Overview(card, inside)
     if fm.data.IS_FISH[id] then
         local bites = fm.data.BITES[id]
         if bites == nil then bites = "any time" end
-        tiles[3] = { bites and L(bites) or "?", bites and bites:find("%d") and "bites (server time)" or "bites" }
+        tiles[3] = { bites and L(bites) or "?", "bites" }
     end
     tiles[#tiles + 1] = { #also > 0 and #zones .. "/" .. #zones + #also or tostring(#zones), "zones" }
     local lines = {
