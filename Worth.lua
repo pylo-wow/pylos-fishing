@@ -87,11 +87,11 @@ end
 -- usual one of the zone, the median of its last catches (one treasure does not move it); a line out of a container than what
 -- that kind of container gives on average. Until enough are known only the quality counts.
 -- How many times the usual: db.catchStep2 to 4 and db.boxStep2 to 4, set in the options.
-local CATCHES, CATCHES_MIN, OPENINGS_MIN = 50, 10, 5
+local CATCHES, CATCHES_MIN, OPENINGS_MIN = 100, 10, 5
 local LEAST = 100 -- below 1 silver nothing is special, however little is usual
 
 -- db.catchValues[map] = { { value, day }, ... }: its last catches, without containers, the oldest first
-local function Trim(list) -- the last 50, none older than the prices may be
+local function Trim(list) -- the last 100, none older than the prices may be
     local first = Today() - PRICE_DAYS + 1
     while list[1] and (#list > CATCHES or list[1][2] < first) do table.remove(list, 1) end
 end

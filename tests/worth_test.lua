@@ -34,8 +34,8 @@ fm.db.catchPrices, fm.db.boxContents, vendor[60], vendor[61], vendor[50] = nil, 
 local function Steps(...) return table.concat(worth.Marks(...), " ") end
 for i = 1, 9 do worth.NoteCatch(7, 100) end; is(Steps(7), "inf inf inf", "too few: only the quality"); worth.NoteCatch(7, 90000); worth.NoteCatch(7, 0); worth.NoteCatch(nil, 5)
 is(#fm.db.catchValues[7], 10, "worth nothing or without a place: not counted"); is(Steps(7), "400 1500 6000", "a treasure does not move it"); fm.db.catchStep2 = 2.5; is(Steps(7), "250 1500 6000", "as typed in the options"); fm.db.catchStep2 = 4; is(Steps(8), "inf inf inf", "another zone on its own"); is(Steps(nil), "inf inf inf", "no zone")
-for i = 1, 50 do worth.NoteCatch(7, 8) end; is(#fm.db.catchValues[7], 50, "the last 50"); is(Steps(7), "100 120 480", "nothing special below 1 silver")
-fm.db.catchPrices = {}; day = day + 13; login(); is(#fm.db.catchValues[7], 50, "the 14th day still counts"); worth.NoteCatch(7, 30); day = day + 1; worth.NoteCatch(7, 40); is(#fm.db.catchValues[7], 2, "the old ones are out"); is(Steps(7), "inf inf inf", "too few again")
+for i = 1, 100 do worth.NoteCatch(7, 8) end; is(#fm.db.catchValues[7], 100, "the last 100"); is(Steps(7), "100 120 480", "nothing special below 1 silver")
+fm.db.catchPrices = {}; day = day + 13; login(); is(#fm.db.catchValues[7], 100, "the 14th day still counts"); worth.NoteCatch(7, 30); day = day + 1; worth.NoteCatch(7, 40); is(#fm.db.catchValues[7], 2, "the old ones are out"); is(Steps(7), "inf inf inf", "too few again")
 day = day + 14; fm.db.catchValues[8] = { 5, 6 }; login(); is(fm.db.catchValues[7], nil, "a zone long not fished"); is(worth.UsualCatch(8), 5, "noted without a day: as of today"); fm.db.catchPrices = nil
 fm.db.boxContents = { [50] = { opened = 4, copper = 4000 } }; is(Steps(7, 50), "inf inf inf", "opened too seldom"); fm.db.boxContents[50].opened = 5; is(Steps(7, 50), "800 1600 3200", "by its average"); fm.db.boxContents = nil
 
