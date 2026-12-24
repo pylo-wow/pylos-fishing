@@ -23,18 +23,19 @@ Almost everything can be switched off. Game settings the addon changes return to
 
 ## What the journal tells you
 
-- Which of your zones makes the most gold per hour.
+- Which of your zones makes the most gold per hour, in open water and at pools, and when pools are worth the way.
 - What you catch in each zone and sub-zone, and how often.
-- What time of day a fish bites best, hour by hour.
-- How many fish got away.
-- Where you caught each fish, on a map, from pools or open water.
-- What each lake, river and stretch of coast gave you, on a map of the waters of every zone.
-- What was in your clams, crates and chests.
+- When a fish bites, on its card.
+- How many fish got away in your last 100 casts.
+- Where each fish can be caught, on a map of the zone.
+- What can be caught in each lake, river and stretch of coast.
+- Where you fished in each session, how long at pools and what it brought.
+- What was in your clams, crates and chests, and what an opening brings on average.
 - Your chance to land a fish in any zone, and which gear, lure or food would raise it.
 
-These numbers come from your own casts. Charts leave out hours with too few casts. Prices come from TradeSkillMaster or Auctionator if you have one of them, otherwise from the vendor.
+The figures come from your own casts; which fish live in a water comes from the vmangos database. Prices come from TradeSkillMaster or Auctionator if you have one of them, otherwise from the vendor.
 
-There are also collector cards for all 68 fish, pool pins on the world map and the minimap, and a countdown and Tastyfish counter for the Stranglethorn Extravaganza.
+There are also collector cards for all 67 fish and trophies, the known places of pools on the world map and the minimap, and a countdown and Tastyfish counter for the Stranglethorn Extravaganza.
 
 ## Something broken?
 
