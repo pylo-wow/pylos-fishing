@@ -285,7 +285,7 @@ function water.Tip(owner, anchor, one, mapID)
     end
     GameTooltip:AddLine(LF("%d caught", c.n), 0.8, 0.8, 0.8)
     local list = {}
-    for id, n in pairs(c.items) do list[#list + 1] = { id = id, n = n } end
+    for id, n in pairs(c.items) do if not fm.data.TROPHY[id] then list[#list + 1] = { id = id, n = n } end end
     table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
     for _, item in ipairs(list) do
         GameTooltip:AddDoubleLine(Item(item.id), ("%.0f%%"):format(math.max(1, item.n / c.n * 100)), 1, 1, 1, 1, 0.82, 0)

@@ -145,6 +145,9 @@ data.FISH = {
     251524,                                               -- Whimsyfin (Forever)
 }
 data.IS_FISH = Set(data.FISH)
+-- the trophy fish of the list above ("32 Pound Catfish"): too rare to look for, so the map leaves them out
+data.TROPHY = Set({ 6292, 6294, 6295, 6309, 6310, 6311, 6363, 6364, 13901, 13902, 13903, 13904, 13905, 13906, 13907, 13908, 13909, 13910,
+    13911, 13912, 13913, 13885, 13886, 13882, 13883, 13884, 13887, 13876, 13877, 13878, 13879, 13880, 13914, 13915, 13916, 13917 })
 -- When a fish bites, hours of the server clock (vmangos, game events 45 to 48; the catches seen so far fit); what is not here
 -- bites at any time. false = not known: the hours of vmangos for Raw Plated Armorfish (18 to 12) are wrong in Forever, it bit
 -- at 17 too.

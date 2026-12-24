@@ -6,7 +6,7 @@ local tip = { SetOwner = function() shown = {} end, SetText = function(_, s) sho
     AddDoubleLine = function(_, a, b) shown[#shown + 1] = a .. " " .. b end, Show = function() end }
 local hidden = 0
 local ns = { list = { Dropdown = function(_, click) local b = Frame(); b.Write = function(text) b.text = text end; b:SetScript("OnClick", click); return b end }, L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function() end,
-    data = { IS_FISH = { [5] = true, [9] = true } }, boxes = { Is = function(id) return id == 7 end },
+    data = { IS_FISH = { [5] = true, [9] = true }, TROPHY = {} }, boxes = { Is = function(id) return id == 7 end },
     ItemIcon = function() return "icon" end, ItemName = function(id) return "item" .. id end,
     Tooltip = function() return tip end, HideTooltip = function() hidden = hidden + 1 end, db = { catchSpots = {}, waterCatches = {} } }
 for _, name in ipairs({ "CatchMap", "Waters", "ZoneFish", "WaterMap" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", ns) end
@@ -165,6 +165,8 @@ assert(Blue(nil) == "x-x-", "without one: where something was caught: " .. Blue(
 assert(Blue(11) == "xx-x" and Blue(5) == "x---" and Blue(7) == "x---", "from the lists, a container from the catches: " .. Blue(11) .. " " .. Blue(5) .. " " .. Blue(7))
 ns.zoneFish, ns.poolMap = { [9] = { 11 } }, { Held = function(_, out) out[8] = true end }
 local on = spots.OnMap(9); assert(on[11] and on[5] and on[7] and on[9] and on[8] and not on[77], "to choose from: the lists, the catches, the pools"); assert(spots.OnMap(77)[8], "a zone without shapes")
+ns.data.TROPHY = { [7] = true, [11] = true }; on = spots.OnMap(9); assert(not on[7] and not on[11] and on[5], "no trophy fish to look for")
+water.Tip(row, "", zone[1], 9); assert(not table.concat(shown):find("item7", 1, true) and table.concat(shown):find("item5", 1, true), "nor in the tooltip"); ns.data.TROPHY = {}
 assert(Blue(9) == "xxxx", "caught in one the list does not know it for"); assert(Blue(77) == "----", "nowhere")
 water.Tip(row, "", zone[3], 9); assert(shown[2] == "|Ticon:16:16|t item9 100%" and shown[3] == nil, "an empty list adds nothing")
 local none = zone[3]; none.fish = nil; db.waterCatches[9][1040] = nil; water.Tip(row, "", none, 9); assert(shown[1] == "no data" and not shown[2], "neither catches nor a list")
