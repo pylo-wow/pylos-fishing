@@ -73,12 +73,10 @@ function water.Of(mapID)
     for i = 1, #raw, 3 do
         local area = math.abs(raw[i])
         local name = C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(area) or "?"
-        local sub = area ~= raw.zone and name or ""
-        if sub == "" then name = LF(raw[i] < 0 and "%s (sea)" or "%s (inland)", name) -- no sub-zone of its own
-        elseif raw[i] < 0 and fm.areaFish[raw[i]] then name = LF("%s (coast)", C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(raw.zone) or "?") end -- several with the same fish
+        if area == raw.zone then name = LF(raw[i] < 0 and "%s (sea)" or "%s (inland)", name) end -- no sub-zone of its own
         local pieces = Pieces(raw[i + 1])
         -- the key in the save is its first cell, so it is found again when the shapes were made anew
-        local one = { map = mapID, key = pieces[2] * raw.cols + pieces[1], name = name, sub = sub, pieces = pieces, sea = raw[i] < 0,
+        local one = { map = mapID, key = pieces[2] * raw.cols + pieces[1], name = name, sub = area ~= raw.zone and name or "", pieces = pieces, sea = raw[i] < 0,
             fish = fm.areaFish[raw[i]] or fm.areaFish[area] or fm.areaFish[raw.zone] }
         one.layers, tile = Tiles(raw[i + 2], tile)
         zone[#zone + 1], zone.byKey[one.key] = one, one
