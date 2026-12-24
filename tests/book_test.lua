@@ -29,6 +29,8 @@ fm.IsPoolName = function(name) return name ~= "Fishing Bobber" end
 fm.PosField = function(field) return field end
 fm.boxes = { Is = function(id) return id == 50 or id == 51 end }
 fm.DrawPoolPins = function() end
+local shift, linked = false, {}
+fm.ClickLink = function(id) if shift then linked[#linked + 1] = id end return shift end
 fm.InCombat = false
 local maps = { [1] = "Tanaris", [2] = "Feralas", [3] = "Azshara", [4] = "Winterspring", [1413] = "The Barrens" }
 local areas = { [1227] = "Bay of Storms" }
@@ -45,7 +47,7 @@ assert(loadfile(dir .. "/Worth.lua"))("PylosFishing", fm)
 fm.worth.Spent, fm.worth.Session, fm.worth.Of = function() return 0 end, function(s) return s.value or 0 end, function() return 7 end
 fm.rod = { bonus = 0 }
 fm.FishingTime, fm.RealSeconds = function(s) return s.elapsed or 0 end, function(s) return s.real or 0 end
-fm.db = { reopen = true, zoneStats = {
+fm.db = { reopen = true, firstCatch = { [10] = { 5, 1 } }, zoneStats = {
         ["1"] = { name = "Tanaris", mapID = 1, casts = 100, catches = 60, escapes = 5, recent = ("o"):rep(92) .. ("x"):rep(8), items = { [10] = 40, [12] = 15, [50] = 5 } },
         ["2"] = { name = "Feralas", mapID = "2", casts = 10, catches = 9, items = { [10] = 9 } },
         Drowned = { name = "The Drowned City", casts = 2, catches = 1, items = {} },
@@ -181,7 +183,7 @@ book.Go({ tab = "zones", entry = 3 }); Has("Azshara |", "folded out for it"); Sh
 -- what the zone is known for and was not caught there: one without a card is not named
 Click("Tanaris"); Part("Catches"); Has("Not caught here yet (2) | Each"); Has("???"); HasNot("item99", "a fish without a card")
 Click("Not caught here yet"); HasNot("???", "folded"); Click("Not caught here yet"); Has("???")
-book.Go({ tab = "zones", entry = 4, part = "loot" }); Has("Not caught here yet (3)"); Has("item10 | 7c", "a zone never fished: the fish with a card by name")
+book.Go({ tab = "zones", entry = 4, part = "loot" }); Has("Not caught here yet (3)"); Has("item10 | 7c", "a zone never fished: the fish with a card by name"); linked = {}; shift = true; Click("item10 | 7c"); shift = false; eq(table.concat(linked, ","), "10", "shift on a row: a link in the chat"); linked = {}
 book.Go({ tab = "zones" })
 Click("Tanaris"); Part("Catches")
 Has("Fish (1) | 40 | 67% |  | 280c"); Has("Junk (1) | 15 | 25%"); Has("Containers (1)"); Has("item10 | 40 | 67% | 7c | 280c")
@@ -266,7 +268,7 @@ do -- a tile over the cards: only those of its level, a second click all again
     Tile(2).scripts.OnClick(Tile(2)); Tab("zones"); Tab("collection"); HasNot("???=", "back: still chosen"); Tile(2).scripts.OnClick(Tile(2))
 end
 local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
-Has("7c average price | 6:00 - 24:00 bites", "the numbers"); Has("Zones 3/4 | Caught | Pools\n"); Has("Tanaris | 40 | 3 places\n"); Has("Feralas | 9 | 6 own\n"); Has("The Barrens | 8 | -\n", "not to be shown there: no map")
+Has("7c average price | 6:00 - 24:00 bites | 20.12. first in Tanaris", "the numbers"); shift = true; cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1]); eq(table.concat(linked, ","), "10", "shift: a link in the chat"); shift = false; Has("Zones 3/4", "still open"); Has("Zones 3/4 | Caught | Pools\n"); Has("Tanaris | 40 | 3 places\n"); Has("Feralas | 9 | 6 own\n"); Has("The Barrens | 8 | -\n", "not to be shown there: no map")
 Has("Winterspring | - | 1 place\n", "not caught there yet")
 local function Fills() local side, map = j.full.inner[2]; for _, f in ipairs(side.shownLines) do map = f.open and f or map end; eq(side.wide - 14, map.box.w, "the map as wide as its side"); eq(side.max, 0, "not too high"); for _, f in ipairs(side.shownLines) do if f.tiles then local n = 0; for _, t in ipairs(f.tiles) do if t.shown then n = n + 1 end end; eq(math.floor(n * (f.tiles[1].w + 8) - 8 + 0.5), map.box.w, "the tiles as wide as the map") end end; assert(side.high - side.total <= 1, "nothing empty under it: " .. side.high - side.total) end
 local function Small() for _, f in ipairs(j.full.inner[2].shownLines) do if f.open then return f end end end
@@ -279,7 +281,7 @@ Click("Tanaris | 40"); HasNot("Port", "a click on the line does not fold"); Sign
 Click("Winterspring"); Small().open.scripts.OnClick(); eq(title, "Journal - Winterspring", "the map of the zone"); eq(book.Route().tab, "collection", "over the collection"); eq(j.map.map.item, 10, "with the fish chosen"); Cross(); Has("Zones 3/4")
 Click("Feralas | 9"); Small().open.scripts.OnClick(); eq(j.map.map.item, 10, "the fish is chosen"); eq(j.map.map.id, 2, "in that zone");
 Cross(); Has("Zones 3/4", nil);
-cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2]); Has("Zones 0/2 | Caught | Pools\n", "one not caught: the same box"); Has("Tanaris | - | -\n"); Has("Winterspring | - | -\n"); Has("- average price | any time bites", "only the time"); HasNot("item99", "no name"); HasNot("Catch this fish once")
+cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2]); Has("Zones 0/2 | Caught | Pools\n", "one not caught: the same box"); Has("Tanaris | - | -\n"); Has("Winterspring | - | -\n"); Has("- average price | any time bites | - first caught", "only the time"); HasNot("item99", "no name"); HasNot("Catch this fish once")
 Click("Tanaris"); eq(Small().map.id, 1, "the zone"); eq(Small().waterShows, nil, "without its waters"); eq(Small().open.shown, false, "not to be enlarged"); Fills()
 eq(#Small().map.places, 0, "nor its pools"); eq(not Small().note or not Small().note.shown, true, "and no note")
 Click("Winterspring"); eq(Small().map.id, 4, "another zone")

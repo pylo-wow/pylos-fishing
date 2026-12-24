@@ -65,7 +65,7 @@ end
 -- A new card or a better tier is announced when the catch counted pushes a fish or a container over the line: a line in the chat and
 -- the card shown big (fm.RevealCard), with the effects off a raid warning as before. A star comes onto the card
 -- shown again (fm.RevealStar).
-local function Announce(drops)
+local function Announce(drops, record)
     local got = {}
     for _, drop in ipairs(drops or {}) do
         if fm.data.IS_FISH[drop.id] or fm.boxes and fm.boxes.Is(drop.id) then got[drop.id] = (got[drop.id] or 0) + (drop.qty or 1) end
@@ -74,6 +74,7 @@ local function Announce(drops)
         local after = fm.FishCaught(id)
         local tier, stars = fm.CardTier(after, id)
         local before, had = fm.CardTier(after - qty, id)
+        if not before and record then fm.db.firstCatch[id] = { time(), tonumber(record.mapID) or record.name } end
         if tier and tier == before and stars > had then
             fm.Print(LF("%s card, star %d: %s", L(tier.name), stars, fm.ItemName(id) or L("a fish")))
             if fm.db.cardReveal and fm.RevealStar then fm.RevealStar(id, tier, stars, after) end
@@ -88,6 +89,30 @@ local function Announce(drops)
             end
         end
     end
+end
+
+-- When and where a fish or container was caught first: db.firstCatch[id] = { time, map id or the name of the zone }. Once from the sessions
+-- kept: only what they hold every catch of, of the others the first one is not known.
+fm.OnLogin(function()
+    if fm.db.firstCatch then return end
+    fm.db.firstCatch = {}
+    local seen = {}
+    for _, e in ipairs(fm.JournalEntries()) do -- the newest first
+        for id, n in pairs(e.items or {}) do
+            local s = seen[id] or { n = 0 }
+            seen[id], s.n = s, s.n + n
+            s.first = { e.id, tonumber(e.mapID) or e.zone }
+        end
+    end
+    for id, s in pairs(seen) do if s.n >= fm.FishCaught(id) then fm.db.firstCatch[id] = s.first end end
+end)
+
+-- the day and the zone of it, nil when not known
+function fm.FirstCatch(id)
+    local first = fm.db.firstCatch and fm.db.firstCatch[id]
+    if not first then return nil end
+    local info = type(first[2]) == "number" and C_Map.GetMapInfo(first[2])
+    return date("%d.%m.%y", first[1]), info and info.name or type(first[2]) == "string" and first[2] or "?"
 end
 
 fm.Listen("CATCH", Announce)

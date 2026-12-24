@@ -22,6 +22,19 @@ assert(ns.Shorten("\195\164\195\182\195\188xyz", 5) == "\195\164\195\182...", "t
 assert(ns.LinkID("|cff|Hitem:6291::|h[x]|h") == 6291 and ns.LinkID(5) == nil, "item id from link")
 assert(ns.ItemCount(nil) == 0 and ns.ItemName(nil) == nil and ns.ItemLink(nil) == "[?]", "nil item")
 
+do -- shift-click: the link into the chat, by the new or the old name of the function; without shift the click goes on
+    local held, said, item = false, {}, ns.ItemLink
+    ns.ItemLink = function(id) return "item" .. id end
+    IsShiftKeyDown = function() return held end
+    ChatEdit_InsertLink = function(text) said[#said + 1] = "old " .. text end
+    assert(ns.ClickLink(6291) == false and #said == 0, "no shift")
+    held = true; assert(ns.ClickLink(nil) == false, "nothing to link")
+    assert(ns.ClickLink(6291) == true and said[1]:find("^old "), "the old one")
+    ChatFrameUtil = { InsertLink = function(text) said[#said + 1] = "new " .. text end }
+    assert(ns.ClickLink(6291) and said[2]:find("^new "), "the new one first")
+    IsShiftKeyDown, ChatEdit_InsertLink, ChatFrameUtil, ns.ItemLink = nil, nil, nil, item
+end
+
 -- defaults fill missing keys without touching saved ones, and copy tables
 local order, ticks = {}, 0
 PylosFishingDB = { keyPrepares = false, keyReels = false, rightClickCast = false, zoneStats = { zone = 1 } }

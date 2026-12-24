@@ -20,7 +20,7 @@ local ns = { boxes = {},
     Redraw = function() end, 
     SkillsBackground = function() end, StretchArt = function() end, ShortMoney = function(c) return c .. "c" end,
     Duration = function(sec) return math.floor(sec) .. "s" end,
-    Listen = function(name, fn) listens[name] = fn end, MapYards = function() return 1000, 1000 end, data = { RARE = {}, FISH = { 10, 99 }, IS_FISH = { [10] = true, [99] = true }, CAMP_BUFF_IDS = { [1280341] = true, [1280342] = true } },
+    OnLogin = function() end, Listen = function(name, fn) listens[name] = fn end, MapYards = function() return 1000, 1000 end, data = { RARE = {}, FISH = { 10, 99 }, IS_FISH = { [10] = true, [99] = true }, CAMP_BUFF_IDS = { [1280341] = true, [1280342] = true } },
     ItemName = function(id) return "item" .. id end, ItemIcon = function(id) return "icon" .. id end, ItemCount = function() return 3 end,
 }
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)

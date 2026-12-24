@@ -765,8 +765,7 @@ function fm.CatchRowClick(idx)
     if not row then return end
     if row.kind == "group" then
         parts.collapsed["g:" .. row.key] = not parts.collapsed["g:" .. row.key] or nil
-    elseif row.id and IsShiftKeyDown and IsShiftKeyDown() then
-        if ChatEdit_InsertLink then ChatEdit_InsertLink(fm.ItemLink(row.id)) end
+    elseif fm.ClickLink(row.id) then
         return
     elseif row.fold then
         parts.collapsed[row.id] = not parts.collapsed[row.id] or nil

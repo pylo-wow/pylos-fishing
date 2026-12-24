@@ -211,6 +211,8 @@ function Overview(card)
             tiles[#tiles + 1] = { best or "-", "craft profit", tip = tip }
         end
     end
+    local day, zone = fm.FirstCatch(id)
+    tiles[#tiles + 1] = { day or "-", day and LF("first in %s", zone) or "first caught", tip = day and { title = L("first caught"), day .. ", " .. zone } or nil }
     local found, head, map = Zones(id, zones, also, fish, secret)
     local left, top = Inside(id)
     if left then

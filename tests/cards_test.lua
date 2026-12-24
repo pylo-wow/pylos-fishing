@@ -1,9 +1,12 @@
 -- Offline check: Cards.lua: tiers, counts from every zone, the announcement of a new tier
 local dir = arg[1]
-local listens, alerts, shown = {}, {}, {}
+local listens, alerts, shown, login = {}, {}, {}, nil
+time = function() return 500 end
+date = function(format, t) return "day" .. t end
+C_Map = { GetMapInfo = function(id) return id == 1 and { name = "Tanaris" } or nil end }
 local ns = {
-    db = { zoneStats = {}, cardReveal = true }, data = { RARE = { [77] = true }, FISH = { 10, 20 }, IS_FISH = { [10] = true, [20] = true, [77] = true } },
-    Listen = function(ev, fn) listens[ev] = fn end,
+    db = { zoneStats = {}, cardReveal = true, firstCatch = {} }, data = { RARE = { [77] = true }, FISH = { 10, 20 }, IS_FISH = { [10] = true, [20] = true, [77] = true } },
+    OnLogin = function(fn) login = fn end, Listen = function(ev, fn) listens[ev] = fn end,
     Print = function(text) alerts[#alerts + 1] = text end,
     RevealCard = function(id, tier, n) shown[#shown + 1] = id .. " " .. tier.key .. " " .. n end,
     ItemName = function(id) return "item" .. id end,
@@ -84,4 +87,14 @@ star = nil; ns.db.zoneStats.a.items[40] = 74; Catch("CATCH", 40, 30); assert(sta
 ns.db.cardReveal, warned = false, nil; ns.db.zoneStats.a.items[40] = 199; Catch("CATCH", 40, 1)
 assert(star == nil and warned == nil and alerts[#alerts] == "Silver card, star 1: item40", "effects off: only the chat")
 ns.db.cardReveal = true; ns.db.zoneStats.a.items[77] = 1; Catch("CATCH", 77, 1); assert(shown[#shown] == "77 silver 2", "the second rare fish: silver")
+-- the first catch: when and where, kept from then on; before from the sessions, where they hold every one
+local function First(id) return table.concat({ ns.FirstCatch(id) }, " ") end
+assert(First(77) == "", "not told: nothing")
+ns.db.zoneStats.a.items[77] = 1; listens.CATCH({ { id = 77, qty = 1 } }, { mapID = 1, name = "x" }); assert(First(77) == "day500 Tanaris", First(77))
+time = function() return 900 end; ns.db.zoneStats.a.items[77] = 2; listens.CATCH({ { id = 77, qty = 1 } }, { name = "Cave" }); assert(First(77) == "day500 Tanaris", "the second does not count")
+ns.JournalEntries = function() return { { id = 30, zone = "Cave", items = { [10] = 2, [20] = 1 } }, { id = 20, mapID = 1, items = { [10] = 1, [20] = 1 } } } end
+login(); assert(First(10) == "" and First(77) == "day500 Tanaris", "only once")
+ns.db.firstCatch, ns.db.zoneStats = nil, { a = { items = { [10] = 3, [20] = 3 } } }; login()
+assert(First(10) == "day20 Tanaris" and First(20) == "", "the oldest session; one missing: not known")
+ns.JournalEntries = function() return { { id = 30, zone = "Cave", items = { [10] = 3 } } } end; ns.db.firstCatch = nil; login(); assert(First(10) == "day30 Cave", "a zone without a map")
 print("cards tests ok")

@@ -37,14 +37,14 @@ end
 
 function parts.Tip(id)
     local price, n = fm.worth.PerOpening(id)
-    if price then return { title = parts.Label(id), LF("Worth %s per opening on average (%d opened)", parts.Money(price), n) } end
+    if price then return { title = parts.Label(id), LF("Worth %s per opening on average (%d opened)", parts.Money(price), n), L("Shift-click: link in the chat.") } end
     price, n = fm.worth.Average(id)
     return { title = parts.Label(id), price and LF("Worth %s on average when caught, last 14 days (%d priced)", parts.Money(price), n)
-        or L("None caught with a price in the last 14 days: the price now") }
+        or L("None caught with a price in the last 14 days: the price now"), L("Shift-click: link in the chat.") }
 end
 
 -- a row of the item without cells
-function parts.Item(id) return { name = parts.Label(id), icon = parts.Icon(id), tip = parts.Tip(id) } end
+function parts.Item(id) return { name = parts.Label(id), icon = parts.Icon(id), link = id, tip = parts.Tip(id) } end
 
 --------------------------------------------------------------------
 -- The box with the details
@@ -217,6 +217,7 @@ local function CardTip(frame)
         local goal = fm.CardGoal(c.n, c.id)
         if goal and not (nextTier and goal == at) then GameTooltip:AddLine(LF("Next star at %d", goal), 0.8, 0.8, 0.8) end
         if nextTier or not goal then GameTooltip:AddLine(nextTier and LF("%s at %d", L(nextTier.name), at) or L("Complete"), 0.8, 0.8, 0.8) end
+        GameTooltip:AddLine(L("Shift-click: link in the chat."), 0.6, 0.6, 0.6)
     end
     GameTooltip:Show()
 end
@@ -290,7 +291,7 @@ local function MakeCard(row)
     f.stem = list.Solid(f, "BACKGROUND", 0, 1, 1, 1) -- from the open one to what is open under it
     f.stem:SetPoint("TOP", f, "BOTTOM")
     f.stem:SetSize(24, CARD_GAP)
-    f:SetScript("OnClick", function(self) self.card.click() end)
+    f:SetScript("OnClick", function(self) if not (self.card.tier and fm.ClickLink(self.card.id)) then self.card.click() end end) -- "???" has no name to tell
     f:SetScript("OnEnter", CardTip)
     f:SetScript("OnLeave", function() fm.HideTooltip() end)
     return f

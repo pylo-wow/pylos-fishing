@@ -227,6 +227,14 @@ function fm.ItemLink(id)
     return name and ("[" .. name .. "]") or "[...]"
 end
 
+-- Shift-click: puts the item into the open chat line. True where shift was held, so the click does nothing else.
+function fm.ClickLink(id)
+    if not (id and IsShiftKeyDown and IsShiftKeyDown()) then return false end
+    local insert = ChatFrameUtil and ChatFrameUtil.InsertLink or ChatEdit_InsertLink
+    if insert then insert(fm.ItemLink(id)) end
+    return true
+end
+
 function fm.ItemClass(id)
     if id == nil then return nil end
     local _, _, _, _, _, class, subclass = C_Item.GetItemInfoInstant(id)

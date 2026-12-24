@@ -1,6 +1,6 @@
 -- List.lua: the one list everything in the journal is made of. A pane shows lines under each other and scrolls by pixels;
 -- only the lines in sight have frames, taken from a pool. A page (Book.lua) hands over plain tables, one per line:
---   row:      { name, icon, cells, indent, arrow = "open" | "closed", fold = click on that sign alone, on = chosen, dim, click, tip, water, bonus }
+--   row:      { name, icon, cells, indent, arrow = "open" | "closed", fold = click on that sign alone, on = chosen, dim, click, link = the item a shift-click puts into the chat, tip, water, bonus }
 --   head:     { head = text, count = grey behind it, cells, arrow, click, sorted = "up" | "down" }
 -- a line may have an id: what it is known by in the next drawing, when lines fold in or out;
 --   tiles:    { tiles = { { value, label, color, click = function, on = chosen, tip }, ... } }
@@ -187,7 +187,7 @@ local function MakeRow(pane)
     row.cells = {}
     row:SetScript("OnClick", function(self)
         local line = self.line
-        if not (line and line.click) then return end
+        if not line or line.link and fm.ClickLink(line.link) or not line.click then return end
         pane.smooth = line.arrow ~= nil and not line.fold -- what a fold changes glides: the pane is drawn again by the click
         line.click(self)
         pane.smooth = nil
