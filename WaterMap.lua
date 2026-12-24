@@ -61,8 +61,6 @@ local function Tiles(text, first)
     return out, first
 end
 
-water.LISTED = { [1446] = true, [1434] = true } -- Tanaris, Stranglethorn: their waters show only what is known of them, not your own catches
-
 local read = {} -- [map id] = its waters: { { map, key, name, pieces, layers, sea, fish }, ... } with cols, rows, wide, tall and
 -- byKey; fish = what is known to be caught there (ZoneFish.lua), nil: not known
 
@@ -263,17 +261,11 @@ local function Item(id)
     return ("|T%s:16:16|t %s"):format(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark", fm.ItemName(id) or "?")
 end
 
--- Appends what else can be caught in a water, also fish without a card.
-local function Also(tip, one, caught)
-    local any = false
-    for _, id in ipairs(one.fish or {}) do
-        if not caught[id] then
-            if not any then tip:AddLine(L(next(caught) and "Can also be caught here:" or "Can be caught here:"), 1, 0.82, 0) end
-            any = true
-            tip:AddLine(Item(id), 1, 1, 1)
-        end
-    end
-    return any
+-- Your own catches count only in the waters nothing is known of (the new zones): elsewhere the list of the water says it all.
+function water.Own(fished)
+    local out = {}
+    for _, c in ipairs(fished) do if not (c.one.fish and c.one.fish[1]) then out[#out + 1] = c end end
+    return out
 end
 
 function water.Tip(owner, anchor, one, mapID, tip)
@@ -283,9 +275,11 @@ function water.Tip(owner, anchor, one, mapID, tip)
     local needs = fm.SkillTile(mapID, one.sub) -- { "130 / 225", label, colour by your skill }
     if needs[1] ~= "-" then GameTooltip:AddDoubleLine(L(needs[2]), (needs[3] or "") .. needs[1], 0.8, 0.8, 0.8, 1, 1, 1) end
     local c
-    for _, f in ipairs(water.LISTED[mapID] and {} or water.Fished(mapID)) do if f.one == one then c = f end end
+    for _, f in ipairs(water.Own(water.Fished(mapID))) do if f.one == one then c = f end end
     if not c then
-        if not Also(GameTooltip, one, {}) then GameTooltip:AddLine(L("no data"), 0.6, 0.6, 0.6) end
+        local known = one.fish and one.fish[1]
+        GameTooltip:AddLine(L(known and "Can be caught here:" or "no data"), known and 1 or 0.6, known and 0.82 or 0.6, known and 0 or 0.6)
+        for _, id in ipairs(one.fish or {}) do GameTooltip:AddLine(Item(id), 1, 1, 1) end
         GameTooltip:Show()
         return
     end
@@ -297,7 +291,6 @@ function water.Tip(owner, anchor, one, mapID, tip)
         GameTooltip:AddDoubleLine(Item(item.id), ("%.0f%%"):format(math.max(1, item.n / c.n * 100)), 1, 1, 1, 1, 0.82, 0)
     end
     fm.spots.TipWater(GameTooltip, Sum(c.pool), Sum(c.open))
-    Also(GameTooltip, one, c.items)
     GameTooltip:Show()
 end
 
@@ -363,14 +356,14 @@ function water.Close(row) -- the tooltip opened on this map
     if picked and pickedOn == row then Pick(row, nil) end
 end
 
--- The waters to colour: all, with a fish chosen those it is known for or was caught in.
+-- The waters to colour: all, with a fish chosen those it is known for, or was caught in where nothing is known.
 local function Lit(map, fished)
     local out = {}
     for _, one in ipairs(water.Of(map.id) or {}) do
         if not map.item then out[one] = true end
         for _, id in ipairs(one.fish or {}) do if id == map.item then out[one] = true end end
     end
-    for _, c in ipairs(water.LISTED[map.id] and {} or fished) do if c.items[map.item] then out[c.one] = true end end
+    for _, c in ipairs(water.Own(fished)) do if c.items[map.item] then out[c.one] = true end end
     return out
 end
 

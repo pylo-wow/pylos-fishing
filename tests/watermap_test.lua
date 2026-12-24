@@ -58,9 +58,27 @@ assert(count == 48 and ns.waters[1413] and ns.waters[1454] and ns.waters[1455] a
 -- known places: the oasis of the Barrens from two shores, the coast of Ratchet, Steamwheedle Port
 local barrens = water.Of(1413)
 assert(water.Near(barrens, 0.5598, 0.4245, 60).name == "area388" and water.Near(barrens, 0.553, 0.424, 60).name == "area388", "The Stagnant Oasis, whichever side")
-assert(water.Near(barrens, 0.6341, 0.3672, 60).name == "area392", "Ratchet")
+assert(water.Near(barrens, 0.6341, 0.3672, 60).name == "area17 (sea)", "Ratchet: the coast of the Barrens is one")
 assert(water.Near(water.Of(1446), 0.6756, 0.2076, 60).name == "area440 (sea)", "Steamwheedle Port: the coast of Tanaris is one")
 assert(water.Near(water.Of(1434), 0.274, 0.745, 60).name == "area33 (sea)" and water.Near(water.Of(1434), 0.39, 0.78, 60).name == "area297" and water.Near(water.Of(1434), 0.415, 0.18, 60).name == "area37", "Booty Bay: one coast in Stranglethorn too, but for Jaguero Isle and others with other fish or another skill")
+-- the lists (pylos-dev/tools/water/lists.mjs): a fish only the list of a zone has is everywhere in it, one the list of a sub-zone has is where those have it
+do
+    local function Has(map, area, id) -- in the waters of a map with this area (negative: its sea)
+        local n = 0
+        for i, one in ipairs(water.Of(map)) do
+            if ns.waters[map][3 * i - 2] == area then
+                n = n + 1; local on = false; for _, f in ipairs(one.fish or {}) do on = on or f == id end
+                if not on then return false end
+            end
+        end
+        assert(n > 0, "no water of " .. area); return true
+    end
+    for _, area in ipairs({ -33, 33, 37, -297, -312 }) do assert(Has(1434, area, 6358), "Oily Blackmouth: all of Stranglethorn, " .. area) end
+    assert(Has(1446, -440, 6358) and Has(1446, -440, 13422) and not Has(1434, 37, 6359) and not Has(1434, -33, 6308), "Tanaris is one coast; no sea fish in a lake, no river fish in the sea")
+    for _, one in ipairs(water.Of(1417)) do if not one.sea then for _, f in ipairs(one.fish) do assert(f ~= 6359 and f ~= 6362, "no sea fish in Arathi's ponds") end end end
+    assert(Has(1447, -1227, 13889) == false and Has(1447, -1222, 6358) and Has(1447, -1230, 4603), "Azshara: Bay of Storms and Hetaera's Clutch ask for more skill, waters of their own")
+    for _, id in ipairs({ 2482, 2521, 2548, 2652 }) do for _, one in ipairs(water.Of(id)) do assert(not one.fish, "nothing known of the new zones") end end
+end
 assert(water.Near(water.Of(1454), 0.359, 0.842, 10) and water.Near(water.Of(1455), 0.47, 0.188, 10) and water.Near(water.Of(1453), 0.47, 0.6, 10) and water.Near(water.Of(1453), 0.7, 0.64, 10), "water in buildings: Orgrimmar, Ironforge, the canals of Stormwind")
 assert(water.Near(barrens, 0.5, 0.7, 60) == nil, "no water there")
 
@@ -140,8 +158,8 @@ local stubFrame = CreateFrame; CreateFrame = function(kind, ...) if kind == "Gam
 local function Click(to) row.box.scripts.OnMouseDown(row.box, "LeftButton"); mx = to or mx; row.box.scripts.OnMouseUp(row.box, "LeftButton") end
 row.watch.scripts.OnUpdate(); assert(pond.red == 1 and not shown.title, "the mouse only marks it")
 Click()
-assert(own.open and pond.red == 1 and shown.title == "area2" and shown[1] == "skill: catch / safe 330 / 425" and shown[2] == "8 caught" and shown[3] == "|Ticon:16:16|t item5 75%"
-    and shown[#shown - 3] == "1 from a pool" and shown[#shown - 2] == "4 from open water" and shown[#shown - 1] == "Can also be caught here:" and shown[#shown] == "|Ticon:16:16|t item11", "the pond under the mouse: " .. table.concat(shown, ", "))
+assert(own.open and pond.red == 1 and shown.title == "area2" and shown[1] == "skill: catch / safe 330 / 425" and shown[2] == "Can be caught here:" and shown[3] == "|Ticon:16:16|t item5"
+    and shown[4] == "|Ticon:16:16|t item9" and shown[5] == "|Ticon:16:16|t item11" and not shown[6], "what is known of it, not what you caught: the pond under the mouse: " .. table.concat(shown, ", "))
 mx = 250; row.watch.scripts.OnUpdate(); assert(own.open and pond.red == 1 and sea.red == 1 and shown.title == "area2", "stays while the mouse is elsewhere, and its water golden")
 Click()
 assert(own.open and pond.red == 0.27 and shown.title == "area1 (sea)" and table.concat(shown, ",") == "Can be caught here:,|Ticon:16:16|t item9,|Ticon:16:16|t item11,|Ticon:16:16|t item12" and laid == 11 and sea.red == 1, "a water without catches")
@@ -182,17 +200,17 @@ local function Blue(item)
     return table.concat(out)
 end
 assert(Blue(nil) == "xxxx", "without one: all, fished or not: " .. Blue(nil))
-assert(Blue(11) == "xx-x" and Blue(5) == "x---" and Blue(7) == "x---", "from the lists, a container from the catches: " .. Blue(11) .. " " .. Blue(5) .. " " .. Blue(7))
+assert(Blue(11) == "xx-x" and Blue(5) == "x---" and Blue(7) == "----", "from the lists, not from the catches: " .. Blue(11) .. " " .. Blue(5) .. " " .. Blue(7))
 ns.zoneFish, ns.poolMap = { [9] = { 11 } }, { Held = function(_, out) out[8] = true end }
-local on = spots.OnMap(9); assert(on[11] and on[5] and on[7] and on[9] and on[8] and not on[77], "to choose from: the lists, the catches, the pools"); assert(spots.OnMap(77)[8], "a zone without shapes")
-ns.data.TROPHY = { [7] = true, [11] = true }; on = spots.OnMap(9); assert(not on[7] and not on[11] and on[5], "no trophy fish to look for")
-water.Tip(row, "", zone[1], 9); assert(not table.concat(shown):find("item7", 1, true) and table.concat(shown):find("item5", 1, true), "nor in the tooltip"); ns.data.TROPHY = {}
-assert(Blue(9) == "xxxx", "caught in one the list does not know it for"); assert(Blue(77) == "----", "nowhere")
-water.Tip(row, "", zone[3], 9); assert(shown[2] == "|Ticon:16:16|t item9 100%" and shown[3] == nil, "an empty list adds nothing")
-local none = zone[3]; none.fish = nil; db.waterCatches[9][1040] = nil; water.Tip(row, "", none, 9); assert(shown[1] == "no data" and not shown[2], "neither catches nor a list")
+local on = spots.OnMap(9); assert(on[11] and on[9] and on[8] and not on[7] and not on[77], "to choose from: the lists, the pools, the catches where nothing is known"); assert(spots.OnMap(77)[8], "a zone without shapes")
+ns.data.TROPHY = { [7] = true, [11] = true }; on = spots.OnMap(9); assert(not on[11] and on[9], "no trophy fish to look for")
+ns.data.TROPHY = {}
+assert(Blue(9) == "xxxx", "caught in one nothing is known of"); assert(Blue(77) == "----", "nowhere")
+local none = zone[3]; none.fish = nil; db.waterCatches[9][1040] = { items = { [5] = 3, [9] = 1 }, pool = { [5] = 1 }, open = { [5] = 2 } }; ns.data.TROPHY = { [9] = true }
+water.Tip(row, "", none, 9); assert(shown[1] == "4 caught" and shown[2] == "|Ticon:16:16|t item5 75%" and shown[3] == "1 from a pool" and shown[4] == "2 from open water" and not shown[5], "nothing known: what you caught, no trophy fish: " .. table.concat(shown, ", "))
+ns.data.TROPHY = {}; assert(Blue(5) == "x-x-" and spots.OnMap(9)[5], "also for a chosen fish")
+db.waterCatches[9][1040] = nil; water.Tip(row, "", none, 9); assert(shown[1] == "no data" and not shown[2], "neither catches nor a list")
 db.waterCatches[9][1040] = { items = { [9] = 1 }, pool = {}, open = {} }
-water.LISTED[9] = true; water.Tip(row, "", zone[1], 9); assert(shown[2] == "Can be caught here:" and shown[4] == "|Ticon:16:16|t item9" and shown[5] == "|Ticon:16:16|t item11" and not shown[6], "only the list: " .. table.concat(shown, ", "))
-assert(Blue(7) == "----" and Blue(5) == "x---" and not spots.OnMap(9)[7], "nor for a chosen fish"); water.LISTED[9] = nil
 
 -- another map with the same waters; the wheel zooms to the mouse; a new catch shows up
 local large = { map = Frame() }

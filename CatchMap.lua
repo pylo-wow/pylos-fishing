@@ -344,7 +344,7 @@ end
 function spots.OnMap(mapID)
     local out = {}
     for _, id in ipairs(fm.zoneFish[mapID] or {}) do out[id] = true end
-    for _, c in ipairs(fm.water.LISTED[mapID] and {} or fm.water.Fished(mapID)) do for id in pairs(c.items) do out[id] = true end end
+    for _, c in ipairs(fm.water.Own(fm.water.Fished(mapID))) do for id in pairs(c.items) do out[id] = true end end
     fm.poolMap.Held(mapID, out)
     for id in pairs(fm.data.TROPHY) do out[id] = nil end
     return out
