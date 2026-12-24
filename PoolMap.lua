@@ -14,25 +14,39 @@ fm.poolMap = {}
 local CLUSTER_YARDS = 15 -- spots of different pools this close are one icon: schools share their places
 local layer, pins, hooked = nil, {}, false
 
--- The spots of a map as icons: { x, y, pools = { [name] = { n = catches, visits } }, names = sorted names, none: not fished yet,
--- always = a known place whose pools do not belong to the fishing tournament, tier = the trunk in its pools, 1 to 4 }.
 local TRUNKS = { { 20708, 1, 1, 1 }, { 21113, 0.12, 1, 0 }, { 21150, 0.2, 0.55, 1 }, { 21228, 0.75, 0.35, 1 } } -- the trunk of a tier, its colour
 
 local TIER = {}
 for tier, trunk in ipairs(TRUNKS) do TIER[trunk[1]] = tier end
 
--- The Riverglades have no known places; seen in game: Mithril Bound by the sea, Iron Bound inland. Other zones: nil.
-local RIVERGLADES, bySea = 2548, {}
-local function ByWater(mapID, x, y)
-    if mapID ~= RIVERGLADES then return nil end
-    local key = math.floor(x * 1000) * 1000 + math.floor(y * 1000)
-    if bySea[key] == nil then
-        local one = fm.water.Near(fm.water.Of(mapID), x, y, 100)
-        bySea[key] = one and (one.sea and 4 or 3) or false
+-- Once: the trunks of the catch log (up to 1.2.0 one line per item: 8 map, 12 and 13 place of the bobber, 17 item, 55 pool
+-- name), each to the spot of its pool it was caught at.
+local FULL, SAME = 56, 10 -- fields of a line that knows its pool; yards
+fm.OnLogin(function()
+    local db = fm.db
+    if db.trunksFromLog then return end
+    db.trunksFromLog = true
+    for _, line in ipairs(db.catchLog or {}) do
+        local f = {}
+        for piece in (line .. "|"):gmatch("([^|]*)|") do f[#f + 1] = piece end
+        local mapID, x, y, id = tonumber(f[8]), tonumber(f[12]), tonumber(f[13]), tonumber(f[17])
+        if #f == FULL and mapID and x and y and TIER[id] then
+            local w, h = fm.MapYards(mapID)
+            local best, near = nil, SAME * SAME
+            for _, spot in ipairs(db.poolSpots[mapID] or {}) do
+                local dx, dy = (spot.x - x / 1000) * (w or 1000), (spot.y - y / 1000) * (h or 1000)
+                if spot.name == f[FULL - 1] and dx * dx + dy * dy <= near then best, near = spot, dx * dx + dy * dy end
+            end
+            if best then
+                best.trunks = best.trunks or {}
+                best.trunks[id] = (best.trunks[id] or 0) + 1
+            end
+        end
     end
-    return bySea[key] or nil
-end
+end)
 
+-- The spots of a map as icons: { x, y, pools = { [name] = { n = catches, visits } }, names = sorted names, none: not fished yet,
+-- always = a known place whose pools do not belong to the fishing tournament, tier = the trunk in its pools, 1 to 4 }.
 local function Clusters(mapID)
     local w, h = nil, nil
     if fm.MapYards then w, h = fm.MapYards(mapID) end -- map size in yards; unknown: 1000
@@ -50,7 +64,7 @@ local function Clusters(mapID)
                 local dx, dy = (other.x - spot.x) * w, (other.y - spot.y) * h
                 if dx * dx + dy * dy <= best then c, best = other, dx * dx + dy * dy end
             end
-            if not c then c = { x = spot.x, y = spot.y, pools = {}, names = {}, tier = ByWater(mapID, spot.x, spot.y) }
+            if not c then c = { x = spot.x, y = spot.y, pools = {}, names = {} }
                 local near = math.huge
                 for i = 1, count do -- a new place in a known zone: as the next one that has a trunk
                     local dx, dy = (out[i].x - c.x) * w, (out[i].y - c.y) * h

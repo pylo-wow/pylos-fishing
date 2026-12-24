@@ -98,6 +98,7 @@ fm.DEFAULTS.account = {
     waterCatches = {},         -- [mapID][water] = { items = { [id] = caught }, pool = { [id] = of these from a pool }, open = { ... } }: the waters on the zone page (WaterMap.lua)
     catchSpotsFromLog = false, -- the cast log was counted into catchSpots once
     catchSpotsPlaced = false,  -- ... and where in the field they were
+    trunksFromLog = false,     -- the trunks of the catch log were counted into the pool spots (PoolMap.lua)
     catchSpotsWater = false,   -- ... and pool or open water from the catch log
     zoneStats = {},              -- [zone] = statistics
     journal = {},              -- finished sessions, oldest first (Journal.lua)

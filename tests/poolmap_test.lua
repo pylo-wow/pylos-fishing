@@ -134,12 +134,21 @@ tip = {}; third.scripts.OnEnter(third); assert(tip[1]:find("t trunk 21228", 1, t
 ns.poolPlaces[7], ns.poolTiers[7] = nil, nil; Again(); assert(Tiers() == "- -", "a zone the addon does not know: " .. Tiers())
 ns.db.poolSpots[7][1].trunks = { [21150] = 2, [21228] = 1 }; Again(); assert(Tiers() == "3 -", "what came out of this very one: " .. Tiers())
 ns.poolPlaces[7], ns.poolTiers[7] = { 42000, 45000, 70000, 75000 }, "44"; Again(); assert(Tiers() == "3 4", "surer than the list: " .. Tiers()); ns.poolPlaces[7], ns.poolTiers[7] = nil, nil
--- the Riverglades: Mithril Bound by the sea, Iron Bound inland, else what came out of it
-ns.water = { Of = function(id) return id end, Near = function(_, x) if x < 0.9 then return { sea = x > 0.5 } end end }
+-- a zone without data (the Riverglades): only what came out of the very spot; the old catch log is counted in, once
+local function Line(n, pool, x, item)
+    local f = {}
+    for i = 1, n do f[i] = "" end
+    f[8], f[12], f[13], f[17], f[n - 1] = 2548, x, 500, item, pool
+    return table.concat(f, "|")
+end
 ns.db.poolSpots[2548] = {}
-for i, x in ipairs({ 0.2, 0.8, 0.95, 0.3 }) do ns.db.poolSpots[2548][i] = { name = "Sagefish School", x = x, y = 0.5, n = 1, visits = 1, trunks = i == 4 and { [21228] = 1 } or nil } end
+for i, x in ipairs({ 0.2, 0.4, 0.6, 0.8 }) do ns.db.poolSpots[2548][i] = { name = "Sagefish School", x = x, y = 0.5, n = 1, visits = 1 } end
+ns.db.catchLog = { Line(56, "Sagefish School", 203, 21150), Line(56, "Sagefish School", 397, 21228), Line(56, "Sagefish School", 203, 6358),
+    Line(56, "Floating Wreckage", 600, 21228), Line(56, "Sagefish School", 620, 21228), Line(55, "Sagefish School", 800, 21228) }
+ns.db.trunksFromLog = nil; login[1](); login[1]()
 local got = {}; for i, c in ipairs(ns.poolMap.Clusters(2548)) do got[i] = c.tier or "-" end
-assert(table.concat(got, " ") == "3 4 - 4", "by its water: " .. table.concat(got, " "))
+assert(table.concat(got, " ") == "3 4 - -", "another pool, too far, old line: not counted: " .. table.concat(got, " "))
+assert(ns.db.poolSpots[2548][1].trunks[21150] == 1, "once")
 -- the data itself: pairs inside the map
 ns.poolPlaces = nil; assert(loadfile(dir .. "/PoolPlaces.lua"))("PylosFishing", ns)
 local places = 0
