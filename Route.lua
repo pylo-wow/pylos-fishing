@@ -12,7 +12,7 @@ local L, LF = fm.L, fm.LF
 local NEAR, LEAVE = 30, 45 -- yards: at a stop, gone from it again (you stand about 15 yards beside the pool)
 local AHEAD = 4            -- so many stops can be left out by walking past; further ones only by fishing there
 -- a loop is the better trip when a line is hardly shorter: not below this share of it, or only by so many of its legs (a pond)
-local LINE, CLOSE = 0.8, 1.5
+local LINE, CLOSE = 0.85, 1.5
 local PALE, BRIGHT = 0.4, 1
 local route = { changes = 0 } -- counts them, so the pool icons are drawn anew
 fm.route = route
