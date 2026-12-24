@@ -133,6 +133,10 @@ expect(nil, nil, "hidden enchant info: nothing")
 H.timers = {}; steps.Pressed(); enchant = { false, 0 }; H.advance(1.01)
 expect("lure", 3, "no enchant: forgotten")
 
+-- it failed at once: the next press is the lure again, not a cast; a slow start of the application counts anew
+H.timers = {}; steps.Pressed(); H.advance(0.24); expect(nil, nil, "a moment"); H.advance(0.02); expect("lure", 3, "nothing began: again")
+H.timers = {}; steps.Pressed(); H.advance(0.3); casting = "Lure"; H.emit(fm, "UNIT_SPELLCAST_START", "player", "x", 100); expect(nil, nil, "it began late: held"); casting = nil
+
 -- ---- food
 reset()
 S.food = 4
@@ -176,6 +180,13 @@ H.emit(fm, "BAG_UPDATE_DELAYED")
 eq(used[1], 4, "food counted when the count went down within 15 s")
 H.emit(fm, "BAG_UPDATE_DELAYED")
 eq(#used, 1, "counted once")
+
+-- ---- a meal that did not begin is tried once more, then the key casts
+reset(); H.now, H.timers = 5000, {}; S.food, S.foodOn, S.counts[4] = 4, false, 5
+local function Eat() steps.step, steps.item = "food", 4; steps.Pressed() end
+Eat(); expect(nil, nil, "a moment"); H.advance(2.1); expect("food", 4, "not begun: again"); Eat(); H.advance(2.1); expect(nil, nil, "twice: cast for now"); H.advance(10); expect("food", 4, "later again")
+Eat(); S.counts[4] = 4; H.advance(2.1); expect(nil, nil, "eaten: not again")
+H.advance(20); casting, fm.supply.ateAt = "Lure", nil; Eat(); eq(fm.supply.ateAt, nil, "while the lure is put on it cannot be eaten: not tried"); casting = nil
 
 -- ---- WhenUsed: window, replacement, several items
 reset()

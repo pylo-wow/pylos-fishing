@@ -95,6 +95,19 @@ local function checkEnchant()
     if not has or (expires and expires / 1000 < fm.supply.LURE_LOW) then forgetLure() end
 end
 
+-- The same for a meal: walking still, or in the middle of something else. The second time in a row the key casts for now.
+local MEAL_CHECK = 2 -- seconds; the first of them it always counts as eating (Supplies.lua)
+local mealFailed = false
+local function checkMeal(id)
+    local failed = waiting[id] ~= nil and fm.ItemCount(id) >= waiting[id].count and not fm.supply.Eating()
+    if failed and not mealFailed then
+        waiting[id] = nil
+        fm.supply.ateAt = -100
+        fm.keys.Refresh()
+    end
+    mealFailed = failed and not mealFailed
+end
+
 function steps.Pressed()
     if InCombatLockdown() then return end
     local step, item, now = steps.step, steps.item, GetTime()
@@ -102,7 +115,10 @@ function steps.Pressed()
         lureAt = now
         fm.supply.lureID, fm.supply.triedLure, fm.char.lureID = item, item, item
         steps.WhenUsed(item)
+        -- soon: it can fail before this runs (walking still), and the next press would cast without it; later for a slow connection
+        C_Timer.After(0.25, checkEnchant)
         C_Timer.After(1, checkEnchant)
+    elseif UnitCastingInfo("player") then return -- nothing else can be used while the lure is put on: not tried
     elseif step == "walk" then
         walkAt = now
         steps.WhenUsed(item)
@@ -110,6 +126,7 @@ function steps.Pressed()
         fm.supply.ateAt = now
         fm.supply.foodID, fm.char.foodID = item, item
         steps.WhenUsed(item)
+        C_Timer.After(MEAL_CHECK, function() checkMeal(item) end)
     end
 end
 
@@ -126,6 +143,10 @@ fm.On("BAG_UPDATE_DELAYED", function()
             if not late then fm.worth.Spend(id) end
         end
     end
+end)
+
+fm.On("UNIT_SPELLCAST_START", function(unit, _, spellID)
+    if unit == "player" and not fm.IsHidden(spellID) and fm.data.LURE_SPELLS[spellID] then lureAt = GetTime() end -- the first check may have come too early
 end)
 
 for _, event in ipairs({ "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do

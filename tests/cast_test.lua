@@ -12,6 +12,7 @@ local channel, guid = nil, nil
 handlers, listens = {}, {}
 UnitChannelInfo = function() if channel then return channel, nil, nil, nil, nil, nil, nil, 131474 end end
 UnitExists = function() return false end
+UnitCastingInfo = function() end
 UnitGUID = function() return guid end
 UnitName = function() return "Fishing Bobber" end
 local ns = { pad = { Active = function() return false end , FreeCursorSoon = function() end },
@@ -133,6 +134,11 @@ combat = false; ns.mode.on = false
 assert(ns.keys.Macro() == "/cleartarget [nocombat]\n/cast Fishing", "plain cast")
 ns.db.fightSwap = true; ns.char.usualGear = { [16] = 700 }; ns.ItemName = function(id) return "Sword" .. id end
 assert(ns.keys.Macro() == "/equipslot [combat] 16 Sword700\n/cleartarget [nocombat]\n/cast [nocombat] Fishing", "combat swap")
+-- a lure is due but the game has not loaded its name yet: the key does nothing, it does not cast without the lure
+local realNow = ns.steps.Now
+ns.steps.Now = function() return "lure", 5 end; local name = ns.ItemName; ns.ItemName = function() end
+assert(not ns.keys.Macro():find("/cast") and ns.steps.step == nil, "no cast without the lure, asked again at the next tick")
+ns.ItemName = name; assert(ns.keys.Macro():find("/use [nocombat] Sword5", 1, true) and ns.steps.step == "lure", "name there: the lure"); ns.steps.Now = realNow
 -- a use counts when the item left the bags: once, not per press, not when cancelled
 local have, used = 3, 0
 ns.ItemCount = function() return have end

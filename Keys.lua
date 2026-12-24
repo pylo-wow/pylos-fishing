@@ -147,8 +147,9 @@ function keys.Macro()
         actions = { "/use" .. tag .. " item:" .. item }
     end
     if not actions then
+        -- the name of a lure or pole is not loaded yet: the key does nothing until the next look (OnTick), no cast without it
+        actions = step and {} or { "/cast" .. tag .. " " .. fm.skillName }
         step, item = nil, nil
-        actions = { "/cast" .. tag .. " " .. fm.skillName }
     end
     fm.steps.step, fm.steps.item = step, item
     for _, action in ipairs(actions) do lines[#lines + 1] = action end

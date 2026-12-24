@@ -41,6 +41,7 @@ function mode.Set(on)
             end)
         end
     end
+    fm.keys.Refresh() -- else the first press is still what was loaded without the mode: a cast without lure and meal
     fm.keys.Bind()
     fm.ModeChanged(on)
     if fm.Redraw then fm.Redraw() end

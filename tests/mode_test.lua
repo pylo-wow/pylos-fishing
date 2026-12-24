@@ -27,7 +27,8 @@ fm.EachBagItem = function(fn) for i, id in ipairs(bags) do fn(id, 0, i) end end
 fm.data = { GEAR_NEEDS = {}, POLE_CLASS = 2, POLE_SUBCLASS = 20, LINE = { bonus = 5, enchant = 2603 }, GLOVE_ENCHANT = { bonus = 2, enchant = 846 } }
 fm.db = { autoGear = true, fightSwap = true }
 fm.char.usualGear, fm.char.usualArmor = {}, {}
-fm.keys = { Refresh = function() end, Bound = function() return {} end, Bind = function() end, ForCombat = function() end, Names = function() end }
+local loadedWith -- was the mode on when the key was loaded last
+fm.keys = { Refresh = function() loadedWith = fm.mode.on end, Bound = function() return {} end, Bind = function() end, ForCombat = function() end, Names = function() end }
 fm.tuning = { Apply = function() end, Restore = function() end }
 for _, name in ipairs({ "ExpireSession", "NewSession", "StartReal", "StopClock", "StopReal", "ModeChanged" }) do fm[name] = function() end end
 assert(loadfile(dir .. "/Rod.lua"))("PylosFishing", fm)
@@ -36,7 +37,7 @@ worn, bags = { [16] = SWORD, [1] = CAP }, { POLE, HAT }
 H.runAll(fm.logins)
 local function wears(hand, head, what) H.eq(worn[16], hand, what .. ", hand"); H.eq(worn[1], head, what .. ", head") end
 
-fm.mode.Set(true); H.advance(3); wears(POLE, HAT, "fishing")
+fm.mode.Set(true); H.eq(loadedWith, true, "the key is loaded for the mode at once, not a tick later"); H.advance(3); wears(POLE, HAT, "fishing")
 H.combat = true; H.emit(fm, "PLAYER_REGEN_DISABLED"); H.advance(1); wears(SWORD, HAT, "in the fight")
 H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); H.advance(1); wears(POLE, HAT, "after the fight")
 fm.mode.Set(false); H.eq(worn[16], SWORD, "stopped: the weapon at once"); H.advance(3); wears(SWORD, CAP, "stopped"); H.eq(next(fm.char.usualArmor), nil, "nothing left to bring back")
