@@ -279,7 +279,7 @@ Click("Tanaris | 40"); HasNot("Port", "a click on the line does not fold"); Sign
 Click("Winterspring"); Small().open.scripts.OnClick(); eq(title, "Journal - Winterspring", "the map of the zone"); eq(book.Route().tab, "collection", "over the collection"); eq(j.map.map.item, 10, "with the fish chosen"); Cross(); Has("Zones 3/4")
 Click("Feralas | 9"); Small().open.scripts.OnClick(); eq(j.map.map.item, 10, "the fish is chosen"); eq(j.map.map.id, 2, "in that zone");
 Cross(); Has("Zones 3/4", nil);
-cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2]); Has("Zones 2\n", "one not caught: where to find it"); Has("Tanaris\n"); Has("Winterspring\n"); HasNot("average price", "no numbers"); HasNot("item99", "no name"); HasNot("Catch this fish once")
+cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2]); Has("Zones 0/2 | Caught | Pools\n", "one not caught: the same box"); Has("Tanaris | - | -\n"); Has("Winterspring | - | -\n"); Has("- average price | any time bites", "only the time"); HasNot("item99", "no name"); HasNot("Catch this fish once")
 Click("Tanaris"); eq(Small().map.id, 1, "the zone"); eq(Small().waterShows, nil, "without its waters"); eq(Small().open.shown, false, "not to be enlarged"); Fills()
 eq(#Small().map.places, 0, "nor its pools"); eq(not Small().note or not Small().note.shown, true, "and no note")
 Click("Winterspring"); eq(Small().map.id, 4, "another zone")

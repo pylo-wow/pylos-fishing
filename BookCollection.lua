@@ -133,8 +133,8 @@ end
 
 -- Every zone, first those it was caught in, then the others the fish is known for; the head of the list; the zone on the map. A click on a
 -- zone of a fish shows its map, the sign before it folds out its sub-zones. A container has only the count and a link to the map.
-local function Zones(id, zones, also, fish)
-    local new = #zones == 0 -- not caught yet: only in which zones it is
+-- secret: a fish not caught yet, only the names of the zones.
+local function Zones(id, zones, also, fish, secret)
     local lines, shown, known = {}, nil, false -- known: some map can show where it is caught
     local there = {} -- [zone] = its map can show where it is caught; asked once each, all its waters are looked through
     for _, of in ipairs({ zones, also }) do for _, z in ipairs(of) do
@@ -143,14 +143,13 @@ local function Zones(id, zones, also, fish)
     end end
     local function Cells(n, pools, go)
         if not fish then return { { text = n, width = WIDE.caught }, go or { text = "", width = WIDE.map } } end
-        if new then return end
         return { { text = n, width = WIDE.caught }, pools or { text = "", width = WIDE.pools } }
     end
     local function Row(z, line, n)
         lines[#lines + 1] = line
         if not fish then line.cells = Cells(n, nil, MapCell(id, z.id, there[z.id])) return end
-        line.cells = Cells(n, Pools(id, z.id))
-        if z.id and (new or not known or there[z.id]) then
+        line.cells = Cells(n, Pools(id, not secret and z.id))
+        if z.id and (secret or not known or there[z.id]) then
             line.map, line.click = z.id, function() chosen[id] = z.id; book.Refresh() end
             if not shown or chosen[id] == z.id then shown = z.id end
         end
@@ -168,9 +167,9 @@ local function Zones(id, zones, also, fish)
             lines[#lines + 1] = { name = s.key ~= "" and s.key or L("(no sub-zone)"), indent = 24, color = GREY, cells = Cells(tostring(s.n)) }
         end
     end
-    for _, z in ipairs(also) do Row(z, { name = z.name, color = not new and GREY or nil }, "-") end
+    for _, z in ipairs(also) do Row(z, { name = z.name, color = GREY }, "-") end
     for _, line in ipairs(lines) do line.on = shown and line.map == shown or nil end
-    return lines, { head = L("Zones") .. " " .. (new and "" or #zones .. (#also > 0 and "/" or "")) .. (#also > 0 and #also + #zones or ""),
+    return lines, { head = L("Zones") .. " " .. #zones .. (#also > 0 and "/" .. #zones + #also or ""),
         cells = Cells(L("Caught"), { text = L("Pools"), width = WIDE.pools }) }, shown
 end
 
@@ -187,16 +186,12 @@ end
 -- The two sides of the box under a card, the line that stays over the left one and how wide that is. Name, level and count are on the card.
 function Overview(card)
     local id = card.id
-    if not card.tier then
-        local also = AlsoIn(id, {})
-        if #also == 0 then return { { { note = L("Catch this fish once to unlock its card.") } }, {} }, nil, LEFT_BOX end
-        local found, head, map = Zones(id, {}, also, true)
-        local sides, width = parts.Sides(book.HEIGHT - list.HEIGHTS.cards, found, nil, map and { id = map, places = {}, bare = true })
-        return sides, head, width
-    end
+    local secret = not card.tier -- a fish not caught yet: the same box, but only its zones and when it bites
     local fish, box, zones = fm.data.IS_FISH[id], fm.boxes.Is(id), CaughtIn(id)
+    local also = fish and AlsoIn(id, zones) or {}
+    if secret and #also == 0 then return { { { note = L("Catch this fish once to unlock its card.") } }, {} }, nil, LEFT_BOX end
     local price
-    if box then price = fm.worth.PerOpening(id) else price = fm.worth.Usual(id) end
+    if secret then price = nil elseif box then price = fm.worth.PerOpening(id) else price = fm.worth.Usual(id) end
     local tiles = { { price and Money(price) or "-", box and "value per opening" or "average price" } }
     if fish then
         local bites = fm.data.BITES[id]
@@ -205,20 +200,22 @@ function Overview(card)
     end
     if fm.CookLines then
         local title, cook, best = fm.CookLines(id)
-        if title then -- the recipes are in its tooltip
+        if title and secret then
+            tiles[#tiles + 1] = { "-", "craft profit" }
+        elseif title then -- the recipes are in its tooltip
             local tip = { title = title }
             for i, row in ipairs(cook) do tip[i] = row[1] .. ": " .. row[2] end
             tiles[#tiles + 1] = { best or "-", "craft profit", tip = tip }
         end
     end
-    local found, head, map = Zones(id, zones, fish and AlsoIn(id, zones) or {}, fish)
+    local found, head, map = Zones(id, zones, also, fish, secret)
     local left, top = Inside(id)
     if left then
         local right = { { tiles = tiles }, head }
         for _, line in ipairs(found) do right[#right + 1] = line end
         return { left, right }, top, LEFT_BOX
     end
-    local sides, width = parts.Sides(book.HEIGHT - list.HEIGHTS.cards, found, tiles, map, id)
+    local sides, width = parts.Sides(book.HEIGHT - list.HEIGHTS.cards, found, tiles, secret and map and { id = map, places = {}, bare = true } or map, id)
     return sides, head, width
 end
 
