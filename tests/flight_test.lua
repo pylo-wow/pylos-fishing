@@ -343,7 +343,7 @@ do
     PlaySound = function(id) played[#played + 1] = id end
     perBox[3] = 7000
     listeners.CATCH({ { id = 3, qty = 2 } }); Run(0.5); assert(Card("icon3").worth.text == ns.Money(14000) and Total() == ns.Money(14000), "two of them: " .. tostring(Card("icon3").worth.text)); Run(8); assert(not stage.shown and #played == 0); perBox[3] = nil
-    listeners.CATCH({ { id = 4, qty = 1 } }); Run(8); assert(table.concat(played) == "1221", "a common fish"); played = {}
+    listeners.CATCH({ { id = 4, qty = 1 } }); Run(8); assert(#played == 0, "a common fish is silent")
     listeners.CATCH({ { id = 1, qty = 1 } }); Run(8); assert(#played == 0, "without a price: silent")
     listeners.CATCH({ { id = 5, qty = 1 }, { id = 600, qty = 1 }, { id = 60, qty = 1 } }); Run(8); assert(table.concat(played, ",") == "63971", "only the best: " .. table.concat(played, ","))
     played = {}; listeners.CATCH({ { id = 5, qty = 1 } }); Run(0.5); listeners.CATCH_MORE({ { id = 60, qty = 1 } }); Run(8); assert(table.concat(played, ",") == "31578,118238", "a better one joins: " .. table.concat(played, ","))
