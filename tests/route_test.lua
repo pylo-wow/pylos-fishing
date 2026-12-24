@@ -121,6 +121,12 @@ local function Count() route.Plan(7); return #fm.char.route.stops end
 day, sod = 1, 99; eq(Count(), 4, "not before it"); sod = 100; eq(Count(), 5, "from 2 pm"); sod = 200; eq(Count(), 4, "until 4 pm"); day = 2
 fm.db.poolSpots[7] = { { name = "School of Tastyfish", x = 0.5, y = 0.5, n = 1, visits = 1 } }; eq(Count(), 4, "fished on that day: still only then")
 fm.db.poolSpots[7][2] = { name = "Oily Blackmouth School", x = 0.5, y = 0.5, n = 1, visits = 1 }; eq(Count(), 5, "another pool was there: always")
+for _, name in ipairs({ "School of Tastyfish", "Ein Schwarm Leckerfische" }) do -- far from every known place
+    fm.db.poolSpots[7] = { { name = name, x = 0.2, y = 0.2, n = 1, visits = 1 } }; eq(Count(), 4, "at a place of other pools: stays")
+    fm.db.poolSpots[7] = { { name = name, x = 0.5, y = 0.9, n = 1, visits = 1 } }
+    eq(Count(), 4, "found yourself: " .. name); day, sod = 1, 150; eq(Count(), 6, "while it runs"); day = 2
+    fm.db.poolSpots[7][2] = { name = "Oily Blackmouth School", x = 0.5, y = 0.9, n = 1, visits = 1 }; eq(Count(), 5, "with another pool: always")
+end
 fm.db.poolSpots[7] = nil
 
 -- the minimap: cut off at its edge, round or square

@@ -14,14 +14,14 @@ local CLUSTER_YARDS = 15 -- spots of different pools this close are one icon: sc
 local layer, pins, hooked = nil, {}, false
 
 -- The spots of a map as icons: { x, y, pools = { [name] = { n = catches, visits } }, names = sorted names, none: not fished yet,
--- tournament = the place has a pool only during the fishing tournament }.
+-- always = a known place whose pools do not belong to the fishing tournament }.
 local function Clusters(mapID)
     local w, h = nil, nil
     if fm.MapYards then w, h = fm.MapYards(mapID) end -- map size in yards; unknown: 1000
     if not w then w, h = 1000, 1000 end
     local out, shown, known = {}, {}, fm.poolPlaces[mapID] or {}
-    for i = 1, #known, 2 do out[#out + 1] = { x = known[i] / 1e5, y = known[i + 1] / 1e5, pools = {}, names = {} } end
-    for _, i in ipairs(fm.tournamentPlaces[mapID] or {}) do out[i].tournament = true end
+    for i = 1, #known, 2 do out[#out + 1] = { x = known[i] / 1e5, y = known[i + 1] / 1e5, pools = {}, names = {}, always = true } end
+    for _, i in ipairs(fm.tournamentPlaces[mapID] or {}) do out[i].always = false end
     for _, spot in ipairs(fm.db.poolSpots and fm.db.poolSpots[mapID] or {}) do
         if spot.name and fm.IsPoolName and fm.IsPoolName(spot.name) then
             local c, best = nil, CLUSTER_YARDS * CLUSTER_YARDS

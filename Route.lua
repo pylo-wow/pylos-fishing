@@ -95,8 +95,10 @@ end
 local function Stops(mapID)
     local out, on = {}, Tournament()
     for _, c in ipairs(fm.poolMap.Clusters(mapID)) do
-        local other = not c.tournament -- something else was caught there
-        for _, name in ipairs(c.names) do other = other or not name:lower():find("tastyfish", 1, true) end
+        local other = c.always
+        for _, name in ipairs(c.names) do -- something else was caught there than "School of Tastyfish", "Ein Schwarm Leckerfische"
+            other = other or not (name:lower():find("tastyfish", 1, true) or name:lower():find("leckerfisch", 1, true))
+        end
         if on or other then out[#out + 1] = { c.x, c.y } end
     end
     return out
