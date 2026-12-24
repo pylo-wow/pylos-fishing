@@ -175,12 +175,14 @@ end
 
 fm.OnTick(fm.ExpireSession)
 
--- The game marks the player as away (AFK): the clocks stand until the next cast, fishing mode stays on.
+-- The game marks the player as away (AFK), after minutes without a key: the clocks go back to the end of the
+-- last cast and stand until the next one, fishing mode stays on.
 fm.On("PLAYER_FLAGS_CHANGED", function(unit)
     local s, afk = fm.session, UnitIsAFK("player")
     if unit ~= "player" or not (s and s.realSince) or fm.IsHidden(afk) or not afk then return end
     fm.StopClock()
     fm.StopReal()
+    if not casting then s.real, s.elapsed = s.realAtCast or 0, s.fishAtCast or 0 end
     s.away = true
     if fm.Redraw then fm.Redraw() end
 end)

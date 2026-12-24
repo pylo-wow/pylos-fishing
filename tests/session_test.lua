@@ -124,15 +124,20 @@ handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
 ns.mode.on = true; ns.StartClock(); handlers.UNIT_SPELLCAST_CHANNEL_START("player"); was = ns.FishingTime(s)
 now = now + 12; ns.mode.on = false; ns.StopClock(); handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
 assert(ns.FishingTime(s) == was + 12 and s.cast == 82, "the cast counted its 12 s")
--- marked as away: both clocks stand, the mode stays on; only a cast starts them again
+-- marked as away: both clocks go back to the last cast and stand, the mode stays on; only a cast starts them again
 local afk = false; UnitIsAFK = function() return afk end
 local function Flag(on, unit) afk = on; handlers.PLAYER_FLAGS_CHANGED(unit or "player") end
 ns.mode.on = true; ns.session = nil; ns.NewSession(); s = ns.session; now = now + 20
 Flag(true, "party1"); assert(s.realSince, "somebody else"); Flag(true); now = now + 100
-assert(ns.RealSeconds(s) == 20 and ns.FishingTime(s) == 8 and not s.segSince, "away: the clocks stand")
-Flag(false); now = now + 5; assert(ns.RealSeconds(s) == 20 and not s.segSince, "back: not yet")
+assert(ns.RealSeconds(s) == 0 and ns.FishingTime(s) == 0 and not s.segSince, "away before the first cast: nothing counts")
+Flag(false); now = now + 5; assert(ns.RealSeconds(s) == 0 and not s.segSince, "back: not yet")
 handlers.UNIT_SPELLCAST_CHANNEL_START("player"); now = now + 10
-assert(ns.RealSeconds(s) == 30 and s.segKind == "cast" and not s.away, "the cast starts them"); handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
+assert(ns.RealSeconds(s) == 10 and s.segKind == "cast" and not s.away, "the cast starts them")
+Flag(true); assert(ns.RealSeconds(s) == 10 and ns.FishingTime(s) == 10, "away with the line out: the cast counts"); Flag(false)
+handlers.UNIT_SPELLCAST_CHANNEL_STOP("player"); handlers.UNIT_SPELLCAST_CHANNEL_START("player"); now = now + 20; handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
+now = now + 300; assert(ns.RealSeconds(s) == 330 and ns.FishingTime(s) == 38); Flag(true)
+assert(ns.RealSeconds(s) == 30 and ns.FishingTime(s) == 30 and s.cast == 30, "away: back to the end of the last cast"); Flag(false)
+handlers.UNIT_SPELLCAST_CHANNEL_START("player"); handlers.UNIT_SPELLCAST_CHANNEL_STOP("player")
 -- gone for good: it ends as without the mark, counted up to the last cast; mode off while away: nothing starts it
 now = now + 300; wall = wall + 300; Flag(true); wall = wall + 9 * 60; ns.ExpireSession(); assert(ns.session == s, "14 min: kept")
 ns.mode.on = false; ns.StopClock(); ns.StopReal(); Flag(false); assert(not s.realSince, "mode off: stays off"); Flag(true); ns.mode.on = true
