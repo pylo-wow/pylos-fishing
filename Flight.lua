@@ -27,7 +27,7 @@ local FADE = 0.2                 -- the texts fade once the icon has left
 local RAYS = "Interface/Cooldown/star4"
 -- How much more than usual a line is worth (the whole stack, worth.Marks) decides how loud it is: `rays` = their size in icons (0 = none),
 -- `sparks` thrown at the start, `slam` = how much too big the icon comes in, `hold` = seconds longer on screen,
--- `flash` = a burst of light, `shower` = sparks per second while it stands, `sound` = sound kit of the
+-- `flash` = a burst of light, `shower` = sparks per second while it stands, `sound` = sound kit (by the whole catch, ShowItems) of the
 -- game (measured from the files: every one louder and longer than the one before).
 local TIERS = {
     { rays = 0, sparks = 4, slam = 0, hold = 0 },
@@ -503,11 +503,11 @@ local function StepCard(c, now)
         if not c.sparked then
             c.sparked = true
             for _ = 1, t.sparks do Emit(c.iconX, y, 0, 30, 60 + 30 * c.tier) end
-            -- one sound per catch, that of its best line (it comes first); again only when a better one joins
-            if t.sound and c.tier > (c.batch.rang or 0) and fm.db.catchSound ~= false and PlaySound then
-                c.batch.rang = c.tier
-                pcall(PlaySound, t.sound)
-            end
+        end
+        local b = c.batch -- one sound per catch, again only when more joins and makes it a higher step
+        if b.step > (b.rang or 1) then
+            b.rang = b.step
+            if fm.db.catchSound ~= false and PlaySound then pcall(PlaySound, TIERS[b.step].sound) end
         end
         if now < c.leaveAt then return true end
         c.t0 = now
@@ -627,6 +627,9 @@ local function ShowItems(items, fx, session, append, boxID)
         end
     end
     Sort(b.cards, b.marks) -- more of the same window may be worth more than what stands already
+    -- the sound: a catch by all of it together, what is in a container by its best line; never less than the best item
+    b.step = TierOf(1, b.box and 0 or b.total, b.marks)
+    for _, c in ipairs(b.cards) do b.step = math.max(b.step, c.tier) end
     for i, c in ipairs(b.cards) do c.at = c.at or (#b.cards - i) * (CARD_H + CARD_GAP) end
     local hold = b.fx.hold
     for _, c in ipairs(b.cards) do hold = math.max(hold, b.fx.hold + TIERS[c.tier].hold) end -- a treasure stays longer

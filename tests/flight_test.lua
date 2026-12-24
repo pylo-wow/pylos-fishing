@@ -339,7 +339,7 @@ do
     Run(8); assert(not stage.shown)
 end
 do local old, heard = PlaySound, {}; PlaySound = function(id) heard[#heard + 1] = id end; for i = 1, 3 do ns.flight.PlayStep(i) end; PlaySound = old; assert(table.concat(heard, " ") == "31578 118238 63971", "the sounds of the steps") end
--- a caught container shows what one gave on average; one sound per catch, by the worth of its best line, a container by what it gives on average
+-- a caught container shows what one gave on average; one sound per catch, by the worth of all of it, a container by what it gives on average
 do
     local played = {}
     PlaySound = function(id) played[#played + 1] = id end
@@ -349,6 +349,9 @@ do
     listeners.CATCH({ { id = 1, qty = 1 } }); Run(8); assert(#played == 0, "without a price: silent")
     listeners.CATCH({ { id = 5, qty = 1 }, { id = 600, qty = 1 }, { id = 60, qty = 1 } }); Run(8); assert(table.concat(played, ",") == "63971", "only the best: " .. table.concat(played, ","))
     played = {}; listeners.CATCH({ { id = 5, qty = 1 } }); Run(0.5); listeners.CATCH_MORE({ { id = 60, qty = 1 } }); Run(8); assert(table.concat(played, ",") == "31578,118238", "a better one joins: " .. table.concat(played, ","))
+    played = {}; listeners.CATCH({ { id = 4, qty = 1 }, { id = 2, qty = 1 } }); Run(8); assert(table.concat(played, ",") == "31578", "none of its lines, but all of it: " .. table.concat(played, ","))
+    played = {}; listeners.CATCH({ { id = 4, qty = 1 } }); Run(0.5); listeners.CATCH_MORE({ { id = 4, qty = 1 } }); Run(8); assert(table.concat(played, ",") == "31578", "more of the same joins")
+    played = {}; listeners.CONTAINER_OPENED(5000, { { id = 4, qty = 1 }, { id = 2, qty = 1 } }); Run(9); assert(#played == 0, "out of a container: its best line")
     played = {}; ns.db.catchSound = false; listeners.CATCH({ { id = 600, qty = 1 } }); Run(8); assert(#played == 0 and not stage.shown, "switched off"); ns.db.catchSound = nil; PlaySound = nil
 end
 ns.mode.on = nil

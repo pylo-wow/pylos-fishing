@@ -83,7 +83,7 @@ function worth.Average(id)
     if n > 0 then return sum / n, n end
 end
 
--- What makes a catch special is no fixed sum but how much more it is worth than usual (Flight.lua): a line of a catch than the
+-- What makes a catch special is no fixed sum but how much more it is worth than usual (Flight.lua): a catch, and a line of it, than the
 -- usual one of the zone, the median of its last catches (one treasure does not move it); a line out of a container than what
 -- that kind of container gives on average. Until enough are known only the quality counts.
 -- How many times the usual: db.catchStep2 to 4 and db.boxStep2 to 4, set in the options.

@@ -14,7 +14,7 @@ local SHOW = {
     { "a green item of little worth: like 4 times", { { 5498, 1, 200, 2 } } },
     { "a blue item: like 15 times", { { 19979, 1, 300, 3 } } },
     { "an epic item: like 60 times", { { 19970, 1, 300, 4 } } },
-    { "several at once: one sound, that of the best", { { 6291, 3, 4, 1 }, { 13758, 2, 850, 1 }, { 13422, 1, 4500, 1 } } },
+    { "several at once: one sound, by all of it", { { 6291, 3, 4, 1 }, { 13758, 2, 350, 1 }, { 13422, 1, 1400, 1 } } },
     { "without a price: silent", { { 18365, 1, 0, 0 } } },
     { "a container: like a fish, by what one gives on average", { { 21228, 1, 5000, 1 } } },
     { "a container is opened, little in it: silent", { { 6522, 2, 40, 1 }, { 7974, 1, 60, 1 } }, box = 21150 },
