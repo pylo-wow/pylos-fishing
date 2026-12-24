@@ -19,6 +19,8 @@ assert(#later == #want, "all of them"); SlashCmdList.PYLOSFISHING("demo")
 for _ = 1, 1400 do Run(0.05); for i = #later, 1, -1 do if now >= later[i][1] then table.remove(later, i)[2]() end end end
 assert(#said == #want and table.concat(sounds, ",") == "1221,31578,118238,63971,31578,118238,63971,118238,1221,63971", "one after the other, begun again: only the new one " .. #said)
 Run(8); assert(not stage.shown); said = {}; SlashCmdList.PYLOSFISHING("demo 99"); assert(said[1]:find("/pf demo", 1, true), "help")
+sounds, later = {}, {}; SlashCmdList.PYLOSFISHING("demo sound"); assert(#later == 10); for _, t in ipairs(later) do t[2]() end; assert(#sounds == 10, "all to choose from")
+sounds = {}; SlashCmdList.PYLOSFISHING("demo sound 2"); assert(sounds[1] == 1221 and #sounds == 1, "one"); SlashCmdList.PYLOSFISHING("demo sound 11"); assert(#sounds == 1 and said[#said]:find("1 to 10", 1, true), "help")
 SlashCmdList.PYLOSFISHING("journal"); assert(passed == "journal", "the other commands stay")
 print("catchdemo tests ok")
 ]==]))(...)
