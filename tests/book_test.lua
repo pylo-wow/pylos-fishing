@@ -280,8 +280,10 @@ Click("Winterspring"); Small().open.scripts.OnClick(); eq(title, "Journal - Wint
 Click("Feralas | 9"); Small().open.scripts.OnClick(); eq(j.map.map.item, 10, "the fish is chosen"); eq(j.map.map.id, 2, "in that zone");
 Cross(); Has("Zones 3/4", nil);
 cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2]); Has("Zones 2\n", "one not caught: where to find it"); Has("Tanaris\n"); Has("Winterspring\n"); HasNot("average price", "no numbers"); HasNot("item99", "no name"); HasNot("Catch this fish once")
-Click("Tanaris"); eq(Small().map.id .. " " .. tostring(Small().map.item), "1 99", "its place on the map"); Fills()
-Small().open.scripts.OnClick(); eq(j.map.map.item, 99, "on the big map too"); eq(j.map.filter.text:match("|t (.*)"), "???", "without its name"); Cross(); Has("Zones 2\n")
+Click("Tanaris"); eq(Small().map.id, 1, "the zone"); eq(Small().waterShows, nil, "without its waters"); eq(Small().open.shown, false, "not to be enlarged"); Fills()
+eq(#Small().map.places, 0, "nor its pools"); eq(not Small().note or not Small().note.shown, true, "and no note")
+Click("Winterspring"); eq(Small().map.id, 4, "another zone")
+cards = Row("item10=57").cards; cards[1].scripts.OnClick(cards[1]); eq(Small().open.shown, true, "a caught one: to be enlarged again"); cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2])
 do local real = fm.zoneFish; fm.zoneFish = {}; book.Refresh(); Has("Catch this fish once to unlock its card.", "no zone known"); fm.zoneFish = real; book.Refresh() end
 cards = Row("item10=57").cards
 cards[2].scripts.OnClick(cards[2]); HasNot("Catch this fish once", "a second click closes it"); View("Containers"); Has("item50=5/25"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75.0%"); Has("- value per opening", "no amounts known"); db.boxContents = { [50] = { opened = 4, copper = 20, [500] = 6 } }; book.Refresh(); Has("15c value per opening", "coins and items, not its own price"); db.boxContents = nil; book.Refresh()

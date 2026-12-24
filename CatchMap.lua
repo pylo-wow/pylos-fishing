@@ -311,7 +311,7 @@ function spots.MakeMap(row, open, close)
     end)
 end
 
--- map: see spots.MapOf, or { id, places, session }: only the places of a session (Journal.lua); filter = { text, menu (list.Dropdown) }: the choice in its corner, or none
+-- map: see spots.MapOf, or { id, places, session }: only the places of a session (Journal.lua), bare = true: only the zone itself, not to be enlarged; filter = { text, menu (list.Dropdown) }: the choice in its corner, or none
 function spots.DrawMap(row, map, width)
     local height = spots.Height(width)
     if row.shows ~= map.id then row.view = { 0, 0, 1 } end -- another zone begins with the whole zone
@@ -319,6 +319,7 @@ function spots.DrawMap(row, map, width)
     local left, top, size = unpack(row.view)
     row.left, row.top, row.size = left, top, size
     if row.open then
+        row.open:SetShown(not map.bare)
         row.open:SetFrameLevel(row.box:GetFrameLevel() + 10) -- over the pool icons
     else
         row.zoom:SetShown(size < 1)
@@ -336,12 +337,12 @@ function spots.DrawMap(row, map, width)
     DrawArt(row, map.id, mapW)
     fm.water.Draw(row, map.waters, mapW)
     fm.DrawPoolPins(row, map.id, mapW, mapH, map.item, map.places)
-    if map.places and not row.note then
+    if map.places and not map.bare and not row.note then
         row.note = row.canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         row.note:SetPoint("CENTER")
         row.note:SetText(L("No places known for this session"))
     end
-    if row.note then row.note:SetShown(map.places ~= nil and not map.places[1]) end
+    if row.note then row.note:SetShown(map.places ~= nil and not map.bare and not map.places[1]) end
 end
 
 -- What the map of a zone can show the waters or pools of: { [id] = true }. Not all that was caught there: early catches

@@ -134,7 +134,7 @@ end
 -- Every zone, first those it was caught in, then the others the fish is known for; the head of the list; the zone on the map. A click on a
 -- zone of a fish shows its map, the sign before it folds out its sub-zones. A container has only the count and a link to the map.
 local function Zones(id, zones, also, fish)
-    local new = #zones == 0 -- not caught yet: only where to find it
+    local new = #zones == 0 -- not caught yet: only in which zones it is
     local lines, shown, known = {}, nil, false -- known: some map can show where it is caught
     local there = {} -- [zone] = its map can show where it is caught; asked once each, all its waters are looked through
     for _, of in ipairs({ zones, also }) do for _, z in ipairs(of) do
@@ -150,7 +150,7 @@ local function Zones(id, zones, also, fish)
         lines[#lines + 1] = line
         if not fish then line.cells = Cells(n, nil, MapCell(id, z.id, there[z.id])) return end
         line.cells = Cells(n, Pools(id, z.id))
-        if z.id and (not known or there[z.id]) then
+        if z.id and (new or not known or there[z.id]) then
             line.map, line.click = z.id, function() chosen[id] = z.id; book.Refresh() end
             if not shown or chosen[id] == z.id then shown = z.id end
         end
@@ -191,7 +191,7 @@ function Overview(card)
         local also = AlsoIn(id, {})
         if #also == 0 then return { { { note = L("Catch this fish once to unlock its card.") } }, {} }, nil, LEFT_BOX end
         local found, head, map = Zones(id, {}, also, true)
-        local sides, width = parts.Sides(book.HEIGHT - list.HEIGHTS.cards, found, nil, map, id)
+        local sides, width = parts.Sides(book.HEIGHT - list.HEIGHTS.cards, found, nil, map and { id = map, places = {}, bare = true })
         return sides, head, width
     end
     local fish, box, zones = fm.data.IS_FISH[id], fm.boxes.Is(id), CaughtIn(id)

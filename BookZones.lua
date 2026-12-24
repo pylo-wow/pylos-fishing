@@ -324,14 +324,12 @@ local function Choices(fished, new)
     return out
 end
 
--- What to look for on the map: the fish and containers of the zone that have a card, the most caught there first;
--- and the one the map was opened for (fish), without its name as long as it has none.
-local function ToFind(z, fish)
+-- What to look for on the map: the fish and containers of the zone that have a card, the most caught there first.
+local function ToFind(z)
     local out = {}
     for id in pairs(fm.spots.OnMap(z.id)) do
         local n = z.items[id] or 0
-        if id == fish and fm.FishCaught(id) == 0 then out[#out + 1] = { key = id, name = "???", icon = parts.QUESTION, n = 0 }
-        elseif fm.FishCaught(id) > 0 then out[#out + 1] = { key = id, name = parts.Label(id), icon = parts.Icon(id), n = n, note = n > 0 and LF("%d caught", n) or nil } end
+        if fm.FishCaught(id) > 0 then out[#out + 1] = { key = id, name = parts.Label(id), icon = parts.Icon(id), n = n, note = n > 0 and LF("%d caught", n) or nil } end
     end
     table.sort(out, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
     return out
@@ -342,7 +340,7 @@ local function Map(over)
     local fished, new, by = Zones()
     local z = Resolve(over.zone, by)
     if not z then return nil end
-    local items, shown = ToFind(z, over.fish), nil
+    local items, shown = ToFind(z), nil
     for _, item in ipairs(items) do if item.key == over.fish then shown = item end end
     table.insert(items, 1, { key = 0, name = L("All fish") })
     local map = fm.spots.MapOf(z.id, shown and shown.key)
