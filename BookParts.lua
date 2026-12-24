@@ -146,7 +146,7 @@ function parts.Loot(items, narrow, opened)
         if narrow then table.remove(out, #out - 1); if first.bar then table.remove(out, 1) end end
         return out
     end
-    if all == 0 then return { { note = L("Nothing caught yet.") } } end
+    if all == 0 and not next(opened or {}) then return { { note = L("Nothing caught yet.") } } end
     local lines = {}
     local most = 0
     for _, g in pairs(groups) do most = math.max(most, g[1].n) end

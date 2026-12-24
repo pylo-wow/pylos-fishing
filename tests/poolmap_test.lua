@@ -56,7 +56,7 @@ local plain = CreateFrame
 CreateFrame = function(...) local f = plain(...); f.SetPoint = function(_, _, _, _, a, b) at[f] = { a, b } end; return f end
 local function Near(pin, a, b, what) assert(math.abs(at[pin][1] - a) < 0.01 and math.abs(at[pin][2] - b) < 0.01, what .. ": " .. at[pin][1] .. ", " .. at[pin][2]) end
 local seen = Draw()
-assert(#seen == 1 and #seen[1].cluster.names == 2, "only the place in range, 50 yards north; the other one is 206 yards away")
+assert(seen[1].picture == "pool", "its picture"); assert(#seen == 1 and #seen[1].cluster.names == 2, "only the place in range, 50 yards north; the other one is 206 yards away")
 Near(seen[1], 0, 50, "north is up, half way to the edge")
 local size, alpha
 seen[1].SetSize = function(_, w) size = w end; seen[1].SetAlpha = function(_, a) alpha = a end
