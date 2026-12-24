@@ -336,7 +336,8 @@ View("Pools"); Has("Big Wreckage | 7 | 900c | 7 | 3.5"); Has("Open water, to com
 Tab("history"); Tab("history"); eq(Views(), "<Sessions 3> Tournaments 2", "views")
 for _, field in ipairs({ "at", "key", "took", "perHour" }) do eq(fm.db.journal[1][field], nil, "not written into the saved entry: " .. field) end
 Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
-Has("Feralas | 02.12 10:00 | 1800s | 250yd | 3600c | 7200c | 10 | 9 | 500c"); Has("Tanaris | 01.12 10:00 | 3600s | - | 3600c | 3600c | 50 | 30 | -")
+Has("Feralas | 02.12 10:00 | 1800s | 250yd | 3600c | 7200c | - | 9 | 500c"); Has("Tanaris | 01.12 10:00 | 3600s | - | 3600c | 3600c | - | 30 | -")
+fm.db.journal[2].places = { { x = 0.5, y = 0.5, casts = 9, poolCatches = 11, openCatches = 1 } }; book.Refresh(); Has("7200c | Pool | 9 |"); eq(table.concat(Row("Feralas | 02.12 10:00").line.tip, ", "), "11 from a pool, 1 from open water", "the numbers in its tooltip"); fm.db.journal[2].places = nil; book.Refresh()
 Cell("Zone | Date", "Used up"); Order("Feralas | 02.12 10:00", "Feralas | 02.12 11:00", "Tanaris"); Cell("Zone | Date", "Date"); Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
 Click("Feralas | 02.12 10:00"); Has("3100c left over | 0 got away | 18 catches per hour"); Has("item10 | 9 | 100%"); Has("Used up | 500c"); Has("item70 | 2 |  | 500c"); eq(Map().map.id, 2, "the map of its zone")
 eq(Map().map.waters, nil, "empty"); eq(Map().note.shown, true, "an old one: no places known"); fm.db.journal[2].places = { { x = 0.5, y = 0.5, casts = 10 } }; book.Refresh()

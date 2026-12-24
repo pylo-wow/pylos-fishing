@@ -30,14 +30,28 @@ end
 local function ZoneOf(e) return e.zone or "?" end
 local function Loss(copper) return copper < 0 and "|cffff4040-|r" .. Money(-copper) or Money(copper) end
 
+local KINDS = { pool = { "Pool", "pool" }, mixed = { "Mixed", "poolopen" }, open = { "Open", "openwater" } } -- fm.SessionKind: name, picture as on the map
+local function KindShare(e)
+    local kind, pool, open = fm.SessionKind(e)
+    return kind and pool / (pool + open)
+end
+local function KindText(e)
+    local kind = KINDS[fm.SessionKind(e)]
+    return kind and ("|TInterface/AddOns/PylosFishing/Media/%s.blp:16:16|t %s"):format(kind[2], L(kind[1]))
+end
+local function KindTip(e)
+    local kind, pool, open = fm.SessionKind(e)
+    return kind and { title = ZoneOf(e), LF("%d from a pool", pool), LF("%d from open water", open) } or nil
+end
+
 local COLUMNS = {
     { name = "Date", width = 92, left = true, get = function(e) return e.at end, text = function(e) return e.date or "?" end, color = list.GREY },
     { name = "Zone", get = ZoneOf },
-    { name = "Duration", width = 84, get = function(e) return e.took end, text = function(e) return fm.Duration(e.took) end },
-    { name = "Distance", width = 72, get = function(e) return e.walked end, text = function(e) return e.walked and fm.Distance(e.walked) end },
+    { name = "Duration", width = 72, get = function(e) return e.took end, text = function(e) return fm.Duration(e.took) end },
+    { name = "Distance", width = 66, get = function(e) return e.walked end, text = function(e) return e.walked and fm.Distance(e.walked) end },
     { name = "Value", width = 84, get = function(e) return e.value end, text = function(e) return Money(e.value) end },
     { name = "Gold/h", width = 84, get = function(e) return e.perHour end, text = function(e) return Money(e.perHour) end },
-    { name = "Casts", width = 56, get = function(e) return e.casts end, text = function(e) return tostring(e.casts) end },
+    { name = "Water", width = 86, get = KindShare, text = KindText },
     { name = "Catches", width = 60, get = function(e) return e.catches end, text = function(e) return tostring(e.catches) end },
     { name = "Used up", width = 80, get = function(e) return (e.cost or 0) > 0 and e.cost or nil end,
         text = function(e) return (e.cost or 0) > 0 and Money(e.cost) or nil end },
@@ -47,7 +61,7 @@ local sessionSort, weekSort = { by = 1 }, { by = 1 }
 local function SessionTable(sessions, chosen)
     if #sessions == 0 then return { { note = L("No session yet. Every session with a cast is kept here.") } } end
     return list.Table({ columns = COLUMNS, items = sessions, state = sessionSort, again = book.Refresh, row = function(e)
-        return { id = e.key, name = ZoneOf(e), color = e.running and list.GREEN or nil, on = e.key == chosen, click = function() book.Toggle(e.key) end }
+        return { id = e.key, name = ZoneOf(e), color = e.running and list.GREEN or nil, on = e.key == chosen, tip = KindTip(e), click = function() book.Toggle(e.key) end }
     end })
 end
 

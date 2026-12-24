@@ -93,7 +93,7 @@ end
 --------------------------------------------------------------------
 
 -- s.places, of the zone it is in: { { x, y = where you stood, casts, open = { [id] = n }, pools = { [name] = { [id] = n } }, items =
--- what is in neither, not known whether from a pool }, ... }. Older sessions have none.
+-- what is in neither, not known whether from a pool, poolCatches, openCatches = how many catches }, ... }. Older sessions have none.
 local PLACE_YARDS = 15 -- casts this close are one place, as with the pools (PoolMap.lua)
 
 fm.Listen("LINE_OUT", function(cast, again)
@@ -141,6 +141,21 @@ function fm.CountPlace(ctx, from)
         end
         ctx.from = from
     end
+    if ctx.placed and ctx.from ~= nil and ctx.items[1] then
+        local key = ctx.from and "poolCatches" or "openCatches"
+        ctx.place[key] = (ctx.place[key] or 0) + 1
+    end
+end
+
+-- Whether a session was pool or open water fishing: "pool", "open" or "mixed", and its catches from both. nil: too few whose
+-- origin is known. The origin of a single catch can be wrong (the game does not tell it), most of a session hardly.
+local KNOWN, MOST = 10, 0.8
+function fm.SessionKind(e)
+    local pool, open = 0, 0
+    for _, p in ipairs(e.places or {}) do pool, open = pool + (p.poolCatches or 0), open + (p.openCatches or 0) end
+    local known = pool + open
+    if known < KNOWN or known * 2 < e.catches then return nil, pool, open end
+    return pool >= known * MOST and "pool" or open >= known * MOST and "open" or "mixed", pool, open
 end
 
 local function Fished(e) return e.casts > 0 or e.catches > 0 end

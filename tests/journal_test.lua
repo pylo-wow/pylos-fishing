@@ -179,6 +179,11 @@ map, mapName = 200, "Feralas"; local d = Cast(0.6, 0.5); assert(#s.places == 1 a
 ns.CountPlace(c); ns.CountPlace(c, false); assert(s.parts[1].places[2].open[10] == 2, "a late catch goes to the old zone")
 ns.StopClock(); listens.LINE_OUT({ ctx = { map = 200, x = 0.6, y = 0.5 } }); assert(s.places[1].casts == 1, "a paused session does not count")
 ns.NewSession(); ns.CountPlace(d); ns.CountPlace(d, "Eel Swarm"); assert(db.journal[2].places[1].pools["Eel Swarm"][10] == 2, "answered after the session ended"); assert(not ns.session.places, "the next one begins without")
+-- pool or open water: four of five known catches decide, too few known say nothing
+assert(db.journal[2].places[1].poolCatches == 1 and not db.journal[2].places[1].openCatches and db.journal[1].places[1].openCatches == 1, "each catch counted once")
+local function Kind(pool, open, catches) return (ns.SessionKind({ catches = catches or pool + open, places = { { poolCatches = pool }, { openCatches = open } } })) end
+assert(Kind(8, 2) == "pool" and Kind(2, 8) == "open" and Kind(7, 3) == "mixed" and Kind(3, 7) == "mixed", "most of them decide")
+assert(Kind(9, 0) == nil and Kind(10, 0, 21) == nil and Kind(10, 0, 20) == "pool" and ns.SessionKind({ catches = 50 }) == nil, "too little known")
 -- what came out of containers: each zone has its own
 s = ns.session; s.casts, s.opened, s.openedN, s.openedCopper = 1, { [11] = { [500] = 2 } }, { [11] = 1 }, { [11] = 30 }
 map, mapName = 100, "Tanaris"; Cast(0.5, 0.5); s.opened[11][500], s.opened[11][501], s.openedN[11], s.openedCopper[11] = 5, 1, 3, 40
