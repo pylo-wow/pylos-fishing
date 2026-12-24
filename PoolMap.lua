@@ -1,5 +1,5 @@
 -- Saved pool spots on the world map, the minimap and the map of a zone in the journal (CatchMap.lua).
--- The places where pools can appear are known for the old zones (PoolPlaces.lua); what you
+-- The places where pools can appear are known for the old zones (PoolPlaces.lua): grey until you fished there; what you
 -- caught next to one is shown on it, more exact than the guess where the bobber lay.
 -- One icon (a fishing pool) per place with known pool spots on the shown map, own frames on the map canvas (no map
 -- data provider: Blizzard's pin classes taint in Forever). Schools share their places, so the tooltip lists every pool
@@ -154,8 +154,8 @@ local function Middle(g, width, height)
 end
 
 -- Places whose icons would come closer than GAP pixels on a map `width` x `height` as one, until none do; a place has an icon
--- of `size`, several one of `big`. Gives what Clusters gives, with count = how many places,
--- tiers = the trunks there; tier only when there is but one.
+-- of `size`, several one of `big`. Gives what Clusters gives, with count = how many places, new = how many of them were not
+-- fished yet, tiers = the trunks there; tier only when there is but one.
 local function Bundles(clusters, width, height, size, big)
     local groups, out = {}, {}
     for i, c in ipairs(clusters) do groups[i] = { c, x = c.x, y = c.y } end
@@ -184,9 +184,10 @@ local function Bundles(clusters, width, height, size, big)
         if #g == 1 then
             out[i] = g[1]
         else
-            local b = { x = g.x, y = g.y, pools = {}, names = {}, kinds = "", count = #g, tiers = {} }
+            local b = { x = g.x, y = g.y, pools = {}, names = {}, kinds = "", count = #g, new = 0, tiers = {} }
             local seen = {}
             for _, c in ipairs(g) do
+                if not c.names[1] then b.new = b.new + 1 end
                 for _, name in ipairs(c.names) do
                     local p = b.pools[name]
                     if not p then p = { n = 0, visits = 0 }; b.pools[name] = p; b.names[#b.names + 1] = name end
@@ -260,6 +261,8 @@ local function Pin(parent)
             GameTooltip:AddLine(("|T%s:16:16|t %s"):format(fm.ItemIcon(trunk[1]) or "Interface/Icons/INV_Misc_QuestionMark", fm.ItemName(trunk[1]) or "?"),
                 trunk[2], trunk[3], trunk[4])
         end
+        if not c.names[1] then GameTooltip:AddLine(L("Not fished yet"), 0.6, 0.6, 0.6)
+        elseif c.count and c.new > 0 then GameTooltip:AddLine(LF("%d not fished yet", c.new), 0.6, 0.6, 0.6) end
         for _, name in ipairs(c.names) do
             local p = c.pools[name]
             GameTooltip:AddLine(LF("%s: %d catches, fished %d times", name, p.n, p.visits), 1, 1, 1)
@@ -279,13 +282,16 @@ local function Pin(parent)
     return pin
 end
 
-local function Fill(pin, c)
+local function Fill(pin, c) -- grey where you have not fished, the others lie over them
     if pin.cluster == c then return end
+    local fished = c.names[1] ~= nil
     pin.cluster = c
+    pin.icon:SetDesaturated(not fished)
+    pin.glow:SetDesaturated(not fished)
     local trunk = TRUNKS[c.tier]
     pin.rim:SetShown(trunk ~= nil)
     if trunk then pin.rim:SetVertexColor(trunk[2], trunk[3], trunk[4]) end
-    pin:SetFrameLevel(pin.ground:GetFrameLevel() + 5) -- asked anew: a raised window moves up
+    pin:SetFrameLevel(pin.ground:GetFrameLevel() + (fished and 6 or 5)) -- asked anew: a raised window moves up
 end
 
 local function Update()

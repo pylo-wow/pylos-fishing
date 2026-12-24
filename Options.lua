@@ -134,7 +134,7 @@ local function fishing()
             { kind = "check", field = "poolAsk", label = "Ask about pools",
               tip = "Asks once when a catch might come from a pool. Your answers improve pool statistics and map pins." },
             { kind = "check", field = "poolKnown", label = "Pools you have not fished yet", changed = repin,
-              tip = "Shows known places of pools where you have not fished yet. A pool is not always there. The new zones have none." },
+              tip = "Shows known places of pools in grey until you fish there. A pool is not always there. The new zones have none." },
             settings.POOL_ICONS[1], settings.POOL_ICONS[2], settings.POOL_ICONS[3],
             { kind = "check", field = "poolMinimap", label = "Pools on the minimap", changed = repin,
               tip = "Shows the pools on the minimap too. The mouse over one says what you caught there." },
