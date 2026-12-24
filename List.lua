@@ -3,13 +3,13 @@
 --   row:      { name, icon, cells, indent, arrow = "open" | "closed", fold = click on that sign alone, on = chosen, dim, click, tip, water, bonus }
 --   head:     { head = text, count = grey behind it, cells, arrow, click, sorted = "up" | "down" }
 -- a line may have an id: what it is known by in the next drawing, when lines fold in or out;
---   tiles:    { tiles = { { value, label, color, click = function, on = chosen, tip }, ... }, short = room left free at the right }
+--   tiles:    { tiles = { { value, label, color, click = function, on = chosen, tip }, ... } }
 --   title:    { title, sub, icon }          cap:  { cap = small grey line }
 --   note:     { note = grey text, wraps }   advice: { advice = gold text with a bar at its left, wraps }
 --   gap:      { gap = height }
 --   switch:   { switch = { { name, on, click }, ... } }: buttons in a row
 --   prizes:   { prizes = { { id, reward, name, icon, got }, ... } }: icons, each with its name
---   panel:    { panel = { left, right }, top = a line that stays over the left, left = width of that side (without a right one it takes all), views = buttons over both { { name, on, click }, ... }, of = what they are of, color = its edge, close = function }: a box under a line of cards. That line
+--   panel:    { panel = { left, right }, top = a line that stays over the left, left = width of that side (without a right one it takes all), views = buttons over both { { name, on, click }, ... }, of = what they are of, color = its edge }: a box under a line of cards. That line
 --             goes to the top (the first of them stays under what is over it), the box fills the rest, each side scrolls for itself;
 --             the lines around it do not scroll until it is gone
 --   host:     { host = frame, height, indent }: a frame of the caller, for lines with controls of their own (Settings.lua)
@@ -322,7 +322,6 @@ end
 
 function DRAW.tiles(f, line, w)
     local n = #line.tiles
-    w = w - (line.short or 0)
     local each = (w - (n - 1) * TILE_GAP) / n
     for i = 1, math.max(n, #f.tiles) do
         local t, tile = f.tiles[i], line.tiles[i]
@@ -507,8 +506,6 @@ end
 function MAKE.panel(pane)
     local f = CreateFrame("Frame", nil, pane.canvas)
     f.outer, f.edge, f.buttons, f.sides = pane, Box(f), {}, { list.New(f), list.New(f), list.New(f) } -- left, right, what stays over the left
-    f.sides[2].bar:SetPoint("TOPRIGHT", -1, -20) -- under the cross
-    f.cross = fm.CloseButton(f, function() f.line.close() end)
     return f
 end
 
@@ -527,7 +524,7 @@ function DRAW.panel(f, line, w)
     left:Draw(line.panel[1])
     right:SetShown(line.panel[2] ~= nil)
     if line.panel[2] then
-        right:Place(x, y, w - x - 2, high) -- its first line leaves the cross room
+        right:Place(x, y, w - x - 2, high)
         right:Draw(line.panel[2])
     end
     top:SetShown(line.top ~= nil)

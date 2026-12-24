@@ -368,7 +368,6 @@ function book.Refresh()
     if page.box then
         local box = page.box
         box.of, box.color = tostring(now.entry) .. ":" .. (now.part or ""), fm.list.GREY
-        box.close = function() book.Toggle(now.entry) end
         frame.box:Draw({ box })
     end
     if page.list then frame.list:Draw(page.list, reveal) end

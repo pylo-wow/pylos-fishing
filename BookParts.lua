@@ -79,7 +79,7 @@ local AROUND, BESIDE = 20, 50
 function parts.Sides(high, lines, tiles, map, item)
     high = high - AROUND - (tiles and list.HEIGHTS.tiles or 0)
     local width, right = math.floor(high * 1.5), {}
-    if tiles then right[1] = { tiles = tiles, short = 24 } end -- beside the cross
+    if tiles then right[1] = { tiles = tiles } end
     if map then right[#right + 1] = SmallMap(map, item, width) end
     return { lines, #right > 0 and right or nil }, fm.book.WIDTH - BESIDE - width
 end

@@ -74,7 +74,7 @@ local function CardTable(page, cards, query, view, open)
         if c.id == open then c.on, row.on, shown = true, true, c end
         if row.on and (i % parts.PER_ROW == 0 or i == #found) then
             local sides, top, left = Overview(shown, i <= parts.PER_ROW)
-            lines[#lines + 1] = { panel = sides, top = top, left = left, of = shown.id, close = shown.click, color = shown.tier and shown.tier.color or GREY }
+            lines[#lines + 1] = { panel = sides, top = top, left = left, of = shown.id, color = shown.tier and shown.tier.color or GREY }
             lines[#lines + 1] = { gap = 9 }
         end
     end
@@ -198,7 +198,7 @@ function Overview(card, first)
     local found, head, map = Zones(id, zones, fish and AlsoIn(id, zones) or {}, fish)
     local left, top = Inside(id)
     if left then
-        local right = { { tiles = tiles, short = 24 }, head } -- beside the cross
+        local right = { { tiles = tiles }, head }
         for _, line in ipairs(found) do right[#right + 1] = line end
         return { left, right }, top, LEFT_BOX
     end
