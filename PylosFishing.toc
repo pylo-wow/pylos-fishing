@@ -36,6 +36,7 @@ Skill.lua
 Worth.lua
 Tally.lua
 Stats.lua
+MapArt.lua
 CatchMap.lua
 Waters.lua
 WaterMap.lua

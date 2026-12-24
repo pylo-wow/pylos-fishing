@@ -19,7 +19,9 @@ Entertainment.
 
 The client's DB2 tables `UiMapAssignment`, `UiMap`, `AreaTable` (the zone of
 a position), `SpellEffect` (spells that put out a fishing bobber or a
-temporary enchantment) and `ItemSparse` (vendor prices), read as CSV from [wago.tools](https://wago.tools/db2).
+temporary enchantment), `ItemSparse` (vendor prices), `UiMapXMapArt`, `WorldMapOverlay` and `WorldMapOverlayTile` (which
+pictures of the client make up a fully explored zone map, `MapArt.lua`: only their numbers and places, no art), read as CSV from
+[wago.tools](https://wago.tools/db2).
 
 ## The game client's terrain
 

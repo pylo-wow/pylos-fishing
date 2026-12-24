@@ -168,13 +168,14 @@ local function Piece(row, file, x, y, w, h, fileW, fileH, sub)
     t:Show()
 end
 
-local function FileSize(pixels) -- a piece at the edge lies in the smallest file of 16, 32, 64 ... that holds it
-    local size = 16
+local function FileSize(pixels, least) -- a piece at the edge lies in the smallest file of 16, 32, 64 ... that holds it
+    local size = least or 16
     while size < pixels do size = size * 2 end
     return size
 end
 
--- The art of the zone map as the world map draws it: the ground in tiles, over it the parts already explored.
+-- The art of the zone map as the world map draws it where all is explored: the ground in tiles, over it every piece (MapArt.lua; the
+-- game itself names only those the character has explored).
 local function DrawArt(row, mapID, width)
     local key = mapID .. ":" .. width
     if row.art == key then return end
@@ -191,15 +192,13 @@ local function DrawArt(row, mapID, width)
                     math.min(tileH, layer.layerHeight - r * tileH), tileW, tileH, -7)
             end
         end
-        local explored = C_MapExplorationInfo and C_MapExplorationInfo.GetExploredMapTextures(mapID)
-        for _, part in ipairs(explored or {}) do
-            local wide, tall = math.ceil(part.textureWidth / tileW), math.ceil(part.textureHeight / tileH)
-            for r = 0, part.isShownByMouseOver and -1 or tall - 1 do
-                for c = 0, wide - 1 do
-                    local w, h = math.min(tileW, part.textureWidth - c * tileW), math.min(tileH, part.textureHeight - r * tileH)
-                    Piece(row, part.fileDataIDs[r * wide + c + 1], part.offsetX + c * tileW, part.offsetY + r * tileH, w, h,
-                        w < tileW and FileSize(w) or tileW, h < tileH and FileSize(h) or tileH, part.isDrawOnTopLayer and -5 or -6)
-                end
+        for _, part in ipairs(fm.mapArt[mapID] or {}) do
+            local partW, partH, left, top = unpack(part, 1, 4)
+            local wide = math.ceil(partW / tileW)
+            for i = 0, #part - 5 do
+                local x, y = i % wide * tileW, math.floor(i / wide) * tileH
+                local w, h = math.min(tileW, partW - x), math.min(tileH, partH - y)
+                Piece(row, part[i + 5], left + x, top + y, w, h, FileSize(w, part.least), FileSize(h, part.least), -6)
             end
         end
     end
@@ -287,9 +286,9 @@ function spots.MakeMap(row)
         if math.abs(x - pressX) <= CLICK and math.abs(y - pressY) <= CLICK then fm.water.Click(row) end
         pressX = nil
     end)
-    row:SetScript("OnHide", function() -- what was explored meanwhile is there the next time
+    row:SetScript("OnHide", function()
         Drop()
-        row.art, row.view, row.shows, row.poolShows = nil, nil, nil, nil
+        row.view, row.shows, row.poolShows = nil, nil, nil
         fm.water.Point(nil)
         fm.water.Close(row)
     end)

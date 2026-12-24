@@ -68,13 +68,14 @@ C_Map = { GetMapInfo = function(id) return { name = "zone" .. id } end }
 local fields, subs = spots.Fields(5, 1)
 assert(#fields == 3 and fields[1].sub == "A" and fields[3].n == 1 and fields[2].x == 0.03 and fields[2].y == 0.03, "the most first, in the middle of its field")
 assert(#subs == 2 and subs[2].key == "B" and subs[2].n == 5, "sub-zones")
--- the art: tiles cut at the edge, explored parts from files of 16, 32, 64 ...; not again while nothing changed
+-- the art: tiles cut at the edge, the pieces over them (explored or not) from files of 16 (some: 32), 64 ...; not again while nothing changed
 local reads = 0
 C_Map.GetMapArtLayers = function() reads = reads + 1; return { { layerWidth = 1000, layerHeight = 600, tileWidth = 256, tileHeight = 256 } } end
 C_Map.GetMapArtLayerTextures = function() local t = {} for i = 1, 12 do t[i] = 100 + i end return t end
-C_MapExplorationInfo = { GetExploredMapTextures = function() return {
-    { textureWidth = 300, textureHeight = 100, offsetX = 10, offsetY = 20, fileDataIDs = { 201, 202 } },
-    { textureWidth = 50, textureHeight = 50, offsetX = 0, offsetY = 0, fileDataIDs = { 203 }, isShownByMouseOver = true } } end }
+assert(loadfile(dir .. "/MapArt.lua"))("PylosFishing", ns)
+for id, parts in pairs(ns.mapArt) do for _, p in ipairs(parts) do assert(#p == 4 + math.ceil(p[1] / 256) * math.ceil(p[2] / 256), "a file for every piece of map " .. id) end end
+assert(ns.mapArt[1434] and ns.mapArt[1418], "zones with and without water")
+ns.mapArt = { [1] = { { 300, 266, 10, 20, 201, 202, 203, 204, least = 32 }, { 266, 100, 0, 0, 205, 206 } } }
 local row = Frame()
 spots.MakeMap(row)
 row.canvas.CreateTexture = function()
@@ -96,10 +97,12 @@ assert(row.zoom.shown and row.zoom.text == "Whole zone" and math.abs(at.w - 750)
 spots.DrawMap(row, rows3, 500); assert(reads == 2, "the art is not set again")
 row.zoom.scripts.OnClick()
 assert(not row.zoom.shown and at.w == 500, "the whole zone")
-assert(row.used == 14, "12 tiles and 2 explored pieces, none for the mouse-over part")
-local last, part = row.pieces[12], row.pieces[14]
+assert(row.used == 18, "12 tiles and 6 pieces")
+local last, part, under, thin = row.pieces[12], row.pieces[14], row.pieces[15], row.pieces[18]
 assert(last.file == 112 and last.x == 384 and last.y == -256 and last.w == 116 and last.right == 232 / 256 and last.bottom == 88 / 256, "the last tile is cut")
-assert(part.file == 202 and part.x == 133 and part.y == -10 and part.w == 22 and part.right == 44 / 64 and part.bottom == 100 / 128, "the rest of an explored part")
+assert(part.file == 202 and part.x == 133 and part.y == -10 and part.w == 22 and part.right == 44 / 64 and part.bottom == 1, "the rest of a part")
+assert(under.file == 203 and under.x == 5 and under.y == -138 and under.h == 5 and under.bottom == 10 / 32, "its next row, from files not under 32")
+assert(thin.file == 206 and thin.right == 10 / 16 and thin.bottom == 100 / 128, "others go down to 16")
 spots.DrawMap(row, rows3, 500); assert(reads == 3, "the art is set once per zoom")
 -- the choice in the corner: only where there is one; another fish leaves the part shown as it is
 assert(not row.filter.shown, "none")
