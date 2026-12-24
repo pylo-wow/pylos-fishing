@@ -19,7 +19,7 @@ UISpecialFrames = {}
 local root = CreateFrame("Frame"); root.w, root.h = 1820, 1024
 local fm = H.newFm()
 fm.Root = function() return root end
-fm.db = { volume = 1, size = 3, style = "zzz" }
+fm.db = { volume = 1, size = 3, style = "zzz", nA = 4, nB = 15 }
 fm.Redraw = function() fm.settings.Refresh() end
 fm.SkillsBackground, fm.HideTooltip = function() end, function() end
 fm.PosField = function(field) return field end
@@ -59,6 +59,7 @@ fm.settings = { Pages = function()
                 { kind = "pad", field = "padStop", title = "Stop button" },
                 { kind = "text", label = "Only a text" },
                 { kind = "toggles", section = "Second part", label = "Which ones", toggles = { { "tA", "1" }, { "tB", "Two" } }, changed = function() toggled = (toggled or 0) + 1 end },
+                { kind = "numbers", section = "Second part", label = "Numbers", fields = { "nA", "nB" }, play = function(i) heard = i end },
             } },
         } },
         { name = "Data", groups = {
@@ -178,10 +179,17 @@ group("Reading"); H.eq(find(win.detail, "A page of text.") ~= nil, true, "text")
 local function search(text) win.search:SetText(text); win.search.scripts.OnTextChanged(win.search) end
 search("  LOOT "); H.eq(find(win.detail, "1 found") ~= nil, true, "label and tip"); H.eq(find(win.detail, "Fishing > Keybinds") ~= nil, true, "where it is"); H.eq(hosts()[1], quick, "the option itself"); H.eq(title, "Journal - Settings", "title")
 search("wipe"); H.eq(find(win.detail, "Data > Danger") ~= nil, true, "button text")
-search("fishing"); H.eq(find(win.detail, "13 found") ~= nil, true, "page name: hidden options do not count")
+search("fishing"); H.eq(find(win.detail, "14 found") ~= nil, true, "page name: hidden options do not count")
 -- several on/off values in one row
 search("which ones"); local two = button(hosts()[1], "Two"); H.eq(two.on, false, "off"); click(two)
 H.eq(fm.db.tB, true, "its own field"); H.eq(fm.db.tA, nil, "not the other"); H.eq(two.on, true, "lit"); H.eq(toggled, 1, "changed ran"); click(two); H.eq(fm.db.tB, false, "off again")
+-- numbers to type, each with a button for its sound
+search("numbers"); local nums, plays = {}, {}; for _, f in ipairs(ALL_FRAMES) do if f.parent == hosts()[1] then
+    if f.ftype == "EditBox" then table.insert(nums, 1, f) elseif f.atlas then table.insert(plays, 1, f) end end end
+local function typed(box, text) box:SetText(text); box.scripts.OnTextChanged(box) end
+H.eq(nums[1].text .. "|" .. nums[2].text, "4|15", "the values, from the left"); typed(nums[1], "2,5"); H.eq(fm.db.nA, 2.5, "counts at once, a comma too"); H.eq(fm.db.nB, 15, "not the other")
+for _, bad in ipairs({ "", "x", "0", "-3" }) do typed(nums[1], bad); H.eq(fm.db.nA, 2.5, "no number above 0: " .. bad) end
+nums[1].scripts.OnEditFocusLost(nums[1]); H.eq(nums[1].text, "2.5", "put back"); click(plays[2]); H.eq(heard, 2, "plays the second"); click(plays[1]); H.eq(heard, 1, "and the first")
 search("zzz"); H.eq(find(win.detail, "Nothing found.") ~= nil, true, "nothing")
 search("reading"); for _, f in ipairs(win.detail.shownLines) do if f.name and f.name.text == "Reading" then click(f) break end end; H.eq(title, "Journal - Settings: Reading", "to the page"); H.eq(win.search.text, "", "search over")
 sounds.stops = 0; search("loud"); H.eq(sounds.stops, 1, "a playing example stops: its button may be gone")

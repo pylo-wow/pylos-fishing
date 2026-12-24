@@ -86,8 +86,8 @@ end
 -- What makes a catch special is no fixed sum but how much more it is worth than usual (Flight.lua): a line of a catch than the
 -- usual one of the zone, the median of its last catches (one treasure does not move it); a line out of a container than what
 -- that kind of container gives on average. Until enough are known only the quality counts.
-local CATCHES, CATCHES_MIN, CATCH_TIMES = 50, 10, { 4, 15, 60 }
-local OPENINGS_MIN, BOX_TIMES = 5, { 1, 2, 4 }
+-- How many times the usual: db.catchStep2 to 4 and db.boxStep2 to 4, set in the options.
+local CATCHES, CATCHES_MIN, OPENINGS_MIN = 50, 10, 5
 local LEAST = 100 -- below 1 silver nothing is special, however little is usual
 
 -- db.catchValues[map] = { { value, day }, ... }: its last catches, without containers, the oldest first
@@ -115,16 +115,16 @@ end
 
 -- The copper from which a line is of the second, third and fourth step: out of container `boxID`, else caught on `map`.
 function worth.Marks(map, boxID)
-    local usual, times
+    local usual, step
     if boxID then
         local each, n = worth.PerOpening(boxID)
-        if each and n >= OPENINGS_MIN then usual, times = each, BOX_TIMES end
+        if each and n >= OPENINGS_MIN then usual, step = each, "boxStep" end
     else
         local each, n = worth.UsualCatch(map)
-        if n >= CATCHES_MIN then usual, times = each, CATCH_TIMES end
+        if n >= CATCHES_MIN then usual, step = each, "catchStep" end
     end
     local marks = {}
-    for i = 1, 3 do marks[i] = usual and math.max(LEAST, usual * times[i]) or math.huge end
+    for i = 1, 3 do marks[i] = usual and math.max(LEAST, usual * fm.db[step .. i + 1]) or math.huge end
     return marks
 end
 

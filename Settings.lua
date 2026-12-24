@@ -58,6 +58,15 @@ local function makeButton(parent, text, width)
     return b
 end
 
+local function makePlay(parent, click)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(18, 18)
+    b:SetNormalAtlas("creditsscreen-assets-buttons-play")
+    b:SetHighlightTexture("Interface/Buttons/UI-Common-MouseHilight", "ADD")
+    b:SetScript("OnClick", click)
+    return b
+end
+
 -- up to `control`, without one over the whole row
 local function makeLabel(row, control)
     local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -118,6 +127,42 @@ function builders.toggles(option, row)
     return function() for i, b in ipairs(buttons) do b.Mark(fm.db[option.toggles[i][1]]) end end
 end
 
+-- several numbers to type in one row: option.fields = { field, ... }; anything above 0 counts at once, the rest is put back.
+-- option.play(i): right of each one a button that plays its sound
+function builders.numbers(option, row)
+    local boxes, before = {}, nil -- before: the control right of the next one
+    local function put(control, gap)
+        if before then control:SetPoint("RIGHT", before, "LEFT", -gap, 0) else control:SetPoint("RIGHT", -EDGE, 0) end
+        before = control
+    end
+    for i = #option.fields, 1, -1 do -- from the right edge
+        local field = option.fields[i]
+        if option.play then
+            local play = makePlay(row, function() option.play(i) end)
+            put(play, 14)
+            attachTip(play, LF("Step %d", i), "Plays the sound of this step.")
+        end
+        local box = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+        box:SetSize(44, 20)
+        box:SetAutoFocus(false)
+        box:SetMaxLetters(5)
+        box:SetJustifyH("CENTER")
+        put(box, option.play and 4 or 12)
+        function box.Write() box:SetText(tostring(fm.db[field])) end
+        box:SetScript("OnTextChanged", function(self)
+            local value = tonumber(((self:GetText() or ""):gsub(",", ".")))
+            if value and value > 0 and value < math.huge then fm.db[field] = value end
+        end)
+        box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        box:SetScript("OnEditFocusLost", box.Write)
+        attachTip(box, option.label, option.tip)
+        boxes[i] = box
+    end
+    makeLabel(row, boxes[1]):SetText(L(option.label))
+    return function() for _, box in ipairs(boxes) do if not box:HasFocus() then box.Write() end end end
+end
+
 function builders.step(option, row)
     local function move(direction)
         local value = (tonumber(fm.db[option.field]) or option.min) + direction * option.step
@@ -152,11 +197,8 @@ function builders.slider(option, row)
     makeLabel(row, slider):SetText(L(option.label))
     local play
     if option.play then
-        play = CreateFrame("Button", nil, row)
-        play:SetSize(18, 18)
+        play = makePlay(row, function() fm.soundTest.Toggle(option.field); allRefresh() end)
         play:SetPoint("RIGHT", -EDGE - 4, 0)
-        play:SetHighlightTexture("Interface/Buttons/UI-Common-MouseHilight", "ADD")
-        play:SetScript("OnClick", function() fm.soundTest.Toggle(option.field); allRefresh() end)
         attachTip(play, "Example sounds", "Plays examples at the volumes of fishing mode until you click again. At 0% there is nothing to hear: move the slider up.")
     end
     local unit = option.unit or ""

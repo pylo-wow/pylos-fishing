@@ -54,6 +54,7 @@ local function resetOptions()
         for _, group in ipairs(page.groups) do
             for _, option in ipairs(group.options or {}) do
                 for _, toggle in ipairs(option.toggles or {}) do fm.db[toggle[1]] = fm.DEFAULTS.account[toggle[1]] end
+                for _, field in ipairs(option.fields or {}) do fm.db[field] = fm.DEFAULTS.account[field] end
                 if VALUE_KINDS[option.kind] and option.field or option.toggles then
                     if option.field then fm.db[option.field] = fm.DEFAULTS.account[option.field] end
                     if option.changed and not seen[option.changed] then
@@ -81,6 +82,8 @@ end
 local function clearPads()
     for _, slot in ipairs({ "padCast", "padStop", "padMount", "padWalk" }) do fm.pad.Clear(slot) end
 end
+
+local function playStep(i) fm.flight.PlayStep(i) end -- Flight.lua is loaded later
 
 -- why an option that is on does nothing now (option.idle)
 local function noAutoLoot()
@@ -234,7 +237,11 @@ local function display()
             { kind = "check", field = "catchEffects", label = "Catch display and skill-up light",
               tip = "Name, value and total of a catch above the cast timer, then the icons fly into the window; a skill-up lights the cast timer." },
             { kind = "check", field = "catchSound", label = "Sound of valuable catches", dep = "catchEffects",
-              tip = "For a green item or a line worth 4 times the usual catch of the zone; other sounds from 15 and 60 times. What is in a container is compared with what it gives on average." },
+              tip = "For a green item or a line worth much more than usual, a bigger one for each of the three steps below." },
+            { kind = "numbers", fields = { "catchStep2", "catchStep3", "catchStep4" }, label = "Steps for a catch", dep = "catchEffects", play = playStep,
+              tip = "From how many times the usual catch of the zone a line has the first, second and third step of rays and sound. A green item always has at least the first, a blue one the second, an epic one the third." },
+            { kind = "numbers", fields = { "boxStep2", "boxStep3", "boxStep4" }, label = "Steps for what is in a container", dep = "catchEffects", play = playStep,
+              tip = "From how many times what the container gives on average a line out of it has the first, second and third step of rays and sound. Green, blue and epic items always have at least the first, second and third." },
             { kind = "check", field = "cardReveal", label = "Collector card reveal",
               tip = "New cards and tiers appear big on screen. Off: a chat line and a banner." },
             { kind = "check", field = "cardSound", label = "Sound of the card reveal", dep = "cardReveal",
