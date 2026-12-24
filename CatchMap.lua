@@ -237,7 +237,8 @@ function spots.Cursor(row)
         row.top + (row.box:GetTop() - y) / spots.Height(row.width) * row.size
 end
 
-function spots.MakeMap(row)
+-- click: for a small map that shows the whole zone and only takes this click; else one to move and zoom in, with tooltips
+function spots.MakeMap(row, click)
     row.pieces = {}
     row.box = CreateFrame("Frame", nil, row) -- the window on the map
     row.box:SetPoint("TOPLEFT")
@@ -246,6 +247,22 @@ function spots.MakeMap(row)
     local shade = row.canvas:CreateTexture(nil, "BORDER") -- the waters stand out better
     shade:SetAllPoints()
     shade:SetColorTexture(0, 0, 0, 0.25)
+    local function Drop() row.box:SetScript("OnUpdate", nil) end
+    row:SetScript("OnHide", function()
+        Drop()
+        row.view, row.shows, row.poolShows = nil, nil, nil
+        fm.water.Point(nil)
+        fm.water.Close(row)
+    end)
+    if click then
+        row.cover = CreateFrame("Button", nil, row.box) -- over the pool icons
+        row.cover:SetAllPoints()
+        row.cover:SetScript("OnClick", click)
+        local text = fm.list.Text(row.cover, "GameFontNormalSmall", "RIGHT")
+        text:SetPoint("BOTTOMRIGHT", -6, 5)
+        text:SetText(L("Click: big map"))
+        return
+    end
     local function Button(width, point, x, y, text, click)
         local b = CreateFrame("Button", nil, row.box, "UIPanelButtonTemplate")
         b:SetSize(width, 20)
@@ -278,19 +295,12 @@ function spots.MakeMap(row)
             Look(row, left - (nowX - x) / row.width * row.size, top + (nowY - y) / spots.Height(row.width) * row.size, row.size)
         end)
     end)
-    local function Drop() row.box:SetScript("OnUpdate", nil) end
     row.box:SetScript("OnMouseUp", function(_, button)
         Drop()
         if button ~= "LeftButton" or not pressX then return end
         local x, y = Cursor(row)
         if math.abs(x - pressX) <= CLICK and math.abs(y - pressY) <= CLICK then fm.water.Click(row) end
         pressX = nil
-    end)
-    row:SetScript("OnHide", function()
-        Drop()
-        row.view, row.shows, row.poolShows = nil, nil, nil
-        fm.water.Point(nil)
-        fm.water.Close(row)
     end)
 end
 
@@ -301,12 +311,16 @@ function spots.DrawMap(row, map, width)
     row.map, row.width, row.shows = map, width, map.id
     local left, top, size = unpack(row.view)
     row.left, row.top, row.size = left, top, size
-    row.zoom:SetShown(size < 1)
-    row.closer:SetEnabled(size > NEAREST)
-    row.wider:SetEnabled(size < 1)
-    row.filter:SetShown(map.filter ~= nil)
-    if map.filter then row.filter.Write(map.filter.text, map.filter.menu) end
-    for _, b in ipairs({ row.zoom, row.closer, row.wider, row.filter }) do b:SetFrameLevel(row.box:GetFrameLevel() + 10) end -- over the pool icons
+    if row.cover then
+        row.cover:SetFrameLevel(row.box:GetFrameLevel() + 10)
+    else
+        row.zoom:SetShown(size < 1)
+        row.closer:SetEnabled(size > NEAREST)
+        row.wider:SetEnabled(size < 1)
+        row.filter:SetShown(map.filter ~= nil)
+        if map.filter then row.filter.Write(map.filter.text, map.filter.menu) end
+        for _, b in ipairs({ row.zoom, row.closer, row.wider, row.filter }) do b:SetFrameLevel(row.box:GetFrameLevel() + 10) end -- over the pool icons
+    end
     local mapW, mapH = width / size, height / size
     row.box:SetSize(width, height)
     row.canvas:SetSize(mapW, mapH)

@@ -219,9 +219,13 @@ local function MakeCard(row)
     f.name:SetWidth(CARD_W - 10)
     f.tier = list.Text(f, "GameFontNormalSmall", "CENTER")
     f.tier:SetPoint("TOP", 0, -77)
-    f.stars = {}
+    f.stars, f.holes = {}, {} -- holes: dark ground of the empty ones, else they are lost on the lit card
     for i = 1, 3 do
-        f.stars[i] = f:CreateTexture(nil, "ARTWORK")
+        f.holes[i] = f:CreateTexture(nil, "ARTWORK", nil, 1)
+        f.stars[i] = f:CreateTexture(nil, "ARTWORK", nil, 2)
+        parts.Star(f.holes[i], true)
+        f.holes[i]:SetVertexColor(0, 0, 0, 0.7)
+        f.holes[i]:SetAllPoints(f.stars[i])
         f.stars[i]:SetSize(STAR, STAR * 0.9) -- as wide as its picture
         f.stars[i]:SetPoint("TOP", (i - 2) * (STAR + 2), -91)
     end
@@ -275,6 +279,7 @@ list.DRAW.cards = function(row, line)
             for k, t in ipairs(f.stars) do
                 t:SetShown(c.tier ~= nil)
                 parts.Star(t, k <= (c.stars or 0))
+                f.holes[k]:SetShown(c.tier ~= nil and k > (c.stars or 0))
             end
             f.stem:SetShown(c.on and true or false)
             f.stem:SetColorTexture(color[1], color[2], color[3], 1)

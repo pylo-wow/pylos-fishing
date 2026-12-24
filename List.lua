@@ -1,10 +1,10 @@
 -- List.lua: the one list everything in the journal is made of. A pane shows lines under each other and scrolls by pixels;
 -- only the lines in sight have frames, taken from a pool. A page (Book.lua) hands over plain tables, one per line:
---   row:      { name, icon, cells, indent, arrow = "open" | "closed", on = chosen, dim, click, tip, water, bonus }
+--   row:      { name, icon, cells, indent, arrow = "open" | "closed", fold = click on that sign alone, on = chosen, dim, click, tip, water, bonus }
 --   head:     { head = text, count = grey behind it, cells, arrow, click, sorted = "up" | "down" }
 -- a line may have an id: the lines of a table and of the list beside a page that stand for the same have the same one
 -- (Book.lua slides one into the other);
---   tiles:    { tiles = { { value, label, color, click = function, on = chosen }, ... } }
+--   tiles:    { tiles = { { value, label, color, click = function, on = chosen, tip }, ... }, short = room left free at the right }
 --   title:    { title, sub, icon }          cap:  { cap = small grey line }
 --   note:     { note = grey text, wraps }   advice: { advice = gold text with a bar at its left, wraps }
 --   gap:      { gap = height }
@@ -190,10 +190,15 @@ local function MakeRow(pane)
     row:SetScript("OnClick", function(self)
         local line = self.line
         if not (line and line.click) then return end
-        pane.smooth = line.arrow ~= nil -- what a fold changes glides: the pane is drawn again by the click
+        pane.smooth = line.arrow ~= nil and not line.fold -- what a fold changes glides: the pane is drawn again by the click
         line.click(self)
         pane.smooth = nil
     end)
+    function row.Fold()
+        pane.smooth = true
+        row.line.fold()
+        pane.smooth = nil
+    end
     row:SetScript("OnEnter", RowTip)
     row:SetScript("OnLeave", function() fm.HideTooltip() end)
     return row
@@ -231,6 +236,13 @@ local function DrawRow(row, line, w, squeeze, push)
         row.sign:SetPoint("CENTER", row, "LEFT", x + FOLD / 2, 0)
         x = x + FOLD + 4
     end
+    if line.fold and not row.folder then
+        row.folder = CreateFrame("Button", nil, row)
+        row.folder:SetPoint("LEFT")
+        row.folder:SetSize(PAD + FOLD + 4, HEAD)
+        row.folder:SetScript("OnClick", row.Fold)
+    end
+    if row.folder then row.folder:SetShown(line.fold ~= nil) end
     local cells = line.cells or {}
     if type(cells) == "function" then cells = cells(line) end
     local color = line.head and GOLD or line.dim and GREY or line.color or WHITE
@@ -320,6 +332,7 @@ end
 
 function DRAW.tiles(f, line, w)
     local n = #line.tiles
+    w = w - (line.short or 0)
     local each = (w - (n - 1) * TILE_GAP) / n
     for i = 1, math.max(n, #f.tiles) do
         local t, tile = f.tiles[i], line.tiles[i]
@@ -327,7 +340,9 @@ function DRAW.tiles(f, line, w)
             t = CreateFrame("Button", nil, f)
             t.edge, t.fill = Box(t)
             Solid(t, "HIGHLIGHT", 0, 1, 1, 1, 0.08):SetAllPoints()
-            t:SetScript("OnClick", function(self) self.click() end)
+            t:SetScript("OnClick", function(self) if self.click then self.click() end end)
+            t:SetScript("OnEnter", RowTip)
+            t:SetScript("OnLeave", function() fm.HideTooltip() end)
             t.value = Text(t, "GameFontNormalLarge", "CENTER")
             t.label = Text(t, "GameFontHighlightSmall", "CENTER")
             t.value:SetPoint("TOPLEFT", 3, -7); t.value:SetPoint("TOPRIGHT", -3, -7)
@@ -342,8 +357,8 @@ function DRAW.tiles(f, line, w)
             t.value:SetText(tile[1])
             Tint(t.value, tile[3] or GOLD)
             t.label:SetText(L(tile[2]))
-            t.click = tile.click
-            t:EnableMouse(tile.click ~= nil)
+            t.click, t.line = tile.click, tile
+            t:EnableMouse(tile.click ~= nil or tile.tip ~= nil)
             local color = tile.on and (tile[3] or GOLD) or { 0.33, 0.31, 0.28 }
             t.edge:SetColorTexture(color[1], color[2], color[3], 1)
             t.fill:SetColorTexture(color[1] * 0.22, color[2] * 0.22, color[3] * 0.25, 1)
@@ -503,6 +518,7 @@ end
 function MAKE.panel(pane)
     local f = CreateFrame("Frame", nil, pane.canvas)
     f.outer, f.edge, f.sides = pane, Box(f), { list.New(f), list.New(f), list.New(f) } -- left, right, what stays over the left
+    f.sides[2].bar:SetPoint("TOPRIGHT", -1, -20) -- under the cross
     f.cross = fm.CloseButton(f, function() f.line.close() end)
     return f
 end
@@ -512,11 +528,11 @@ function DRAW.panel(f, line, w)
     if not f.line or f.line.of ~= line.of then left.offset, right.offset = 0, 0 end
     f.line, f.outer.inner = line, f.sides
     f.edge:SetColorTexture(line.color[1], line.color[2], line.color[3], 1)
-    local x, y, high = 2 * PANEL + line.left, PANEL + HEAD, line.high - 2 * PANEL
+    local x, high = 2 * PANEL + line.left, line.high - 2 * PANEL
     local over = line.top and HEAD or 0
     left:Place(PANEL, PANEL + over, line.left, high - over)
     left:Draw(line.panel[1])
-    right:Place(x, y, w - x - 2, high - HEAD) -- under the cross
+    right:Place(x, PANEL, w - x - 2, high) -- its first line leaves the cross room
     right:Draw(line.panel[2])
     top:SetShown(line.top ~= nil)
     top:Place(PANEL, PANEL, line.left, HEAD)

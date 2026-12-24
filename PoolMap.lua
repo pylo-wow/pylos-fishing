@@ -372,7 +372,7 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
         if not item or Held(c, {})[item] then clusters[#clusters + 1] = c end
     end
     -- close ones are one icon with their number, closer in fewer are
-    local size = fm.db.poolMapSize
+    local size = fm.db.poolMapSize * (row.cover and 2 / 3 or 1) -- the small map
     local big = math.max(BUNDLE, size * 1.2)
     clusters = Bundles(clusters, width, height, size, big)
     fm.water.Keep(row, clusters)
@@ -404,7 +404,7 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
     end
     for i = #clusters + 1, #row.poolPins do row.poolPins[i].cluster = nil; row.poolPins[i]:Hide() end
     fm.LightPools(row)
-    if all[1] and not row.poolControls then row.poolControls = Controls(row) end
+    if all[1] and not row.poolControls and not row.cover then row.poolControls = Controls(row) end
     if row.poolControls then
         row.poolControls:SetShown(all[1] ~= nil and fm.db.poolMap)
         row.poolControls.Refresh()

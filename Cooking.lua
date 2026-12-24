@@ -162,7 +162,7 @@ end
 
 -- For a tooltip of a fish or clam meat: a heading and one { left, right } per known recipe of any character that uses
 -- it (the result, profit per craft and per piece of this item, as in the Cooking window; the characters that know it
--- stand behind it when this one does not). nil for other items or without a recipe.
+-- stand behind it when this one does not), and the best profit per craft. nil for other items or without a recipe.
 function fm.CookLines(itemID)
     if not (itemID and Relevant(itemID)) then return nil end
     local me = CharKey()
@@ -187,7 +187,7 @@ function fm.CookLines(itemID)
     end)
     if #list == 0 then return nil end
     table.sort(list, function(a, b) return a.name < b.name end)
-    local rows, kinds, kindCount = {}, {}, 0
+    local rows, kinds, kindCount, best = {}, {}, 0, nil
     for i, e in ipairs(list) do
         local kind = e.r.prof or "cooking"
         if not kinds[kind] then kinds[kind], kindCount = kind, kindCount + 1 end
@@ -195,6 +195,7 @@ function fm.CookLines(itemID)
         local right = L("no price")
         if b and b.profit then
             right = Gain(b.profit)
+            best = math.max(best or b.profit, b.profit)
             if e.qty > 1 then right = right .. " |cff999999(" .. Gain(b.profit / e.qty) .. " " .. L("each") .. ")|r" end
         end
         table.sort(e.others)
@@ -202,7 +203,7 @@ function fm.CookLines(itemID)
         rows[i] = { e.name .. (e.qty > 1 and (" x" .. e.qty) or "") .. who, right }
     end
     local head = kindCount > 1 and "Crafting: profit per craft" or kinds.alchemy and "Alchemy: profit per craft" or "Cooking: profit per craft"
-    return L(head), rows
+    return L(head), rows, best and Gain(best)
 end
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then

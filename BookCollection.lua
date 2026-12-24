@@ -54,7 +54,6 @@ local function Search(cards, query, key)
 end
 
 local Overview
-local LEFT = 470 -- how wide the left side of the box under a card is
 
 -- Fills the page: under the row of the open card a box with its details fills the window.
 local function CardTable(page, cards, query, view, open)
@@ -79,8 +78,8 @@ local function CardTable(page, cards, query, view, open)
         row.cards[#row.cards + 1] = c
         if c.id == open then c.on, row.on, shown = true, true, c end
         if row.on and (i % parts.PER_ROW == 0 or i == #found) then
-            local sides, top = Overview(shown)
-            lines[#lines + 1] = { panel = sides, top = top, left = LEFT, of = shown.id, close = shown.click, color = shown.tier and shown.tier.color or GREY }
+            local sides, top, left = Overview(shown)
+            lines[#lines + 1] = { panel = sides, top = top, left = left, of = shown.id, close = shown.click, color = shown.tier and shown.tier.color or GREY }
             lines[#lines + 1] = { gap = 9 }
         end
     end
@@ -116,6 +115,9 @@ end
 
 -- The columns of that box.
 local WIDE = { caught = 48, pools = 64, open = 84, map = 44, inside = 190 }
+local SMALL = 382 -- the map beside the zones: as big as fits under the tiles; the left side has the rest
+local LEFT, LEFT_BOX = 398, 470 -- a fish, a container with its contents
+local chosen = {} -- [fish] = the zone whose map is shown
 
 -- in how many places its pools can appear, and whether it bites in open water; a fish only
 local function Waters(id, map)
@@ -128,38 +130,59 @@ local function Waters(id, map)
         { text = open and L("yes") or "-", width = WIDE.open, color = open and list.GREEN or GREY }
 end
 
--- the map of a zone with this fish chosen; none where it could not show the fish
+local function BigMap(id, map) book.Go({ tab = "zones", entry = map, view = "map", fish = id }) end
+
+-- the map of a zone with this container chosen; none where it could not show it
 local function MapCell(id, map)
     if not (map and fm.spots.OnMap(map)[id]) then return { text = "", width = WIDE.map } end
-    return { text = L("Map"), width = WIDE.map, arrow = true, color = list.GOLD, click = function() book.Go({ tab = "zones", entry = map, view = "map", fish = id }) end }
+    return { text = L("Map"), width = WIDE.map, arrow = true, color = list.GOLD, click = function() BigMap(id, map) end }
 end
 
--- Every zone, first those it was caught in, then the others the fish is known for. `narrow`: only the count and the map.
-local function Zones(id, zones, also, narrow)
-    local lines = {}
-    local function Add(z, line, n, pools, open, go)
-        line.cells = { { text = n, width = WIDE.caught }, pools, open, go }
-        if narrow then line.cells = { { text = n, width = WIDE.caught }, go } end
-        lines[#lines + 1] = line
+-- the small map: the zone with the waters and pools of this fish
+local small
+local function SmallMap(id, map)
+    if not small then
+        small = CreateFrame("Frame", nil, book.Frame())
+        fm.spots.MakeMap(small, function() BigMap(small.map.item, small.map.id) end)
     end
-    local NONE, NO_MAP = { text = "", width = WIDE.pools }, { text = "", width = WIDE.map }
-    for _, z in ipairs(zones) do
-        local fold, _, subs = id .. "/" .. z.name, fm.spots.Fields(id, z.id)
-        local pools, open = Waters(id, z.id)
-        Add(z, { name = z.name, arrow = subs[1] and (opened[fold] and "open" or "closed") or nil,
-            click = subs[1] and function() opened[fold] = not opened[fold] or nil; book.Refresh() end or nil }, tostring(z.n), pools, open, MapCell(id, z.id))
-        for _, s in ipairs(opened[fold] and subs or {}) do
-            Add(s, { name = s.key ~= "" and s.key or L("(no sub-zone)"), indent = 24, color = GREY }, tostring(s.n), NONE, { text = "", width = WIDE.open }, NO_MAP)
+    fm.spots.DrawMap(small, fm.spots.MapOf(map, id), SMALL)
+    return { host = small, height = fm.spots.Height(SMALL) }
+end
+
+-- Every zone, first those it was caught in, then the others the fish is known for; the head of the list; the zone on the map. A click on a
+-- zone of a fish shows its map, the sign before it folds out its sub-zones. A container has only the count and a link to the map.
+local function Zones(id, zones, also, fish)
+    local lines, shown = {}, nil
+    local function Cells(n, pools, open, go)
+        if not fish then return { { text = n, width = WIDE.caught }, go or { text = "", width = WIDE.map } } end
+        return { { text = n, width = WIDE.caught }, pools or { text = "", width = WIDE.pools }, open or { text = "", width = WIDE.open } }
+    end
+    local function Row(z, line, n)
+        lines[#lines + 1] = line
+        if not fish then line.cells = Cells(n, nil, nil, MapCell(id, z.id)) return end
+        line.cells = Cells(n, Waters(id, z.id))
+        if z.id and fm.spots.OnMap(z.id)[id] then
+            line.map, line.click = z.id, function() chosen[id] = z.id; book.Refresh() end
+            if not shown or chosen[id] == z.id then shown = z.id end
         end
     end
-    for _, z in ipairs(also) do
-        local pools, open = Waters(id, z.id)
-        Add(z, { name = z.name, color = GREY }, "-", pools, open, MapCell(id, z.id))
+    for _, z in ipairs(zones) do
+        local fold, _, subs = id .. "/" .. z.name, fm.spots.Fields(id, z.id)
+        local line = { name = z.name }
+        Row(z, line, tostring(z.n))
+        if subs[1] then
+            line.arrow = opened[fold] and "open" or "closed"
+            line.fold = function() opened[fold] = not opened[fold] or nil; book.Refresh() end
+            if not line.click then line.click, line.fold = line.fold, nil end
+        end
+        for _, s in ipairs(opened[fold] and subs or {}) do
+            lines[#lines + 1] = { name = s.key ~= "" and s.key or L("(no sub-zone)"), indent = 24, color = GREY, cells = Cells(tostring(s.n)) }
+        end
     end
-    local head = { head = L("Zones") .. " " .. #zones .. (#also > 0 and "/" .. #zones + #also or ""), cells = { { text = L("Caught"), width = WIDE.caught },
-        { text = L("Pools"), width = WIDE.pools }, { text = L("Open water"), width = WIDE.open }, { text = "", width = WIDE.map } } }
-    if narrow then head.cells = { head.cells[1], head.cells[4] } end
-    return lines, head
+    for _, z in ipairs(also) do Row(z, { name = z.name, color = GREY }, "-") end
+    for _, line in ipairs(lines) do line.on = shown and line.map == shown or nil end
+    return lines, { head = L("Zones") .. " " .. #zones .. (#also > 0 and "/" .. #zones + #also or ""),
+        cells = Cells(L("Caught"), { text = L("Pools"), width = WIDE.pools }, { text = L("Open water"), width = WIDE.open }) }, shown
 end
 
 local function Inside(id)
@@ -172,32 +195,35 @@ local function Inside(id)
     return lines, { head = L("Inside"), cells = { { text = LF("%d opened", inside.opens), width = WIDE.inside, color = GREY } } }
 end
 
--- The two sides of the box under a card, and the line that stays over the left one. Its name, level and count are on the card.
+-- The two sides of the box under a card, the line that stays over the left one and how wide that is. Name, level and count are on the card.
 function Overview(card)
     local id = card.id
-    if not card.tier then return { { { note = L("Catch this fish once to unlock its card.") } }, {} } end
+    if not card.tier then return { { { note = L("Catch this fish once to unlock its card.") } }, {} }, nil, LEFT_BOX end
     local fish, price, zones = fm.data.IS_FISH[id], parts.Price(id), CaughtIn(id)
-    local bites = fish and fm.data.BITES[id]
-    if bites == nil then bites = "any time" end
-    local right = { { tiles = { { price and Money(price) or "-", "average price" }, fish and { bites and L(bites) or "?", "bites" } or nil } } }
-    local left, top = Inside(id)
-    local list, head = Zones(id, zones, fish and AlsoIn(id, zones) or {}, not fish)
-    if left then
-        right[#right + 1] = head
-        for _, line in ipairs(list) do right[#right + 1] = line end
-    else
-        left, top = list, head
+    local tiles = { { price and Money(price) or "-", "average price" } }
+    if fish then
+        local bites = fm.data.BITES[id]
+        if bites == nil then bites = "any time" end
+        tiles[2] = { bites and L(bites) or "?", "bites" }
     end
-    local title, cook
-    if fm.CookLines then title, cook = fm.CookLines(id) end -- (an "and" would keep only the first value)
-    if title then -- what cooking it would bring: the dish, under it the gain
-        right[#right + 1] = { head = title }
-        for _, row in ipairs(cook) do
-            right[#right + 1] = { name = row[1] }
-            right[#right + 1] = { cap = row[2] }
+    if fm.CookLines then
+        local title, cook, best = fm.CookLines(id)
+        if title then -- the recipes are in its tooltip
+            local tip = { title = title }
+            for i, row in ipairs(cook) do tip[i] = row[1] .. ": " .. row[2] end
+            tiles[#tiles + 1] = { best or "-", "craft profit", tip = tip }
         end
     end
-    return { left, right }, top
+    local right = { { tiles = tiles, short = 24 } } -- beside the cross
+    local found, head, map = Zones(id, zones, fish and AlsoIn(id, zones) or {}, fish)
+    local left, top = Inside(id)
+    if left then
+        right[2] = head
+        for _, line in ipairs(found) do right[#right + 1] = line end
+        return { left, right }, top, LEFT_BOX
+    end
+    if map then right[2] = SmallMap(id, map) end
+    return { found, right }, head, LEFT
 end
 
 --------------------------------------------------------------------
