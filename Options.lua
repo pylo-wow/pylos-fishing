@@ -83,6 +83,13 @@ local function clearPads()
     for _, slot in ipairs({ "padCast", "padStop", "padMount", "padWalk" }) do fm.pad.Clear(slot) end
 end
 
+-- the usual catch of the zone you are in, or how many are still missing
+local function usualHere()
+    local map, zone = fm.Whereabouts()
+    local usual, n = fm.worth.UsualCatch(map)
+    return zone .. ": " .. (n >= fm.worth.CATCHES_MIN and fm.Money(usual) or LF("%d of %d catches", n, fm.worth.CATCHES_MIN))
+end
+
 local function playStep(i) fm.flight.PlayStep(i) end -- Flight.lua is loaded later
 
 -- why an option that is on does nothing now (option.idle)
@@ -238,8 +245,8 @@ local function display()
               tip = "Name, value and total of a catch above the cast timer, then the icons fly into the window; a skill-up lights the cast timer." },
             { kind = "check", field = "catchSound", label = "Sound of valuable catches", dep = "catchEffects",
               tip = "For a green item or a catch worth much more than usual, a bigger one for each of the three steps below." },
-            { kind = "numbers", fields = { "catchStep2", "catchStep3", "catchStep4" }, label = "Steps for a catch", dep = "catchEffects", play = playStep,
-              tip = "From how many times the usual catch of the zone a whole catch has the first, second and third sound, and a line of it the rays. A green item always has at least the first, a blue one the second, an epic one the third." },
+            { kind = "numbers", fields = { "catchStep2", "catchStep3", "catchStep4" }, label = "Steps for a catch", dep = "catchEffects", play = playStep, now = usualHere,
+              tip = "From how many times the usual catch of the zone a whole catch has the first, second and third sound, and a line of it the rays. In brackets: the usual catch of the zone you are in. A green item always has at least the first, a blue one the second, an epic one the third." },
             { kind = "numbers", fields = { "boxStep2", "boxStep3", "boxStep4" }, label = "Steps for what is in a container", dep = "catchEffects", play = playStep,
               tip = "From how many times what the container gives on average a line out of it has the first, second and third step of rays and sound. Green, blue and epic items always have at least the first, second and third." },
             { kind = "check", field = "cardReveal", label = "Collector card reveal",

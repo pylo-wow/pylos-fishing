@@ -128,7 +128,7 @@ function builders.toggles(option, row)
 end
 
 -- several numbers to type in one row: option.fields = { field, ... }; anything above 0 counts at once, the rest is put back.
--- option.play(i): right of each one a button that plays its sound
+-- option.play(i): right of each one a button that plays its sound. option.now(): a value of the moment, behind the label
 function builders.numbers(option, row)
     local boxes, before = {}, nil -- before: the control right of the next one
     local function put(control, gap)
@@ -159,8 +159,11 @@ function builders.numbers(option, row)
         attachTip(box, option.label, option.tip)
         boxes[i] = box
     end
-    makeLabel(row, boxes[1]):SetText(L(option.label))
-    return function() for _, box in ipairs(boxes) do if not box:HasFocus() then box.Write() end end end
+    local label = makeLabel(row, boxes[1])
+    return function()
+        label:SetText(L(option.label) .. (option.now and " |cff999999(" .. option.now() .. ")|r" or ""))
+        for _, box in ipairs(boxes) do if not box:HasFocus() then box.Write() end end
+    end
 end
 
 function builders.step(option, row)

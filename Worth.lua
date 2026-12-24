@@ -87,7 +87,8 @@ end
 -- usual one of the zone, the median of its last catches (one treasure does not move it); a line out of a container than what
 -- that kind of container gives on average. Until enough are known only the quality counts.
 -- How many times the usual: db.catchStep2 to 4 and db.boxStep2 to 4, set in the options.
-local CATCHES, CATCHES_MIN, OPENINGS_MIN = 100, 10, 5
+local CATCHES, OPENINGS_MIN = 100, 5
+worth.CATCHES_MIN = 10
 local LEAST = 100 -- below 1 silver nothing is special, however little is usual
 
 -- db.catchValues[map] = { { value, day }, ... }: its last catches, without containers, the oldest first
@@ -121,7 +122,7 @@ function worth.Marks(map, boxID)
         if each and n >= OPENINGS_MIN then usual, step = each, "boxStep" end
     else
         local each, n = worth.UsualCatch(map)
-        if n >= CATCHES_MIN then usual, step = each, "catchStep" end
+        if n >= worth.CATCHES_MIN then usual, step = each, "catchStep" end
     end
     local marks = {}
     for i = 1, 3 do marks[i] = usual and math.max(LEAST, usual * fm.db[step .. i + 1]) or math.huge end

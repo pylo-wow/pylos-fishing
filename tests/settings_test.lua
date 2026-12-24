@@ -59,7 +59,7 @@ fm.settings = { Pages = function()
                 { kind = "pad", field = "padStop", title = "Stop button" },
                 { kind = "text", label = "Only a text" },
                 { kind = "toggles", section = "Second part", label = "Which ones", toggles = { { "tA", "1" }, { "tB", "Two" } }, changed = function() toggled = (toggled or 0) + 1 end },
-                { kind = "numbers", section = "Second part", label = "Numbers", fields = { "nA", "nB" }, play = function(i) heard = i end },
+                { kind = "numbers", section = "Second part", label = "Numbers", fields = { "nA", "nB" }, play = function(i) heard = i end, now = function() return "of now" end },
             } },
         } },
         { name = "Data", groups = {
@@ -184,7 +184,8 @@ search("fishing"); H.eq(find(win.detail, "14 found") ~= nil, true, "page name: h
 search("which ones"); local two = button(hosts()[1], "Two"); H.eq(two.on, false, "off"); click(two)
 H.eq(fm.db.tB, true, "its own field"); H.eq(fm.db.tA, nil, "not the other"); H.eq(two.on, true, "lit"); H.eq(toggled, 1, "changed ran"); click(two); H.eq(fm.db.tB, false, "off again")
 -- numbers to type, each with a button for its sound
-search("numbers"); local nums, plays = {}, {}; for _, f in ipairs(ALL_FRAMES) do if f.parent == hosts()[1] then
+search("numbers"); do local there; for _, f in ipairs(ALL_FRAMES) do there = there or f.text == "Numbers |cff999999(of now)|r" end; H.eq(there, true, "a value of the moment") end
+local nums, plays = {}, {}; for _, f in ipairs(ALL_FRAMES) do if f.parent == hosts()[1] then
     if f.ftype == "EditBox" then table.insert(nums, 1, f) elseif f.atlas then table.insert(plays, 1, f) end end end
 local function typed(box, text) box:SetText(text); box.scripts.OnTextChanged(box) end
 H.eq(nums[1].text .. "|" .. nums[2].text, "4|15", "the values, from the left"); typed(nums[1], "2,5"); H.eq(fm.db.nA, 2.5, "counts at once, a comma too"); H.eq(fm.db.nB, 15, "not the other")

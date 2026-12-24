@@ -60,6 +60,13 @@ for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do
     if group.lines then assert(#group.lines() > 0, "a page of text: " .. group.name) end
 end end
 
+do -- behind the label: the usual catch of the zone
+    local n = 9; fm.worth.CATCHES_MIN = 10; fm.worth.UsualCatch = function(map) assert(map == 5); return 700, n end
+    fm.Whereabouts = function() return 5, "Azshara" end; fm.Money = function(c) return c .. "c" end
+    local now = option(nil, "Steps for a catch").now
+    assert(now() == "Azshara: 9 of 10 catches", now()); n = 10; assert(now() == "Azshara: 700c", now())
+end
+
 -- what the audit brought in: nothing is only a command or only a button of the fish window
 for _, field in ipairs({ "loudSplash", "poolAsk", "poolKnown", "poolMapSize", "poolMapOpacity", "poolMiniSize", "poolMiniOpacity", "autoSupplies", "autoWalk", "keyMount", "keyWalk", "extraWindow", "cardReveal", "cardSound", "alertSound" }) do
     assert(option(field), "option: " .. field)
