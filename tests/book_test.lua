@@ -277,6 +277,12 @@ book.Go({ tab = "zones", entry = 4 }, true)
 Tab("collection"); eq(title, "Journal - Collection", "another tab"); eq(j.back.shown, false, "a tab begins anew")
 eq(Views(), "<Fish 3> Containers 1 Pools 1", "views"); Has("1/3 collected | 1 Bronze | 0 Silver | 0 Gold | 0 Diamond"); Has("item10=57/100 | ???= | ???=")
 Search("item10"); HasNot("???", "one not caught has no name to find"); Search("zzz"); Has("Nothing found."); Search("")
+do -- a tile over the cards: only those of its level, a second click all again
+    local function Tile(i) return Row("1/3 collected").tiles[i] end
+    Tile(2).scripts.OnClick(Tile(2)); Has("item10=57/100"); HasNot("???=", "only the bronze ones"); eq(Tile(3).click, nil, "none of silver: nothing to choose")
+    Tile(1).scripts.OnClick(Tile(1)); HasNot("???=", "all that were caught"); Tile(1).scripts.OnClick(Tile(1)); Has("item10=57/100 | ???= | ???=")
+    Tile(2).scripts.OnClick(Tile(2)); raw.Go({ tab = "collection", entry = 10 }); HasNot("???", "the list beside a card too"); for _, c in ipairs(fm.Cards()) do if c.n == 0 then raw.Go({ tab = "collection", entry = c.id }) break end end; Has("item10 | 57", "a card outside of it: all in the list"); Has("???"); book.Back(); HasNot("???=", "back: still chosen"); Tile(2).scripts.OnClick(Tile(2))
+end
 local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
 Has("\nitem10/\n", "the name alone"); Has("57 caught | 7c average price | 6:00 - 24:00 bites | 3/4 zones"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8 | - | - | \n", "not to be shown there: no map")
 Has("Also found in (1)"); Has("Winterspring | - | 1 place | yes | Map")

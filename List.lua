@@ -4,7 +4,7 @@
 --   head:     { head = text, count = grey behind it, cells, arrow, click, sorted = "up" | "down" }
 -- a line may have an id: the lines of a table and of the list beside a page that stand for the same have the same one
 -- (Book.lua slides one into the other);
---   tiles:    { tiles = { { value, label, color }, ... } }
+--   tiles:    { tiles = { { value, label, color, click = function, on = chosen }, ... } }
 --   title:    { title, sub, icon }          cap:  { cap = small grey line }
 --   note:     { note = grey text, wraps }   advice: { advice = gold text with a bar at its left, wraps }
 --   gap:      { gap = height }
@@ -320,8 +320,10 @@ function DRAW.tiles(f, line, w)
     for i = 1, math.max(n, #f.tiles) do
         local t, tile = f.tiles[i], line.tiles[i]
         if tile and not t then
-            t = CreateFrame("Frame", nil, f)
-            Box(t)
+            t = CreateFrame("Button", nil, f)
+            t.edge, t.fill = Box(t)
+            Solid(t, "HIGHLIGHT", 0, 1, 1, 1, 0.08):SetAllPoints()
+            t:SetScript("OnClick", function(self) self.click() end)
             t.value = Text(t, "GameFontNormalLarge", "CENTER")
             t.label = Text(t, "GameFontHighlightSmall", "CENTER")
             t.value:SetPoint("TOPLEFT", 3, -7); t.value:SetPoint("TOPRIGHT", -3, -7)
@@ -336,6 +338,11 @@ function DRAW.tiles(f, line, w)
             t.value:SetText(tile[1])
             Tint(t.value, tile[3] or GOLD)
             t.label:SetText(L(tile[2]))
+            t.click = tile.click
+            t:EnableMouse(tile.click ~= nil)
+            local color = tile.on and (tile[3] or GOLD) or { 0.33, 0.31, 0.28 }
+            t.edge:SetColorTexture(color[1], color[2], color[3], 1)
+            t.fill:SetColorTexture(color[1] * 0.22, color[2] * 0.22, color[3] * 0.25, 1)
         end
     end
 end

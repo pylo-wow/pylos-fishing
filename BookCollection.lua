@@ -7,6 +7,7 @@ local Money, Rate = parts.Money, parts.Rate
 local GREY = list.GREY
 
 local poolSort = { by = 3 }  -- gold per hour
+local level = {}             -- ["fish" or "boxes"] = the tile chosen over the cards: the key of a tier, or "all" caught; nil: every card
 local opened = {}            -- [item/zone] = true: the zones that show their sub-zones
 
 local function Go(entry, view) book.Go({ tab = "collection", entry = entry, view = view }) end
@@ -40,34 +41,45 @@ local function Boxes() -- only those with data
     return InOrder(out)
 end
 
--- a card not caught yet has no name to find
-local function Search(cards, query)
-    return fm.Found(cards, query, function(c) return c.tier and c.name or "" end)
+local function Fits(card, key) return not key or card.tier ~= nil and (key == "all" or card.tier.key == key) end
+
+-- those of the chosen tile; a card not caught yet has no name to find
+local function Search(cards, query, key)
+    local out = {}
+    for _, c in ipairs(cards) do if Fits(c, key) then out[#out + 1] = c end end
+    return fm.Found(out, query, function(c) return c.tier and c.name or "" end)
 end
 
-local function CardTable(cards, query)
+local function CardTable(cards, query, view)
     local got, by = 0, {}
     for _, c in ipairs(cards) do
         if c.tier then got = got + 1; by[c.tier.key] = (by[c.tier.key] or 0) + 1 end
     end
-    local tiles = { { ("%d/%d"):format(got, #cards), "collected" } }
+    local function Tile(value, name, color, key, n) -- a second click shows all again; there is nothing behind a 0
+        local on = level[view] == key
+        return { value, name, color, on = on, click = (on or n > 0) and function() level[view] = not on and key or nil; book.Refresh() end or nil }
+    end
+    local tiles = { Tile(("%d/%d"):format(got, #cards), "collected", nil, "all", got) }
     for i = #fm.CARD_TIERS, 1, -1 do
         local tier = fm.CARD_TIERS[i]
-        tiles[#tiles + 1] = { tostring(by[tier.key] or 0), tier.name, tier.color }
+        local n = by[tier.key] or 0
+        tiles[#tiles + 1] = Tile(tostring(n), tier.name, tier.color, tier.key, n)
     end
     local lines, row = { { tiles = tiles }, { gap = 4 } }, nil
-    local found = Search(cards, query)
+    local found = Search(cards, query, level[view])
     for i, c in ipairs(found) do
         if (i - 1) % parts.PER_ROW == 0 then row = { cards = {} }; lines[#lines + 1] = row end
         row.cards[#row.cards + 1] = c
     end
-    if #found == 0 then lines[#lines + 1] = { note = L(query ~= "" and "Nothing found." or "No container caught yet.") } end
+    if #found == 0 then lines[#lines + 1] = { note = L((query ~= "" or level[view]) and "Nothing found." or "No container caught yet.") } end
     return lines
 end
 
-local function CardList(cards, id, query)
+local function CardList(cards, card, query)
+    local id = card.id
+    local key = level[fm.boxes.Is(id) and "boxes" or "fish"]
     local lines = { { head = L(fm.boxes.Is(id) and "Containers" or "Fish"), cells = { { text = L("Caught"), width = 70 } } } }
-    for i, c in ipairs(Search(cards, query)) do
+    for i, c in ipairs(Search(cards, query, Fits(card, key) and key or nil)) do -- opened from elsewhere: all, so that it stands among them
         lines[i + 1] = { name = c.name, icon = c.icon, dim = not c.tier, on = c.id == id, click = function() Go(c.id) end,
             cells = c.tier and { { text = tostring(c.n), width = 46, color = GREY } } or nil }
     end
@@ -239,7 +251,7 @@ local function CardPage(route, cards, query)
     for _, c in ipairs(cards) do if c.id == route.entry then card = c end end
     if not card then return nil end
     local id = card.id
-    return { title = card.name, list = CardList(cards, id, query), detail = Overview(card, fm.boxes.Is(id) and fm.ContainerContents(id) or nil) }
+    return { title = card.name, list = CardList(cards, card, query), detail = Overview(card, fm.boxes.Is(id) and fm.ContainerContents(id) or nil) }
 end
 
 local function Page(route, query)
@@ -256,7 +268,7 @@ local function Page(route, query)
     local fish, boxes = Fish(), Boxes()
     local view = (route.view == "boxes" or route.view == "pools") and route.view or "fish"
     return { views = { { "fish", L("Fish") .. " " .. #fish }, { "boxes", L("Containers") .. " " .. #boxes }, { "pools", L("Pools") .. " " .. #pools } }, view = view,
-        full = view == "pools" and PoolTable(pools, query) or CardTable(view == "boxes" and boxes or fish, query) }
+        full = view == "pools" and PoolTable(pools, query) or CardTable(view == "boxes" and boxes or fish, query, view) }
 end
 
 book.Add{ key = "collection", name = "Collection", icon = "Interface/Icons/INV_Misc_Note_02", order = 1, Page = Page,
