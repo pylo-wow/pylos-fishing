@@ -150,6 +150,7 @@ end
 
 local CLOSEST, MARGIN = 0.3, 0.04 -- the smallest part of the zone shown (closer, its art would blur); room around the outer places
 local STEP, NEAREST = 1.5, 0.12 -- one click on + or -; the smallest part the buttons reach
+local CLICK = 4 -- pixels: the mouse moved further is dragging
 local POOL, OPEN = { 0.25, 0.85, 1 }, { 1, 0.42, 0.17 }
 
 function spots.Height(width) return math.floor(width * 2 / 3) end -- the zone maps are 3 to 2
@@ -281,11 +282,14 @@ function spots.MakeMap(row)
         local x, y = spots.Cursor(row)
         Zoom(row, delta > 0 and 1 / STEP or STEP, (x - row.left) / row.size, (y - row.top) / row.size)
     end)
-    -- dragging moves the part shown
+    -- dragging moves the part shown, a click opens the tooltip of a water
     row.box:EnableMouse(true)
+    local pressX, pressY
     row.box:SetScript("OnMouseDown", function(box, button)
-        if button ~= "LeftButton" or row.size == 1 then return end
+        if button ~= "LeftButton" then return end
         local x, y = Cursor(row)
+        pressX, pressY = x, y
+        if row.size == 1 then return end
         local left, top = row.left, row.top
         box:SetScript("OnUpdate", function()
             local nowX, nowY = Cursor(row)
@@ -294,11 +298,18 @@ function spots.MakeMap(row)
         end)
     end)
     local function Drop() row.box:SetScript("OnUpdate", nil) end
-    row.box:SetScript("OnMouseUp", Drop)
+    row.box:SetScript("OnMouseUp", function(_, button)
+        Drop()
+        if button ~= "LeftButton" or not pressX then return end
+        local x, y = Cursor(row)
+        if math.abs(x - pressX) <= CLICK and math.abs(y - pressY) <= CLICK then fm.water.Click(row) end
+        pressX = nil
+    end)
     row:SetScript("OnHide", function() -- what was explored meanwhile is there the next time
         Drop()
         row.art, row.view, row.shows, row.poolShows = nil, nil, nil, nil
         fm.water.Point(nil)
+        fm.water.Close(row)
     end)
 end
 

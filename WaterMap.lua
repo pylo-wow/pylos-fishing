@@ -185,6 +185,7 @@ local TILE, SHEET = 32, 1024 -- pixels: a tile in the picture, the width of the 
 local EDGE = 3 -- pixels beside a water that still count, a pond is small
 
 local pointed -- the water under the mouse
+local picked, pickedOn -- the water whose tooltip is open, and the map it was clicked on
 local maps = {} -- [row of CatchMap.lua] = true: the maps that show waters
 
 -- the tiles of one layer of a water, put on the map: { from, to } in row.waterTiles
@@ -212,9 +213,10 @@ local function Lay(row, one, n)
     return { from, row.waterUsed }
 end
 
--- colours a water: golden under the mouse, else blue or faint
+-- colours a water: golden under the mouse and while its tooltip is open, else blue or faint
 local function Paint(row, one)
-    local colors = one == pointed and POINTED or row.waterLit[one] and LIT or EMPTY
+    local gold = one == pointed or one == picked
+    local colors = gold and POINTED or row.waterLit[one] and LIT or EMPTY
     local at = row.waterAt[one] or {}
     row.waterAt[one] = at
     for n = 1, LAYERS do
@@ -225,7 +227,7 @@ local function Paint(row, one)
             local t = row.waterTiles[i]
             if color then
                 t:SetVertexColor(unpack(color))
-                t:SetDrawLayer(one == pointed and "OVERLAY" or "ARTWORK", n % LAYERS) -- the glow lies lowest, the rim on top
+                t:SetDrawLayer(gold and "OVERLAY" or "ARTWORK", n % LAYERS) -- the glow lies lowest, the rim on top
             end
             t:SetShown(color and true or false)
         end
@@ -242,15 +244,19 @@ local function Drawn(one, x, y)
     return false
 end
 
+local function Repaint(before, one)
+    for row in pairs(maps) do
+        if before and before.map == row.map.id then Paint(row, before) end
+        if one and one.map == row.map.id then Paint(row, one) end
+    end
+end
+
 -- Marks a water on the map (nil: none).
 function water.Point(one)
     if one == pointed then return end
     local before = pointed
     pointed = one
-    for row in pairs(maps) do
-        if before and before.map == row.map.id then Paint(row, before) end
-        if one and one.map == row.map.id then Paint(row, one) end
-    end
+    Repaint(before, one)
 end
 
 local function Item(id)
@@ -270,8 +276,8 @@ local function Also(tip, one, caught)
     return any
 end
 
-function water.Tip(owner, anchor, one, mapID)
-    local GameTooltip = fm.Tooltip()
+function water.Tip(owner, anchor, one, mapID, tip)
+    local GameTooltip = tip or fm.Tooltip()
     GameTooltip:SetOwner(owner, anchor)
     GameTooltip:SetText(one.name, 1, 1, 1)
     local needs = fm.SkillTile(mapID, one.sub) -- { "130 / 225", label, colour by your skill }
@@ -295,17 +301,52 @@ function water.Tip(owner, anchor, one, mapID)
     GameTooltip:Show()
 end
 
--- the water under the mouse; runs only while the mouse is on the map
+local function Under(row, x, y) -- the water at this place of the map
+    local zone = water.Of(row.map.id)
+    local one = water.Near(zone, x, y, EDGE / row.waterWidth * zone.wide)
+    if one and one.sea and not Drawn(one, x, y) then return nil end
+    return one
+end
+
+-- marks the water under the mouse; runs only while the mouse is on the map
 local function Follow(row)
     local x, y = fm.spots.Cursor(row)
     if x == row.mouseX and y == row.mouseY then return end
     row.mouseX, row.mouseY = x, y
-    local zone = water.Of(row.map.id)
-    local one = water.Near(zone, x, y, EDGE / row.waterWidth * zone.wide)
-    if one and one.sea and not Drawn(one, x, y) then one = nil end
-    if one == pointed then return end
-    water.Point(one)
-    if one then water.Tip(row.box, "ANCHOR_CURSOR_RIGHT", one, row.map.id) else fm.HideTooltip() end
+    water.Point(Under(row, x, y))
+end
+
+-- The tooltip of a water stays open where it was clicked: one of its own, those of the pools come and go beside it.
+local pickTip
+local function Pick(row, one)
+    local before = picked
+    picked, pickedOn = one, one and row
+    Repaint(before, one)
+    if not one then
+        if pickTip then pickTip:Hide() end
+        return
+    end
+    if not pickTip then
+        pickTip = CreateFrame("GameTooltip", "PylosFishingWaterTooltip", fm.Root(), "GameTooltipTemplate")
+        pickTip:SetFrameStrata("TOOLTIP")
+    end
+    water.Tip(row.box, "ANCHOR_NONE", one, row.map.id, pickTip)
+    local x, y = GetCursorPosition()
+    local scale = pickTip:GetEffectiveScale()
+    pickTip:ClearAllPoints()
+    pickTip:SetPoint("BOTTOMLEFT", fm.Root(), "BOTTOMLEFT", x / scale + 12, y / scale + 4)
+end
+
+-- A click on the map: opens the tooltip of the water there; on the same water again, or beside the waters, closes it.
+function water.Click(row)
+    if not row.waterShows then return end
+    local one = Under(row, fm.spots.Cursor(row))
+    if one == picked then one = nil end
+    if one or picked then Pick(row, one) end
+end
+
+function water.Close(row) -- the tooltip opened on this map
+    if picked and pickedOn == row then Pick(row, nil) end
 end
 
 -- The waters to colour: those with catches; with a fish chosen those it is known for or was caught in.
@@ -320,6 +361,7 @@ end
 
 -- Draws the waters of the map into its canvas, `width` wide; fished: water.Fished, nil takes them off the row.
 function water.Draw(row, fished, width)
+    if picked and (not fished or picked.map ~= row.map.id) then water.Close(row) end
     if not row.waterTiles then
         if not fished then return end
         row.waterTiles = {}
@@ -328,7 +370,7 @@ function water.Draw(row, fished, width)
         row.box:SetScript("OnEnter", function() row.mouseX = nil; row.watch:SetShown(row.waterShows ~= nil) end)
         row.box:SetScript("OnLeave", function()
             row.watch:Hide()
-            if row.waterShows then water.Point(nil); fm.HideTooltip() end
+            if row.waterShows then water.Point(nil) end
         end)
         row.watch:Hide()
     end

@@ -4,11 +4,10 @@ local Frame = dofile(dir .. "/tests/frame_stub.lua")()
 local shown = {}
 local tip = { SetOwner = function() shown = {} end, SetText = function(_, s) shown.title = s end, AddLine = function(_, s) shown[#shown + 1] = s end,
     AddDoubleLine = function(_, a, b) shown[#shown + 1] = a .. " " .. b end, Show = function() end }
-local hidden = 0
 local ns = { list = { Dropdown = function(_, click) local b = Frame(); b.Write = function(text) b.text = text end; b:SetScript("OnClick", click); return b end }, L = function(s) return s end, LF = function(s, ...) return s:format(...) end, OnLogin = function() end,
     data = { IS_FISH = { [5] = true, [9] = true }, TROPHY = {} }, boxes = { Is = function(id) return id == 7 end },
     ItemIcon = function() return "icon" end, ItemName = function(id) return "item" .. id end,
-    Tooltip = function() return tip end, HideTooltip = function() hidden = hidden + 1 end, db = { catchSpots = {}, waterCatches = {} } }
+    Tooltip = function() return tip end, db = { catchSpots = {}, waterCatches = {} } }
 for _, name in ipairs({ "CatchMap", "Waters", "ZoneFish", "WaterMap" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", ns) end
 local water, spots, db = ns.water, ns.spots, ns.db
 local poolsOf, poolsFor
@@ -53,6 +52,7 @@ for mapID, raw in pairs(ns.waters) do
         end
     end
 end
+for _, id in ipairs({ 1446, 1434, 1423 }) do for _, one in ipairs(water.Of(id)) do assert(one.name ~= "area978" and one.name ~= "area19" and one.name ~= "area2279", "nobody gets there") end end
 assert(count == 48 and ns.waters[1413] and ns.waters[1454] and ns.waters[1455] and ns.waters[1434] and ns.waters[1446] and water.Of(1) == nil and water.Of(nil) == nil, "every zone with water of its own")
 -- known places: the oasis of the Barrens from two shores, the coast of Ratchet, Steamwheedle Port
 local barrens = water.Of(1413)
@@ -133,13 +133,21 @@ row.box.GetEffectiveScale = function() return 1 end
 row.box.GetLeft = function() return 0 end
 row.box.GetTop = function() return 0 end
 row.box.scripts.OnEnter(); assert(row.watch.shown, "watches")
-row.watch.scripts.OnUpdate()
-assert(pond.red == 1 and shown.title == "area2" and shown[1] == "skill: catch / safe 330 / 425" and shown[2] == "8 caught" and shown[3] == "|Ticon:16:16|t item5 75%"
+local own = Frame(); for k, v in pairs(tip) do own[k] = v end; own.GetEffectiveScale = function() return 1 end; own.Show = function() own.open = true end; own.Hide = function() own.open = false end
+ns.Root = function() return row end
+local stubFrame = CreateFrame; CreateFrame = function(kind, ...) if kind == "GameTooltip" then return own end return stubFrame(kind, ...) end
+local function Click(to) row.box.scripts.OnMouseDown(row.box, "LeftButton"); mx = to or mx; row.box.scripts.OnMouseUp(row.box, "LeftButton") end
+row.watch.scripts.OnUpdate(); assert(pond.red == 1 and not shown.title, "the mouse only marks it")
+Click()
+assert(own.open and pond.red == 1 and shown.title == "area2" and shown[1] == "skill: catch / safe 330 / 425" and shown[2] == "8 caught" and shown[3] == "|Ticon:16:16|t item5 75%"
     and shown[#shown - 3] == "1 from a pool" and shown[#shown - 2] == "4 from open water" and shown[#shown - 1] == "Can also be caught here:" and shown[#shown] == "|Ticon:16:16|t item11", "the pond under the mouse: " .. table.concat(shown, ", "))
-mx = 250; row.watch.scripts.OnUpdate()
-assert(pond.red == 0.27 and shown.title == "area1 (sea)" and table.concat(shown, ",") == "Can be caught here:,|Ticon:16:16|t item9,|Ticon:16:16|t item11,|Ticon:16:16|t item12" and laid == 11 and sea.red == 1, "a water without catches")
+mx = 250; row.watch.scripts.OnUpdate(); assert(own.open and pond.red == 1 and sea.red == 1 and shown.title == "area2", "stays while the mouse is elsewhere, and its water golden")
+Click()
+assert(own.open and pond.red == 0.27 and shown.title == "area1 (sea)" and table.concat(shown, ",") == "Can be caught here:,|Ticon:16:16|t item9,|Ticon:16:16|t item11,|Ticon:16:16|t item12" and laid == 11 and sea.red == 1, "a water without catches")
+Click(); assert(not own.open, "the same water again: closed"); Click(mx + 9); assert(not own.open, "dragged: no click"); mx = 250; Click(); assert(own.open); mx = 200; Click(); assert(not own.open, "beside the waters: closed")
+mx = 250; Click(); row.scripts.OnHide(); assert(not own.open, "the map is gone"); spots.DrawMap(row, map, 300)
 mx = 290; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85, "far out, where the sea has faded: nothing")
-mx = 200; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85 and hidden == 1, "beside it: nothing")
+mx = 200; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85, "beside it: nothing")
 water.Point(zone[1]); assert(pond.red == 1); spots.DrawMap(row, map, 330); assert(pond.red == 1 and row.waterTiles[3].shown and row.waterUsed == 10, "resized: still golden"); spots.DrawMap(row, map, 300); row.box.scripts.OnLeave(); assert(pond.red == 0.27 and not row.watch.shown, "gone")
 row.closer.scripts.OnClick(); assert(math.abs(pond.w - 1.5 * side) < 1e-6, "zoomed with the map")
 -- two zones opened, two maps: a water lights up only on its own
