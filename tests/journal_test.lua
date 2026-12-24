@@ -139,8 +139,8 @@ db.boxContents = { [11] = { opened = 6, [500] = 9, [501] = 1, [502] = 3 } }
 ns.boxes.Is = function(id) return id == 11 end
 local inside = ns.ContainerContents(11)
 assert(inside.opens == 4 and #inside.list == 3, "three items seen in it")
-assert(inside.list[1].id == 500 and inside.list[1].text:find("^75%%, about 1.5 each time"), "likeliest first: 3 of 4 openings, avg 1.5 per old opening: " .. inside.list[1].text)
-assert(inside.list[2].id == 501 and inside.list[2].text == "25%", "chance only")
+assert(inside.list[1].id == 500 and inside.list[1].text:find("^75%.0%%, about 1.5 each time"), "likeliest first: 3 of 4 openings, avg 1.5 per old opening: " .. inside.list[1].text)
+assert(inside.list[2].id == 501 and inside.list[2].text == "25.0%", "chance only")
 assert(inside.list[3].id == 502 and inside.list[3].text:find("per opening"), "from before the chances were counted: average only")
 -- camp buffs: counted cast by cast
 db.campFishing = {}

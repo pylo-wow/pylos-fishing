@@ -279,7 +279,7 @@ Click("Winterspring"); Small().open.scripts.OnClick(); eq(title, "Journal - Wint
 Click("Feralas | 9"); Small().open.scripts.OnClick(); eq(j.map.map.item, 10, "the fish is chosen"); eq(j.map.map.id, 2, "in that zone");
 Cross(); Has("Zones 3/4", nil);
 cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2]); Has("Catch this fish once to unlock its card."); HasNot("Map", "nothing else to see")
-cards[2].scripts.OnClick(cards[2]); HasNot("Catch this fish once", "a second click closes it"); View("Containers"); Has("item50=5/25"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75%"); Has("- value per opening", "no amounts known"); db.boxContents = { [50] = { opened = 4, copper = 20, [500] = 6 } }; book.Refresh(); Has("15c value per opening", "coins and items, not its own price"); db.boxContents = nil; book.Refresh()
+cards[2].scripts.OnClick(cards[2]); HasNot("Catch this fish once", "a second click closes it"); View("Containers"); Has("item50=5/25"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75.0%"); Has("- value per opening", "no amounts known"); db.boxContents = { [50] = { opened = 4, copper = 20, [500] = 6 } }; book.Refresh(); Has("15c value per opening", "coins and items, not its own price"); db.boxContents = nil; book.Refresh()
 Cell("Tanaris | 5", "Map"); eq(j.map.map.item, 50, "a container is chosen too"); Cross(); Has("Inside | 4 opened")
 eq(Views(), "Fish 3 <Containers 1> Pools 1", "among the containers")
 do -- the box has two sides, each scrolls for itself, the head of the left one stays

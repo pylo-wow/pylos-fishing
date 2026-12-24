@@ -157,11 +157,11 @@ function fm.ContainerContents(cid)
     local function Add(id)
         if seen[id] then return end
         seen[id] = true
-        local chance = opens > 0 and hits[id] and hits[id] / opens or nil
+        local chance = opens > 0 and hits[id] and math.min(1, hits[id] / opens) or nil
         local average = loot and loot[id] and (loot.opened or 0) > 0 and loot[id] / loot.opened or nil
         local text, key
         if chance then
-            text, key = ("%.0f%%"):format(chance * 100), chance
+            text, key = (chance < 0.001 and "%.2f%%" or "%.1f%%"):format(chance * 100), chance
             if average and average > chance + 0.05 then text = text .. LF(", about %.1f each time", average) end
         elseif average then
             text, key = LF("%.1f per opening", average), average
