@@ -285,7 +285,7 @@ do -- a tile over the cards: only those of its level, a second click all again
 end
 local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
 Has("57 caught | 7c average price | 6:00 - 24:00 bites | 3/4 zones | item10/", "the numbers beside the name"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8 | - | - | \n", "not to be shown there: no map")
-Has("Also found in (1)"); Has("Winterspring | - | 1 place | yes | Map")
+Has("Also found in (1)"); Has("Winterspring | 1 place | yes | Map")
 eq(title .. Views(), "Journal - Collection<Fish 3> Containers 1 Pools 1", "the same page"); Has("item10=57/100 | ???= | ???=", "with its cards"); eq(j.list.shown or j.detail.shown, false, "nothing beside it"); eq(j.back.shown, false, "nothing to go back to")
 Click("Tanaris | 40"); Has("Port | 30"); Has("(no sub-zone) | 10"); Click("Tanaris | 40"); HasNot("Port")
 Cell("Winterspring", "Map"); eq(title, "Journal - Winterspring", "the map of the zone"); eq(Views():match("<(.-)>"), "Map", "its map"); eq(j.map.map.item, 10, "with the fish chosen"); j.back.scripts.OnClick(); Has("Also found in (1)")
@@ -295,6 +295,19 @@ cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2]); Has("Catch t
 cards[2].scripts.OnClick(cards[2]); HasNot("Catch this fish once", "a second click closes it"); View("Containers"); Has("item50=5/100"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75%")
 Cell("Tanaris | 5", "Map"); eq(j.map.map.item, 50, "a container is chosen too"); j.back.scripts.OnClick(); Has("Inside | 4 opened")
 eq(Views(), "Fish 3 <Containers 1> Pools 1", "among the containers")
+do -- the box has two sides and short lists
+    local real, hold = fm.ContainerContents, { opens = 4, list = {} }
+    fm.ContainerContents = function() return hold end
+    local function Items() local n = 0; for i = 1, 9 do if Page():find("item70" .. i .. " |", 1, true) then n = n + 1 end end return n end
+    for i = 1, 6 do hold.list[i] = { id = 700 + i, text = i .. "%" } end
+    book.Refresh(); eq(Items(), 6, "six fit"); HasNot("Show all")
+    hold.list[7] = { id = 707, text = "7%" }; book.Refresh(); eq(Items(), 5, "five of more"); Has("Show all 7")
+    local x = {}; for _, at in ipairs(j.full.places) do if at.line.head then x[at.line.head] = at end end
+    eq(x["Inside"].x .. " " .. x["Inside"].w .. " " .. x["Where caught"].x .. " " .. x["Where caught"].w, "10 418 440 352", "beside each other"); eq(x["Inside"].y, x["Where caught"].y, "at the same height")
+    Click("Show all 7"); eq(Items(), 7, "all"); Click("Show less"); eq(Items(), 5, "and back"); hold.list[7] = nil
+    db.cardLayout = "A"; for i = 7, 9 do hold.list[i] = { id = 700 + i, text = i .. "%" } end; book.Refresh(); eq(Items(), 9, "a side of its own scrolls: all"); Has("5 caught"); Has("Where caught")
+    db.cardLayout = nil; fm.ContainerContents = real; book.Refresh()
+end
 do -- 14 cards in three rows: the details under the row, or beside small cards
     local real, many = fm.Cards, {}
     for i = 1, 14 do many[i] = { id = i == 1 and 10 or 100 + i, n = 60 - i } end

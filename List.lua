@@ -10,7 +10,7 @@
 --   gap:      { gap = height }
 --   switch:   { switch = { { name, on, click }, ... } }: buttons in a row
 --   prizes:   { prizes = { { id, reward, name, icon, got }, ... } }: icons, each with its name
---   pair:     { pair = { lines, lines } }: two columns
+--   pair:     { pair = { lines, lines }, left = width of the first, else both the same }: two columns
 --   panel:    { panel = lines, id, color = its edge }: a box with lines in it, what is open under the line before it
 --   host:     { host = frame, height, indent }: a frame of the caller, for lines with controls of their own (Settings.lua)
 -- cells stand at the right end of a row, the last one outermost: { text, width, color, bar = 0..1 (a bar instead of a
@@ -524,8 +524,9 @@ end
 local function Layout(pane, lines, x, w, y, out)
     for _, line in ipairs(lines) do
         if line.pair then
-            local half = math.floor((w - PAIR_GAP) / 2)
-            y = math.max(Layout(pane, line.pair[1], x, half, y, out), Layout(pane, line.pair[2], x + half + PAIR_GAP, half, y, out))
+            local left = line.left or math.floor((w - PAIR_GAP) / 2)
+            local right = line.left and w - PAIR_GAP - left or left
+            y = math.max(Layout(pane, line.pair[1], x, left, y, out), Layout(pane, line.pair[2], x + left + PAIR_GAP, right, y, out))
         elseif line.panel then
             local at = { line = line, class = "panel", x = x, y = y, w = w }
             out[#out + 1] = at
