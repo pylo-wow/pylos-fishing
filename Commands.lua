@@ -72,7 +72,7 @@ end
 
 -- records of earlier versions that nothing writes any more
 local OLD_LOGS = { "castLog", "castLogFormat", "catchLog", "catchLogFormat", "openLog", "openTrace", "skillLog", "auraCatches", "itemInfo",
-    "priceLog", "history", "poolAnswers", "poolAnswersFormat", "itemUses" }
+    "priceLog", "history", "poolAnswers", "poolAnswersFormat", "itemUses", "poolStats" }
 
 local function Wipe()
     wipe(fm.db.zoneStats)
@@ -87,7 +87,7 @@ local function Wipe()
     fm.db.outcomes, fm.db.campFishing = {}, {}
     fm.db.subFishing = {}
     fm.db.poolSpots = {}
-    fm.db.poolLoot, fm.db.poolQty, fm.db.poolStats, fm.db.openFish = nil, nil, nil, {}
+    fm.db.poolLoot, fm.db.poolQty, fm.db.openFish, fm.db.fishRates = nil, nil, {}, {}
     for _, key in ipairs(OLD_LOGS) do fm.db[key] = nil end
     fm.db.extravaganza, fm.db.extraDone = {}, {}
     fm.session = nil -- not into the journal: it was just emptied

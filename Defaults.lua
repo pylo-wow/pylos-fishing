@@ -95,6 +95,8 @@ fm.DEFAULTS.account = {
     serverOffset = nil,        -- the server's offset from UTC in seconds (Extravaganza.lua)
     extraDone = {},            -- [rare fish id] = its Fishbot quest was handed in
     poolSpots = {},                -- [mapID] = { { entry, x, y, n catches, visits, last, name, trunks = { [item id] = how many were caught there } }, ... }: spots where the loot window named a pool (Pools.lua)
+    fishRates = {},            -- [mapID][pool name or "~open"] = { n catches, secs with the way, pools fished, items = { [id] = pieces } }: what pools and open water bring (Rates.lua)
+    fishRatesFilled = false,   -- what was fished before was counted into it once
     zoneBites = {},            -- [mapID] = { casts = { [hour] = casts }, fish = { [item id] = { [hour] = catches } }, months = { [item id] = { [month] = catches } } }: when which fish was caught where, server hours (Stats.lua); shown nowhere
     zoneBitesFromLog = false,  -- the cast log was counted into zoneBites once (Stats.lua)
     zoneBitesClams = false,    -- the clams of the cast log were counted into zoneBites once (Stats.lua)

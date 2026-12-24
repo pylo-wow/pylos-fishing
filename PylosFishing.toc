@@ -62,6 +62,8 @@ SkillCheck.lua
 Book.lua
 BookParts.lua
 Journal.lua
+Rates.lua
+BookPools.lua
 BookZones.lua
 BookCollection.lua
 BookHistory.lua

@@ -92,6 +92,7 @@ local function Enter(ctx, entry, hover)
     local same = state and state.map == ctx.map and (hover and state.hover and state.entry == entry or (not hover and state.spawn == ctx.lootSpawn))
     state = { entry = entry, spawn = ctx.lootSpawn, map = ctx.map, x = ctx.x, y = ctx.y, facing = ctx.facing,
         count = same and state.count + 1 or 1, time = GetTime(), name = ctx.hoverPool, hover = hover }
+    ctx.newPool = state.count == 1
     local spot, list, x, y = Learn(ctx, entry)
     if not spot then return end
     local visit = state.count == 1 and 1 or 0
@@ -405,28 +406,13 @@ local function LearnLoot(name, ctx)
     end
 end
 
--- what a catch took and gave, per pool name (nil = open water, kept under OPEN): catches,
--- seconds (time since the catch before, at most TRACK_MAX; the cast time when it was the first) and copper value.
--- shortcut: the time between two catches is the fishing time, a pause counts up to TRACK_MAX seconds.
-local OPEN, TRACK_MAX, lastTrack = "~open", 90, nil
+-- where a catch came from is decided: a pool by its name, or open water (nil)
 local function Track(ctx, name)
     if ctx.tracked then return end
     ctx.tracked = true
     if fm.spots then fm.spots.Water(ctx, name ~= nil) end
     if fm.CountPlace then fm.CountPlace(ctx, name or false) end
-    local now = GetTime()
-    local secs = lastTrack and math.min(now - lastTrack, TRACK_MAX) or math.min(ctx.seconds or 20, TRACK_MAX)
-    lastTrack = now
-    local value = 0
-    if fm.worth then
-        for _, drop in ipairs(ctx.items or {}) do value = value + (fm.worth.Of(drop.id) or 0) * (drop.qty or 1) end
-    end
-    local all = fm.db.poolStats
-    if not all then all = {}; fm.db.poolStats = all end
-    local key = name or OPEN
-    local s = all[key]
-    if not s then s = { n = 0, secs = 0, value = 0 }; all[key] = s end
-    s.n, s.secs, s.value = s.n + 1, s.secs + secs, s.value + value
+    fm.rates.Count(ctx, name)
     if not name and fm.db.openFish then for _, drop in ipairs(ctx.items or {}) do CountOpen(ctx.map, drop.id) end end
 end
 
@@ -434,7 +420,7 @@ end
 local function Answer(answer, pick)
     local ctx = popup.ctx
     if not ctx then return end
-    if answer == "none" then lastTrack = GetTime() end -- no answer: the next catch must not count this one's time too
+    if answer == "none" then fm.rates.Skip(ctx) end -- no answer: the next catch must not count this one's time too
     popup.ctx = nil
     popup:Hide()
     local detected = ctx.hoverPool

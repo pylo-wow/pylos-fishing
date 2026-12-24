@@ -30,18 +30,35 @@ end
 local function ZoneOf(e) return e.zone or "?" end
 local function Loss(copper) return copper < 0 and "|cffff4040-|r" .. Money(-copper) or Money(copper) end
 
-local KINDS = { pool = { "Pool", "pool" }, mixed = { "Mixed", "poolopen" }, open = { "Open", "openwater" } } -- fm.SessionKind: name, picture as on the map
-local function KindShare(e)
-    local kind, pool, open = fm.SessionKind(e)
-    return kind and pool / (pool + open)
+-- the time at pools as a bar, gold on blue, with its share
+local BAR = 40
+local function Piece(wide, color) return wide > 0 and ("|TInterface/Buttons/WHITE8X8:8:%d:0:0:8:8:0:8:0:8:%s|t"):format(wide, color) or "" end
+local function PoolShare(e) return (fm.SessionPools(e)) end
+local function PoolText(e)
+    local share = fm.SessionPools(e)
+    if not share then return nil end
+    local wide = math.floor(BAR * share + 0.5)
+    return Piece(wide, "224:176:48") .. Piece(BAR - wide, "47:111:148") .. (" %.0f%%"):format(share * 100)
 end
-local function KindText(e)
-    local kind = KINDS[fm.SessionKind(e)]
-    return kind and ("|TInterface/AddOns/PylosFishing/Media/%s.blp:16:16|t %s"):format(kind[2], L(kind[1]))
+local function PoolTip(e)
+    local share, pool, open = fm.SessionPools(e)
+    return share and { title = ZoneOf(e), LF("%d from a pool", pool), LF("%d from open water", open) } or nil
 end
-local function KindTip(e)
-    local kind, pool, open = fm.SessionKind(e)
-    return kind and { title = ZoneOf(e), LF("%d from a pool", pool), LF("%d from open water", open) } or nil
+
+-- What it brought at pools and in open water, each beside what is usual in the zone; nil before their time was counted.
+local function Split(e)
+    if not (e.poolSecs or e.openSecs) then return {} end
+    local pool, open = fm.SessionSplit(e)
+    local usualOpen, usualPool = fm.rates.Zone(tonumber(e.mapID))
+    local lines = { { head = L("This session"), cells = { { text = L("Time"), width = 56 }, { text = L("Catches"), width = 50 }, { text = L("Gold/h"), width = 64 }, { text = L("usual here"), width = 74 } } } }
+    for _, side in ipairs({ { "Pools", pool, usualPool }, { "Open water", open, usualOpen } }) do
+        local own, usual = side[2], side[3]
+        if own.secs > 0 then
+            lines[#lines + 1] = { name = L(side[1]), cells = { { text = fm.Duration(own.secs), width = 56 }, { text = tostring(own.n), width = 50 },
+                { text = own.perHour and Money(own.perHour) or "-", width = 64 }, { text = usual and usual.perHour and Money(usual.perHour) or "-", width = 74, color = list.GREY } } }
+        end
+    end
+    return lines
 end
 
 local COLUMNS = {
@@ -51,7 +68,7 @@ local COLUMNS = {
     { name = "Distance", width = 66, get = function(e) return e.walked end, text = function(e) return e.walked and fm.Distance(e.walked) end },
     { name = "Value", width = 84, get = function(e) return e.value end, text = function(e) return Money(e.value) end },
     { name = "Gold/h", width = 84, get = function(e) return e.perHour end, text = function(e) return Money(e.perHour) end },
-    { name = "Water", width = 86, get = KindShare, text = KindText },
+    { name = "On pools", width = 86, get = PoolShare, text = PoolText },
     { name = "Catches", width = 60, get = function(e) return e.catches end, text = function(e) return tostring(e.catches) end },
     { name = "Used up", width = 80, get = function(e) return (e.cost or 0) > 0 and e.cost or nil end,
         text = function(e) return (e.cost or 0) > 0 and Money(e.cost) or nil end },
@@ -61,7 +78,7 @@ local sessionSort, weekSort = { by = 1 }, { by = 1 }
 local function SessionTable(sessions, chosen)
     if #sessions == 0 then return { { note = L("No session yet. Every session with a cast is kept here.") } } end
     return list.Table({ columns = COLUMNS, items = sessions, state = sessionSort, again = book.Refresh, row = function(e)
-        return { id = e.key, name = ZoneOf(e), color = e.running and list.GREEN or nil, on = e.key == chosen, tip = KindTip(e), click = function() book.Toggle(e.key) end }
+        return { id = e.key, name = ZoneOf(e), color = e.running and list.GREEN or nil, on = e.key == chosen, tip = PoolTip(e), click = function() book.Toggle(e.key) end }
     end })
 end
 
@@ -85,7 +102,8 @@ local function SessionBox(e)
     local items = {}
     for id, n in pairs(e.items) do items[id] = n end
     for id in pairs(e.opened or {}) do items[id] = items[id] or 0 end -- from the bags, or caught in the zone before
-    local lines, costs, spent = parts.Loot(items, true, e.opened), {}, e.cost or 0
+    local lines, costs, spent = Split(e), {}, e.cost or 0
+    for _, line in ipairs(parts.Loot(items, true, e.opened)) do lines[#lines + 1] = line end
     for id, c in pairs(e.costs or {}) do costs[#costs + 1] = { id = id, n = c.n, spent = c.spent or 0 } end
     table.sort(costs, function(a, b) if a.spent ~= b.spent then return a.spent > b.spent end return a.id < b.id end)
     if spent > 0 then lines[#lines + 1] = { head = L("Used up"), cells = { { text = Money(spent), width = 76 } } } end

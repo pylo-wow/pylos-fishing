@@ -1,4 +1,4 @@
--- BookZones.lua: the tab "Zones" of the journal. The table compares all zones; the box of the open one shows what
+-- BookZones.lua: the tab "Zones" of the journal, with the pools as its second view (BookPools.lua). The table compares all zones; the box of the open one shows what
 -- decides a trip and its map, its catches, its waters and sub-zones and the gear it asks for (the part of the route). An entry is a map id (or the name of a zone
 -- without one), "map:area" for a sub-zone with a skill of its own, or "here": where you stand, it goes with you.
 local _, fm = ...
@@ -8,7 +8,7 @@ local Money, Percent = parts.Money, parts.Percent
 local GREY = list.GREY
 
 local HERE = "here"
-local tableSort = { by = 2 }       -- gold per hour
+local tableSort = { by = 2 }       -- gold per hour in open water
 local newOpen = false          -- the zones not fished yet are shown
 local filter = nil                 -- the camp buff the catches are shown for
 local group = nil                  -- waters, sub-zones or pools
@@ -53,6 +53,7 @@ local function Zones()
         z.casts, z.catches, z.recent, z.items = c.casts or 0, c.catches or 0, c, c.items or {}
     end
     for _, j in ipairs(fm.JournalZones()) do if j.mapID then Zone(j.mapID, j.name).journal = j end end
+    for _, z in ipairs(fished) do z.open, z.pools = fm.rates.Zone(z.id) end
     for _, z in ipairs(fished) do
         z.name = z.name or MapName(z.id) or L("map") .. " " .. tostring(z.id)
         seen[z.name] = true
@@ -114,13 +115,17 @@ end
 
 local function Go(entry, part) book.Go({ tab = "zones", entry = entry, part = part }) end
 
+-- the gold per hour of Rates.lua, grey while it is still mostly luck
+local function PerHour(rate)
+    if rate and rate.perHour then return Money(rate.perHour), not rate.sure and GREY or nil end
+end
+
 local function Columns()
     return {
         { name = "Zone", get = function(z) return z.name end },
-        { name = "Gold/h", width = 76, get = function(z) return z.journal and z.journal.goldPerHour end, text = function(z) return z.journal and Money(z.journal.goldPerHour) end },
+        { name = "Open water", width = 100, get = function(z) return z.open and z.open.perHour end, text = function(z) return PerHour(z.open) end },
+        { name = "Pools", width = 84, get = function(z) return z.pools and z.pools.perHour end, text = function(z) return PerHour(z.pools) end },
         { name = "Time", width = 92, get = function(z) return z.journal and z.journal.seconds end, text = function(z) return z.journal and fm.Duration(z.journal.seconds) end },
-        { name = "Catches/h", width = 80, get = function(z) return z.journal and z.journal.catchesPerHour end,
-            text = function(z) return z.journal and ("%.0f"):format(z.journal.catchesPerHour or 0) end },
         { name = "Sessions", width = 74, get = function(z) return z.journal and z.journal.n end, text = function(z) return z.journal and tostring(z.journal.n) end },
         { name = "Safe from", width = 74, get = function(z) return Safe(z.id) end, text = function(z) local safe = Safe(z.id); return safe and tostring(safe) end },
     }
@@ -182,6 +187,25 @@ local function MostVisited(z)
     return rows
 end
 
+-- Open water and pools apart, and from how many pools an hour they are the better choice.
+local function Rates(z)
+    local lines = { { head = L("Water"), cells = { { text = L("Gold/h"), width = 64 }, { text = L("rare finds"), width = 88 }, { text = L("counted"), width = 70 } } } }
+    for _, side in ipairs({ { "Open water", z.open }, { "Pools", z.pools } }) do
+        local rate, text, color = side[2], PerHour(side[2])
+        lines[#lines + 1] = { name = L(side[1]), cells = { { text = text or "-", width = 64, color = color },
+            { text = text and rate.rarePerHour > 0 and Money(rate.rarePerHour) or "-", width = 88, color = GREY },
+            { text = rate and (rate.pools > 0 and LF(rate.pools == 1 and "%d pool" or "%d pools", rate.pools) or fm.Duration(rate.secs)) or "-", width = 70, color = GREY } },
+            tip = { title = L(side[1]), L("With the way between the pools. A container counts with what is in it on average."),
+                L("Rare finds are in fewer than 1 of 50 catches. Grey: less than an hour, still mostly luck.") } }
+    end
+    if z.pools and z.pools.perPool then
+        local even = fm.rates.Even(z.open, z.pools)
+        lines[#lines + 1] = { advice = LF("One pool gives %s, you find %d an hour.", Money(z.pools.perPool), z.pools.pools / z.pools.secs * 3600 + 0.5)
+            .. (even and " " .. LF("Pools pay off here from %d an hour.", even) or "") }
+    end
+    return lines
+end
+
 -- What the table does not say; the map stands beside it.
 local function Overview(z, sub, place)
     local id = type(z.id) == "number" and z.id or nil
@@ -191,7 +215,7 @@ local function Overview(z, sub, place)
         { of > 0 and Percent(away, of) or "-", "got away", tip = of > 0 and { title = L("got away"), LF("last %d casts", of) } or nil }, { (tile[3] or "") .. tile[1], tile[2] } } } }
     if id then lines[2] = { advice = (fm.check.Hint(fm.check.Look(place))) } end
     if z.casts > 0 then
-        for _, more in ipairs({ parts.Most(z.items, MOST, function() Go(book.Route().entry, "loot") end), MostVisited(z) }) do
+        for _, more in ipairs({ Rates(z), parts.Most(z.items, MOST, function() Go(book.Route().entry, "loot") end), MostVisited(z) }) do
             for _, line in ipairs(more) do lines[#lines + 1] = line end
         end
     end
@@ -370,10 +394,13 @@ end
 
 local function Page(route, query)
     local fished, new, by = Zones()
+    local pools = fm.JournalPools()
+    local tables = { { "zones", L("Zones") .. " " .. #fished }, { "pools", L("Pools") .. " " .. #pools } }
+    if route.view == "pools" then return book.PoolPage({ views = tables, view = "pools", search = "Search a pool" }, pools, route.entry, query) end
     local z, sub, place
     if route.entry then z, sub, place = Resolve(route.entry, by) end
     if not z then
-        return { search = "Search a zone", full = ZoneTable(fished, new, query) }
+        return { views = tables, view = "zones", search = "Search a zone", full = ZoneTable(fished, new, query) }
     end
     local spec = { { "overview", "Overview" }, { "loot", "Catches" }, { "places", "Places" }, type(z.id) == "number" and { "gear", "Gear" } or nil }
     local part, views = "overview", {}
@@ -386,7 +413,7 @@ local function Page(route, query)
     elseif part == "places" then sides = { Places(z) }
     elseif part == "gear" then sides = { Gear(z, sub, place) }
     else sides, width = Overview(z, sub, place) end
-    return { title = title, search = "Search a zone", full = ZoneTable(fished, new, query, z.id), box = { panel = sides, left = width, views = views } }
+    return { title = title, views = tables, view = "zones", search = "Search a zone", full = ZoneTable(fished, new, query, z.id), box = { panel = sides, left = width, views = views } }
 end
 
 book.Add{ key = "zones", name = "Zones", icon = parts.ZONE_ICON, order = 2, Page = Page, Map = Map }

@@ -4,6 +4,7 @@ local _, fm = ...
 local L, LF = fm.L, fm.LF
 
 local MAX_ENTRIES = 500        -- the oldest sessions go first
+local MIN_POOLS = 10           -- fished of a kind before it has a value
 local MIN_RATE_SECONDS = 300   -- session time in a zone before its gold per hour is shown
 
 --------------------------------------------------------------------
@@ -32,6 +33,7 @@ local function Entry(s)
         opened = opened, costs = costs, cost = fm.worth and fm.worth.Spent(s) or 0,
         id = s.id, date = s.date, zone = s.zone or ZoneName(s.mapID), mapID = s.mapID, seconds = fm.FishingTime(s), real = fm.RealSeconds(s),
         walked = s.walked, -- nil: older than this number
+        poolSecs = s.poolSecs, openSecs = s.openSecs, -- the time its catches took, from pools and from open water (Rates.lua)
         casts = s.casts or 0, catches = s.catches or 0, escapes = s.escapes or 0,
         value = math.max(fm.worth and fm.worth.Session(s) or 0, s.savedValue or 0), items = items,
         places = s.places, -- no copy: the last catch may still come in after the zone changed or the session ended
@@ -40,7 +42,7 @@ end
 
 -- a session over several zones is one line per zone. What was fished since the last zone
 -- change = the session's numbers minus the parts already closed.
-local SUMS = { "seconds", "real", "walked", "casts", "catches", "escapes", "value", "cost" }
+local SUMS = { "seconds", "real", "walked", "casts", "catches", "escapes", "value", "cost", "poolSecs", "openSecs" }
 
 local function Current(s)
     local e = Entry(s)
@@ -147,15 +149,30 @@ function fm.CountPlace(ctx, from)
     end
 end
 
--- Whether a session was pool or open water fishing: "pool", "open" or "mixed", and its catches from both. nil: too few whose
--- origin is known. The origin of a single catch can be wrong (the game does not tell it), most of a session hardly.
-local KNOWN, MOST = 10, 0.8
-function fm.SessionKind(e)
+-- The share of a session spent at pools, 0 to 1 (of its catches where the time was not kept yet), and its catches from pools and from open
+-- water. nil: too few whose origin is known.
+local KNOWN = 10
+function fm.SessionPools(e)
     local pool, open = 0, 0
     for _, p in ipairs(e.places or {}) do pool, open = pool + (p.poolCatches or 0), open + (p.openCatches or 0) end
     local known = pool + open
     if known < KNOWN or known * 2 < e.catches then return nil, pool, open end
-    return pool >= known * MOST and "pool" or open >= known * MOST and "open" or "mixed", pool, open
+    local secs = (e.poolSecs or 0) + (e.openSecs or 0)
+    return secs > 0 and (e.poolSecs or 0) / secs or pool / known, pool, open
+end
+
+-- What a session caught at pools and in open water: { n = catches, secs, perHour = copper }, twice; perHour is nil without enough time.
+function fm.SessionSplit(e)
+    local pool, open = { n = 0, secs = e.poolSecs or 0, value = 0 }, { n = 0, secs = e.openSecs or 0, value = 0 }
+    for _, p in ipairs(e.places or {}) do
+        pool.n, open.n = pool.n + (p.poolCatches or 0), open.n + (p.openCatches or 0)
+        for _, items in pairs(p.pools or {}) do pool.value = pool.value + fm.worth.Sum(items) end
+        open.value = open.value + fm.worth.Sum(p.open or {})
+    end
+    for _, side in ipairs({ pool, open }) do
+        if side.secs >= MIN_RATE_SECONDS then side.perHour = side.value / side.secs * 3600 end
+    end
+    return pool, open
 end
 
 local function Fished(e) return e.casts > 0 or e.catches > 0 end
@@ -205,7 +222,7 @@ end
 -- Zones: one entry for each zone there is data from
 --------------------------------------------------------------------
 
--- { { name, mapID, n, seconds, casts, catches, value, goldPerHour, catchesPerHour }, ... }, the zone
+-- { { name, mapID, n, seconds, casts, catches, value, goldPerHour }, ... }, the zone
 -- fished longest first.
 function fm.JournalZones()
     local by, list = {}, {}
@@ -225,7 +242,6 @@ function fm.JournalZones()
     for _, z in ipairs(list) do
         if z.seconds > 0 then
             GoldRates(z)
-            z.catchesPerHour = z.catches / z.seconds * 3600
         end
     end
     table.sort(list, function(a, b)
@@ -288,7 +304,8 @@ function fm.JournalContainers()
     return out
 end
 
--- Every pool with data: { name, catches, zones = { { name, n } }, loot = { { id, n, pct } }, total }, most caught first.
+-- Every pool with data: { name, catches, visits, zones = { [map id] = how many were fished }, loot = { { id, n, amount } }, perPool =
+-- catches of one, worth = copper of one, inside = { { id, n = pieces in one, worth } }, goldPerHour, sure (Rates.lua) }, most caught first.
 -- Catches and zones come from the saved spots (a spot carries the pool name and how often it was fished), the loot
 -- from what answered and trusted pool catches gave (db.poolLoot).
 function fm.JournalPools()
@@ -304,7 +321,7 @@ function fm.JournalPools()
             if spot.name and fm.IsPoolName(spot.name) then -- older spots may carry "Fishing Bobber"
                 local p = Pool(spot.name)
                 p.catches = p.catches + spot.n
-                if map and spot.n > 0 then p.zones[map] = (p.zones[map] or 0) + spot.n end
+                if map and spot.n > 0 then p.zones[map] = (p.zones[map] or 0) + (spot.visits or 0) end
                 if (spot.visits or 0) > 0 then p.visits, p.visited = p.visits + spot.visits, p.visited + spot.n end -- spots from before visits were counted have none
             end
         end
@@ -320,9 +337,20 @@ function fm.JournalPools()
     local out = {}
     for _, p in pairs(byName) do
         if p.visits > 0 then p.perPool = p.visited / p.visits end -- catches one pool gives on average
-        local s = fm.db.poolStats and fm.db.poolStats[p.name]
-        if s and s.secs >= MIN_RATE_SECONDS then p.perHour, p.goldPerHour = s.n / s.secs * 3600, s.value / s.secs * 3600 end
-        if s and s.n > 0 then p.perCatch = s.value / s.n end
+        local counted, pieces, share = fm.rates.Pool(p.name), {}, nil -- counted with their time; before there are enough: all there ever were
+        if counted and counted.perPool then
+            p.perPool, pieces, share = counted.n / counted.pools, counted.items, 1 / counted.pools
+        elseif p.visits >= MIN_POOLS then
+            for _, l in ipairs(p.loot) do pieces[l.id] = l.amount end
+            share = p.perPool / p.catches
+        end
+        p.goldPerHour, p.sure = counted and counted.perHour, counted and counted.sure
+        p.inside, p.worth = {}, share and 0 or nil
+        for id, n in pairs(pieces) do
+            local each = { id = id, n = n * share, worth = n * share * fm.worth.Each(id) }
+            p.inside[#p.inside + 1], p.worth = each, p.worth + each.worth
+        end
+        table.sort(p.inside, function(a, b) if a.worth ~= b.worth then return a.worth > b.worth end if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
         table.sort(p.loot, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
         out[#out + 1] = p
     end
@@ -330,8 +358,6 @@ function fm.JournalPools()
         if a.catches ~= b.catches then return a.catches > b.catches end
         return a.name < b.name
     end)
-    local open = fm.db.poolStats and fm.db.poolStats["~open"] -- the same numbers for open water, to compare with
-    if open and open.secs >= MIN_RATE_SECONDS then out.open = { perHour = open.n / open.secs * 3600, goldPerHour = open.value / open.secs * 3600 } end
     return out
 end
 

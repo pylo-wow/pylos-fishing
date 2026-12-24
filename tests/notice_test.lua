@@ -79,7 +79,7 @@ row.IsMouseOver, tab.IsMouseOver = nil, function() return true end; eq(fm.OverHu
 UISpecialFrames = {}
 fm.data, fm.LastCast, fm.MapPosition, fm.CurrentPool = { BOBBER_ENTRY = "1" }, function() end, function() end, nil
 fm.NewDialog = function(name, rank) local f = CreateFrame("Frame", name); f:Hide(); fm.AddWindow(f, rank); return f end
-fm.AddWindow = nil
+fm.AddWindow, fm.rates = nil, { Count = function() end, Skip = function() end }
 for _, name in ipairs({ "Window", "Pools" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm) end
 fm.db.poolSpots, fm.db.poolAsk, fm.db.poolLoot, fm.db.poolStats, fm.db.openFish = { [1434] = { { entry = "Firefin", name = "Firefin", x = 0.5, y = 0.5, n = 9, visits = 2 } } }, true, { Firefin = { [5] = 40 } }, {}, { [1434] = { [5] = 3 } }
 local cast = { map = 1434, x = 0.5, y = 0.5, facing = 0, items = { { id = 5, qty = 1 } }, lootEntry = "1", sub = "" }

@@ -15,11 +15,18 @@ local ns = { pad = { Active = function() return false end },
     keys = {},
     LastCast = function() return last end, NewDialog = function() return CreateFrame("Frame") end, On = function() end, IsHidden = function() end, Print = function(s) printed[#printed + 1] = s end,
     Listen = function(ev, fn) handlers[ev] = fn end, OnInit = function(fn) local before = handlers.INIT; handlers.INIT = function() if before then before() end; fn() end end,
-    data = { BOBBER_ENTRY = "35591" }, db = { poolSpots = {}, poolAsk = true },
+    rates = { Skip = function() end }, data = { BOBBER_ENTRY = "35591" }, db = { poolSpots = {}, poolAsk = true },
     Whereabouts = function() return map end,
     MapPosition = function() return px, py end,
 }
 GetPlayerFacing = function() return facing end
+local fresh = {} -- [pool] = how many began
+function ns.rates.Count(ctx, name)
+    ns.db.poolStats = ns.db.poolStats or {}
+    local s = ns.db.poolStats[name or "~open"] or { n = 0 }
+    ns.db.poolStats[name or "~open"], s.n = s, s.n + 1
+    if name and ctx.newPool then fresh[name] = (fresh[name] or 0) + 1 end
+end
 local hoverCall
 GameTooltip = GameTooltip or {}
 TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) hoverCall = fn end }
@@ -143,6 +150,7 @@ assert(ns.db.poolStats[p1].n == 1, "counted once")
 now = now + 100
 local p2, b2 = Fish(0.5, 6358)
 assert(p2 == p1 and not b2[1] and ns.CurrentPool().count == 2, "without a new hover the same pool goes on")
+assert(ns.db.poolStats[p1].n == 2 and fresh[p1] == 1, "two catches, one pool")
 -- a hover from far away or long ago does not count
 now = now + 700; Hover("Oil Spill"); now = now + 100
 assert(not (Fish(0.5, 778)), "hover older than 90 seconds")

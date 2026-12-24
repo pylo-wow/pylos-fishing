@@ -61,7 +61,6 @@ assert(db.journal[2].zone == "Tanaris" and db.journal[2].seconds == 1200, "zone 
 local function ZoneTotals(id) for _, z in ipairs(ns.JournalZones()) do if z.mapID == id then return z end end return { n = 0 } end
 local t = ZoneTotals(100)
 assert(t.n == 2 and t.seconds == 1800 and t.value == 1600 and math.abs(t.goldPerHour - 3200) < 1e-6, "total gold per hour: 1600 in 1800 s")
-assert(math.abs(t.catchesPerHour - 24) < 1e-6, "catches per hour")
 assert(ZoneTotals(100).n == 2 and ZoneTotals(999).n == 0, "per zone")
 db.journal[1].seconds, db.journal[2].seconds = 100, 100
 
@@ -179,11 +178,17 @@ map, mapName = 200, "Feralas"; local d = Cast(0.6, 0.5); assert(#s.places == 1 a
 ns.CountPlace(c); ns.CountPlace(c, false); assert(s.parts[1].places[2].open[10] == 2, "a late catch goes to the old zone")
 ns.StopClock(); listens.LINE_OUT({ ctx = { map = 200, x = 0.6, y = 0.5 } }); assert(s.places[1].casts == 1, "a paused session does not count")
 ns.NewSession(); ns.CountPlace(d); ns.CountPlace(d, "Eel Swarm"); assert(db.journal[2].places[1].pools["Eel Swarm"][10] == 2, "answered after the session ended"); assert(not ns.session.places, "the next one begins without")
--- pool or open water: four of five known catches decide, too few known say nothing
+-- the share at pools: by the time, by the catches where the time was not kept; too few known say nothing
 assert(db.journal[2].places[1].poolCatches == 1 and not db.journal[2].places[1].openCatches and db.journal[1].places[1].openCatches == 1, "each catch counted once")
-local function Kind(pool, open, catches) return (ns.SessionKind({ catches = catches or pool + open, places = { { poolCatches = pool }, { openCatches = open } } })) end
-assert(Kind(8, 2) == "pool" and Kind(2, 8) == "open" and Kind(7, 3) == "mixed" and Kind(3, 7) == "mixed", "most of them decide")
-assert(Kind(9, 0) == nil and Kind(10, 0, 21) == nil and Kind(10, 0, 20) == "pool" and ns.SessionKind({ catches = 50 }) == nil, "too little known")
+local function Share(pool, open, catches, secs) return (ns.SessionPools({ catches = catches or pool + open, poolSecs = secs, openSecs = secs and 600, places = { { poolCatches = pool }, { openCatches = open } } })) end
+assert(Share(8, 2) == 0.8 and Share(0, 12) == 0 and Share(8, 2, 10, 200) == 0.25, "the time goes first")
+assert(Share(9, 0) == nil and Share(10, 0, 21) == nil and Share(10, 0, 20) == 1 and ns.SessionPools({ catches = 50 }) == nil, "too little known")
+do
+    local pool, open = ns.SessionSplit({ poolSecs = 600, openSecs = 200, places = { { poolCatches = 3, openCatches = 1, pools = { Eel = { [10] = 40 }, Oil = { [11] = 10 } }, open = { [10] = 5 } }, { poolCatches = 2 } } })
+    assert(pool.n == 5 and pool.perHour == 300 and open.n == 1 and not open.perHour, "both apart, no rate for three minutes")
+    s = ns.session; s.poolSecs = 90; ns.ClosePart(s); s.poolSecs, s.openSecs, s.casts = 150, 30, (s.casts or 0) + 1
+    assert(s.parts[1].poolSecs == 90 and ns.JournalEntries()[1].poolSecs == 60 and ns.JournalEntries()[1].openSecs == 30, "each zone its own time"); s.parts, s.poolSecs, s.openSecs, s.casts = nil, nil, nil, s.casts - 1
+end
 -- what came out of containers: each zone has its own
 s = ns.session; s.casts, s.opened, s.openedN, s.openedCopper = 1, { [11] = { [500] = 2 } }, { [11] = 1 }, { [11] = 30 }
 map, mapName = 100, "Tanaris"; Cast(0.5, 0.5); s.opened[11][500], s.opened[11][501], s.openedN[11], s.openedCopper[11] = 5, 1, 3, 40

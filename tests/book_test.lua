@@ -60,7 +60,7 @@ fm.db = { reopen = true, firstCatch = { [10] = { 5, 1 } }, zoneStats = {
     campFishing = { [1280341] = { [1] = { casts = 4, catches = 2, items = { [99] = 2 } } } },
     outcomes = { [1] = { [""] = { [200] = { 5, 2, 0, 0 }, [180] = { 5, 1, 0, 0 } } } },
     poolSpots = { [1] = { { name = "Big Wreckage", n = 5, visits = 1 }, { name = "Big Wreckage", n = 2, visits = 1 }, { name = "Fishing Bobber", n = 9 } } },
-    poolLoot = { ["Big Wreckage"] = { [10] = 6, [12] = 2 } }, poolStats = { ["Big Wreckage"] = { n = 7, secs = 3600, value = 900 }, ["~open"] = { n = 60, secs = 3600, value = 300 } },
+    poolLoot = { ["Big Wreckage"] = { [10] = 6, [12] = 2 } }, fishRates = { [1] = { ["~open"] = { n = 60, secs = 3600, pools = 0, items = { [10] = 60, [12] = 1 } }, ["Big Wreckage"] = { n = 40, secs = 1800, pools = 20, items = { [10] = 80, [12] = 4 } } }, [2] = { ["~open"] = { n = 5, secs = 600, pools = 0, items = {} } } }, fishRatesFilled = true,
     catchSpots = { [1] = { [5] = { sub = "Port", items = { [10] = 30 } }, [9] = { sub = "", items = { [10] = 10 } } }, [2] = { [5] = { sub = "Coast", items = { [10] = 9 } } } },
     waterCatches = {},
     zoneBites = { [1] = { casts = { [2] = 40 }, fish = { [10] = { [2] = 8 } } } }, containerHits = { [50] = { opens = 4, [500] = 3 }, [51] = { opens = 2, [500] = 2 } } } -- 51: opened, never fished, no card
@@ -74,7 +74,7 @@ end }
 fm.zoneFish, fm.areaFish = { [1] = { 10, 99, 88 }, [4] = { 10 } }, {} -- Tanaris, Winterspring
 fm.poolMap = { Fish = function(map) return map == 1 and { [10] = 3 } or map == 4 and { [10] = 1, [88] = 2 } or map == 2 and { [10] = 6 } or {}, map == 2 end }
 fm.poolMap.Held = function(map, out) for id in pairs(fm.poolMap.Fish(map)) do out[id] = true end; if map == 1 then out[50] = true end end
-for _, name in ipairs({ "Window", "List", "Pick", "Skill", "Cards", "CatchMap", "Waters", "WaterMap", "Book", "BookParts", "Journal", "BookZones", "BookCollection", "BookHistory" }) do
+for _, name in ipairs({ "Window", "List", "Pick", "Skill", "Cards", "CatchMap", "Waters", "WaterMap", "Book", "BookParts", "Journal", "Rates", "BookPools", "BookZones", "BookCollection", "BookHistory" }) do
     if name == "Window" then fm.FadeTogether = function() end; fm.NewDialog = function(n, r) local f = CreateFrame("Frame", n); f:Hide(); fm.AddWindow(f, r); return f end end
     assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm)
 end
@@ -141,25 +141,25 @@ eq(j.shown, true, "opens in a fight, without the fish window"); H.combat = false
 eq(j.w .. "x" .. j.h, "840x600", "size"); eq(title, "Journal - Collection", "the first tab, the title says it"); eq(j.tabs[1].key .. " " .. j.tabs[2].key, "collection zones", "their order"); Tab("zones")
 eq(#j.tabs, 3, "tabs")
 
--- the table of the zones: gold per hour first, one line each, the others folded; heads sort
+-- the table of the zones: open water first, one line each, the others folded; heads sort
 local function Order(...) local at, page = 0, Page(); for _, name in ipairs({ ... }) do local i = page:find("\n" .. name, 1, true); assert(i and i > at, name .. " out of order in" .. page); at = i end end
-Order("Feralas", "Tanaris", "The", "Not fished yet"); HasNot("All zones", "no sum")
-Has("Tanaris | 3600c | 3600s | 30 | 1 | 225", "gold, time, catches per hour, sessions, safe skill"); Has("Feralas | 5415c | 2400s | 20 | 2 | 300", "two sessions")
+Order("Tanaris", "Feralas", "The", "Not fished yet"); HasNot("All zones", "no sum")
+Has("Tanaris | 427c | 1176c | 3600s | 1 | 225", "open water, pools, time, sessions, safe skill"); Has("Feralas | - | - | 2400s | 2 | 300", "ten minutes say nothing"); local cells = Row("Tanaris").line.cells(); eq(cells[2].color, fm.list.GREY, "half an hour of pools: grey"); eq(cells[1].color, nil, "an hour of open water")
 Has("Not fished yet (2)"); HasNot("Azshara", "folded")
 Click("Not fished yet"); Has("Azshara | - | - | - | - | 300"); Has("Winterspring"); HasNot("Bay of Storms", "no sub-zones"); Click("Not fished yet"); HasNot("Azshara", "folded again")
-Row("Zone | Gold/h").scripts.OnClick(Row("Zone | Gold/h")); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City")
-Cell("Zone | Gold/h", "Safe from"); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City") -- no number: last
-Cell("Zone | Gold/h", "Safe from"); Order("The Barrens", "Tanaris", "Feralas", "The Drowned City") -- the other way round, still last
-Cell("Zone | Gold/h", "Gold/h"); Order("Feralas", "Tanaris")
+Row("Zone | Open").scripts.OnClick(Row("Zone | Open")); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City")
+Cell("Zone | Open", "Safe from"); Order("Feralas", "Tanaris", "The Barrens", "The Drowned City") -- no number: last
+Cell("Zone | Open", "Safe from"); Order("The Barrens", "Tanaris", "Feralas", "The Drowned City") -- the other way round, still last
+Cell("Zone | Open", "Pools"); Order("Tanaris", "Feralas")
 Search("  TAN "); Has("Tanaris"); HasNot("Feralas", "the search"); Search("azsh"); Has("Azshara", "found among the ones not fished"); Search("")
 
 -- a zone: the table keeps the top with seven lines, the box under it fills the rest
 eq(j.full.high .. " " .. tostring(j.box.shown), "522 false", "the table alone")
 Click("Tanaris")
-eq(title, "Journal - Tanaris", "title"); eq(Views(), "", "no buttons over the table"); eq(Parts(), "<Overview> Catches Places Gear", "its parts")
+eq(title, "Journal - Tanaris", "title"); eq(Views(), "<Zones 4> Pools 1", "the tables"); eq(Parts(), "<Overview> Catches Places Gear", "its parts")
 eq(j.full.shown and j.box.shown, true, "both"); eq(j.full.high .. " " .. j.box.high, "206 308", "how high"); eq(book.TABLE + 8 + book.BOX, book.HEIGHT, "to the end")
-Has("Tanaris | 3600c | 3600s | 30 | 1 | 225", "with all its columns"); eq(Row("Tanaris", j.full).line.on, true, "marked")
-Has("120c value per catch | 8% got away | 130 / 225 skill: catch / safe"); Has("Get a lure."); Has("item10 | 40 | 67%"); HasNot("item12", "no junk among the most caught"); Has("Port | 60 | 67%"); Has("(no sub-zone) | 40 | 50%")
+Has("Tanaris | 427c | 1176c | 3600s | 1 | 225", "with all its columns"); eq(Row("Tanaris", j.full).line.on, true, "marked")
+Has("120c value per catch | 8% got away | 130 / 225 skill: catch / safe"); Has("Get a lure."); Has("Water | Gold/h | rare finds | counted\nOpen water | 427c | 7c | 3600s\nPools | 1176c | - | 20 pools"); Has("One pool gives 29c, you find 40 an hour. Pools pay off here from 15 an hour."); Has("item10 | 40 | 67%"); HasNot("item12", "no junk among the most caught"); do local side = j.box.inner[1]; side.offset = 400; book.Refresh(); end; Has("Port | 60 | 67%"); Has("(no sub-zone) | 40 | 50%")
 eq(Map().map.id, 1, "its map"); eq(Map().map.item, nil, "with all its waters"); Full("zone"); Map().open.scripts.OnClick(); eq(j.map.shown, true, "the big one"); j.map.cross.scripts.OnClick(); eq(j.box.shown, true, "and back in the box")
 Click("Feralas"); eq(title, "Journal - Feralas", "another line takes its place"); eq(Map().map.id, 2, "with its map")
 Click("Feralas"); eq(title, "Journal - Zones", "clicked again: closed"); eq(j.box.shown, false, "no box"); eq(j.full.high, 522, "the whole table")
@@ -172,11 +172,11 @@ do
         Click(id, j.full); eq(j.box.shown, false, what .. ": closed")
     end
     fm.extra.MAP = 1
-    Opens({ tab = "history" }, "Tanaris", nil, "session"); Opens({ tab = "history", view = "events" }, "server date", nil, "tournament"); Opens({ tab = "collection", view = "pools" }, "Big Wreckage", 10, "pool")
-    Click("Big Wreckage"); View("Fish"); eq(j.box.shown, false, "another table"); book.Go({ tab = "zones" })
+    Opens({ tab = "history" }, "Tanaris", nil, "session"); Opens({ tab = "history", view = "events" }, "server date", nil, "tournament"); Opens({ tab = "zones", view = "pools" }, "Big Wreckage", 10, "pool")
+    Click("Big Wreckage"); View("Zones"); eq(j.box.shown, false, "another table")
 end
 -- the chosen line is there when the zones not fished yet are folded; the order goes on under the box
-Click("Not fished yet"); Click("Tanaris"); Cell("Zone | Gold/h", "Safe from"); Cell("Zone | Gold/h", "Safe from"); Order("The Barrens", "Tanaris", "Feralas"); eq(j.box.shown, true, "sorted with the box open"); Cell("Zone | Gold/h", "Gold/h"); Shut(); Click("Not fished yet"); HasNot("Azshara")
+Click("Not fished yet"); Click("Tanaris"); Cell("Zone | Open", "Safe from"); Cell("Zone | Open", "Safe from"); Order("The Barrens", "Tanaris", "Feralas"); eq(j.box.shown, true, "sorted with the box open"); Cell("Zone | Open", "Time"); Shut(); Click("Not fished yet"); HasNot("Azshara")
 book.Go({ tab = "zones", entry = 3 }); Has("Azshara |", "folded out for it"); Shut(); Click("Not fished yet")
 
 -- catches: groups with sums, folded by a click; the camp buff
@@ -259,7 +259,7 @@ book.Go({ tab = "zones", entry = 4 })
 
 -- the collection
 Tab("collection"); eq(title, "Journal - Collection", "another tab"); eq(j.box.shown, false, "without a box")
-eq(Views(), "<Fish 3> Trophies 0 Containers 1 Pools 1", "views"); Has("1/3 collected | 1 Bronze | 0 Silver | 0 Gold | 0 Mithril | 0 Thorium | 0 Arcanite"); Has("item10=57/75 | ???= | ???=")
+eq(Views(), "<Fish 3> Trophies 0 Containers 1", "views"); Has("1/3 collected | 1 Bronze | 0 Silver | 0 Gold | 0 Mithril | 0 Thorium | 0 Arcanite"); Has("item10=57/75 | ???= | ???=")
 Search("item10"); HasNot("???", "one not caught has no name to find"); Search("zzz"); Has("Nothing found."); Search("")
 do -- a tile over the cards: only those of its level, a second click all again
     local function Tile(i) return Row("1/3 collected").tiles[i] end
@@ -275,7 +275,7 @@ local function Small() for _, f in ipairs(j.full.inner[2].shownLines) do if f.op
 eq(Small().map.id .. " " .. Small().map.item, "1 10", "the map of the first zone, with the fish"); eq(Row("Tanaris | 40").back.shown, true, "its line is marked"); Fills(); do GetCursorPosition = function() return 0, 0 end; local clicked, Was = nil, fm.water.Click; fm.water.Click = function(row) clicked = row end; local b = Small().box; b.scripts.OnMouseDown(b, "LeftButton"); b.scripts.OnMouseUp(b, "LeftButton"); eq(clicked, Small(), "a click opens the tooltip of what is there"); eq(j.map.shown, false, "not the large map"); fm.water.Click = Was end
 Click("The Barrens | 8"); eq(Small().map.id, 1, "nothing to show there")
 Click("Feralas | 9"); eq(Small().map.id, 2, "a click on another zone"); eq(Row("Tanaris | 40").back.shown, false, "no more"); eq(j.full.shown, true, "still the box")
-eq(title .. Views(), "Journal - Collection<Fish 3> Trophies 0 Containers 1 Pools 1", "the same page"); Has("item10=57/75 | ???= | ???=", "with its cards"); eq(j.list.shown or j.detail.shown or j.box.shown, false, "nothing beside it")
+eq(title .. Views(), "Journal - Collection<Fish 3> Trophies 0 Containers 1", "the same page"); Has("item10=57/75 | ???= | ???=", "with its cards"); eq(j.list.shown or j.detail.shown or j.box.shown, false, "nothing beside it")
 local function Sign() local f = Row("Tanaris | 40").folder; f.scripts.OnClick(f) end
 Click("Tanaris | 40"); HasNot("Port", "a click on the line does not fold"); Sign(); Has("Port | 30"); Has("(no sub-zone) | 10"); eq(Row("Port").folder == nil or not Row("Port").folder.shown, true, "nothing to fold there"); Sign(); HasNot("Port")
 Click("Winterspring"); Small().open.scripts.OnClick(); eq(title, "Journal - Winterspring", "the map of the zone"); eq(book.Route().tab, "collection", "over the collection"); eq(j.map.map.item, 10, "with the fish chosen"); Cross(); Has("Zones 3/4")
@@ -290,7 +290,7 @@ do local real = fm.zoneFish; fm.zoneFish = {}; book.Refresh(); Has("Catch this f
 cards = Row("item10=57").cards
 cards[2].scripts.OnClick(cards[2]); HasNot("Catch this fish once", "a second click closes it"); View("Containers"); Has("item50=5/25"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75.0%"); Has("- value per opening", "no amounts known"); db.boxContents = { [50] = { opened = 4, copper = 20, [500] = 6 } }; book.Refresh(); Has("15c value per opening", "coins and items, not its own price"); db.boxContents = nil; book.Refresh()
 Cell("Tanaris | 5", "Map"); eq(j.map.map.item, 50, "a container is chosen too"); Cross(); Has("Inside | 4 opened")
-eq(Views(), "Fish 3 Trophies 0 <Containers 1> Pools 1", "among the containers")
+eq(Views(), "Fish 3 Trophies 0 <Containers 1>", "among the containers")
 do -- the box has two sides, each scrolls for itself, the head of the left one stays
     local real, hold = fm.ContainerContents, { opens = 4, list = {} }
     fm.ContainerContents = function() return hold end
@@ -333,7 +333,7 @@ do -- 14 cards in three rows, the details under the row
     local function Stars(id) local n = 0; for _, t in ipairs(Card(id).stars) do if t.shown and t.lit then n = n + 1 end end return n .. " " .. Card(id).count.text end
     for _, at in ipairs({ { 24, "0 24/25" }, { 60, "2 60/75" }, { 75, "3 75/100" }, { 640, "1 640/750" }, { 5000, "0 5000/7500" }, { 15000, "3 15000" } }) do many[1].n = at[1]; book.Refresh(); eq(Stars(10), at[2], "stars") end
     many[2].n = 0; many[2].tier = nil; book.Refresh(); eq(Card(102).stars[1].shown, false, "locked: no stars"); fm.parts.Star = star
-    many[15] = { id = 203, n = 3 }; book.Refresh(); eq(pcall(Card, 203), false, "a rare fish: not among the others"); View("Trophies"); eq(Views(), "Fish 14 <Trophies 1> Containers 1 Pools 1", "a table of its own"); Has("1/1 collected | 0 Bronze | 0 Silver | 1 Gold")
+    many[15] = { id = 203, n = 3 }; book.Refresh(); eq(pcall(Card, 203), false, "a rare fish: not among the others"); View("Trophies"); eq(Views(), "Fish 14 <Trophies 1> Containers 1", "a table of its own"); Has("1/1 collected | 0 Bronze | 0 Silver | 1 Gold")
     eq(tostring(Card(203).stars[1].shown) .. tostring(Card(203).holes[1].shown) .. Card(203).count.text, "falsefalse3/5", "its own steps, no stars"); Press(203); Rest(); eq(Panel().line.of, 203, "its box"); Press(203); Rest(); View("Fish"); many[15] = nil
     many[1].n = 45; book.Refresh(); if Panel() then Shut(); Rest() end
     Press(10); Rest(); eq(j.full.offset > 0, true, "in a later row"); Fills()
@@ -341,14 +341,23 @@ do -- 14 cards in three rows, the details under the row
     eq(Small().map.item, nil, "no map knows it (a trophy fish): the zone with all its waters"); Fills(); fm.spots.OnMap = on
     fm.Cards = real; Tab("collection"); View("Containers")
 end
-View("Pools"); Has("Big Wreckage | 7 | 900c | 7 | 3.5"); Has("Open water, to compare |  | 300c | 60"); Click("Big Wreckage"); eq(title, "Journal - Big Wreckage", "title"); Has("128c value per catch | 2 pools fished | +200% to open water"); Has("Zones 1 | Catches\nTanaris | 7"); Has("item10 | 6 | 75% | 42c", "no price of one")
+Tab("zones"); View("Pools"); Has("Pool | per pool | Catches/pool | Gold/h | Pools\nBig Wreckage | 29c | 2.0 | 1176c | 2"); Click("Big Wreckage"); eq(title, "Journal - Big Wreckage", "title"); Has("Zones 1 | per pool | Pools\nTanaris | 29c | 2"); Has("In one pool | Value | on average\nitem10 | 28c | 4.0\nitem12 | 1c | 0.2")
+do -- not counted with its time yet: what there ever was, from ten pools on
+    local rates, spots = fm.db.fishRates, fm.db.poolSpots; fm.db.fishRates = {}; book.Refresh(); Has("Big Wreckage | - | 3.5 | - | 2"); Has("Tanaris | - | 2"); Has("Too few of them fished yet.")
+    fm.db.poolSpots = { [1] = { { name = "Big Wreckage", n = 40, visits = 10 } } }; book.Refresh(); Has("Big Wreckage | 5c | 4.0 | - | 10"); Has("item10 | 4c | 0.6"); fm.db.fishRates, fm.db.poolSpots = rates, spots
+end
 
 -- the history: every session, its page; the tournaments
 Tab("history"); Tab("history"); eq(Views(), "<Sessions 3> Tournaments 2", "views")
 for _, field in ipairs({ "at", "key", "took", "perHour" }) do eq(fm.db.journal[1][field], nil, "not written into the saved entry: " .. field) end
 Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
 Has("Feralas | 02.12 10:00 | 1800s | 250yd | 3600c | 7200c | - | 9 | 500c"); Has("Tanaris | 01.12 10:00 | 3600s | - | 3600c | 3600c | - | 30 | -")
-fm.db.journal[2].places = { { x = 0.5, y = 0.5, casts = 9, poolCatches = 11, openCatches = 1 } }; book.Refresh(); Has("7200c | Pool | 9 |"); eq(table.concat(Row("Feralas | 02.12 10:00").line.tip, ", "), "11 from a pool, 1 from open water", "the numbers in its tooltip"); fm.db.journal[2].places = nil; book.Refresh()
+fm.db.journal[2].places = { { x = 0.5, y = 0.5, casts = 9, poolCatches = 11, openCatches = 1 } }; book.Refresh(); Has("7200c | 92% | 9 |"); eq(table.concat(Row("Feralas | 02.12 10:00").line.tip, ", "), "11 from a pool, 1 from open water", "the numbers in its tooltip"); fm.db.journal[2].places = nil; book.Refresh()
+do -- at pools and in open water apart, beside what is usual there
+    local e = fm.db.journal[1]; e.poolSecs, e.openSecs, e.places = 900, 2700, { { poolCatches = 5, openCatches = 25, pools = { ["Big Wreckage"] = { [10] = 50 } }, open = { [10] = 30 } } }
+    book.Refresh(); Click("Tanaris"); Has("3600c | 25% | 30 |"); Has("This session | Time | Catches | Gold/h | usual here\nPools | 900s | 5 | 1400c | 1176c\nOpen water | 2700s | 25 | 280c | 427c")
+    e.poolSecs, e.places = nil, nil; book.Refresh(); HasNot("Pools | "); Shut(); e.openSecs = nil; book.Refresh()
+end
 Cell("Zone | Date", "Used up"); Order("Feralas | 02.12 10:00", "Feralas | 02.12 11:00", "Tanaris"); Cell("Zone | Date", "Date"); Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
 Click("Feralas | 02.12 10:00"); Has("3100c left over | 0 got away | 18 catches per hour"); Has("item10 | 9 | 100%"); Has("Used up | 500c"); Has("item70 | 2 |  | 500c"); eq(Map().map.id, 2, "the map of its zone")
 eq(Map().map.waters, nil, "empty"); eq(Map().note.shown, true, "an old one: no places known"); fm.db.journal[2].places = { { x = 0.5, y = 0.5, casts = 10 } }; book.Refresh()
@@ -366,7 +375,7 @@ book.Refresh(); Has("server date"); Has("7/40 fish"); weeks[4], fm.extraWindow =
 Click("Won in"); Has("item88 | 2"); Has("item60 | 1"); Has("item91 | 1"); Has("52 Tastyfish | 1400s to 40 fish | 1700s to the win"); eq(Views(), "Sessions 3 <Tournaments 2>", "over the table"); Shut()
 
 -- a tab comes back to its box; a click on the open one closes it
-Tab("collection"); eq(title, "Journal - Big Wreckage", "where it was left"); eq(j.box.shown, true, "with its box"); Tab("collection"); eq(title, "Journal - Collection", "its table")
+Tab("zones"); eq(title, "Journal - Big Wreckage", "where it was left"); eq(j.box.shown, true, "with its box"); Tab("zones"); eq(title, "Journal - Zones", "its table"); if Views() ~= "<Zones 4> Pools 1" then View("Zones") end
 -- the last page of all is there at the next opening
 Tab("zones"); Tab("zones"); Click("Tanaris"); fm.ToggleJournal(); fm.ToggleJournal(); eq(title, "Journal - Tanaris", "the last page")
 -- never the settings: the collection, also while they are open
@@ -461,5 +470,5 @@ fm.char.reopen = { journal = { view = "zones", offset = 3 } }; Reload(true); eq(
 db.reopen = false; book.Open(); H.emit(fm, "PLAYER_LOGOUT"); eq(fm.char.reopen, nil, "switched off")
 -- a saved page of an older version, or one that is gone
 db.journalView = "collection"; book.Open("extravaganza"); eq(title, "Journal - Collection", "unknown: the first tab")
-book.Open({ tab = "zones", entry = 777 }); eq(Views(), "", "a zone that is not known: the table")
+book.Open({ tab = "zones", entry = 777 }); eq(Views(), "<Zones 4> Pools 1", "a zone that is not known: the table")
 print("book tests ok")
