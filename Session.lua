@@ -1,5 +1,5 @@
--- Fishing session: a timed run of casts and catches. It follows fishing mode (paused while it is off),
--- survives /reload and a short logout, and ends after a long break or a long logout.
+-- Fishing session: a timed run of casts and catches. It follows fishing mode (paused while it is off and while
+-- the game marks the player as away), survives /reload and a short logout, and ends after a long break or a long logout.
 -- two clocks. Fishing time (elapsed) is measured: the seconds of every cast plus the time between two casts (loot,
 -- recast, bait), each gap up to GAP_CAP seconds; real time (real) runs while fishing mode is on, so the walks between
 -- pools count.
@@ -125,7 +125,7 @@ function fm.RealSeconds(s) return Total(s or fm.session, "real", "realSince") en
 -- Fishing mode went on or off.
 function fm.StartReal()
     local s = fm.session
-    if s and not s.realSince then s.realSince, s.offAt, s.quietAt = GetTime(), nil, time() end
+    if s and not s.realSince then s.realSince, s.offAt, s.quietAt, s.away = GetTime(), nil, time(), nil end
 end
 
 function fm.StopReal()
@@ -160,7 +160,7 @@ function fm.ExpireSession()
     local s = fm.session
     if not s then return false end
     local limit = (fm.db.sessionGapMin or 15) * 60
-    if s.realSince then
+    if s.realSince or s.away then
         if casting or time() - (s.quietAt or time()) <= limit then return false end
         s.real, s.realSince = s.realAtCast or 0, nil
         s.walked = s.walkedAtCast
@@ -174,6 +174,23 @@ function fm.ExpireSession()
 end
 
 fm.OnTick(fm.ExpireSession)
+
+-- The game marks the player as away (AFK) or takes that back: the clocks stand until then, fishing mode stays on.
+fm.On("PLAYER_FLAGS_CHANGED", function(unit)
+    local s, afk = fm.session, UnitIsAFK("player")
+    if unit ~= "player" or not (s and fm.mode.on) or fm.IsHidden(afk) then return end
+    if afk and s.realSince then
+        fm.StopClock()
+        fm.StopReal()
+        s.away = true
+    elseif not afk and s.away then
+        fm.StartClock()
+        fm.StartReal()
+    else
+        return
+    end
+    if fm.Redraw then fm.Redraw() end
+end)
 
 -- The way covered with fishing mode on, on foot, mounted or swimming: once a second the straight line from the last place.
 -- Not counted: a taxi, and what is too far for a second (a hearthstone, a portal, a ship with its about 40 yards).
@@ -199,6 +216,7 @@ fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
     if not fm.session and fm.mode.on then fm.NewSession() end -- the last one ran out while the mode stayed on
     local s = fm.session
     if not s then return end
+    if s.away and fm.mode.on then fm.StartClock(); fm.StartReal() end -- fishing while still marked as away
     if s.segSince then Close(s, GetTime()); Open(s, "cast") end -- the gap ends, the cast counts (a clock stopped by hand stays stopped)
     -- real seconds before the first cast (the walk to the water): the gold per hour leaves them out (Worth.lua)
     s.lead = s.lead or s.realAtCast and 0 or fm.RealSeconds(s)
