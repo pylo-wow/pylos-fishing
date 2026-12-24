@@ -105,30 +105,10 @@ local function FlatHighlight(button)
     if tex and tex.SetVertexColor then tex:SetVertexColor(1, 1, 1, 0.1) end
 end
 
-local function BuildWindow()
-    panel = CreateFrame("Frame", "PylosFishingPanel", fm.Root(), "PortraitFrameTemplate")
-    panel:SetSize(WIDTH, 400)
-    -- the layer of the bags (MEDIUM). A click raises the
-    -- window above a bag, a click on the bag raises the bag (both top level). Tried in game with Baganator.
-    panel:SetFrameStrata("MEDIUM")
-    panel:SetToplevel(true)
-    panel:SetClampedToScreen(true)
-    panel:SetMovable(true)
-    panel:EnableMouse(true)
-    panel:RegisterForDrag("LeftButton")
-    panel:HookScript("OnSizeChanged", function() fm.PlaceHung() end) -- folded or longer: what hangs under it may need the other side
-    -- the window holds protected buttons: not movable or hideable in combat
-    panel:SetScript("OnDragStart", function(self) if not InCombatLockdown() then self:StartMoving() end end)
-    panel:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        fm.AnchorPanelTop()
-        fm.PlaceHung() -- under it or over it, where there is room
-    end)
-    panel:SetTitle("Pylos Fishing")
-    panel:SetPortraitToAsset("Interface/Icons/Trade_Fishing")
-    -- The portrait is a button with a life of its own. The icon sits in a round window the size of the ring and never
-    -- leaves it: under the mouse it zooms in, turns over like a card from the fishing icon to a book and lights up gold; pressed, it
-    -- sinks and dims; on release it springs back with a flash. A left click opens the journal, a right click the options; a drag on it still moves the window.
+-- The portrait is a button with a life of its own. The icon sits in a round window the size of the ring and never
+-- leaves it: under the mouse it zooms in, turns over like a card from the fishing icon to a book and lights up gold; pressed, it
+-- sinks and dims; on release it springs back with a flash. A left click opens the journal, a right click the options; a drag on it still moves the window.
+local function Portrait()
     local WINDOW = 56 -- the round window: what the template's portrait showed
     local portrait = CreateFrame("Button", nil, panel)
     portrait:SetPoint("CENTER", panel, "TOPLEFT", 26, -22) -- the middle of the template's portrait
@@ -210,6 +190,30 @@ local function BuildWindow()
     end)
     portrait:SetScript("OnDragStart", function() down = false; Wake(); panel:GetScript("OnDragStart")(panel) end)
     portrait:SetScript("OnDragStop", function() panel:GetScript("OnDragStop")(panel) end)
+end
+
+local function BuildWindow()
+    panel = CreateFrame("Frame", "PylosFishingPanel", fm.Root(), "PortraitFrameTemplate")
+    panel:SetSize(WIDTH, 400)
+    -- the layer of the bags (MEDIUM). A click raises the
+    -- window above a bag, a click on the bag raises the bag (both top level). Tried in game with Baganator.
+    panel:SetFrameStrata("MEDIUM")
+    panel:SetToplevel(true)
+    panel:SetClampedToScreen(true)
+    panel:SetMovable(true)
+    panel:EnableMouse(true)
+    panel:RegisterForDrag("LeftButton")
+    panel:HookScript("OnSizeChanged", function() fm.PlaceHung() end) -- folded or longer: what hangs under it may need the other side
+    -- the window holds protected buttons: not movable or hideable in combat
+    panel:SetScript("OnDragStart", function(self) if not InCombatLockdown() then self:StartMoving() end end)
+    panel:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        fm.AnchorPanelTop()
+        fm.PlaceHung() -- under it or over it, where there is room
+    end)
+    panel:SetTitle("Pylos Fishing")
+    panel:SetPortraitToAsset("Interface/Icons/Trade_Fishing")
+    Portrait()
     fm.SkillsBackground(panel)
     -- positioned first: a window without an anchor is invisible, so a later error must not leave it that way
     fm.PlacePanel()

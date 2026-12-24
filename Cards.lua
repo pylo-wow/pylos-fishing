@@ -5,7 +5,7 @@
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
--- From the highest down; `color` for the card edge in the journal and the reveal (Flight.lua).
+-- From the highest down; `color` for the card edge in the journal and the reveal (CardReveal.lua).
 fm.CARD_TIERS = {
     { n = 5000, key = "diamond", name = "Diamond", color = { 0.45, 0.85, 1 } },
     { n = 1000, key = "gold", name = "Gold", color = { 1, 0.82, 0.10 } },

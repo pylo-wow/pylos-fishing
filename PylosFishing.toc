@@ -63,6 +63,7 @@ BookZones.lua
 BookCollection.lua
 BookHistory.lua
 Flight.lua
+CardReveal.lua
 Cooking.lua
 Commands.lua
 Options.lua

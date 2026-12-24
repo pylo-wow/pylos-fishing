@@ -64,6 +64,7 @@ ns.ItemIcon = function(id) return "icon" .. id end
 assert(loadfile(repo .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(repo .. "/Motion.lua"))("PylosFishing", ns)
 assert(loadfile(repo .. "/Flight.lua"))("PylosFishing", ns)
+assert(loadfile(repo .. "/CardReveal.lua"))("PylosFishing", ns)
 login()
 local FADE_AND_SPARKS = 1.5
 local function Frame() stage.OnUpdate() end
