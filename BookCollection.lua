@@ -175,13 +175,23 @@ local function Inside(id)
     return lines, { head = L("Inside"), cells = { { text = LF("%d opened", inside.opens), width = WIDE.inside, color = GREY } } }
 end
 
+-- what came out of a container is worth, on average of all openings: coins and items; nil: never opened
+local function PerOpening(id)
+    local loot = (fm.db.boxContents or {})[id]
+    if not loot or (loot.opened or 0) == 0 then return nil end
+    local sum = loot.copper or 0
+    for item, n in pairs(loot) do if type(item) == "number" then sum = sum + n * (parts.Price(item) or 0) end end
+    return sum / loot.opened
+end
+
 -- The two sides of the box under a card, the line that stays over the left one and how wide that is. Name, level and count are on the card.
 -- first: it is open in the first row, the tiles stay over it, so the box is lower.
 function Overview(card, first)
     local id = card.id
     if not card.tier then return { { { note = L("Catch this fish once to unlock its card.") } }, {} }, nil, LEFT_BOX end
-    local fish, price, zones = fm.data.IS_FISH[id], parts.Price(id), CaughtIn(id)
-    local tiles = { { price and Money(price) or "-", "average price" } }
+    local fish, box, zones = fm.data.IS_FISH[id], fm.boxes.Is(id), CaughtIn(id)
+    local price = box and PerOpening(id) or not box and parts.Price(id)
+    local tiles = { { price and Money(price) or "-", box and "value per opening" or "average price" } }
     if fish then
         local bites = fm.data.BITES[id]
         if bites == nil then bites = "any time" end
