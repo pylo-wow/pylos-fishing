@@ -1,7 +1,8 @@
 -- CardReveal.lua: a new collector card (Cards.lua). It flies in face down above the screen middle,
 -- trembles, flips with a flash, a sound and a burst of sparks in its tier colour, shows itself with rays behind it and
 -- a light sweeping over it, then flies into the minimap button. Several wait for each other. It takes no clicks: it
--- stands where the bobber lands. A new star of a card only passes by: a line of icon, name and stars, the new one slams in.
+-- stands where the bobber lands.
+-- For a new star the card comes again, and the star slams onto it.
 -- It lives on the stage of Flight.lua, which runs it every frame and throws its sparks.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -12,7 +13,7 @@ local Round, Emit, IconOf, RAYS, DOT, WHITE = flight.Round, flight.Emit, flight.
 local cards = {}
 fm.cardReveal = cards
 
-local REVEAL_W, REVEAL_H, REVEAL_ICON = 150, 210, 72
+local REVEAL_W, REVEAL_H, REVEAL_ICON = 150, 232, 72
 local REVEAL_Y = 90              -- above the screen middle, clear of the catch lines over the cast bar
 local REVEAL_DELAY = 0.5         -- after the catch, so its line shows first
 local R_IN, R_CHARGE, R_FLIP = 0.45, 0.45, 0.34 -- flies in, trembles, flips
@@ -20,32 +21,41 @@ local R_TEXT, R_BANNER = 0.3, 0.4 -- then the texts fade in and the banner slams
 local R_OUT = 0.6                -- away into the minimap button
 local SHINE_W = 34
 -- per tier: seconds shown, sparks at the flip, ray size in card heights, sparks per second while shown, how often
--- the light sweeps (0 = once)
+-- the light sweeps (0 = once), sounds = { seconds from the flip, sound kit of the game }: begun so that they are loudest at the flip, each
+-- tier has more of them (measured from the files: every one louder and longer than the one before)
 local REVEAL_TIER = {
     bronze = { hold = 2.6, burst = 50, rays = 2.0, shower = 0, sweep = 0, banner = "NEW CARD",
-        sound = "UI_EPICLOOT_TOAST", soundID = 31578 },
+        sounds = { { -0.2, 54129 }, { 0, 51402 } } }, -- a rank gained, a strike
     silver = { hold = 3.0, burst = 80, rays = 2.4, shower = 14, sweep = 0, banner = "SILVER CARD",
-        sound = "UI_RAID_LOOT_TOAST_LESSER_ITEM_WON", soundID = 51402 },
+        sounds = { { -0.3, 44295 }, { -0.2, 54125 }, { 0, 51402 } } }, -- a building done, a golden trait
     gold = { hold = 4.0, burst = 120, rays = 3.0, shower = 40, sweep = 1.6, banner = "GOLD CARD",
-        sound = "UI_LEGENDARY_LOOT_TOAST", soundID = 63971 },
+        sounds = { { -0.3, 74437 }, { -0.2, 63971 }, { 0, 73277 } } }, -- a keystone's deep boom, a legendary item, a world quest
     -- the higher ones on top of that, each more than the one before: a longer, harder charge, a bigger card, white sparks between
     -- the coloured ones, rings of sparks after the flip, a wash of its colour over the whole screen, a bigger flash
-    mithril = { hold = 4.4, burst = 150, rays = 3.3, shower = 60, sweep = 1.4, banner = "MITHRIL CARD",
-        sound = "UI_LEGENDARY_LOOT_TOAST", soundID = 63971,
-        charge = 0.6, shake = 1.3, size = 1.08, white = true, waves = 1, screen = 0.12, flashLen = 0.6, blast = 1.2 },
-    thorium = { hold = 5.0, burst = 200, rays = 3.8, shower = 95, sweep = 1.1, banner = "THORIUM CARD",
-        sound = "UI_LEGENDARY_LOOT_TOAST", soundID = 63971, waveSounds = { 54127 },
-        charge = 0.75, shake = 1.7, size = 1.18, white = true, waves = 2, screen = 0.22, flashLen = 0.75, blast = 1.5 },
-    arcanite = { hold = 6.0, burst = 260, rays = 4.4, shower = 140, sweep = 0.9, banner = "ARCANITE CARD",
-        sound = "UI_LEGENDARY_LOOT_TOAST", soundID = 63971,
-        boom = { 97301 }, waveSounds = { 54127, nil, 50111 }, -- sound kits layered on the flip and the rings (the ids of the game's SOUNDKIT; one the client lacks is silent)
-        charge = 0.95, shake = 2.2, size = 1.3, white = true, waves = 3, screen = 0.35, flashLen = 0.9, blast = 1.8 },
+    mithril = { hold = 4.6, burst = 150, rays = 3.3, shower = 60, sweep = 1.4, banner = "MITHRIL CARD",
+        sounds = { { -0.8, 54126 }, { -0.3, 74437 }, { -0.2, 63971 }, { 0, 50111 } }, -- a rising one, the boom of a boss defeated
+        charge = 0.7, shake = 1.3, size = 1.08, white = true, waves = 1, screen = 0.12, flashLen = 0.6, blast = 1.2 },
+    thorium = { hold = 5.4, burst = 200, rays = 3.8, shower = 95, sweep = 1.1, banner = "THORIUM CARD",
+        sounds = { { -1.4, 83682 }, { -0.8, 54126 }, { -0.3, 74437 }, { -0.2, 63971 }, { 0, 50111 }, { 0.22, 54127 }, { 0.44, 146819 } }, -- the rings strike too
+        charge = 1.1, shake = 1.7, size = 1.18, white = true, waves = 2, screen = 0.22, flashLen = 0.75, blast = 1.5 },
+    arcanite = { hold = 8.5, burst = 260, rays = 4.4, shower = 140, sweep = 0.9, banner = "ARCANITE CARD",
+        sounds = { { -2.3, 83681 }, { -0.8, 54126 }, { -0.3, 74437 }, { -0.2, 63971 }, { 0, 50111 }, { 0.22, 54127 }, { 0.44, 146819 }, { 0.66, 325763 },
+            { 0.9, 8454 } }, -- a long build-up, everything at once, then the victory music of a battleground
+        charge = 1.8, shake = 2.4, size = 1.3, white = true, waves = 3, screen = 0.35, flashLen = 0.9, blast = 1.8 },
 }
-local STAR, STAR_IN, STAR_SLAM, STAR_HOLD, STAR_OUT = 22, 0.25, 0.3, 1.5, 0.35 -- the size of a star; the line fades in, the new star slams in, it stands, leaves
+local STAR, STAR_STEP, STAR_Y = 22, 26, REVEAL_ICON + 60 -- the stars under the tier: how big, from one to the next, their middle from the top edge
+local STAR_COLOR = { 1, 0.82, 0.25 }
+-- the new one: seconds after the card is shown, its way down, the jolt of the card, its light
+local STAR_AT, STAR_FALL, STAR_JOLT, STAR_GLOW = 0.55, 0.32, 0.35, 0.9
+local STAR_HIT = { -- the first to the third, more each; the sounds begin with its way down, they are loudest when it strikes
+    { sparks = 24, jolt = 0.06, sounds = { 54129 } },
+    { sparks = 48, jolt = 0.09, sounds = { 54125, 44295 } },
+    { sparks = 80, jolt = 0.14, sounds = { 54127, 74437, 63971 }, ring = true },
+}
+local STAR_HOLD = 3.6 -- the card with it stands at most this long
 local BACK_ICON = "Interface/Icons/Trade_Fishing"
 local revealCard                 -- the card frame, made with the first one
-local starLine                   -- the line of a new star
-local reveal                     -- the one on screen: { id, tier, n, at, t0, flipped, landed, named }, a new star: { id, tier, star, at, t0, landed }
+local reveal                     -- the one on screen: { id, tier, n, at, t0, flipped, landed, named, star = the new one, hit = it is on the card }
 local reveals = {}               -- waiting ones
 
 -- An atlas of the game where it has one, else a plain file.
@@ -60,6 +70,8 @@ local function Gradient(t, dir, a, b)
         t:SetColorTexture(unpack(a))
     end
 end
+
+local function Play(id) if PlaySound and fm.db.cardSound ~= false then pcall(PlaySound, id) end end
 
 local function MakeReveal()
     local stage = fm.FlightStage()
@@ -89,8 +101,8 @@ local function MakeReveal()
     Gradient(c.bg, "VERTICAL", { 0.03, 0.03, 0.04, 0.97 }, { 0.17, 0.15, 0.13, 0.97 })
     c.line = Tex("BORDER", 0) -- a thin line between picture and text
     c.line:SetHeight(1)
-    c.line:SetPoint("TOPLEFT", 14, -(REVEAL_ICON + 46))
-    c.line:SetPoint("TOPRIGHT", -14, -(REVEAL_ICON + 46))
+    c.line:SetPoint("TOPLEFT", 14, -(REVEAL_ICON + 74))
+    c.line:SetPoint("TOPRIGHT", -14, -(REVEAL_ICON + 74))
     c.plate = Tex("ARTWORK", 0)
     c.plate:SetSize(REVEAL_ICON + 6, REVEAL_ICON + 6)
     c.plate:SetPoint("TOP", 0, -24)
@@ -108,13 +120,20 @@ local function MakeReveal()
     c.tierText = c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     c.tierText:SetPoint("TOP", 0, -(REVEAL_ICON + 32))
     c.name = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    c.name:SetPoint("TOP", 0, -(REVEAL_ICON + 56))
+    c.name:SetPoint("TOP", 0, -(REVEAL_ICON + 80))
     c.name:SetSize(REVEAL_W - 20, 44)
     c.name:SetWordWrap(true)
     c.name:SetMaxLines(2)
     c.count = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     c.count:SetPoint("BOTTOM", 0, 14)
     c.front = { c.line, c.plate, c.icon, c.tierText, c.name, c.count }
+    c.stars = {}
+    for i = 1, 3 do
+        local t = Tex("ARTWORK", 2)
+        t:SetSize(STAR, STAR * 0.9) -- as wide as its picture
+        t:SetPoint("CENTER", c, "TOP", (i - 2) * STAR_STEP, -STAR_Y)
+        c.stars[i], c.front[#c.front + 1] = t, t
+    end
     -- the back: darker, the fishing icon in the tier colour and a big question mark
     c.backBg = Tex("ARTWORK", 3)
     c.backBg:SetPoint("TOPLEFT", 3, -3)
@@ -159,6 +178,10 @@ local function MakeReveal()
     c.banner = c.bannerF:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
     c.banner:SetPoint("CENTER")
     c.banner:SetShadowOffset(2, -2)
+    c.starGlow, c.newStar = c.bannerF:CreateTexture(nil, "BACKGROUND"), c.bannerF:CreateTexture(nil, "OVERLAY") -- the one coming, over the card
+    c.starGlow:SetTexture(RAYS)
+    c.starGlow:SetBlendMode("ADD")
+    fm.parts.Star(c.newStar, true)
     return c
 end
 
@@ -178,14 +201,17 @@ local function DressReveal(r)
     local name = fm.ItemName(r.id)
     c.name:SetText(name or L("A new fish"))
     r.named = name ~= nil
+    for i, t in ipairs(c.stars) do fm.parts.Star(t, i < (r.star or 1)) end -- those it had
+    c.newStar:Hide()
+    c.starGlow:Hide()
     c.count:SetText(r.n == 1 and L("First catch!") or LF("%d caught", r.n))
-    c.banner:SetText(L(look.banner))
+    c.banner:SetText(L(r.star and "NEW STAR" or look.banner))
     c.banner:SetTextColor(col[1], col[2], col[3])
     c.flash:SetAlpha(0)
     c.burst:SetAlpha(0)
     c.screen:SetColorTexture(col[1], col[2], col[3], 1)
     c.screen:SetAlpha(0)
-    r.wave = {}
+    r.wave, r.sounds = {}, 0
 end
 
 local function ShowFace(front)
@@ -204,52 +230,44 @@ local function RevealTarget(cx, cy)
     return cx, cy + 160, false
 end
 
-local function MakeStarLine()
-    local f = CreateFrame("Frame", nil, fm.FlightStage())
-    f:SetSize(1, STAR)
-    f:SetFrameLevel(fm.FlightStage():GetFrameLevel() + 20)
-    f.icon = Round(f, f:CreateTexture(nil, "ARTWORK"))
-    f.icon:SetSize(30, 30)
-    f.icon:SetPoint("BOTTOM", f, "TOP", 0, 24)
-    f.name = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    f.name:SetPoint("BOTTOM", f, "TOP", 0, 4)
-    f.name:SetShadowOffset(1, -1)
-    f.stars = {}
-    for i = 1, 3 do f.stars[i] = f:CreateTexture(nil, "OVERLAY") end
-    f:Hide()
-    return f
-end
-
--- One frame of a new star; false when it is over.
-local function StepStar(r, now)
-    local t, f, col = now - r.t0, starLine, r.tier.color
-    if t < 0 then return true end
-    local slam, outAt = Clamp((t - STAR_IN) / STAR_SLAM), STAR_IN + STAR_SLAM + STAR_HOLD
-    if t >= outAt + STAR_OUT then f:Hide() return false end
-    local x, y = ScreenFallback(0, REVEAL_Y)
-    local out = Clamp((t - outAt) / STAR_OUT)
-    y = y + 18 * Smooth(out)
-    local k = ScaleOf(f)
-    PlaceAt(f, x / k, y / k)
-    f:SetAlpha(Clamp(t / STAR_IN) * (1 - out))
-    f.name:SetText(fm.ItemName(r.id) or L("A new fish")) -- the game may have the item only later
-    for i, s in ipairs(f.stars) do
-        local new = i == r.star
-        local big = new and slam > 0 and Lerp(3, 1, BackOut(slam)) or 1
-        fm.parts.Star(s, i < r.star or new and slam > 0)
-        s:SetSize(STAR * big, STAR * 0.9 * big)
-        s:SetPoint("CENTER", f, "CENTER", (i - 2) * (STAR + 4), 0)
-        s:SetAlpha(new and slam > 0 and math.min(1, slam * 3) or 1)
+-- The new star, `t` seconds after it set off: from big and turning it falls to its place on the card, strikes and shines on. x, y: the middle of
+-- the card, `seen`: how clear its texts are.
+local function StepStar(r, now, t, x, y, seen)
+    local c, how = revealCard, STAR_HIT[r.star]
+    local k, at = ScaleOf(c), (r.star - 2) * STAR_STEP
+    local e = Clamp(t / STAR_FALL)
+    if t > 0 and not r.falls then
+        r.falls = true
+        for _, id in ipairs(how.sounds) do Play(id) end
     end
-    if slam >= 0.5 and not r.landed then
-        r.landed = true
-        for i = 1, 8 + 8 * r.star do
+    if e >= 1 and not r.hit then
+        r.hit = now
+        fm.parts.Star(c.stars[r.star], true)
+        local sx, sy = x + at * k, y + (REVEAL_H / 2 - STAR_Y) * k
+        for i = 1, how.sparks do
             local a = math.random() * 2 * math.pi
-            Emit(x + (r.star - 2) * (STAR + 4) * k, y, math.cos(a) * 110, math.sin(a) * 110 + 40, 40, i % 3 == 0 and WHITE or col)
+            Emit(sx, sy, math.cos(a) * 190, math.sin(a) * 190 + 50, 120, i % 3 == 0 and WHITE or STAR_COLOR)
+        end
+        for i = 1, how.ring and 60 or 0 do -- all three: a ring of sparks too
+            local a = i / 60 * 2 * math.pi
+            Emit(sx, sy, math.cos(a) * 340, math.sin(a) * 340, 20, i % 2 == 0 and WHITE or STAR_COLOR)
         end
     end
-    f:Show()
-    return true
+    local after = r.hit and (now - r.hit) / STAR_GLOW or 0
+    c.newStar:SetShown(t > 0 and after < 1)
+    c.starGlow:SetShown(t > 0 and after < 1)
+    if t <= 0 or after >= 1 then return end
+    local slot, place = c.stars[r.star], c.bannerF:GetScale() or 1 -- the frame of the banner has a scale of its own
+    local big = r.hit and 1 + 0.6 * (1 - after) ^ 3 or Lerp(7, 1.6, e * e)
+    c.newStar:SetSize(STAR * big / place, STAR * 0.9 * big / place)
+    c.newStar:SetPoint("CENTER", slot, "CENTER", 0, (r.hit and 0 or 70 * (1 - e * e)) / place)
+    c.newStar:SetRotation(r.hit and 0 or -2.5 * (1 - e))
+    c.newStar:SetAlpha((r.hit and 1 or Clamp(e * 3)) * seen)
+    c.starGlow:SetSize(STAR * 5 / place, STAR * 5 / place)
+    c.starGlow:SetPoint("CENTER", slot, "CENTER")
+    c.starGlow:SetRotation(now * 1.5)
+    c.starGlow:SetVertexColor(STAR_COLOR[1], STAR_COLOR[2], STAR_COLOR[3])
+    c.starGlow:SetAlpha((r.hit and 1 - after or 0.5 * e) * seen)
 end
 
 -- One frame of the running card; false once there is none left to show.
@@ -258,19 +276,6 @@ function cards.Step(now, dt)
         reveal = table.remove(reveals, 1)
         if not reveal then return false end
         reveal.t0 = math.max(now, reveal.at)
-        if reveal.star then
-            starLine = starLine or MakeStarLine()
-            starLine.icon:SetTexture(IconOf(reveal.id))
-            starLine.name:SetTextColor(unpack(reveal.tier.color))
-        end
-    end
-    if reveal.star then
-        if StepStar(reveal, now) then return true end
-        reveal = nil
-        if reveals[1] then reveals[1].at = math.max(reveals[1].at, now) end
-        return #reveals > 0
-    end
-    if not reveal.wave then -- not dressed yet
         revealCard = revealCard or MakeReveal() -- here, so an error in it goes through the guard of the frame
         DressReveal(reveal)
         ShowFace(false)
@@ -280,10 +285,10 @@ function cards.Step(now, dt)
     local col = r.tier.color
     local t = now - r.t0
     if t < 0 then c:Hide() return true end
-    local charge = look.charge or R_CHARGE
+    local charge = not r.star and look.charge or R_CHARGE -- with a star the star is the big moment, not the flip
     local flipAt = R_IN + charge
     local shownAt = flipAt + R_FLIP
-    local outAt = shownAt + look.hold
+    local outAt = shownAt + (r.star and math.min(look.hold, STAR_HOLD) or look.hold)
     if t >= outAt + R_OUT then
         c:Hide()
         reveal = nil
@@ -291,14 +296,15 @@ function cards.Step(now, dt)
         return #reveals > 0
     end
     local cx, cy = ScreenFallback(0, REVEAL_Y)
+    local sounds = (r.star and REVEAL_TIER.bronze or look).sounds
+    while sounds[r.sounds + 1] and t >= flipAt + R_FLIP / 2 + sounds[r.sounds + 1][1] do
+        r.sounds = r.sounds + 1
+        Play(sounds[r.sounds][2])
+    end
     -- face up in the middle of the flip; outside the phases below, so a slow frame that jumps over it still turns it
     if t >= flipAt + R_FLIP / 2 and not r.flipped then
         r.flipped = true
         ShowFace(true)
-        if PlaySound and fm.db.cardSound ~= false then
-            pcall(PlaySound, (SOUNDKIT and SOUNDKIT[look.sound]) or look.soundID)
-            for _, id in ipairs(look.boom or {}) do pcall(PlaySound, id) end
-        end
         local k = ScaleOf(c)
         local hw, hh = REVEAL_W * k * 1.19 / 2, REVEAL_H * k * 1.19 / 2 -- its size in the middle of the flip
         for i = 1, look.burst do
@@ -311,10 +317,9 @@ function cards.Step(now, dt)
             end
         end
     end
-    for w = 1, look.waves or 0 do -- rings of sparks one after the other
+    for w = 1, r.star and 0 or look.waves or 0 do -- rings of sparks one after the other
         if t >= flipAt + R_FLIP / 2 + w * 0.22 and not r.wave[w] then
             r.wave[w] = true
-            if PlaySound and fm.db.cardSound ~= false and look.waveSounds and look.waveSounds[w] then pcall(PlaySound, look.waveSounds[w]) end
             for i = 1, 70 do
                 local a = i / 70 * 2 * math.pi
                 Emit(cx, cy, math.cos(a) * (300 + w * 90), math.sin(a) * (300 + w * 90), 30, i % 2 == 0 and WHITE or col)
@@ -349,6 +354,12 @@ function cards.Step(now, dt)
         s = Lerp(1.07, 1, Smooth(Clamp(e / 0.3)))
         y = cy + math.sin(e * 2.2) * 4
         text = Clamp(e / R_TEXT)
+        if r.hit then -- the star has struck the card
+            local q = 1 - Clamp((now - r.hit) / STAR_JOLT)
+            local jolt = STAR_HIT[r.star].jolt * q * q
+            s = s * (1 - jolt)
+            x, y = x + math.sin(t * 90) * 60 * jolt, y - 90 * jolt
+        end
         rays = 0.85 + 0.15 * math.sin(e * 3)
         glow = 0.85 + 0.15 * math.sin(e * 2.3)
         if look.shower > 0 and math.random() < look.shower * dt then
@@ -379,6 +390,7 @@ function cards.Step(now, dt)
     c.backIcon:SetWidth(64 * width)
     local flipping = t >= flipAt and t < shownAt
     for _, f in ipairs({ c.line, c.tierText, c.name, c.count, c.mark }) do f:SetAlpha(flipping and 0 or (f == c.mark and 1 or text)) end
+    for _, f in ipairs(c.stars) do f:SetAlpha(flipping and 0 or text) end
     -- the light behind it (it does not narrow with the flip)
     c.rays:SetSize(REVEAL_H * look.rays, REVEAL_H * look.rays)
     c.rays:SetRotation(t * 0.5)
@@ -403,6 +415,7 @@ function cards.Step(now, dt)
         c.burst:SetAlpha(0)
         c.screen:SetAlpha(0)
     end
+    if r.star then StepStar(r, now, t - shownAt - STAR_AT, x, y, text) end
     -- the banner slams down from big
     if r.flipped then
         local e = Clamp((t - shownAt) / R_BANNER)
@@ -442,11 +455,11 @@ function fm.RevealCard(id, tier, n)
     stage:Show()
 end
 
--- Shows that the card of fish `id` in `tier` got its star number `star`.
-function fm.RevealStar(id, tier, star)
+-- Shows the card of fish `id` in `tier` getting its star number `star` with `n` caught.
+function fm.RevealStar(id, tier, star, n)
     local stage = fm.FlightStage()
     if not stage then return end
-    reveals[#reveals + 1] = { id = id, tier = tier, star = star, at = GetTime() + REVEAL_DELAY }
+    reveals[#reveals + 1] = { id = id, tier = tier, star = star, n = n, at = GetTime() + REVEAL_DELAY }
     stage:Show()
 end
 
@@ -454,5 +467,4 @@ end
 function cards.Reset()
     reveal, reveals = nil, {}
     if revealCard then revealCard:Hide() end
-    if starLine then starLine:Hide() end
 end

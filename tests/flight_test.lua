@@ -29,7 +29,7 @@ local function Region()
     function r:SetFrameStrata() end function r:SetShadowOffset() end
     function r:SetTexCoord() end function r:SetJustifyH() end function r:SetWordWrap() end function r:SetTextColor() end function r:SetFontObject() end
     function r:SetFrameLevel() end function r:GetFrameLevel() return 1 end
-    function r:SetScale(s) self.scale = s end function r:EnableMouse() end function r:SetClipsChildren() end
+    function r:SetScale(s) self.scale = s end function r:GetScale() return self.scale or 1 end function r:EnableMouse() end function r:SetClipsChildren() end
     function r:SetShown(v) self.shown = v and true or false end function r:SetDesaturated() end function r:SetMaxLines() end
     function r:SetHeight(h) self.h = h end function r:SetAtlas() end
     return r
@@ -378,6 +378,7 @@ panelOpen = true; meter.shown = false
 listeners.SKILL_UP(); Run(3); assert(not stage.shown, "hidden cast bar: the light still ends")
 meter.shown = true
 
+ns.parts = { Star = function(t, on) t.lit = on end }
 -- collector card: waits for the catch line, flips, leaves; the next waits its turn
 local bronze = { key = "bronze", name = "Bronze", color = { 0.8, 0.5, 0.25 } }
 local gold = { key = "gold", name = "Gold", color = { 1, 0.82, 0.1 } }
@@ -418,31 +419,30 @@ local arcanite = { key = "arcanite", name = "Arcanite", color = { 0.45, 0.85, 1 
 local played = {}
 PlaySound = function(id) played[#played + 1] = id end
 ns.RevealCard(9, arcanite, 5000)
-Run(0.5 + 0.45 + 0.95 + 0.34 + 0.1)
+Run(0.5 + 0.45 + 1.8 + 0.34 + 0.1)
 assert(card.banner.text == "ARCANITE CARD" and card.icon.shown, "arcanite card face up after its longer charge")
 assert(card.screen.alpha and card.screen.alpha > 0, "the wash over the screen at the flip")
-Run(6 + 0.6 + FADE_AND_SPARKS)
+Run(8.5 + 0.6 + FADE_AND_SPARKS)
 assert(not card.shown and not stage.shown, "arcanite card gone, all done")
-assert(table.concat(played, ",") == "63971,97301,54127,50111", "layered sounds: " .. table.concat(played, ","))
+assert(table.concat(played, ",") == "83681,54126,74437,63971,50111,54127,146819,325763,8454", "layered sounds: " .. table.concat(played, ","))
 -- the other metals run too
 for _, key in ipairs({ "silver", "mithril", "thorium" }) do ns.RevealCard(9, { key = key, name = key, color = { 1, 1, 1 } }, 100) end
 Run(45); assert(card.banner.text == "THORIUM CARD" and not stage.shown, "all three went by")
--- a new star: its line fades in, the star slams in, all gone; it waits for a card and a card for it
-ns.parts = { Star = function(t, on) t.lit = on end }
+played = {}; ns.RevealStar(9, arcanite, 1, 7500); Run(8); assert(not stage.shown and table.concat(played, ",") == "54129,51402,54129", "a star of the highest: not its whole show again: " .. table.concat(played, ","))
+-- a new star: the card comes again with those it had, the new one strikes it, the next card waits
 played = {}
-first = #made + 1
-ns.RevealStar(9, bronze, 2); ns.RevealCard(7, bronze, 1)
-Run(0.4); local line; for i = first, #made do if made[i].stars then line = made[i] end end
-assert(not line.shown, "after the line of the catch"); Run(0.2)
-assert(line.shown and line.name.text == "item9" and line.stars[1].lit and not line.stars[2].lit and not line.stars[3].lit, "the old star, the new one still dark")
-Run(0.6); assert(line.stars[2].lit and not line.stars[3].lit and not card.shown, "the new one")
-Run(2); assert(not line.shown and card.shown, "gone, the card is next")
-Run(8); assert(not stage.shown and #played == 1, "a star makes no sound")
+ns.RevealStar(9, bronze, 2, 50); ns.RevealCard(7, bronze, 1)
+Run(0.5 + 0.45 + 0.45 + 0.34 + 0.2); assert(card.banner.text == "NEW STAR" and card.count.text == "50 caught" and card.name.text == "item9", "the card")
+assert(card.stars[1].lit and not card.stars[2].lit and not card.stars[3].lit and not card.newStar.shown, "the one it had")
+Run(0.5); assert(card.newStar.shown and not card.stars[2].lit, "it comes")
+Run(0.3); assert(card.stars[2].lit and not card.stars[3].lit and table.concat(played, ",") == "54129,51402,54125,44295", "it struck: " .. table.concat(played, ","))
+Run(1.0); assert(not card.newStar.shown and not card.starGlow.shown and card.stars[2].lit, "it stays on the card")
+Run(2.5); assert(card.name.text == "item7" and not card.stars[1].lit, "the next card, without stars"); Run(8); assert(not stage.shown, "all done")
 -- the sound of the reveal can be switched off
 ns.db.cardSound = false
 played = {}
 ns.RevealCard(9, arcanite, 5000)
-Run(0.5 + 0.45 + 0.95 + 0.34 + 6 + 0.6 + 6 + FADE_AND_SPARKS)
+Run(0.5 + 0.45 + 1.8 + 0.34 + 8.5 + 0.6 + 6 + FADE_AND_SPARKS)
 assert(#played == 0, "cardSound off: silent")
 ns.db.cardSound = nil
 PlaySound = nil

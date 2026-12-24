@@ -6,11 +6,11 @@ local _, fm = ...
 local L, LF = fm.L, fm.LF
 
 -- From the highest down; `stars`: the counts that bring them, `color` for the card edge in the journal and the reveal
--- (CardReveal.lua), `rays`: how bright they are behind the icon in the journal.
+-- (CardReveal.lua), from mithril up that of the icon of its bar, `rays`: how bright they are behind the icon in the journal.
 fm.CARD_TIERS = {
-    { n = 5000, stars = { 7500, 10000, 15000 }, key = "arcanite", name = "Arcanite", color = { 0.35, 0.62, 1 }, rays = 1.9 },
-    { n = 2500, stars = { 3125, 3750, 4375 }, key = "thorium", name = "Thorium", color = { 0.37, 0.68, 0.42 }, rays = 1.6 },
-    { n = 1000, stars = { 1375, 1750, 2125 }, key = "mithril", name = "Mithril", color = { 0.37, 0.79, 0.77 }, rays = 1.3 },
+    { n = 5000, stars = { 7500, 10000, 15000 }, key = "arcanite", name = "Arcanite", color = { 1, 0.38, 0.10 }, rays = 1.9 },
+    { n = 2500, stars = { 3125, 3750, 4375 }, key = "thorium", name = "Thorium", color = { 0.25, 0.85, 0.68 }, rays = 1.6 },
+    { n = 1000, stars = { 1375, 1750, 2125 }, key = "mithril", name = "Mithril", color = { 0.76, 0.90, 0.56 }, rays = 1.3 },
     { n = 500, stars = { 625, 750, 875 }, key = "gold", name = "Gold", color = { 1, 0.82, 0.10 }, rays = 1 },
     { n = 100, stars = { 200, 300, 400 }, key = "silver", name = "Silver", color = { 0.80, 0.82, 0.88 } },
     { n = 1, stars = { 25, 50, 75 }, key = "bronze", name = "Bronze", color = { 0.80, 0.50, 0.25 } },
@@ -60,7 +60,8 @@ function fm.Cards()
 end
 
 -- A new card or a better tier is announced when the catch counted pushes a fish or a container over the line: a line in the chat and
--- the card shown big (fm.RevealCard), with the effects off a raid warning as before. A star is told in passing (fm.RevealStar).
+-- the card shown big (fm.RevealCard), with the effects off a raid warning as before. A star comes onto the card
+-- shown again (fm.RevealStar).
 local function Announce(drops)
     local got = {}
     for _, drop in ipairs(drops or {}) do
@@ -72,7 +73,7 @@ local function Announce(drops)
         local before, had = fm.CardTier(after - qty)
         if tier and tier == before and stars > had then
             fm.Print(LF("%s card, star %d: %s", L(tier.name), stars, fm.ItemName(id) or L("a fish")))
-            if fm.db.cardReveal and fm.RevealStar then fm.RevealStar(id, tier, stars) end
+            if fm.db.cardReveal and fm.RevealStar then fm.RevealStar(id, tier, stars, after) end
         elseif tier and tier ~= before then
             local name = fm.ItemName(id) or L("a fish")
             local text = tier.key == "bronze" and LF("New card: %s", name) or LF("%s card: %s", L(tier.name), name)

@@ -41,7 +41,7 @@ local function Demo(what)
         if what == "" or what == tier.key then found = true; fm.RevealCard(best.id, tier, tier.n) end
     end
     for star = 1, 3 do
-        if what == "" or what == "star" or what == "star " .. star then found = true; fm.RevealStar(best.id, fm.CARD_TIERS[4], star) end
+        if what == "" or what == "star" or what == "star " .. star then found = true; fm.RevealStar(best.id, fm.CARD_TIERS[4], star, fm.CARD_TIERS[4].stars[star]) end
     end
     if not found then fm.Print("/pf demo, or with bronze, silver, gold, mithril, thorium, arcanite, star, star 1 to star 3 or cards behind it.") end
 end
