@@ -42,6 +42,7 @@ WaterMap.lua
 Cards.lua
 Extravaganza.lua
 Pools.lua
+PoolPlaces.lua
 PoolMap.lua
 Line.lua
 Motion.lua

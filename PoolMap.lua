@@ -1,4 +1,6 @@
 -- Saved pool spots on the world map, the minimap and the map of a zone in the journal (CatchMap.lua).
+-- The places where pools can appear are known for the old zones (PoolPlaces.lua): grey until you fished there; what you
+-- caught next to one is shown on it, more exact than the guess where the bobber lay.
 -- One icon (a fishing pool) per place with known pool spots on the shown map, own frames on the map canvas (no map
 -- data provider: Blizzard's pin classes taint in Forever). Schools share their places, so the tooltip lists every pool
 -- seen there with its catches and visits. The minimap shows the places of the zone you are in that lie inside its circle.
@@ -10,18 +12,19 @@ local L, LF = fm.L, fm.LF
 local CLUSTER_YARDS = 15 -- spots of different pools this close are one icon: schools share their places
 local layer, pins, hooked = nil, {}, false
 
--- The spots of a map as icons: { x, y, pools = { [name] = { n = catches, visits } }, names = sorted names }.
+-- The spots of a map as icons: { x, y, pools = { [name] = { n = catches, visits } }, names = sorted names, none: not fished yet }.
 local function Clusters(mapID)
     local w, h = nil, nil
     if fm.MapYards then w, h = fm.MapYards(mapID) end -- map size in yards; unknown: 1000
     if not w then w, h = 1000, 1000 end
-    local out = {}
+    local out, shown, known = {}, {}, fm.poolPlaces[mapID] or {}
+    for i = 1, #known, 2 do out[#out + 1] = { x = known[i] / 1e5, y = known[i + 1] / 1e5, pools = {}, names = {} } end
     for _, spot in ipairs(fm.db.poolSpots and fm.db.poolSpots[mapID] or {}) do
         if spot.name and fm.IsPoolName and fm.IsPoolName(spot.name) then
-            local c
+            local c, best = nil, CLUSTER_YARDS * CLUSTER_YARDS
             for _, other in ipairs(out) do
                 local dx, dy = (other.x - spot.x) * w, (other.y - spot.y) * h
-                if dx * dx + dy * dy <= CLUSTER_YARDS * CLUSTER_YARDS then c = other; break end
+                if dx * dx + dy * dy <= best then c, best = other, dx * dx + dy * dy end
             end
             if not c then c = { x = spot.x, y = spot.y, pools = {}, names = {} }; out[#out + 1] = c end
             local p = c.pools[spot.name]
@@ -30,17 +33,18 @@ local function Clusters(mapID)
         end
     end
     for _, c in ipairs(out) do
+        if c.names[1] or fm.db.poolKnown then shown[#shown + 1] = c end
         table.sort(c.names, function(p, q)
             if c.pools[p].n ~= c.pools[q].n then return c.pools[p].n > c.pools[q].n end
             return p < q
         end)
     end
-    return out
+    return shown
 end
 
 local function Pin(parent)
     local pin = CreateFrame("Button", nil, parent)
-    pin:SetFrameLevel(parent:GetFrameLevel() + 5)
+    pin.level = parent:GetFrameLevel() + 5
     -- one round picture of its own (Media/pool.blp, made by tools/make_pool_icon.lua): gold
     -- fish and bronze rim on a night blue disc, readable down to 8 px; the rim is part of the picture
     pin.icon = pin:CreateTexture(nil, "ARTWORK")
@@ -59,6 +63,7 @@ local function Pin(parent)
         local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(L("Fishing pool"), 1, 0.82, 0)
+        if not c.names[1] then GameTooltip:AddLine(L("Not fished yet"), 0.6, 0.6, 0.6) end
         for _, name in ipairs(c.names) do
             local p = c.pools[name]
             GameTooltip:AddLine(LF("%s: %d catches, fished %d times", name, p.n, p.visits), 1, 1, 1)
@@ -68,6 +73,15 @@ local function Pin(parent)
     pin:SetScript("OnLeave", function(self) self.glow:Hide(); fm.HideTooltip() end)
     pin:SetScript("OnHide", function(self) self.glow:Hide() end)
     return pin
+end
+
+local function Fill(pin, c) -- grey where you have not fished, the others lie over them
+    if pin.cluster == c then return end
+    local fished = c.names[1] ~= nil
+    pin.cluster = c
+    pin.icon:SetDesaturated(not fished)
+    pin.glow:SetDesaturated(not fished)
+    pin:SetFrameLevel(pin.level + (fished and 1 or 0))
 end
 
 local function Update()
@@ -91,7 +105,7 @@ local function Update()
         used = used + 1
         local pin = pins[used] or Pin(layer)
         pins[used] = pin
-        pin.cluster = c
+        Fill(pin, c)
         pin:SetSize(size, size)
         pin:SetAlpha(alpha)
         pin:ClearAllPoints()
@@ -133,10 +147,10 @@ function fm.DrawPoolPins(row, mapID, width, height)
         count = count + (spot.n or 0) + (spot.visits or 0)
         if spot.name then named = named + 1 end
     end
-    local shows = table.concat({ mapID or 0, width, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity }, ":")
+    local shows = table.concat({ mapID or 0, width, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity, tostring(fm.db.poolKnown) }, ":")
     if row.poolShows == shows then return end
     row.poolShows, row.poolPins = shows, row.poolPins or {}
-    local clusters = #spots > 0 and Clusters(mapID) or {}
+    local clusters = mapID and Clusters(mapID) or {}
     for i, c in ipairs(clusters) do
         local pin = row.poolPins[i]
         if not pin then
@@ -144,7 +158,7 @@ function fm.DrawPoolPins(row, mapID, width, height)
             pin:SetMouseClickEnabled(false) -- a click goes to the map under it, to drag it
             row.poolPins[i] = pin
         end
-        pin.cluster = c
+        Fill(pin, c)
         pin:SetSize(fm.db.poolMapSize, fm.db.poolMapSize)
         pin:SetAlpha(fm.db.poolMapOpacity / 100)
         pin:ClearAllPoints()
@@ -174,7 +188,7 @@ local function MiniPlaces(mapID)
     local spots = fm.db.poolSpots and fm.db.poolSpots[mapID]
     local count, now = spots and #spots or 0, GetTime()
     if mapID ~= placesOf or count ~= placesCount or now - placesAt > MINI_READ then
-        places, placesOf, placesCount, placesAt = count > 0 and Clusters(mapID) or {}, mapID, count, now
+        places, placesOf, placesCount, placesAt = Clusters(mapID), mapID, count, now
     end
     return places
 end
@@ -209,7 +223,7 @@ local function UpdateMini() -- true while an icon is in sight
                 pin = Pin(mini)
                 if pin.SetMouseClickEnabled then pin:SetMouseClickEnabled(false) end -- a click still pings the minimap
             end
-            pin.cluster = c
+            Fill(pin, c)
             pin:SetSize(size, size)
             pin:SetAlpha(alpha)
             pin:ClearAllPoints()
@@ -238,6 +252,7 @@ function fm.poolMap.Refresh()
             step = UpdateMini() and MINI_STEP or MINI_REST
         end)
     end
+    placesOf = nil -- read again
     mini:SetShown(fm.db.poolMinimap ~= false)
     Update()
 end

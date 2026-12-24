@@ -10,7 +10,7 @@ WorldMapFrame.IsShown = function() return shown end
 local hooks = {}
 hooksecurefunc = function(_, _, fn) hooks[#hooks + 1] = fn end
 ITEM_QUALITY_COLORS = { [3] = { r = 0, g = 0.4, b = 1 } }
-local ns = { boxes = { Is = function(id) return id == 21150 end },
+local ns = { poolPlaces = {}, boxes = { Is = function(id) return id == 21150 end },
     OnLogin = function(fn) login[#login + 1] = fn end, On = function() end,
     IsPoolName = function(n) return n:find("School") ~= nil or n:find("Wreckage") ~= nil end,
     ItemIcon = function(id) return "icon" .. id end,
@@ -96,4 +96,35 @@ pin.SetSize = function(_, w) wide = w end; pin.SetAlpha = function(_, a) solid =
 refreshed = 0; ns.db.poolMapSize, ns.db.poolMapOpacity = 40, 50; options.poolMapSize.changed(40)
 assert(redrawn == 1 and wide == 40 and solid == 0.5 and refreshed == 2, "moved: the icons and both sliders follow")
 ns.db.poolMapSize, ns.db.poolMapOpacity = 24, 100
+
+-- known places: grey until fished there; a catch next to one is shown on it; the option takes only the grey ones away
+ns.db.poolKnown, ns.poolPlaces[7] = true, { 50800, 20000, 80000, 80000 } -- 8 yards beside the shared place, and far from all
+local function Grey() local grey, gold = {}, {}
+    for _, p in ipairs(row.poolPins) do if p.shown then local to = p.cluster.names[1] and gold or grey; to[#to + 1] = p end end
+    return grey, gold
+end
+for _, p in ipairs(row.poolPins) do p.icon.SetDesaturated = function(_, on) p.isGrey = on end; p.SetFrameLevel = function(_, n) p.height = n end end
+ns.DrawPoolPins(row, 7, 1000, 1000)
+local grey, gold = Grey()
+assert(#grey == 1 and #gold == 2, "one not fished, two fished: " .. #grey .. ", " .. #gold)
+assert(at[gold[1]][1] == 508 and #gold[1].cluster.names == 2 and gold[1].isGrey == false, "both schools on the known place, in colour")
+assert(grey[1].cluster.x == 0.8, "the far one is not fished"); assert(gold[1].height == gold[1].level + 1, "over the grey ones")
+tip = {}; grey[1].scripts.OnEnter(grey[1]); assert(#tip == 1 and tip[1] == "Not fished yet", "says so")
+ns.db.poolSpots[7][5] = { name = "Sagefish School", x = 0.803, y = 0.8, n = 1, visits = 1 }
+ns.DrawPoolPins(row, 7, 1000, 1000); grey, gold = Grey(); assert(#grey == 0 and #gold == 3, "fished there: not grey any more")
+ns.db.poolSpots[7][5] = nil; px, py, radius = 0.8, 0.8, 100
+ns.DrawPoolPins(row, nil, 1000, 1000); shown = false -- journal and world map are out of the way
+ns.poolMap.Refresh(); seen = Draw(); assert(#seen == 1 and not seen[1].cluster.names[1], "on the minimap too")
+ns.db.poolKnown = false; ns.poolMap.Refresh(); mini.scripts.OnUpdate(mini, 1); assert(not seen[1].shown, "the option, at once")
+ns.DrawPoolPins(row, 7, 1000, 1000); grey, gold = Grey(); assert(#grey == 0 and #gold == 2 and at[gold[1]][1] == 508, "the fished ones stay where they are")
+ns.db.poolKnown = true; ns.DrawPoolPins(row, 7, 1000, 1000); assert(#Grey() == 1, "on again: drawn again")
+ns.db.poolSpots[7], ns.db.poolKnown = nil, true; ns.DrawPoolPins(row, 7, 1000, 1000); grey, gold = Grey(); assert(#grey == 2 and #gold == 0, "a zone never fished")
+-- the data itself: pairs inside the map
+ns.poolPlaces = nil; assert(loadfile(dir .. "/PoolPlaces.lua"))("PylosFishing", ns)
+local places = 0
+for map, list in pairs(ns.poolPlaces) do
+    assert(#list > 0 and #list % 2 == 0, "pairs: " .. map); places = places + #list / 2
+    for _, v in ipairs(list) do assert(v > 0 and v < 100000, "inside the map: " .. map) end
+end
+assert(places > 500, "places: " .. places)
 print("poolmap tests ok")

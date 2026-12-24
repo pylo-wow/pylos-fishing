@@ -32,7 +32,9 @@ pictures are drawn from these shapes and hold no art of the game.
 
 The [vmangos](https://github.com/vmangos/core) world database, licensed
 GPL-2.0-or-later: the table `skill_fishing_base_level` (the skill a fishing
-area needs). WoW Forever may place some things differently, so the addon also
+area needs), and the tables `gameobject` and `gameobject_template` (the
+places of fishing pools, `PoolPlaces.lua`: put on the zone maps, places close
+together made one, places without water today left out). WoW Forever may place some things differently, so the addon also
 learns from what it sees in game.
 
 vmangos is licensed under the GNU General Public License, version 2 or (at
