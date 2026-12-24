@@ -284,10 +284,11 @@ do -- a tile over the cards: only those of its level, a second click all again
     Tile(2).scripts.OnClick(Tile(2)); Tab("zones"); Tab("collection"); HasNot("???=", "back: still chosen"); Tile(2).scripts.OnClick(Tile(2))
 end
 local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
-Has("7c average price | 6:00 - 24:00 bites", "the numbers"); Has("Zones 3/4 | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes\n"); Has("Feralas | 9 | 6 own | -\n"); Has("The Barrens | 8 | - | -\n", "not to be shown there: no map")
-Has("Winterspring | - | 1 place | yes", "not caught there yet")
+Has("7c average price | 6:00 - 24:00 bites", "the numbers"); Has("Zones 3/4 | Caught | Pools\n"); Has("Tanaris | 40 | 3 places\n"); Has("Feralas | 9 | 6 own\n"); Has("The Barrens | 8 | -\n", "not to be shown there: no map")
+Has("Winterspring | - | 1 place\n", "not caught there yet")
+local function Fills() local side, map = j.full.inner[2]; for _, f in ipairs(side.shownLines) do map = f.cover and f or map end; eq(side.wide - 14, map.box.w, "the map as wide as its side"); eq(side.max, 0, "not too high"); assert(side.high - side.total <= 1, "nothing empty under it: " .. side.high - side.total) end
 local function Small() for _, f in ipairs(j.full.inner[2].shownLines) do if f.cover then return f end end end
-eq(Small().map.id .. " " .. Small().map.item, "1 10", "the map of the first zone, with the fish"); eq(Row("Tanaris | 40").back.shown, true, "its line is marked"); eq(j.full.inner[2].wide - 14, Small().box.w, "all of it beside the room of the scroll bar"); eq(Small().box.scripts.OnMouseUp or Small().cover.scripts.OnClick, nil, "a click on the map does nothing")
+eq(Small().map.id .. " " .. Small().map.item, "1 10", "the map of the first zone, with the fish"); eq(Row("Tanaris | 40").back.shown, true, "its line is marked"); Fills(); eq(Small().box.scripts.OnMouseUp or Small().cover.scripts.OnClick, nil, "a click on the map does nothing")
 Click("The Barrens | 8"); eq(Small().map.id, 1, "nothing to show there")
 Click("Feralas | 9"); eq(Small().map.id, 2, "a click on another zone"); eq(Row("Tanaris | 40").back.shown, false, "no more"); eq(j.full.shown, true, "still the box")
 eq(title .. Views(), "Journal - Collection<Fish 3> Containers 1 Pools 1", "the same page"); Has("item10=57/75 | ???= | ???=", "with its cards"); eq(j.list.shown or j.detail.shown, false, "nothing beside it"); eq(j.back.shown, false, "nothing to go back to")
@@ -343,6 +344,10 @@ do -- 14 cards in three rows, the details under the row
     local function Stars(id) local n = 0; for _, t in ipairs(Card(id).stars) do if t.shown and t.lit then n = n + 1 end end return n .. " " .. Card(id).count.text end
     for _, at in ipairs({ { 24, "0 24/25" }, { 60, "2 60/75" }, { 75, "3 75/100" }, { 640, "1 640/750" }, { 5000, "0 5000/7500" }, { 15000, "3 15000" } }) do many[1].n = at[1]; book.Refresh(); eq(Stars(10), at[2], "stars") end
     many[2].n = 0; many[2].tier = nil; book.Refresh(); eq(Card(102).stars[1].shown, false, "locked: no stars"); fm.parts.Star = star
+    many[1].n = 45; book.Refresh(); if Panel() then Panel().line.close(); Rest() end
+    Press(10); Rest(); eq(j.full.offset > 0, true, "in a later row"); Fills() -- the box is higher there, so is the map
+    eq(Small().map.item, 10, "with the fish"); local on = fm.spots.OnMap; fm.spots.OnMap = function() return {} end; book.Refresh()
+    eq(Small().map.item, nil, "no map knows it (a trophy fish): the zone with all its waters"); Fills(); fm.spots.OnMap = on
     fm.Cards = real; Tab("collection"); View("Containers")
 end
 View("Pools"); Has("Big Wreckage | 7 | 900c | 7 | 3.5"); Has("Open water, to compare |  | 300c | 60"); Click("Big Wreckage"); Has("Big Wreckage/Open water brings 300c per hour"); Has("item10 | 6 | 75%")

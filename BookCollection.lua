@@ -78,7 +78,7 @@ local function CardTable(page, cards, query, view, open)
         row.cards[#row.cards + 1] = c
         if c.id == open then c.on, row.on, shown = true, true, c end
         if row.on and (i % parts.PER_ROW == 0 or i == #found) then
-            local sides, top, left = Overview(shown)
+            local sides, top, left = Overview(shown, i <= parts.PER_ROW)
             lines[#lines + 1] = { panel = sides, top = top, left = left, of = shown.id, close = shown.click, color = shown.tier and shown.tier.color or GREY }
             lines[#lines + 1] = { gap = 9 }
         end
@@ -114,20 +114,17 @@ local function AlsoIn(id, zones)
 end
 
 -- The columns of that box.
-local WIDE = { caught = 48, pools = 64, open = 84, map = 44, inside = 190 }
-local SMALL = 382 -- the map beside the zones: as big as fits under the tiles; the left side has the rest
-local LEFT, LEFT_BOX = 384, 470 -- a fish, a container with its contents
+local WIDE = { caught = 48, pools = 64, map = 44, inside = 190 }
+local LEFT_BOX = 470 -- the left side for a container with its contents
+local AROUND, BESIDE = 20, 50 -- what the edges, the space between the sides and the room of the scroll bars take of the box: in height, in width
 local chosen = {} -- [fish] = the zone whose map is shown
 
--- in how many places its pools can appear, and whether it bites in open water; a fish only
-local function Waters(id, map)
+-- in how many places its pools can appear; a fish only
+local function Pools(id, map)
     local places, own = nil, nil
     if map then places, own = fm.poolMap.Fish(map) end
-    local n, open = places and places[id], false
-    for _, fish in ipairs(fm.zoneFish[map] or {}) do open = open or fish == id end
-    for _, field in ipairs(map and fm.spots.Fields(id, map) or {}) do open = open or field.open > 0 end
-    return { text = n and LF(own and "%d own" or n == 1 and "%d place" or "%d places", n) or "-", width = WIDE.pools, color = not n and GREY or nil },
-        { text = open and L("yes") or "-", width = WIDE.open, color = open and list.GREEN or GREY }
+    local n = places and places[id]
+    return { text = n and LF(own and "%d own" or n == 1 and "%d place" or "%d places", n) or "-", width = WIDE.pools, color = not n and GREY or nil }
 end
 
 local function BigMap(id, map) book.Go({ tab = "zones", entry = map, view = "map", fish = id }) end
@@ -138,30 +135,31 @@ local function MapCell(id, map)
     return { text = L("Map"), width = WIDE.map, arrow = true, color = list.GOLD, click = function() BigMap(id, map) end }
 end
 
--- the small map: the zone with the waters and pools of this fish
+-- the small map: the zone with the waters and pools of this fish, `width` wide; if none are known for it (the trophy fish), with all of them
 local small
-local function SmallMap(id, map)
+local function SmallMap(id, map, width)
     if not small then
         small = CreateFrame("Frame", nil, book.Frame())
         fm.spots.MakeMap(small, function() BigMap(small.map.item, small.map.id) end)
     end
-    fm.spots.DrawMap(small, fm.spots.MapOf(map, id), SMALL)
-    return { host = small, height = fm.spots.Height(SMALL) }
+    fm.spots.DrawMap(small, fm.spots.MapOf(map, fm.spots.OnMap(map)[id] and id or nil), width)
+    return { host = small, height = fm.spots.Height(width) }
 end
 
 -- Every zone, first those it was caught in, then the others the fish is known for; the head of the list; the zone on the map. A click on a
 -- zone of a fish shows its map, the sign before it folds out its sub-zones. A container has only the count and a link to the map.
 local function Zones(id, zones, also, fish)
-    local lines, shown = {}, nil
-    local function Cells(n, pools, open, go)
+    local lines, shown, known = {}, nil, false -- known: some map can show where it is caught
+    for _, of in ipairs({ zones, also }) do for _, z in ipairs(of) do known = known or z.id and fm.spots.OnMap(z.id)[id] end end
+    local function Cells(n, pools, go)
         if not fish then return { { text = n, width = WIDE.caught }, go or { text = "", width = WIDE.map } } end
-        return { { text = n, width = WIDE.caught }, pools or { text = "", width = WIDE.pools }, open or { text = "", width = WIDE.open } }
+        return { { text = n, width = WIDE.caught }, pools or { text = "", width = WIDE.pools } }
     end
     local function Row(z, line, n)
         lines[#lines + 1] = line
-        if not fish then line.cells = Cells(n, nil, nil, MapCell(id, z.id)) return end
-        line.cells = Cells(n, Waters(id, z.id))
-        if z.id and fm.spots.OnMap(z.id)[id] then
+        if not fish then line.cells = Cells(n, nil, MapCell(id, z.id)) return end
+        line.cells = Cells(n, Pools(id, z.id))
+        if z.id and (not known or fm.spots.OnMap(z.id)[id]) then
             line.map, line.click = z.id, function() chosen[id] = z.id; book.Refresh() end
             if not shown or chosen[id] == z.id then shown = z.id end
         end
@@ -182,7 +180,7 @@ local function Zones(id, zones, also, fish)
     for _, z in ipairs(also) do Row(z, { name = z.name, color = GREY }, "-") end
     for _, line in ipairs(lines) do line.on = shown and line.map == shown or nil end
     return lines, { head = L("Zones") .. " " .. #zones .. (#also > 0 and "/" .. #zones + #also or ""),
-        cells = Cells(L("Caught"), { text = L("Pools"), width = WIDE.pools }, { text = L("Open water"), width = WIDE.open }) }, shown
+        cells = Cells(L("Caught"), { text = L("Pools"), width = WIDE.pools }) }, shown
 end
 
 local function Inside(id)
@@ -196,7 +194,8 @@ local function Inside(id)
 end
 
 -- The two sides of the box under a card, the line that stays over the left one and how wide that is. Name, level and count are on the card.
-function Overview(card)
+-- first: it is open in the first row, the tiles stay over it, so the box is lower.
+function Overview(card, first)
     local id = card.id
     if not card.tier then return { { { note = L("Catch this fish once to unlock its card.") } }, {} }, nil, LEFT_BOX end
     local fish, price, zones = fm.data.IS_FISH[id], parts.Price(id), CaughtIn(id)
@@ -222,8 +221,11 @@ function Overview(card)
         for _, line in ipairs(found) do right[#right + 1] = line end
         return { left, right }, top, LEFT_BOX
     end
-    if map then right[2] = SmallMap(id, map) end
-    return { found, right }, head, LEFT
+    -- the map is as high as the box leaves room under its tiles, the zones have what is left of the width
+    local high = book.HEIGHT - list.HEIGHTS.cards - (first and list.HEIGHTS.tiles + 4 or 0) - AROUND - list.HEIGHTS.tiles
+    local width = math.floor(high * 1.5)
+    if map then right[2] = SmallMap(id, map, width) end
+    return { found, right }, head, book.WIDTH - BESIDE - width
 end
 
 --------------------------------------------------------------------
