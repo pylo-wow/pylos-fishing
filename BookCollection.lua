@@ -21,7 +21,7 @@ local function Card(id, n)
     return { id = id, n = n, tier = tier, name = tier and parts.Label(id) or "???", icon = tier and parts.Icon(id) or parts.QUESTION,
         click = function()
             local r = book.Route()
-            book.Go({ tab = "collection", view = r.view, fish = (r.fish ~= id or fm.db.cardsBeside) and id or nil })
+            book.Go({ tab = "collection", view = r.view, fish = (r.fish ~= id or fm.db.cardLayout == "A") and id or nil })
         end }
 end
 
@@ -58,9 +58,10 @@ local Overview
 -- the lines of what comes out of a card
 local function Details(card) return Overview(card, fm.boxes.Is(card.id) and fm.ContainerContents(card.id) or nil) end
 
--- Fills the page. The details of the open card stand under its row, or (db.cardsBeside) small cards at the left and the
--- details, always of one of them, beside them.
--- shortcut: both ways and the button between them only until one is chosen, then the other goes.
+-- Fills the page, in one of three layouts (db.cardLayout). A: small cards at the left, beside them the details, always of one
+-- card. B: the details of the open card stand under its row. C: the cards move into two columns while one is open, its details
+-- beside them.
+-- shortcut: three ways and the button between them only until one is chosen, then the others go.
 local function CardTable(page, cards, query, view, open)
     local got, by = 0, {}
     for _, c in ipairs(cards) do
@@ -76,14 +77,16 @@ local function CardTable(page, cards, query, view, open)
         local n = by[tier.key] or 0
         tiles[#tiles + 1] = Tile(tostring(n), tier.name, tier.color, tier.key, n)
     end
-    local beside = fm.db.cardsBeside
+    local layout = fm.db.cardLayout or "B"
     local lines, small, row = { { tiles = tiles }, { gap = 4 } }, {}, nil
     local found = Search(cards, query, level[view])
     local shown
     for _, c in ipairs(found) do if c.id == open then shown = c end end
-    if beside then shown = shown or found[1] end
-    if shown then shown.on = true end
-    local into, kind, per = beside and small or lines, beside and "icons" or "cards", beside and parts.ICONS_PER_ROW or parts.PER_ROW
+    if layout == "A" then shown = shown or found[1] end
+    if shown then shown.on, shown.stem = true, layout == "B" end
+    local beside = layout == "A" or layout == "C" and shown ~= nil
+    local kind = layout == "A" and "icons" or "cards"
+    local into, per = beside and small or lines, beside and parts.BESIDE[kind].per or parts.PER_ROW
     for i, c in ipairs(found) do
         if (i - 1) % per == 0 then row = { id = c.id, [kind] = {} }; into[#into + 1] = row end
         row[kind][#row[kind] + 1] = c
@@ -93,7 +96,7 @@ local function CardTable(page, cards, query, view, open)
             into[#into + 1] = { gap = 9 }
         end
     end
-    if beside then page.list, page.detail, page.top, page.side = small, shown and Details(shown) or {}, 58, parts.ICONS_WIDTH end
+    if beside then page.list, page.detail, page.top, page.side = small, shown and Details(shown) or {}, 58, parts.BESIDE[kind].width end
     if #found == 0 then into[#into + 1] = { note = L((query ~= "" or level[view]) and "Nothing found." or "No container caught yet.") } end
     page.full = lines
 end
@@ -267,7 +270,7 @@ local function Page(route, query)
     end
     local fish, boxes = Fish(), Boxes()
     local view = (route.view == "boxes" or route.view == "pools") and route.view or "fish"
-    local page = { views = { { "layout", fm.db.cardsBeside and "Layout: A" or "Layout: B", function() fm.db.cardsBeside = not fm.db.cardsBeside or nil; book.Refresh() end }, { "fish", L("Fish") .. " " .. #fish }, { "boxes", L("Containers") .. " " .. #boxes }, { "pools", L("Pools") .. " " .. #pools } }, view = view }
+    local page = { views = { { "layout", "Layout: " .. (fm.db.cardLayout or "B"), function() fm.db.cardLayout = ({ A = "B", B = "C", C = "A" })[fm.db.cardLayout or "B"]; book.Refresh() end }, { "fish", L("Fish") .. " " .. #fish }, { "boxes", L("Containers") .. " " .. #boxes }, { "pools", L("Pools") .. " " .. #pools } }, view = view }
     if view == "pools" then page.full = PoolTable(pools, query) else CardTable(page, view == "boxes" and boxes or fish, query, view, route.fish) end
     return page
 end

@@ -299,7 +299,7 @@ do -- 14 cards in three rows: the details under the row, or beside small cards
     local real, many = fm.Cards, {}
     for i = 1, 14 do many[i] = { id = i == 1 and 10 or 100 + i, n = 60 - i } end
     fm.Cards = function() return many end
-    local function Card(id) for _, f in ipairs((db.cardsBeside and j.list or j.full).shownLines) do for _, c in ipairs(f.cards or {}) do if c.shown and c.card.id == id then return c end end end error("no card " .. id) end
+    local function Card(id) for _, f in ipairs((j.list.shown and j.list or j.full).shownLines) do for _, c in ipairs(f.cards or {}) do if c.shown and c.card.id == id then return c end end end error("no card " .. id) end
     local function Press(id) if not pcall(Card, id) then j.full:ScrollBy(-1e6) end if not pcall(Card, id) then j.full:ScrollBy(1e6) end Card(id).scripts.OnClick(Card(id)) end
     local function At() local out = {}; for i, at in ipairs(j.full.places) do if at.class == "cards" then out[#out + 1] = "row" elseif at.class == "panel" then out[#out + 1] = "panel" .. at.line.id end end return table.concat(out, " ") end
     local function Panel() for i, at in ipairs(j.full.places) do if at.class == "panel" then return at, j.full.places[i - 1] end end end
@@ -316,11 +316,17 @@ do -- 14 cards in three rows: the details under the row, or beside small cards
     Press(107); Rest(); Press(10); Rest()
     -- the other way: the button at the top
     for _, b in ipairs(j.views) do if b.shown and b.label.text == "Layout: B" then b.scripts.OnClick(b) break end end
-    eq(db.cardsBeside, true, "changed"); eq(j.full.shown and j.list.shown and j.detail.shown, true, "tiles, cards, details"); eq(j.full.high .. " " .. j.list.wide .. " " .. j.detail.wide .. " " .. j.detail.high, "58 304 500 " .. book.HEIGHT - 58, "their room"); eq(j.full.max, 0, "the tiles do not scroll")
+    eq(db.cardLayout, "C", "changed"); db.cardLayout = "A"; book.Refresh(); eq(j.full.shown and j.list.shown and j.detail.shown, true, "tiles, cards, details"); eq(j.full.high .. " " .. j.list.wide .. " " .. j.detail.wide .. " " .. j.detail.high, "58 304 500 " .. book.HEIGHT - 58, "their room"); eq(j.full.max, 0, "the tiles do not scroll")
     Has("\nitem10/\n", "the open one"); Press(112); Has("\nitem112/\n"); Press(112); Has("\nitem112/\n", "one is always open"); eq(#Row("item10=59", j.list).cards, 4, "four in a row")
     Search("item105"); Has("\nitem105/\n", "what is found"); Search(""); Has("\nitem112/\n"); eq(title, "Journal - Collection", "the same page")
     j.list:ScrollBy(30); at = j.list.offset; Tab("zones"); eq(j.full.high, book.HEIGHT, "a table has the whole room"); raw.Go({ tab = "zones", entry = 1 }); Settle(); eq(j.list.wide .. " " .. j.detail.wide, "244 560", "and a page its own"); Tab("collection"); eq(j.list.offset, at, "where it was"); Has("\nitem112/\n")
-    db.cardsBeside = nil; book.Refresh(); Rest(); eq(At(), "row row panel112 row", "and back"); fm.Cards = real; Tab("collection"); View("Containers")
+    db.cardLayout = nil; book.Refresh(); Rest(); eq(At(), "row row panel112 row", "and back"); Press(112); Rest()
+    -- the third: six in a row, two while one is open
+    for i = 15, 36 do many[i] = { id = 100 + i, n = 60 - i } end; local wide = "row row row row row row"
+    db.cardLayout = "C"; book.Refresh(); eq(At(), wide, "wide"); eq(j.list.shown or j.detail.shown, false, "nothing beside"); j.full:ScrollBy(-1e6); j.full:ScrollBy(17); at = j.full.offset; eq(at, 17, "scrolled")
+    Press(109); eq(At(), "", "only the tiles over it"); eq(j.full.offset, 0, "in sight"); eq(j.list.wide .. " " .. j.detail.wide, "275 529", "their room"); eq(#Row("item109=", j.list).cards, 2, "two in a row"); Has("\nitem109/\n"); eq(Card(109).stem.shown, false, "no panel under it")
+    Press(110); Has("\nitem110/\n", "another one"); Press(110); eq(At(), wide, "closed: wide again"); eq(j.full.offset, at, "where it was"); eq(j.full.glide, nil, "at once")
+    db.cardLayout = nil; book.Refresh(); fm.Cards = real; Tab("collection"); View("Containers")
 end
 View("Pools"); Has("Big Wreckage | 7 | 900c | 7 | 3.5"); Has("Open water, to compare |  | 300c | 60"); Click("Big Wreckage"); Has("Big Wreckage/Open water brings 300c per hour"); Has("item10 | 6 | 75%")
 

@@ -73,7 +73,14 @@ local function OffsetKey(route) return route.tab .. (route.entry and ":list" or 
 
 local function Keep() -- how far the lists are scrolled
     if not (frame and now) then return end
-    offsets[OffsetKey(now)] = ((now.entry or top > 0) and frame.list or frame.full).offset
+    if top > 0 then offsets[OffsetKey(now) .. ":beside"] = frame.list.offset
+    else offsets[OffsetKey(now)] = (now.entry and frame.list or frame.full).offset end
+end
+
+local function Scrolled() -- as far as they were
+    local offset = offsets[OffsetKey(now)] or 0
+    frame.list.offset = now.entry and offset or offsets[OffsetKey(now) .. ":beside"] or 0
+    if not now.entry then frame.full.offset = offset end
 end
 
 -- The table `w` wide, the page with its left edge at x of the body, its buttons as clear as `seen`.
@@ -154,9 +161,7 @@ local function Show(route)
     last[now.tab] = now
     fm.db.journalView = { tab = now.tab, entry = now.entry, view = now.view, fish = now.fish }
     if frame then
-        local offset = offsets[OffsetKey(now)] or 0
-        frame.list.offset = offset
-        if not now.entry then frame.full.offset = offset end
+        Scrolled()
         if not (SameEntry(before, now) and before.view == now.view and before.fish == now.fish) then frame.detail.offset = 0 end
         -- another card of the table is open, or none; coming from somewhere else it stands as it was left
         local folds = before and SameEntry(before, now) and not now.entry and before.view == now.view and before.fish ~= now.fish
@@ -458,6 +463,7 @@ function book.Refresh()
     if page.map then fm.spots.DrawMap(frame.map, page.map, MAP_W) end
     if (page.top or 0) ~= top or (page.side or LIST_W) ~= side then
         top, side = page.top or 0, page.side or LIST_W
+        frame.full.smooth = nil -- another layout is there at once
         EndSlide()
     end
     if page.full then frame.full:Draw(page.full, reveal) end
@@ -503,8 +509,8 @@ function fm.ReopenJournal(state)
     stack = {}
     for i, route in ipairs(state.stack or {}) do stack[i] = Clean(route) end
     offsets = state.offsets or {}
-    frame.list.offset, frame.detail.offset = offsets[OffsetKey(now)] or 0, state.detail or 0
-    if not now.entry then frame.full.offset = frame.list.offset end
+    Scrolled()
+    frame.detail.offset = state.detail or 0
     book.Refresh()
 end
 

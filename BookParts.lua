@@ -140,13 +140,14 @@ end
 -- Collector cards
 --------------------------------------------------------------------
 
--- a line { cards = { { id, n, tier, name, icon, click, on = open }, ... } }: up to PER_ROW beside each other, the edge in the
+-- a line { cards = { { id, n, tier, name, icon, click, on = open, stem = tied to a panel under it }, ... } }: up to PER_ROW beside each other, the edge in the
 -- colour of the tier, grey while locked; { icons = ... }: small ones without a name
 local SIZES = { cards = { w = 126, h = 114, gap = 9, icon = 44, top = 10 }, icons = { w = 68, h = 62, gap = 6, icon = 34, top = 6 } }
 list.HEIGHTS.icons = 68
 local LOCKED = { 0.30, 0.30, 0.30 }
 parts.PER_ROW = 6
-parts.ICONS_PER_ROW, parts.ICONS_WIDTH = 4, 4 * 68 + 3 * 6 + list.BAR_ROOM
+parts.BESIDE = {} -- with the details at their right
+for kind, per in pairs({ cards = 2, icons = 4 }) do parts.BESIDE[kind] = { per = per, width = per * (SIZES[kind].w + SIZES[kind].gap) - SIZES[kind].gap + list.BAR_ROOM } end
 
 local function CardTip(frame)
     local c = frame.card
@@ -225,9 +226,10 @@ for kind, size in pairs(SIZES) do
                     f.name:SetText(c.name)
                     f.tier:SetText(c.tier and L(c.tier.name) or L("Locked"))
                     f.tier:SetTextColor(color[1], color[2], color[3])
-                    f.stem:SetShown(c.on and true or false)
+                    f.stem:SetShown(c.stem and true or false)
                     f.stem:SetColorTexture(color[1], color[2], color[3], 1)
-                elseif c.on then f.edge:SetColorTexture(1, 1, 1, 1) end
+                end
+                if c.on and not c.stem then f.edge:SetColorTexture(1, 1, 1, 1) end
                 local nextTier = f.name and fm.CardNext(c.n)
                 f.count:SetText(not c.tier and "" or nextTier and ("%d/%d"):format(c.n, nextTier.n) or tostring(c.n))
             end
