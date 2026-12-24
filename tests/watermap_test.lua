@@ -73,7 +73,8 @@ do
         end
         assert(n > 0, "no water of " .. area); return true
     end
-    for _, area in ipairs({ 33, 37, 100 }) do assert(Has(1434, area, 6308) and Has(1434, area, 8365) and not Has(1434, area, 6358) and not Has(1434, area, 6359), "river and lakes of Stranglethorn: two fish, " .. area) end
+    assert(Has(1434, 37, 6308) and Has(1434, 37, 8365) and not Has(1434, 37, 6358) and not Has(1434, 37, 6359), "Lake Nazferiti: two fish")
+    assert(water.Near(water.Of(1434), 0.36, 0.09, 60) == water.Near(water.Of(1434), 0.415, 0.18, 60), "the river through Lake Nazferiti is one water with it: they meet and have the same fish")
     assert(Has(1434, -33, 6358) and Has(1434, -33, 6359) and not Has(1434, -33, 6308) and not Has(1434, -297, 6358), "its coast: Oily Blackmouth, no river fish; none at Jaguero Isle")
     assert(Has(1446, -440, 13422) and not Has(1446, -440, 6358), "Tanaris: one coast, of high skill, no Oily Blackmouth")
     assert(Has(1447, 878, 6358) and Has(1448, 361, 6358) and Has(1450, 656, 6358) and not Has(1439, 148, 6358) and Has(1439, -148, 6358), "Oily Blackmouth in the inland water of high skill")
