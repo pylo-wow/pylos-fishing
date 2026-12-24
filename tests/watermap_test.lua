@@ -58,10 +58,10 @@ assert(count == 48 and ns.waters[1413] and ns.waters[1454] and ns.waters[1455] a
 -- known places: the oasis of the Barrens from two shores, the coast of Ratchet, Steamwheedle Port
 local barrens = water.Of(1413)
 assert(water.Near(barrens, 0.5598, 0.4245, 60).name == "area388" and water.Near(barrens, 0.553, 0.424, 60).name == "area388", "The Stagnant Oasis, whichever side")
-assert(water.Near(barrens, 0.6341, 0.3672, 60).name == "area17 (sea)", "Ratchet: the coast of the Barrens is one")
-assert(water.Near(water.Of(1446), 0.6756, 0.2076, 60).name == "area440 (sea)", "Steamwheedle Port: the coast of Tanaris is one")
-assert(water.Near(water.Of(1434), 0.274, 0.745, 60).name == "area33 (sea)" and water.Near(water.Of(1434), 0.39, 0.78, 60).name == "area297" and water.Near(water.Of(1434), 0.415, 0.18, 60).name == "area37", "Booty Bay: one coast in Stranglethorn too, but for Jaguero Isle and others with other fish or another skill")
--- the lists (pylos-dev/tools/water/lists.mjs): a fish only the list of a zone has is everywhere in it, one the list of a sub-zone has is where those have it
+assert(water.Near(barrens, 0.6341, 0.3672, 60).name == "area17 (coast)", "Ratchet: the coast of the Barrens is one")
+assert(water.Near(water.Of(1446), 0.6756, 0.2076, 60).name == "area440 (coast)", "Steamwheedle Port: the coast of Tanaris is one")
+assert(water.Near(water.Of(1434), 0.274, 0.745, 60).name == "area33 (coast)" and water.Near(water.Of(1434), 0.39, 0.78, 60).name == "area297" and water.Near(water.Of(1434), 0.415, 0.18, 60).name == "area37", "Booty Bay: one coast in Stranglethorn too, but for Jaguero Isle and others with other fish or another skill")
+-- the lists (pylos-dev/tools/water/lists.mjs): as the server rolls, a water has the list of its sub-zone, and only without one that of the zone
 do
     local function Has(map, area, id) -- in the waters of a map with this area (negative: its sea)
         local n = 0
@@ -73,10 +73,11 @@ do
         end
         assert(n > 0, "no water of " .. area); return true
     end
-    for _, area in ipairs({ -33, 33, 37, -297, -312 }) do assert(Has(1434, area, 6358), "Oily Blackmouth: all of Stranglethorn, " .. area) end
-    assert(Has(1446, -440, 6358) and Has(1446, -440, 13422) and not Has(1434, 37, 6359) and not Has(1434, -33, 6308), "Tanaris is one coast; no sea fish in a lake, no river fish in the sea")
-    for _, one in ipairs(water.Of(1417)) do if not one.sea then for _, f in ipairs(one.fish) do assert(f ~= 6359 and f ~= 6362, "no sea fish in Arathi's ponds") end end end
-    assert(Has(1447, -1227, 13889) == false and Has(1447, -1222, 6358) and Has(1447, -1230, 4603), "Azshara: Bay of Storms and Hetaera's Clutch ask for more skill, waters of their own")
+    for _, area in ipairs({ -33, 33 }) do assert(Has(1434, area, 6358) and Has(1434, area, 6308), "Stranglethorn, no list of their own: that of the zone, " .. area) end
+    for _, area in ipairs({ 37, 100 }) do assert(Has(1434, area, 6308) and Has(1434, area, 8365) and not Has(1434, area, 6358) and not Has(1434, area, 6359), "Lake Nazferiti, Nesingwary's Expedition: only their own, " .. area) end
+    assert(Has(1434, -1578, 6359) and not Has(1434, -1578, 6358) and not Has(1434, -1578, 6308), "the coast: without the rare strays")
+    assert(Has(1446, -2317, 13422) and not Has(1446, -2317, 6358) and Has(1446, -987, 6358), "Tanaris: Land's End Beach has no list of its own")
+    assert(Has(1447, -1227, 13889) == false and not Has(1447, -1222, 6358) and Has(1447, -1230, 4603), "Azshara: Bay of Storms and Hetaera's Clutch ask for more skill, waters of their own")
     for _, id in ipairs({ 2482, 2521, 2548, 2652 }) do for _, one in ipairs(water.Of(id)) do assert(not one.fish, "nothing known of the new zones") end end
 end
 assert(water.Near(water.Of(1454), 0.359, 0.842, 10) and water.Near(water.Of(1455), 0.47, 0.188, 10) and water.Near(water.Of(1453), 0.47, 0.6, 10) and water.Near(water.Of(1453), 0.7, 0.64, 10), "water in buildings: Orgrimmar, Ironforge, the canals of Stormwind")
