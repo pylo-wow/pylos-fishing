@@ -102,7 +102,7 @@ local function Update()
     for i = used + 1, #pins do pins[i]:Hide() end
 end
 
--- Two sliders in the lower left corner of the journal's map, while it has pools: the same values as in the settings.
+-- Two sliders in the lower left corner of the journal's map, while it has pools: those of the settings (Options.lua).
 local function Sliders(row)
     local box = CreateFrame("Frame", nil, row.box)
     box:SetSize(310, 56)
@@ -114,14 +114,11 @@ local function Sliders(row)
     ground:SetColorTexture(0, 0, 0, 0.7)
     local refresh = {}
     local function changed() fm.poolMap.Refresh(); fm.book.Refresh() end
-    for i, option in ipairs({
-        { field = "poolMapSize", label = "Icon size", min = 8, max = 48, unit = " px", tip = "Size of the pool icons on the world map and on the maps of the journal." },
-        { field = "poolMapOpacity", label = "Opacity", min = 10, max = 100, unit = "%", tip = "How solid the pool icons on the world map and on the maps of the journal are." },
-    }) do
+    for i, label in ipairs({ "Icon size", "Opacity" }) do
+        local option = setmetatable({ label = label, narrow = true, changed = changed }, { __index = fm.settings.POOL_ICONS[i] })
         local line = CreateFrame("Frame", nil, box)
         line:SetSize(310, 26)
         line:SetPoint("TOPLEFT", 0, -2 - (i - 1) * 26)
-        option.narrow, option.changed = true, changed
         refresh[i] = fm.settings.Slider(option, line)
     end
     function box.Refresh() for _, fn in ipairs(refresh) do fn() end end

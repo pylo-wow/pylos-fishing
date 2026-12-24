@@ -276,15 +276,12 @@ end
 -- a cast with both buffs counts for both.
 --------------------------------------------------------------------
 
-local CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } }
-local CAMP_IDS = { [1280341] = true, [1280342] = true }
-
 -- One cast: its map, buff spell ids, whether it caught something, and { { id, qty }, ... }.
 function fm.CountCamp(mapID, buffs, caught, items)
     local all = fm.db.campFishing
     if not (all and mapID) then return end
     for _, buff in ipairs(buffs or {}) do
-        if CAMP_IDS[buff] then
+        if fm.data.CAMP_BUFF_IDS[buff] then
             all[buff] = all[buff] or {}
             local z = all[buff][mapID] or { casts = 0, catches = 0, items = {} }
             all[buff][mapID] = z

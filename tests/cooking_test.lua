@@ -29,6 +29,7 @@ local fm = {
     OnLogin = function(fn) fm_login = fn end,
     Money = function(c) return tostring(math.floor(c + 0.5)) end,
     worth = { Auctionator = function() return false end, Of = function(id) if id == 9 then return 1000, "AH" elseif id == 8 then return 500, "vendor" end return 0 end },
+    data = { VENDOR_BUY = { [3] = 250 } },
     LegacyRank = function(id) return id == 1225457 and chef or 0 end,
 }
 assert(loadfile(repo .. "/Locale.lua"))("PylosFishing", fm)
@@ -36,7 +37,8 @@ assert(loadfile(repo .. "/Cooking.lua"))("PylosFishing", fm)
 
 local price, source = fm.MatPrice(1); assert(price == 400 and source == "vendor", "vendor cheaper")
 price, source = fm.MatPrice(2); assert(price == 35 and source == "ah", "auction cheaper")
-price, source = fm.MatPrice(3); assert(price == 1200 and source == "ah", "auction only")
+price, source = fm.MatPrice(3); assert(price == 250 and source == "vendor", "a vendor price TSM does not know: not the dear auction")
+fm.data.VENDOR_BUY = {}; price, source = fm.MatPrice(3); assert(price == 1200 and source == "ah", "auction only")
 assert(fm.MatPrice(4) == nil, "unknown")
 
 local function Slot(id, qty, kind)
@@ -45,18 +47,18 @@ end
 local recipe = { outputItemID = 9, quantityMin = 2, quantityMax = 2,
     reagentSlotSchematics = { Slot(1, 1), Slot(2, 2), Slot(4, 1, 0) } } -- the last one is optional
 local b = fm.CraftCost(recipe)
-assert(b.cost == 470 and b.perPiece == 235 and b.sale == 1900 and b.profit == 1430, "sum, per piece, sale after cut")
+assert(b.cost == 470 and b.perPiece == 235 and b.sale == 2000 and b.profit == 1530, "sum, per piece, sale (Worth.lua took the cut off already)")
 b = fm.CraftCost({ outputItemID = 9, reagentSlotSchematics = { Slot(1, 1), Slot(4, 1) } })
-assert(b.cost == nil and b.perPiece == nil and b.profit == nil and b.sale == 950, "a missing price is not 0")
+assert(b.cost == nil and b.perPiece == nil and b.profit == nil and b.sale == 1000, "a missing price is not 0")
 b = fm.CraftCost({ outputItemID = 8, reagentSlotSchematics = { Slot(1, 1) } })
-assert(b.sale == 500 and b.profit == 100, "vendor value, no AH cut")
+assert(b.sale == 500 and b.profit == 100, "vendor value")
 b = fm.CraftCost({ reagentSlotSchematics = { Slot(1, 2) } })
 assert(b.cost == 800 and b.perPiece == nil and b.sale == nil, "enchant: sum only")
 assert(fm.CraftCost({ outputItemID = 9 }) == nil, "no reagents")
 
 chef = 2
 b = fm.CraftCost({ outputItemID = 9, reagentSlotSchematics = { Slot(1, 3) } })
-assert(math.abs(b.perPiece - 1000) < 0.001 and b.output == 1.2 and math.abs(b.sale - 1140) < 0.001, "20 % more output")
+assert(math.abs(b.perPiece - 1000) < 0.001 and b.output == 1.2 and math.abs(b.sale - 1200) < 0.001, "20 % more output")
 
 local slot = Widget()
 slot.Name = Widget()
@@ -70,7 +72,7 @@ C_TradeSkillUI = { GetBaseProfessionInfo = function() return { profession = prof
 attach()
 hook(form, { recipeID = 1 })
 local shown = table.concat(texts, "|")
-assert(shown:find("35 AH", 1, true) and shown:find("Output on average|2.4  (Master Chef +20%)|Sale (AH, -5%)|2280|Profit per craft", 1, true), shown)
+assert(shown:find("35 AH", 1, true) and shown:find("Output on average|2.4  (Master Chef +20%)|Sale (AH, -5%)|2400|Profit per craft", 1, true), shown)
 hook(form, nil)
 profession, texts = 10, {} -- fishing: shown, without Master Chef
 hook(form, { recipeID = 1 })
@@ -84,7 +86,7 @@ local hide
 ProfessionsFrame.HookScript = function(_, _, fn) hide = fn end
 UnitName = function() return "Pylo" end
 GetRealmName = function() return "Realm" end
-fm.data, fm.char, fm.db = { IS_FISH = { [1] = true, [3] = true }, CLAM_MEAT = { [5] = true }, ALCHEMY_FISH = { [3] = true } }, {}, {}
+fm.data, fm.char, fm.db = { IS_FISH = { [1] = true, [3] = true }, CLAM_MEAT = { [5] = true }, ALCHEMY_FISH = { [3] = true }, VENDOR_BUY = {} }, {}, {}
 fm.GetItemInfo, fm.ItemLink = function() return "x" end, function() end
 fm_login()
 fm.GetItemInfo = function(id) return id == 9 and "Smoked Thing" or nil end
@@ -102,10 +104,10 @@ hide()
 hook(form, { recipeID = 1 })
 local kept = fm.db.knownRecipes["Pylo-Realm"].recipes
 assert(kept and kept[100] and not kept[101] and not kept[102], "only learned recipes with a fish are kept")
--- 1 craft: 1.2 pieces (Master Chef 2/5) x 1000, 5 % cut = 1140; mats 2 x 400 + 35 = 835
+-- 1 craft: 1.2 pieces (Master Chef 2/5) x 1000 = 1200; mats 2 x 400 + 35 = 835
 local head, rows = fm.CookLines(1)
 assert(head == "Cooking: profit per craft" and #rows == 1 and rows[1][1] == "Smoked Thing x2", "heading and one row")
-assert(rows[1][2]:find("+|r305", 1, true) and rows[1][2]:find("+|r153 each", 1, true), "profit per craft and per fish: " .. rows[1][2])
+assert(rows[1][2]:find("+|r365", 1, true) and rows[1][2]:find("+|r183 each", 1, true), "profit per craft and per fish: " .. rows[1][2])
 assert(fm.CookLines(2) == nil and fm.CookLines(5) == nil, "other items and clam meat without a recipe: nothing")
 fm.GetItemInfo = function() end
 local asked = {}
@@ -145,4 +147,10 @@ assert(head3 == "Crafting: profit per craft", "cooking and alchemy mixed: " .. h
 kept[300] = nil
 kept[100] = nil
 assert(fm.CookLines(1) == nil, "no recipe: nothing")
+-- with the real Worth.lua: the auction house takes its 5 % once
+Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return id == 9 and 10000 or nil end } } }
+fm.VendorPrice, fm.RunningSession = function() end, function() end
+assert(loadfile(repo .. "/Worth.lua"))("PylosFishing", fm)
+b = fm.CraftCost({ outputItemID = 9, reagentSlotSchematics = { Slot(1, 1) } })
+assert(math.floor(b.sale / b.output + 0.5) == 9500, "10000 at the auction house bring 9500: " .. b.sale / b.output)
 print("cooking tests ok")

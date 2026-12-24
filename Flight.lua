@@ -77,7 +77,7 @@ local refreshedAt                -- icons that leave together refresh the window
 --------------------------------------------------------------------
 
 local function Smooth(e) return e * e * (3 - 2 * e) end
-local function Lerp(a, b, e) return a + (b - a) * e end
+local Lerp, Clamp, BackOut = fm.motion.Lerp, fm.motion.Clamp, fm.motion.BackOut
 
 -- How many UIParent units one unit of `frame` is.
 local function ScaleOf(frame) return frame:GetEffectiveScale() / UIParent:GetEffectiveScale() end
@@ -194,9 +194,6 @@ end
 --------------------------------------------------------------------
 
 local function IconOf(id) return fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark" end
-
-local function Clamp(v) return v < 0 and 0 or v > 1 and 1 or v end
-local function BackOut(e) e = e - 1 return 1 + 2.7 * e * e * e + 1.7 * e * e end -- overshoots, then settles
 
 -- Where the cards stand: above the cast bar (screen middle without one).
 local function Base()

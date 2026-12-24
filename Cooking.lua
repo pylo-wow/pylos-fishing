@@ -5,7 +5,6 @@
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
-local AH_CUT = 0.05
 local BASIC = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic or 1
 local SOURCE_NAMES = { vendor = "vendor", ah = "AH" }
 local COOKING = Enum and Enum.Profession and Enum.Profession.Cooking or 5
@@ -30,7 +29,7 @@ end
 -- What buying one costs: price, "vendor" or "ah", then both prices (nil = unknown). Not fm.worth.Auction: that is
 -- what an item sells for, here it is the cheapest listing. ItemSellPrice is what a vendor pays, so it is not used.
 function fm.MatPrice(id)
-    local vendor = Tsm("VendorBuy", id)
+    local vendor = Tsm("VendorBuy", id) or fm.data.VENDOR_BUY[id]
     local auction = Tsm("first(DBMinBuyout, DBMarket)", id)
     if not auction and fm.worth.Auctionator() then
         local ok, price = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, "PylosFishing", id)
@@ -68,11 +67,11 @@ function fm.CraftCost(schematic, noBonus) -- noBonus: Master Chef is for cooking
         -- the output is made + chance (the same for recipes that make one)
         b.output = b.made * (1 + b.chance)
         b.perPiece = b.cost and b.cost / b.output
-        -- auction or vendor, whichever selling gets more (fm.worth.Of); only an auction sale pays the cut
+        -- auction (its cut is off already) or vendor, whichever selling gets more
         local value, from = fm.worth.Of(schematic.outputItemID)
         if from then
             b.from = from
-            b.sale = value * b.output * (from == "AH" and 1 - AH_CUT or 1)
+            b.sale = value * b.output
             b.profit = b.cost and b.sale - b.cost
         end
     end

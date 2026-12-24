@@ -20,7 +20,7 @@ local ns = { boxes = {},
     Redraw = function() end, 
     SkillsBackground = function() end, StretchArt = function() end, ShortMoney = function(c) return c .. "c" end,
     Duration = function(sec) return math.floor(sec) .. "s" end,
-    Listen = function() end, data = { FISH = { 10, 99 }, IS_FISH = { [10] = true, [99] = true } },
+    Listen = function() end, data = { FISH = { 10, 99 }, IS_FISH = { [10] = true, [99] = true }, CAMP_BUFF_IDS = { [1280341] = true, [1280342] = true } },
     ItemName = function(id) return "item" .. id end, ItemIcon = function(id) return "icon" .. id end, ItemCount = function() return 3 end,
 }
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
@@ -95,6 +95,15 @@ do
     assert(a.walked == 70 and b.walked == 80, "the way too")
     db.journal, ns.session = keep, running
     map, mapName = 200, "Feralas"
+end
+
+-- gold per hour of real time over several sessions: all values over all times
+do
+    local keep, running = db.journal, ns.session
+    db.journal = { { mapID = 300, seconds = 300, real = 600, casts = 1, catches = 1, value = 100 }, { mapID = 300, seconds = 300, real = 1200, casts = 1, catches = 1, value = 500 } }
+    ns.session = nil
+    assert(math.abs(ZoneTotals(300).goldPerHour - 1200) < 1e-6, "600 in 1800 s: " .. ZoneTotals(300).goldPerHour)
+    db.journal, ns.session = keep, running
 end
 
 -- a session just begun does not replace the rate of the history

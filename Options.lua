@@ -23,6 +23,14 @@ local function replace() fm.PlaceWindows() end
 local function repin() fm.poolMap.Refresh() end
 local function reprice() fm.worth.Reset(); redraw() end
 
+-- also on the journal's map (PoolMap.lua)
+settings.POOL_ICONS = {
+    { kind = "slider", field = "poolMapSize", label = "World map: icon size", min = 8, max = 48, unit = " px", changed = repin,
+      tip = "Size of the pool icons on the world map and on the maps of the journal." },
+    { kind = "slider", field = "poolMapOpacity", label = "World map: icon opacity", min = 10, max = 100, unit = "%", changed = repin,
+      tip = "How solid the pool icons on the world map and on the maps of the journal are." },
+}
+
 -- where the windows were dragged to is forgotten: they are back in their places
 local function resetPlaces()
     local char = fm.char
@@ -123,10 +131,7 @@ local function fishing()
         { name = "Pools", options = {
             { kind = "check", field = "poolAsk", label = "Ask about pools",
               tip = "Asks once when a catch might come from a pool. Your answers improve pool statistics and map pins." },
-            { kind = "slider", field = "poolMapSize", label = "World map: icon size", min = 8, max = 48, unit = " px", changed = repin,
-              tip = "Size of the pool icons on the world map and on the maps of the journal." },
-            { kind = "slider", field = "poolMapOpacity", label = "World map: icon opacity", min = 10, max = 100, unit = "%", changed = repin,
-              tip = "How solid the pool icons on the world map and on the maps of the journal are." },
+            settings.POOL_ICONS[1], settings.POOL_ICONS[2],
             { kind = "check", field = "poolMinimap", label = "Pools on the minimap", changed = repin,
               tip = "Shows the pools you have fished before on the minimap too. The mouse over one says what it was." },
             { kind = "slider", field = "poolMiniSize", label = "Minimap: icon size", min = 8, max = 32, unit = " px", dep = "poolMinimap", changed = repin,

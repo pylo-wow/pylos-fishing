@@ -62,6 +62,7 @@ local ns = { boxes = { Is = function(id) return id == 3 or id == 21228 end },
     ShortMoney = function(c) return c > 0 and (c .. "c") or "" end }
 ns.ItemIcon = function(id) return "icon" .. id end
 assert(loadfile(repo .. "/Locale.lua"))("PylosFishing", ns)
+assert(loadfile(repo .. "/Motion.lua"))("PylosFishing", ns)
 assert(loadfile(repo .. "/Flight.lua"))("PylosFishing", ns)
 login()
 local FADE_AND_SPARKS = 1.5

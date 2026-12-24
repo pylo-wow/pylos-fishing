@@ -17,17 +17,18 @@ ex.TASTY, ex.MACE, ex.NEEDED = TASTY, MACE, NEEDED
 local KEEP = 52
 
 -- the day of time t on the server's calendar (the tournament is Sunday there; the PC's date splits a week when local
--- midnight falls into it); the PC's date while the server's offset is not known
-local function Key(t)
+-- midnight falls into it); the PC's date while the server's offset is not known. Without `format`: the key of a week.
+function ex.Day(t, format)
+    format = format or "%Y-%m-%d"
     local offset = fm.db and fm.db.serverOffset
-    if offset then return date("!%Y-%m-%d", t + offset) end
-    return date("%Y-%m-%d", t)
+    if offset then return date("!" .. format, t + offset) end
+    return date(format, t)
 end
 
 -- the record of the week of time t, made when asked for
 function ex.Week(t, look)
     local all = fm.db.extravaganza
-    local key = Key(t)
+    local key = ex.Day(t)
     local w = all[key]
     if not w and look then return nil end -- only looking: no record made
     if not w then

@@ -12,28 +12,6 @@ local _, fm = ...
 -- Id 0 counts every catch, so the Journal can show the share of a fish among all catches of that hour.
 local function Bump(tbl, key) tbl[key] = (tbl[key] or 0) + 1 end
 
-local function NoteHour(caught)
-    local hours = fm.db.catchHours
-    if not hours then hours = {}; fm.db.catchHours = hours end
-    local serverHour = GetGameTime and GetGameTime()
-    if fm.IsHidden(serverHour) then serverHour = nil end
-    local now = date and date("*t")
-    local calendar = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime()
-    local month = calendar and calendar.month or now and now.month
-    local seen = { [0] = true }
-    local ids = { 0 }
-    for _, c in ipairs(caught) do
-        if not seen[c.id] then seen[c.id] = true; ids[#ids + 1] = c.id end
-    end
-    for _, id in ipairs(ids) do
-        local entry = hours[id]
-        if not entry then entry = { server = {}, months = {} }; hours[id] = entry end
-        if serverHour then Bump(entry.server, serverHour) end
-        if month then Bump(entry.months, month) end
-    end
-end
-fm.Listen("CATCH", NoteHour)
-
 -- Per zone: the casts and the fish and clams caught by server hour (and by month), the numbers behind the Journal's
 -- "Time of day" block. Small by design: zones times fish times 24 hours, no log.
 local function ZoneBites(mapID)
@@ -98,21 +76,30 @@ function fm.FillBitesFromLog()
 end
 fm.OnLogin(fm.FillBitesFromLog)
 
+-- One catch: for all zones (catchHours) and, of the fish and clams, for its zone (zoneBites).
 fm.Listen("CATCH", function(caught, record)
     local hour = ServerHourNow()
-    local zb = hour and record and ZoneBites(record.mapID)
-    if not zb then return end
     local calendar = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime()
-    local month = calendar and calendar.month or (date and date("*t").month)
-    local seen = {}
+    local now = date and date("*t")
+    local month = calendar and calendar.month or now and now.month
+    local hours = fm.db.catchHours
+    if not hours then hours = {}; fm.db.catchHours = hours end
+    local zb = hour and record and ZoneBites(record.mapID)
+    local ids, seen = { 0 }, { [0] = true }
     for _, c in ipairs(caught) do
-        if Counted(c.id) and not seen[c.id] then
-            seen[c.id] = true
-            zb.fish[c.id] = zb.fish[c.id] or {}
-            Bump(zb.fish[c.id], hour)
+        if not seen[c.id] then seen[c.id] = true; ids[#ids + 1] = c.id end
+    end
+    for _, id in ipairs(ids) do
+        local entry = hours[id]
+        if not entry then entry = { server = {}, months = {} }; hours[id] = entry end
+        if hour then Bump(entry.server, hour) end
+        if month then Bump(entry.months, month) end
+        if zb and Counted(id) then
+            zb.fish[id] = zb.fish[id] or {}
+            Bump(zb.fish[id], hour)
             if month then
-                zb.months[c.id] = zb.months[c.id] or {}
-                Bump(zb.months[c.id], month)
+                zb.months[id] = zb.months[id] or {}
+                Bump(zb.months[id], month)
             end
         end
     end

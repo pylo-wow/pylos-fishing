@@ -803,9 +803,8 @@ fm.On("UNIT_SPELLCAST_START", function(caster, guid, spell)
 end)
 
 -- a mount cast in fishing mode (about 1.5 s; Ghost Wolf and Travel Form too) shows on the bar
-local MOUNT_FORMS = { [2645] = true, [783] = true }
 local function IsMountSpell(spell)
-    if MOUNT_FORMS[spell] then return true end
+    for _, form in pairs(fm.data.TRAVEL_FORMS) do if form.spell == spell then return true end end
     if not (C_MountJournal and C_MountJournal.GetMountFromSpell) then return false end
     local ok, id = pcall(C_MountJournal.GetMountFromSpell, spell)
     return ok and id ~= nil

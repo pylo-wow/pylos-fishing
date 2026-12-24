@@ -27,9 +27,10 @@ end
 
 local itemsAt = -1000 -- when rod.FishingItems last looked; a bag or equipment change resets it
 fm.On("BAG_UPDATE_DELAYED", function() itemsAt = -1000 end)
-fm.On("PLAYER_EQUIPMENT_CHANGED", function()
+fm.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
     itemsAt = -1000
     rod.CountBonus()
+    rod.Settle(slot)
 end)
 fm.OnLogin(function() rod.CountBonus() end)
 
@@ -232,12 +233,25 @@ function rod.Wear(id)
     return true
 end
 
+-- A usual armor piece is noted until it is on again: the game may refuse the order (casting, dead, a fight that begins), then it
+-- is tried again after the next fight. Also done: after fishing another piece without fishing skill went on, the player's own choice.
+function rod.Settle(slot)
+    local armor = fm.char and fm.char.usualArmor
+    if not (armor and armor[slot]) then return end
+    local id = worn(slot)
+    local own = id ~= nil and not fm.mode.on
+    for _, item in ipairs(own and rod.FishingItems() or {}) do own = own and item.id ~= id end
+    if own or id == armor[slot] then armor[slot] = nil end
+end
+
 -- the usual armor pieces join `wants`; not in combat (the game refuses armor there, they wait for the end of the fight)
 local function armorBack(wants)
     local armor = fm.char.usualArmor
     if armor and not InCombatLockdown() then
-        for slot, id in pairs(armor) do wants[#wants + 1] = { slot = slot, id = id } end
-        fm.char.usualArmor = {}
+        for slot, id in pairs(armor) do
+            if worn(slot) == id or fm.ItemCount(id) == 0 then armor[slot] = nil
+            else wants[#wants + 1] = { slot = slot, id = id } end
+        end
     end
     return wants
 end

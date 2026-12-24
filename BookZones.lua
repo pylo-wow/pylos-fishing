@@ -210,11 +210,9 @@ end
 -- Catches: all, or those with a camp buff on
 --------------------------------------------------------------------
 
-local CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } }
-
 local function Catches(z)
     local items, switch = z.items, { { name = L("All catches"), on = true, click = function() filter = nil; book.Refresh() end } }
-    for _, buff in ipairs(CAMP_BUFFS) do
+    for _, buff in ipairs(fm.data.CAMP_BUFFS) do
         local c = At((fm.db.campFishing or {})[buff[1]], z.id)
         if c and (c.casts or 0) > 0 then
             local on = filter == buff[1]

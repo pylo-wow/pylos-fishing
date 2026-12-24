@@ -122,6 +122,7 @@ local mounted = false
 IsMounted = function() return mounted end
 C_MountJournal = { GetMountInfoByID = function() return "Horse", 1, "mounticon" end }
 assert(loadfile(dir .. "/Motion.lua"))("PylosFishing", fm)
+assert(loadfile(dir .. "/Data.lua"))("PylosFishing", fm)
 assert(loadfile(dir .. "/BuffIcons.lua"))("PylosFishing", fm)
 for _, fn in ipairs(logins) do fn() end
 local quick = fm.QuickFrame()

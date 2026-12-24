@@ -195,7 +195,7 @@ function win.Refresh()
     local db, s = fm.db, win.Status()
     local open = false
     if s then
-        local token = date("%Y-%m-%d", time()) .. (s.phase == "before" and " before" or " on")
+        local token = fm.extra.Day(time()) .. (s.phase == "before" and " before" or " on")
         db.extrasAuto = db.extrasAuto or {}
         if s.phase ~= "over" and db.extrasAuto.extravaganza ~= token then
             db.extrasAuto.extravaganza, db.extraClosed = token, nil

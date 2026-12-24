@@ -76,7 +76,7 @@ ns.db.poolMinimap = true; ns.poolMap.Refresh(); assert(mini.shown == true, "and 
 -- the map of the waters: the same icons on the canvas of a row, not made again while nothing changed, gone on another map
 local row = { canvas = plain("Frame"), box = plain("Frame") }
 local options, refreshed, redrawn = {}, 0, 0
-ns.settings = { Slider = function(option) options[option.field] = option; return function() refreshed = refreshed + 1 end end }
+ns.settings = { POOL_ICONS = { { field = "poolMapSize" }, { field = "poolMapOpacity" } }, Slider = function(option) options[option.field] = option; return function() refreshed = refreshed + 1 end end }
 ns.book = { Refresh = function() redrawn = redrawn + 1; ns.DrawPoolPins(row, 7, 900, 600) end }
 ns.DrawPoolPins(row, 7, 900, 600)
 assert(#row.poolPins == 2 and row.poolPins[1].shown and row.poolPins[1].cluster.names[1] == "Oily Blackmouth School", "one icon per place")

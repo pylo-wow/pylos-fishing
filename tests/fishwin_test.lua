@@ -50,6 +50,7 @@ ns.OnLogin, ns.OnTick, ns.IsHidden = function() end, function() end, function() 
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/CatchList.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Motion.lua"))("PylosFishing", ns)
+assert(loadfile(dir .. "/Data.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/BuffIcons.lua"))("PylosFishing", ns)
 local db = ns.db
 InCombatLockdown = function() return false end

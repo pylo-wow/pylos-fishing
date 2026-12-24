@@ -71,7 +71,7 @@ end
 
 -- travel forms count as mounts of the mount button. The choice db.mountChoice is then the
 -- key of a form ("wolf" for a shaman, "travel" for a druid) instead of a mount id.
-local FORMS = { wolf = { spell = 2645, class = "SHAMAN" }, travel = { spell = 783, class = "DRUID" } }
+local FORMS = fm.data.TRAVEL_FORMS
 local FORM_ORDER = { "wolf", "travel" }
 
 local function FormSpell(key)

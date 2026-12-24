@@ -39,6 +39,7 @@ C_Item = {
         if ignore > 0 then ignore = ignore - 1 return end
         worn[slot] = id
         if slot == 16 and classes[id][2] == 20 then worn[17] = nil end -- a pole takes both hands
+        handlers.PLAYER_EQUIPMENT_CHANGED(slot)
     end,
     GetItemStats = function(link) return stats[link] end,
 }
@@ -171,6 +172,16 @@ reset(); worn[16] = POLE_A; bags = { HAT }; fm.db.autoGear = false; rod.WearGear
 fm.db.autoGear = true; fm.mode.on = false; rod.WearGear(); is(worn[1], nil, "mode off: nothing")
 fm.mode.on = true; rod.WearGear(); is(worn[1], HAT, "pole already held: gear only")
 reset(); worn[1] = HAT; bags = { HAT2, POLE_A }; rod.Wear(POLE_A); is(#orders, 1, "worse piece stays in the bag")
+-- the order for the cap is refused and a fight begins: the cap is still known and comes back after it
+reset(); worn[16], worn[1] = SWORD, HAT; bags = { CAP }; fm.char.usualArmor = { [1] = CAP }; fm.mode.on, ignore = false, 1
+rod.SwapBack(); combat = true; for _ = 1, 4 do step() end
+is(worn[1], HAT, "refused"); is(fm.char.usualArmor[1], CAP, "still noted")
+combat = false; handlers.PLAYER_REGEN_ENABLED(); step(); is(worn[1], CAP, "back after the fight"); is(next(fm.char.usualArmor), nil, "note done")
+-- a fishing piece that arrives late keeps the note, a piece of the player's own choice ends it, a sold one too
+fm.char.usualArmor = { [1] = CAP }; worn[1] = HAT; handlers.PLAYER_EQUIPMENT_CHANGED(1); is(fm.char.usualArmor[1], CAP, "the hat came late: noted")
+worn[1] = SHIELD; handlers.PLAYER_EQUIPMENT_CHANGED(1); is(next(fm.char.usualArmor), nil, "another piece by hand: done")
+fm.char.usualArmor = { [1] = CAP }; worn[1] = HAT; bags = {}; orders = {}; rod.SwapBack(true); is(next(fm.char.usualArmor), nil, "cap sold: done")
+fm.mode.on = true
 print("rod gear ok")
 
 -- always-worn pieces, enchanted gloves, best pole

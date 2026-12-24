@@ -477,8 +477,6 @@ function fm.ToggleJournal()
     if book.IsShown() then book.Close() else book.Open() end
 end
 
-function fm.JournalFrame() return frame end
-
 -- open again after a reload: the way back and the scrolling too; the search texts are not kept
 function fm.JournalState()
     if not book.IsShown() then return nil end

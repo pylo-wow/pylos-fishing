@@ -11,7 +11,6 @@ local GAP = 6
 local win, spec
 
 local function Close() if win then win:Hide() end end
-fm.ClosePick = Close
 
 local function Choose(item)
     local pick = spec.pick

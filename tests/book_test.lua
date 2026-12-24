@@ -39,7 +39,8 @@ GetSubZoneText = function() return subText end
 date = function() return "20.12." end
 time = function() return 5000 end
 fm.data = { FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, TIME_FISH = { [10] = true }, CLAMS = {},
-    ZONE_BASE = { [1] = 130, [2] = 205, [3] = 205, [4] = 330, [1413] = -20 }, SUBZONE_BASE = { [3] = { [1227] = 330 } }, NEXT_RANK = {} }
+    ZONE_BASE = { [1] = 130, [2] = 205, [3] = 205, [4] = 330, [1413] = -20 }, SUBZONE_BASE = { [3] = { [1227] = 330 } }, NEXT_RANK = {},
+    CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } } }
 fm.worth = { Spent = function() return 0 end, Session = function(s) return s.value or 0 end, Of = function() return 7 end }
 fm.rod = { bonus = 0 }
 fm.FishingTime, fm.RealSeconds = function(s) return s.elapsed or 0 end, function(s) return s.real or 0 end
@@ -72,7 +73,7 @@ for _, name in ipairs({ "Window", "List", "Pick", "Skill", "Cards", "CatchMap", 
     assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm)
 end
 local weeks = { { day = "2026-12-20", time = 1, fish = 52, won = true, rares = { [88] = 2 }, mace = 1, bought = { [60] = 1 } }, { day = "2026-12-13", time = 1, fish = 12, rares = {} }, { day = "2026-12-06", fish = 0, rares = {} } }
-fm.extra = { NEEDED = 40, TASTY = 90, MACE = 91, RARE = { { fish = 88 } }, Weeks = function() return weeks end, Spans = function(w) if w.won then return 1400, 1700 end end,
+fm.extra = { Day = function() return "20.12." end, NEEDED = 40, TASTY = 90, MACE = 91, RARE = { { fish = 88 } }, Weeks = function() return weeks end, Spans = function(w) if w.won then return 1400, 1700 end end,
     Rares = function() return { { fish = 88, reward = 60, caught = 2, bag = 0 } } end }
 fm.settings = { State = function() return nil end, Reopen = function() end }
 local book, db = fm.book, fm.db
@@ -126,7 +127,7 @@ local title
 -- opening: without the fish window, in a fight, in the middle of the screen
 H.combat = true
 fm.ToggleJournal()
-j = fm.JournalFrame(); j.SetTitle = function(_, text) title = text end; book.Refresh()
+j = book.Frame(); j.SetTitle = function(_, text) title = text end; book.Refresh()
 eq(j.shown, true, "opens in a fight, without the fish window"); H.combat = false
 eq(j.w .. "x" .. j.h, "840x600", "size"); eq(title, "Journal - Zones", "the first tab, the title says it")
 eq(#j.tabs, 3, "tabs")
@@ -276,7 +277,9 @@ j.back.scripts.OnClick(); eq(Views(), "Fish 3 <Containers 1> Pools 1", "back to 
 View("Pools"); Has("Big Wreckage | 7 | 900c | 7 | 3.5"); Has("Open water, to compare |  | 300c | 60"); Click("Big Wreckage"); Has("Big Wreckage/Open water brings 300c per hour"); Has("item10 | 6 | 75%")
 
 -- the history: every session, its page; the tournaments
-Tab("history"); eq(Views(), "<Sessions 3> Tournaments 2", "views"); Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
+Tab("history"); eq(Views(), "<Sessions 3> Tournaments 2", "views")
+for _, field in ipairs({ "at", "key", "took", "perHour" }) do eq(fm.db.journal[1][field], nil, "not written into the saved entry: " .. field) end
+Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
 Has("Feralas | 02.12 10:00 | 1800s | 250yd | 3600c | 7200c | 10 | 9 | 500c"); Has("Tanaris | 01.12 10:00 | 3600s | - | 3600c | 3600c | 50 | 30 | -")
 Cell("Zone | Date", "Used up"); Order("Feralas | 02.12 10:00", "Feralas | 02.12 11:00", "Tanaris"); Cell("Zone | Date", "Date"); Order("Feralas | 02.12 11:00", "Feralas | 02.12 10:00", "Tanaris")
 Click("Feralas | 02.12 10:00"); Has("7200c gold per hour | 3600c value of the catches | 3100c left over"); Has("18 catches per hour | 1800s fishing | 250yd distance covered"); Has("Used up | 500c"); Has("item70 | 2 | 500c"); Has("Left over | 3100c"); View("Catches"); Has("item10 | 9 | 100%")

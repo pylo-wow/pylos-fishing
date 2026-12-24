@@ -11,19 +11,19 @@ local ICON = "Interface/Icons/INV_Misc_PocketWatch_01"
 -- Sessions
 --------------------------------------------------------------------
 
--- All sessions, the newest first, each with .key. A session can have two parts in one zone: they are numbered from the
+-- All sessions, the newest first, each with .at, .key, .took and .perHour (not kept in the saved entry). A session can have two parts in one zone: they are numbered from the
 -- oldest on, so a key stays when a new one comes.
 local function Sessions()
-    local all, seen = fm.JournalEntries(), {}
+    local all, seen, out = fm.JournalEntries(), {}, {}
     for i = #all, 1, -1 do
         local e = all[i]
         local base = (e.id or 0) .. "/" .. tostring(e.mapID)
         seen[base] = (seen[base] or 0) + 1
-        e.at, e.key = #all - i, base .. "/" .. seen[base]
-        e.took = e.real or e.seconds -- real time where it was measured
-        e.perHour = e.took > 0 and e.value / math.max(60, e.took) * 3600 or 0
+        local took = e.real or e.seconds -- real time where it was measured
+        out[i] = setmetatable({ at = #all - i, key = base .. "/" .. seen[base], took = took,
+            perHour = took > 0 and e.value / math.max(60, took) * 3600 or 0 }, { __index = e })
     end
-    return all
+    return out
 end
 
 local function ZoneOf(e) return e.zone or "?" end
@@ -89,7 +89,7 @@ end
 
 local GREEN_TEXT, GOLD_TEXT = "|cff33ff33", "|cffffd100"
 
-local function WeekName(w) return date("%a %d %b %Y", w.time or 0) end
+local function WeekName(w) return fm.extra.Day(w.time or 0, "%a %d %b %Y") end
 
 -- what came of a week: the win with its time, else how far the 40 fish got
 local function Result(w)
@@ -98,7 +98,7 @@ local function Result(w)
     if w.won then return GREEN_TEXT .. (toWin and LF("Won in %s", fm.Duration(toWin)) or L("Won")) .. "|r" end
     local win = fm.extraWindow
     local sod = win and select(2, win.ServerNow())
-    if sod and w.day == date("%Y-%m-%d", time()) and sod < win.END then -- today's event is still on: how far it is; not handed in by 4 pm means no win
+    if sod and w.day == ex.Day(time()) and sod < win.END then -- today's event is still on: how far it is; not handed in by 4 pm means no win
         if w.at40 then return GOLD_TEXT .. (to40 and LF("40 fish in %s", fm.Duration(to40)) or L("40 fish")) .. "|r" end
         return LF("%d/%d fish", w.fish, ex.NEEDED)
     end

@@ -47,6 +47,9 @@ data.LURE_MINUTES = { [291005] = 5, [6533] = 5, other = 10 }
 -- The enchant on the pole (4th value of GetWeaponEnchantInfo) -> an item that puts it on. The one of the Camper's Lure is not known.
 data.LURE_ENCHANTS = { [263] = 6529, [264] = 6530, [265] = 6532, [266] = 6533 }
 data.UNKNOWN_LURE = 60 -- so a lure with an enchant that is not in the list is taken for that one
+-- What a vendor asks for one, in copper (client table ItemSparse, BuyPrice / VendorStackCount), of the lures and the food above that
+-- vendors sell: TSM does not know all of these prices, and a single dear auction would count instead.
+data.VENDOR_BUY = { [6529] = 50, [6530] = 100, [6532] = 250, [6533] = 250, [4593] = 100, [4594] = 200, [8957] = 800 }
 data.FREE = { [291005] = true } -- costs nothing: not to be taken for "price not known"
 
 -- Item spells shown on the cast bar while a lure is applied (used by the cast meter).
@@ -88,7 +91,10 @@ end
 
 -- Sub-zones with a base of their own (vmangos skill_fishing_base_level, 1.12 server data; Forever not checked):
 -- uiMapID -> area id (the game has its name in every language: C_Map.GetAreaInfo) -> base.
-data.CAMP_BUFF_IDS = { [1280341] = true, [1280342] = true } -- Uncommon Fishing, Rare Fishing: other client languages name them differently
+data.CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } } -- Fishing Rack, Fishing Hut; other client languages name them differently
+data.CAMP_BUFF_IDS = Set({ 1280341, 1280342 })
+-- Travel forms count as mounts: Ghost Wolf, Travel Form.
+data.TRAVEL_FORMS = { wolf = { spell = 2645, class = "SHAMAN" }, travel = { spell = 783, class = "DRUID" } }
 
 data.SUBZONE_BASE = {
     [1434] = { [297] = 205 },  -- Stranglethorn Vale: Jaguero Isle

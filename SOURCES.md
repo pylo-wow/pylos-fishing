@@ -18,8 +18,8 @@ Entertainment.
 ## The game client's tables
 
 The client's DB2 tables `UiMapAssignment`, `UiMap`, `AreaTable` (the zone of
-a position) and `SpellEffect` (spells that put out a fishing bobber or a
-temporary enchantment), read as CSV from [wago.tools](https://wago.tools/db2).
+a position), `SpellEffect` (spells that put out a fishing bobber or a
+temporary enchantment) and `ItemSparse` (vendor prices), read as CSV from [wago.tools](https://wago.tools/db2).
 
 ## The game client's terrain
 
