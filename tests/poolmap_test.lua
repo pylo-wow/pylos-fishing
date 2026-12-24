@@ -192,8 +192,8 @@ do
         for _, pin in ipairs(row.poolPins) do if pin.shown then on[#on + 1] = pin; sum = sum + (pin.cluster.count or 1) end end
         assert(sum == 40, "all places: " .. sum)
         for i, p in ipairs(on) do for j = 1, i - 1 do local a, b = p.cluster, on[j].cluster
-            local far = ((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) ^ 0.5 * 1000 / size
-            assert(far >= ((a.count and 20 or ns.db.poolMapSize) + (b.count and 20 or ns.db.poolMapSize)) / 2, "apart: " .. far) end end
+            local big = 1.2 * ns.db.poolMapSize; local far = ((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) ^ 0.5 * 1000 / size
+            assert(far >= ((a.count and big or ns.db.poolMapSize) + (b.count and big or ns.db.poolMapSize)) / 2, "apart: " .. far) end end
     end
     row.size, ns.poolPlaces[7], ns.poolKinds[7], ns.poolTiers[7], ns.db.poolSpots[7] = nil, nil, nil, nil, before
 end
