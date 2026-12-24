@@ -58,7 +58,7 @@ assert(count == 48 and ns.waters[1413] and ns.waters[1454] and ns.waters[1455] a
 local barrens = water.Of(1413)
 assert(water.Near(barrens, 0.5598, 0.4245, 60).name == "area388" and water.Near(barrens, 0.553, 0.424, 60).name == "area388", "The Stagnant Oasis, whichever side")
 assert(water.Near(barrens, 0.6341, 0.3672, 60).name == "area392", "Ratchet")
-assert(water.Near(water.Of(1446), 0.6756, 0.2076, 60).name == "area976" or water.Near(water.Of(1446), 0.6756, 0.2076, 60).name == "area977", "Steamwheedle Port")
+assert(water.Near(water.Of(1446), 0.6756, 0.2076, 60).name == "area440 (sea)", "Steamwheedle Port: the coast of Tanaris is one")
 assert(water.Near(water.Of(1434), 0.274, 0.745, 60).name == "area35", "Booty Bay")
 assert(water.Near(water.Of(1454), 0.359, 0.842, 10) and water.Near(water.Of(1455), 0.47, 0.188, 10) and water.Near(water.Of(1453), 0.47, 0.6, 10) and water.Near(water.Of(1453), 0.7, 0.64, 10), "water in buildings: Orgrimmar, Ironforge, the canals of Stormwind")
 assert(water.Near(barrens, 0.5, 0.7, 60) == nil, "no water there")
@@ -169,6 +169,8 @@ assert(Blue(9) == "xxxx", "caught in one the list does not know it for"); assert
 water.Tip(row, "", zone[3], 9); assert(shown[2] == "|Ticon:16:16|t item9 100%" and shown[3] == nil, "an empty list adds nothing")
 local none = zone[3]; none.fish = nil; db.waterCatches[9][1040] = nil; water.Tip(row, "", none, 9); assert(shown[1] == "no data" and not shown[2], "neither catches nor a list")
 db.waterCatches[9][1040] = { items = { [9] = 1 }, pool = {}, open = {} }
+water.LISTED[9] = true; water.Tip(row, "", zone[1], 9); assert(shown[2] == "Can be caught here:" and shown[4] == "|Ticon:16:16|t item9" and shown[5] == "???" and not shown[6], "only the list: " .. table.concat(shown, ", "))
+assert(Blue(7) == "----" and Blue(5) == "x---" and not spots.OnMap(9)[7], "nor for a chosen fish"); water.LISTED[9] = nil
 
 -- another map with the same waters; the wheel zooms to the mouse; a new catch shows up
 local large = { map = Frame() }
