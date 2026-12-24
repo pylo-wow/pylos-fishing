@@ -3,7 +3,8 @@
 -- caught next to one is shown on it, more exact than the guess where the bobber lay.
 -- One icon (a fishing pool) per place with known pool spots on the shown map, own frames on the map canvas (no map
 -- data provider: Blizzard's pin classes taint in Forever). Schools share their places, so the tooltip lists every pool
--- seen there with its catches and visits. The minimap shows the places of the zone you are in that lie inside its circle.
+-- seen there with its catches and visits. Its rim has the colour of the trunk the pools there can hold.
+-- The minimap shows the places of the zone you are in that lie inside its circle.
 -- Size and opacity: Options.lua, those of the world map and the journal also on the map of the journal.
 
 local _, fm = ...
@@ -14,13 +15,29 @@ local CLUSTER_YARDS = 15 -- spots of different pools this close are one icon: sc
 local layer, pins, hooked = nil, {}, false
 
 -- The spots of a map as icons: { x, y, pools = { [name] = { n = catches, visits } }, names = sorted names, none: not fished yet,
--- always = a known place whose pools do not belong to the fishing tournament }.
+-- always = a known place whose pools do not belong to the fishing tournament, tier = the trunk in its pools, 1 to 4 }.
+local TRUNKS = { { 20708, 1, 1, 1 }, { 21113, 0.12, 1, 0 }, { 21150, 0.2, 0.55, 1 }, { 21228, 0.75, 0.35, 1 } } -- the trunk of a tier, its colour
+
+-- The trunk that came out of the pools of a map most often: for the zones without known places.
+local function TierOf(mapID)
+    local best, most = nil, 0
+    for tier, trunk in ipairs(TRUNKS) do
+        local n = 0
+        for _, field in pairs(fm.db.catchSpots and fm.db.catchSpots[mapID] or {}) do n = n + (field.pool and field.pool[trunk[1]] or 0) end
+        if n > most then best, most = tier, n end
+    end
+    return best
+end
+
 local function Clusters(mapID)
     local w, h = nil, nil
     if fm.MapYards then w, h = fm.MapYards(mapID) end -- map size in yards; unknown: 1000
     if not w then w, h = 1000, 1000 end
     local out, shown, known = {}, {}, fm.poolPlaces[mapID] or {}
     for i = 1, #known, 2 do out[#out + 1] = { x = known[i] / 1e5, y = known[i + 1] / 1e5, pools = {}, names = {}, always = true } end
+    local tiers = fm.poolTiers[mapID]
+    for i, c in ipairs(out) do c.tier = tiers and tonumber(tiers:sub(i, i)) or 0 end
+    local count, all = #out, not tiers and TierOf(mapID) or nil
     for _, i in ipairs(fm.tournamentPlaces[mapID] or {}) do out[i].always = false end
     for _, spot in ipairs(fm.db.poolSpots and fm.db.poolSpots[mapID] or {}) do
         if spot.name and fm.IsPoolName and fm.IsPoolName(spot.name) then
@@ -29,7 +46,14 @@ local function Clusters(mapID)
                 local dx, dy = (other.x - spot.x) * w, (other.y - spot.y) * h
                 if dx * dx + dy * dy <= best then c, best = other, dx * dx + dy * dy end
             end
-            if not c then c = { x = spot.x, y = spot.y, pools = {}, names = {} }; out[#out + 1] = c end
+            if not c then c = { x = spot.x, y = spot.y, pools = {}, names = {}, tier = all }
+                local near = math.huge
+                for i = 1, count do -- a new place in a known zone: as the next one that has a trunk
+                    local dx, dy = (out[i].x - c.x) * w, (out[i].y - c.y) * h
+                    if out[i].tier > 0 and dx * dx + dy * dy < near then near, c.tier = dx * dx + dy * dy, out[i].tier end
+                end
+                out[#out + 1] = c
+            end
             local p = c.pools[spot.name]
             if not p then p = { n = 0, visits = 0 }; c.pools[spot.name] = p; c.names[#c.names + 1] = spot.name end
             p.n, p.visits = p.n + (spot.n or 0), p.visits + (spot.visits or 0)
@@ -54,6 +78,9 @@ local function Pin(parent)
     pin.icon = pin:CreateTexture(nil, "ARTWORK")
     pin.icon:SetAllPoints()
     pin.icon:SetTexture("Interface/AddOns/PylosFishing/Media/pool.blp", nil, nil, "TRILINEAR")
+    pin.rim = pin:CreateTexture(nil, "OVERLAY", nil, -1) -- in the colour of the trunk
+    pin.rim:SetAllPoints()
+    pin.rim:SetTexture("Interface/AddOns/PylosFishing/Media/poolrim.blp", nil, nil, "TRILINEAR")
     pin.glow = pin:CreateTexture(nil, "OVERLAY") -- the same disc, added on top while the mouse is over it
     pin.glow:SetAllPoints()
     pin.glow:SetTexture("Interface/AddOns/PylosFishing/Media/pool.blp", nil, nil, "TRILINEAR")
@@ -66,6 +93,11 @@ local function Pin(parent)
         local GameTooltip = fm.Tooltip()
         GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
         GameTooltip:SetText(L("Fishing pool"), 1, 0.82, 0)
+        local trunk = TRUNKS[c.tier]
+        if trunk then
+            GameTooltip:AddLine(("|T%s:16:16|t %s"):format(fm.ItemIcon(trunk[1]) or "Interface/Icons/INV_Misc_QuestionMark", fm.ItemName(trunk[1]) or "?"),
+                trunk[2], trunk[3], trunk[4])
+        end
         if not c.names[1] then GameTooltip:AddLine(L("Not fished yet"), 0.6, 0.6, 0.6) end
         for _, name in ipairs(c.names) do
             local p = c.pools[name]
@@ -88,6 +120,9 @@ local function Fill(pin, c) -- grey where you have not fished, the others lie ov
     pin.cluster = c
     pin.icon:SetDesaturated(not fished)
     pin.glow:SetDesaturated(not fished)
+    local trunk = TRUNKS[c.tier]
+    pin.rim:SetShown(trunk ~= nil)
+    if trunk then pin.rim:SetVertexColor(trunk[2], trunk[3], trunk[4]) end
     pin:SetFrameLevel(pin.ground:GetFrameLevel() + (fished and 6 or 5)) -- asked anew: a raised window moves up
 end
 

@@ -10,7 +10,7 @@ WorldMapFrame.IsShown = function() return shown end
 local hooks = {}
 hooksecurefunc = function(_, _, fn) hooks[#hooks + 1] = fn end
 ITEM_QUALITY_COLORS = { [3] = { r = 0, g = 0.4, b = 1 } }
-local ns = { poolPlaces = {}, tournamentPlaces = {}, route = { World = function() end, Journal = function() end, At = function() end, changes = 0 }, boxes = { Is = function(id) return id == 21150 end },
+local ns = { poolPlaces = {}, tournamentPlaces = {}, poolTiers = {}, ItemIcon = function() return 5 end, ItemName = function(id) return "trunk " .. id end, route = { World = function() end, Journal = function() end, At = function() end, changes = 0 }, boxes = { Is = function(id) return id == 21150 end },
     OnLogin = function(fn) login[#login + 1] = fn end, On = function() end,
     IsPoolName = function(n) return n:find("School") ~= nil or n:find("Wreckage") ~= nil end,
     ItemIcon = function(id) return "icon" .. id end,
@@ -120,11 +120,26 @@ ns.db.poolKnown = false; ns.poolMap.Refresh(); mini.scripts.OnUpdate(mini, 1); a
 ns.DrawPoolPins(row, 7, 1000, 1000); grey, gold = Grey(); assert(#grey == 0 and #gold == 2 and at[gold[1]][1] == 508, "the fished ones stay where they are")
 ns.db.poolKnown = true; ns.DrawPoolPins(row, 7, 1000, 1000); assert(#Grey() == 1, "on again: drawn again")
 ns.db.poolSpots[7], ns.db.poolKnown = nil, true; ns.DrawPoolPins(row, 7, 1000, 1000); grey, gold = Grey(); assert(#grey == 2 and #gold == 0, "a zone never fished")
+-- the trunk of a place: its colour on the rim, its name in the tooltip
+local function Tiers() local out = {}; for _, p in ipairs(row.poolPins) do if p.shown then out[#out + 1] = p.cluster.tier or "-" end end; return table.concat(out, " ") end
+local function Again() row.poolShows = nil; ns.DrawPoolPins(row, 7, 1000, 1000) end
+local color, rim
+for _, p in ipairs(row.poolPins) do p.rim.SetVertexColor = function(_, r, g, b) color[p] = { r, g, b } end; p.rim.SetShown = function(_, on) rim[p] = on end end
+color, rim = {}, {}; ns.poolPlaces[7], ns.poolTiers[7] = { 10000, 10000, 50000, 50000, 90000, 90000 }, "104"
+ns.db.poolSpots[7] = { { name = "Sagefish School", x = 0.42, y = 0.45, n = 1, visits = 1 }, { name = "Sagefish School", x = 0.7, y = 0.75, n = 1, visits = 1 } }
+Again(); assert(Tiers() == "1 0 4 1 4", "of the place, a new place as the next one that has a trunk: " .. Tiers())
+local first, none, third = row.poolPins[1], row.poolPins[2], row.poolPins[3]
+assert(rim[first] and rim[third] and not rim[none] and color[first][3] == 1 and color[third][2] == 0.35, "a colour of its own, none: the rim of the picture")
+tip = {}; third.scripts.OnEnter(third); assert(tip[1]:find("t trunk 21228", 1, true) and tip[2] == "Not fished yet", "named: " .. tostring(tip[1])); tip = {}; none.scripts.OnEnter(none); assert(tip[1] == "Not fished yet", "no trunk: no line")
+ns.poolPlaces[7], ns.poolTiers[7] = nil, nil; Again(); assert(Tiers() == "- -", "a zone the addon does not know: " .. Tiers())
+ns.db.catchSpots = { [7] = { [3] = { pool = { [21150] = 2, [6358] = 9 } }, [4] = { pool = { [21150] = 1, [21228] = 2 }, open = { [21228] = 9 } }, [5] = {} } }
+Again(); assert(Tiers() == "3 3", "the trunk its pools gave you most often: " .. Tiers()); ns.db.catchSpots = nil
 -- the data itself: pairs inside the map
 ns.poolPlaces = nil; assert(loadfile(dir .. "/PoolPlaces.lua"))("PylosFishing", ns)
 local places = 0
 for map, list in pairs(ns.poolPlaces) do
     for _, i in ipairs(ns.tournamentPlaces[map] or {}) do assert(list[2 * i], "a place of the list: " .. i) end
+    assert(#ns.poolTiers[map] == #list / 2 and not ns.poolTiers[map]:find("[^0-4]"), "a trunk for every place: " .. map)
     assert(#list > 0 and #list % 2 == 0, "pairs: " .. map); places = places + #list / 2
     for _, v in ipairs(list) do assert(v > 0 and v < 100000, "inside the map: " .. map) end
 end

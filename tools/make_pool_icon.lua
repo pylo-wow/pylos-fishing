@@ -1,8 +1,10 @@
 -- Draws Media/pool.blp: the round fish icon of the pool pins on the maps (large gold fish, night blue disc, thin bronze
 -- rim), 128 x 128 with all smaller sizes (mipmaps) drawn on their own, so the fish stays clear down to 8 px. BLP2, plain
 -- BGRA. Run: luajit tools/make_pool_icon.lua Media/pool.blp
+-- With "rim" as second word only a white ring, to be coloured over its rim: luajit tools/make_pool_icon.lua Media/poolrim.blp rim
 local out = arg[1] or "Media/pool.blp"
-local N = 128
+local RIM = arg[2] == "rim"
+local N = RIM and 64 or 128
 
 local function rgb(hex) return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 } end
 local NIGHT, GOLD, BRONZE = rgb("1b1b24"), rgb("e8b923"), rgb("a8813a")
@@ -40,6 +42,7 @@ local function circle(cx, cy, r, x, y) return (x - cx) ^ 2 + (y - cy) ^ 2 <= r *
 local function at(x, y, eye)
     local d2 = x * x + y * y
     if d2 > 32 * 32 then return nil end
+    if RIM then return d2 >= 27 * 27 and { 1, 1, 1 } or nil end
     if eye and circle(-14, -4, 3.4, x, y) then return NIGHT end
     if inside(body, x, y) or inside(tail, x, y) then return GOLD end
     if d2 >= 29.5 * 29.5 then return BRONZE end -- the rim

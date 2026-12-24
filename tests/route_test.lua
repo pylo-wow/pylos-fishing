@@ -40,7 +40,7 @@ fm.settings = { POOL_ICONS = { {}, {} }, Slider = function() return function() e
 fm.char = {}
 -- a square of four places, given crosswise, and one that belongs to the tournament
 fm.poolPlaces = { [7] = { 20000, 20000, 80000, 80000, 80000, 20000, 20000, 80000, 50000, 50000 } }
-fm.tournamentPlaces = { [7] = { 5 } }
+fm.tournamentPlaces, fm.poolTiers = { [7] = { 5 } }, {}
 for _, name in ipairs({ "PoolMap", "Route" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm) end
 local route, eq = fm.route, H.eq
 local function Near(a, b, what) assert(math.abs(a - b) < 0.01, what .. ": " .. tostring(a) .. ", wanted " .. b) end
