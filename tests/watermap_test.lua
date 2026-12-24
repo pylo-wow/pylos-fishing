@@ -76,8 +76,10 @@ do
     for _, area in ipairs({ 33, 37, 100 }) do assert(Has(1434, area, 6308) and Has(1434, area, 8365) and not Has(1434, area, 6358) and not Has(1434, area, 6359), "river and lakes of Stranglethorn: two fish, " .. area) end
     assert(Has(1434, -33, 6358) and Has(1434, -33, 6359) and not Has(1434, -33, 6308) and not Has(1434, -297, 6358), "its coast: Oily Blackmouth, no river fish; none at Jaguero Isle")
     assert(Has(1446, -440, 13422) and not Has(1446, -440, 6358), "Tanaris: one coast, of high skill, no Oily Blackmouth")
-    assert(Has(1447, 878, 6358) and Has(1448, 361, 6358) and Has(1450, 656, 6358) and not Has(1439, 148, 6358) and Has(1439, -452, 6358), "Oily Blackmouth in the inland water of high skill")
-    assert(Has(1447, -1227, 13889) == false and not Has(1447, -1222, 6358) and Has(1447, -1230, 4603), "Azshara: Bay of Storms and Hetaera's Clutch ask for more skill, waters of their own")
+    assert(Has(1447, 878, 6358) and Has(1448, 361, 6358) and Has(1450, 656, 6358) and not Has(1439, 148, 6358) and Has(1439, -148, 6358), "Oily Blackmouth in the inland water of high skill")
+    local seas = {}; for _, one in ipairs(water.Of(1447)) do if one.sea then seas[#seas + 1] = one.name end end table.sort(seas)
+    assert(table.concat(seas, " ") == "area1222 area1227 area16 (sea) area2321", "Azshara: the coast, the open sea and the two bays that ask for more skill: " .. table.concat(seas, " "))
+    assert(Has(1447, -1227, 13888) and Has(1447, -1222, 13888) and not Has(1447, -16, 13888) and Has(1447, -16, 13754) and not Has(1447, -2321, 13754), "Darkclaw Lobster only in the bays")
     for _, id in ipairs({ 2482, 2521, 2548, 2652 }) do for _, one in ipairs(water.Of(id)) do assert(not one.fish, "nothing known of the new zones") end end
 end
 assert(water.Near(water.Of(1454), 0.359, 0.842, 10) and water.Near(water.Of(1455), 0.47, 0.188, 10) and water.Near(water.Of(1453), 0.47, 0.6, 10) and water.Near(water.Of(1453), 0.7, 0.64, 10), "water in buildings: Orgrimmar, Ironforge, the canals of Stormwind")
