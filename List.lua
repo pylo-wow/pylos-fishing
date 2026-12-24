@@ -5,7 +5,7 @@
 -- a line may have an id: the lines of a table and of the list beside a page that stand for the same have the same one
 -- (Book.lua slides one into the other);
 --   tiles:    { tiles = { { value, label, color, click = function, on = chosen }, ... } }
---   title:    { title, sub, icon }          cap:  { cap = small grey line }
+--   title:    { title, sub, icon, stats = tiles at its right end, where there is room }          cap:  { cap = small grey line }
 --   note:     { note = grey text, wraps }   advice: { advice = gold text with a bar at its left, wraps }
 --   gap:      { gap = height }
 --   switch:   { switch = { { name, on, click }, ... } }: buttons in a row
@@ -25,6 +25,7 @@ local ROW, HEAD, ICON, FOLD = 26, 24, 20, 14
 local TILE, TILE_GAP = 46, 8
 local PAD, GAP = 6, 6     -- at both ends of a row; between two cells
 local PAIR_GAP = 12
+local STAT = 116          -- a tile beside a title
 local PANEL = 10          -- from the edge of a panel to its lines
 local BAR_ROOM = 14       -- right of the lines, for the scroll bar; always kept free, so nothing moves
 local WHEEL = 52          -- pixels per turn of the wheel
@@ -359,11 +360,21 @@ function MAKE.title(pane)
     f.icon:SetPoint("CENTER", f.edge)
     f.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
     f.title, f.sub = Text(f, "GameFontNormalLarge"), Text(f)
+    f.stats = CreateFrame("Frame", nil, f)
+    f.stats:SetPoint("TOPRIGHT", 0, -1)
+    f.stats.tiles = {}
     return f
 end
 
 function DRAW.title(f, line, w)
     local x = line.icon and 52 or 0
+    f.stats:SetShown(line.stats ~= nil)
+    if line.stats then
+        local wide = #line.stats * (STAT + TILE_GAP) - TILE_GAP
+        f.stats:SetSize(wide, TILE)
+        DRAW.tiles(f.stats, { tiles = line.stats }, wide)
+        w = w - wide - TILE_GAP
+    end
     f.edge:SetShown(line.icon ~= nil)
     f.icon:SetShown(line.icon ~= nil)
     if line.icon then f.icon:SetTexture(line.icon) end

@@ -95,7 +95,7 @@ local function RowText(f)
     local out = {}
     if f.name and f.name.text then out[1] = Plain(f.name.text) end
     for _, c in ipairs(f.cells or {}) do if c.shown and c.text.shown then out[#out + 1] = Plain(c.text.text) end end
-    for _, t in ipairs(f.tiles or {}) do if t.shown then out[#out + 1] = Plain(t.value.text) .. " " .. Plain(t.label.text) end end
+    for _, t in ipairs(f.tiles or f.stats and f.stats.shown and f.stats.tiles or {}) do if t.shown then out[#out + 1] = Plain(t.value.text) .. " " .. Plain(t.label.text) end end
     if f.title then out[#out + 1] = Plain(f.title.text) .. "/" .. Plain(f.sub.text) end
     if f.text and not f.cells then out[#out + 1] = Plain(f.text.text) end
     for _, b in ipairs(f.buttons or {}) do if b.shown then out[#out + 1] = (b.on and "<" or "[") .. b.label.text .. (b.on and ">" or "]") end end
@@ -284,7 +284,7 @@ do -- a tile over the cards: only those of its level, a second click all again
     Tile(2).scripts.OnClick(Tile(2)); Tab("zones"); Tab("collection"); HasNot("???=", "back: still chosen"); Tile(2).scripts.OnClick(Tile(2))
 end
 local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
-Has("\nitem10/\n", "the name alone"); Has("57 caught | 7c average price | 6:00 - 24:00 bites | 3/4 zones"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8 | - | - | \n", "not to be shown there: no map")
+Has("57 caught | 7c average price | 6:00 - 24:00 bites | 3/4 zones | item10/", "the numbers beside the name"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8 | - | - | \n", "not to be shown there: no map")
 Has("Also found in (1)"); Has("Winterspring | - | 1 place | yes | Map")
 eq(title .. Views(), "Journal - Collection<Fish 3> Containers 1 Pools 1", "the same page"); Has("item10=57/100 | ???= | ???=", "with its cards"); eq(j.list.shown or j.detail.shown, false, "nothing beside it"); eq(j.back.shown, false, "nothing to go back to")
 Click("Tanaris | 40"); Has("Port | 30"); Has("(no sub-zone) | 10"); Click("Tanaris | 40"); HasNot("Port")
@@ -317,7 +317,7 @@ do -- 14 cards in three rows: the details under the row, or beside small cards
     -- the other way: the button at the top
     for _, b in ipairs(j.views) do if b.shown and b.label.text == "Layout: B" then b.scripts.OnClick(b) break end end
     eq(db.cardLayout, "C", "changed"); db.cardLayout = "A"; book.Refresh(); eq(j.full.shown and j.list.shown and j.detail.shown, true, "tiles, cards, details"); eq(j.full.high .. " " .. j.list.wide .. " " .. j.detail.wide .. " " .. j.detail.high, "58 304 500 " .. book.HEIGHT - 58, "their room"); eq(j.full.max, 0, "the tiles do not scroll")
-    Has("\nitem10/\n", "the open one"); Press(112); Has("\nitem112/\n"); Press(112); Has("\nitem112/\n", "one is always open"); eq(#Row("item10=59", j.list).cards, 4, "four in a row")
+    Has("\nitem10/\n", "the open one"); Has("\n59 caught | 7c average price | 6:00 - 24:00 bites | 3/4 zones\n", "no room beside the name: under it"); Press(112); Has("\nitem112/\n"); Press(112); Has("\nitem112/\n", "one is always open"); eq(#Row("item10=59", j.list).cards, 4, "four in a row")
     Search("item105"); Has("\nitem105/\n", "what is found"); Search(""); Has("\nitem112/\n"); eq(title, "Journal - Collection", "the same page")
     j.list:ScrollBy(30); at = j.list.offset; Tab("zones"); eq(j.full.high, book.HEIGHT, "a table has the whole room"); raw.Go({ tab = "zones", entry = 1 }); Settle(); eq(j.list.wide .. " " .. j.detail.wide, "244 560", "and a page its own"); Tab("collection"); eq(j.list.offset, at, "where it was"); Has("\nitem112/\n")
     db.cardLayout = nil; book.Refresh(); Rest(); eq(At(), "row row panel112 row", "and back"); Press(112); Rest()

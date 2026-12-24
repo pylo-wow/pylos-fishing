@@ -55,8 +55,8 @@ end
 
 local Overview
 
--- the lines of what comes out of a card
-local function Details(card) return Overview(card, fm.boxes.Is(card.id) and fm.ContainerContents(card.id) or nil) end
+-- the lines of what comes out of a card; wide: its numbers stand beside the name, not under it
+local function Details(card, wide) return Overview(card, fm.boxes.Is(card.id) and fm.ContainerContents(card.id) or nil, wide) end
 
 -- Fills the page, in one of three layouts (db.cardLayout). A: small cards at the left, beside them the details, always of one
 -- card. B: the details of the open card stand under its row. C: the cards move into two columns while one is open, its details
@@ -92,7 +92,7 @@ local function CardTable(page, cards, query, view, open)
         row[kind][#row[kind] + 1] = c
         row.on = row.on or c.on
         if row.on and not beside and (i % per == 0 or i == #found) then
-            into[#into + 1] = { panel = Details(shown), id = shown.id, color = shown.tier and shown.tier.color or GREY }
+            into[#into + 1] = { panel = Details(shown, true), id = shown.id, color = shown.tier and shown.tier.color or GREY }
             into[#into + 1] = { gap = 9 }
         end
     end
@@ -177,7 +177,7 @@ local function WhereCaught(lines, id, also)
     end
 end
 
-function Overview(card, inside)
+function Overview(card, inside, wide)
     local id = card.id
     if not card.tier then return { { title = "???", sub = L("Locked"), icon = parts.QUESTION }, { gap = 6 }, { note = L("Catch this fish once to unlock its card.") } } end
     local price = parts.Price(id)
@@ -190,12 +190,8 @@ function Overview(card, inside)
         tiles[3] = { bites and L(bites) or "?", "bites" }
     end
     tiles[#tiles + 1] = { #also > 0 and #zones .. "/" .. #zones + #also or tostring(#zones), "zones" }
-    local lines = {
-        { title = card.name, icon = card.icon },
-        { gap = 6 },
-        { tiles = tiles },
-        { gap = 6 },
-    }
+    local lines = { { title = card.name, icon = card.icon, stats = wide and tiles or nil }, { gap = 6 } }
+    if not wide then lines[3], lines[4] = { tiles = tiles }, { gap = 6 } end
     if inside and #inside.list > 0 then
         lines[#lines + 1] = { head = L("Inside"), cells = { { text = LF("%d opened", inside.opens), width = 220, color = GREY } } }
         for _, item in ipairs(inside.list) do
