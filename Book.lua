@@ -403,7 +403,10 @@ local function Build()
     frame:SetScript("OnUpdate", function(_, elapsed) -- the running session changes every second
         if slide then return Slide(elapsed) end
         for _, pane in ipairs({ frame.full, frame.list, frame.detail }) do
-            if (pane.glide or pane.inner and pane.inner.glide) and pane:IsShown() then return end -- a new drawing would end it
+            if pane:IsShown() then -- a new drawing would end what glides
+                if pane.glide then return end
+                for _, side in ipairs(pane.inner or {}) do if side.glide then return end end
+            end
         end
         since = since + elapsed
         if since >= 1 then since = 0; book.Refresh() end

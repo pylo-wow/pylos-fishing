@@ -89,8 +89,8 @@ book.Back = function() raw.Back(); Settle() end
 -- what is seen: the texts of all lines on screen, a click on one
 local function Plain(text) return (tostring(text or ""):gsub("|T.-|t ", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local j
-local function Panes() return { j.full, j.full.inner or j.list, j.list, j.detail } end
-local function Rest() for _, p in ipairs({ j.full, j.full.inner or j.list, j.list, j.detail }) do while p.shown and p.glide do p.scripts.OnUpdate(p, 0.05) end end end -- what folds has stopped
+local function Panes() local all = { j.full }; for _, p in ipairs(j.full.shown and j.full.inner or {}) do all[#all + 1] = p end; all[#all + 1] = j.list; all[#all + 1] = j.detail; return all end
+local function Rest() for _, p in ipairs(Panes()) do while p.shown and p.glide do p.scripts.OnUpdate(p, 0.05) end end end -- what folds has stopped
 local function RowText(f)
     local out = {}
     if f.name and f.name.text then out[1] = Plain(f.name.text) end
@@ -284,28 +284,26 @@ do -- a tile over the cards: only those of its level, a second click all again
     Tile(2).scripts.OnClick(Tile(2)); Tab("zones"); Tab("collection"); HasNot("???=", "back: still chosen"); Tile(2).scripts.OnClick(Tile(2))
 end
 local cards = Row("item10=57"); cards.cards[1].scripts.OnClick(cards.cards[1])
-Has("57 caught | 7c average price | 6:00 - 24:00 bites | 3/4 zones | item10/", "the numbers beside the name"); Has("Where caught | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8 | - | - | \n", "not to be shown there: no map")
-Has("Also found in (1)"); Has("Winterspring | 1 place | yes | Map")
+Has("7c average price | 6:00 - 24:00 bites", "the numbers"); Has("Zones 3/4 | Caught | Pools | Open water"); Has("Tanaris | 40 | 3 places | yes | Map"); Has("Feralas | 9 | 6 own | - | Map"); Has("The Barrens | 8 | - | - | \n", "not to be shown there: no map")
+Has("Winterspring | - | 1 place | yes | Map", "not caught there yet")
 eq(title .. Views(), "Journal - Collection<Fish 3> Containers 1 Pools 1", "the same page"); Has("item10=57/75 | ???= | ???=", "with its cards"); eq(j.list.shown or j.detail.shown, false, "nothing beside it"); eq(j.back.shown, false, "nothing to go back to")
 Click("Tanaris | 40"); Has("Port | 30"); Has("(no sub-zone) | 10"); Click("Tanaris | 40"); HasNot("Port")
-Cell("Winterspring", "Map"); eq(title, "Journal - Winterspring", "the map of the zone"); eq(Views():match("<(.-)>"), "Map", "its map"); eq(j.map.map.item, 10, "with the fish chosen"); j.back.scripts.OnClick(); Has("Also found in (1)")
+Cell("Winterspring", "Map"); eq(title, "Journal - Winterspring", "the map of the zone"); eq(Views():match("<(.-)>"), "Map", "its map"); eq(j.map.map.item, 10, "with the fish chosen"); j.back.scripts.OnClick(); Has("Zones 3/4")
 Cell("Feralas | 9", "Map"); eq(j.map.map.item, 10, "the fish is chosen"); eq(j.map.map.id, 2, "in that zone");
-j.back.scripts.OnClick(); Has("Where caught", nil);
+j.back.scripts.OnClick(); Has("Zones 3/4", nil);
 cards = Row("item10=57").cards; cards[2].scripts.OnClick(cards[2]); Has("Catch this fish once to unlock its card."); HasNot("Map", "nothing else to see")
 cards[2].scripts.OnClick(cards[2]); HasNot("Catch this fish once", "a second click closes it"); View("Containers"); Has("item50=5/25"); local box = Row("item50="); box.cards[1].scripts.OnClick(box.cards[1]); Has("Inside | 4 opened"); Has("item500 | 75%")
 Cell("Tanaris | 5", "Map"); eq(j.map.map.item, 50, "a container is chosen too"); j.back.scripts.OnClick(); Has("Inside | 4 opened")
 eq(Views(), "Fish 3 <Containers 1> Pools 1", "among the containers")
-do -- the box has two sides and short lists
+do -- the box has two sides, each scrolls for itself, the head of the left one stays
     local real, hold = fm.ContainerContents, { opens = 4, list = {} }
     fm.ContainerContents = function() return hold end
-    local function Items() local n = 0; for i = 1, 9 do if Page():find("item70" .. i .. " |", 1, true) then n = n + 1 end end return n end
-    for i = 1, 6 do hold.list[i] = { id = 700 + i, text = i .. "%" } end
-    book.Refresh(); eq(Items(), 6, "six fit"); HasNot("Show all")
-    hold.list[7] = { id = 707, text = "7%" }; book.Refresh(); eq(Items(), 5, "five of more"); Has("Show all 7")
-    local x = {}; for _, at in ipairs(j.full.inner.places) do if at.line.head then x[at.line.head] = at end end
-    eq(x["Inside"].x .. " " .. x["Inside"].w .. " " .. x["Where caught"].x .. " " .. x["Where caught"].w, "0 418 430 346", "beside each other"); eq(x["Inside"].y, x["Where caught"].y, "at the same height")
-    Click("Show all 7"); eq(Items(), 7, "all"); Click("Show less"); eq(Items(), 5, "and back"); hold.list[7] = nil
-    fm.ContainerContents = real; book.Refresh()
+    for i = 1, 40 do hold.list[i] = { id = 700 + i, text = i .. "%" } end
+    book.Refresh(); local left, right, top = unpack(j.full.inner)
+    eq(#left.places, 40, "all of them"); eq(left.max > 0, true, "it scrolls"); eq(right.max, 0, "the other has room")
+    left:ScrollBy(200); eq(left.offset, 200, "scrolled"); Has("Inside | 4 opened", "its head stays"); Has("Zones 1 | Caught", "the zones beside it"); Has("Tanaris | 5 | Map"); eq(j.full.offset, j.full.locked, "not the cards")
+    book.Refresh(); eq(left.offset, 200, "stays"); eq(top.shown, true, "a head"); eq(left.high + 24, top.high + left.high, "under it")
+    hold.list = {}; book.Refresh(); HasNot("Inside"); Has("Zones 1 | Caught"); fm.ContainerContents = real; book.Refresh()
 end
 do -- 14 cards in three rows, the details under the row
     local real, many = fm.Cards, {}
@@ -320,12 +318,12 @@ do -- 14 cards in three rows, the details under the row
     j.full:ScrollBy(130); Press(114); assert(j.full.glide, "it folds out"); Rest(); eq(At(), "row row row panel row row row row row row row", "after the whole row")
     local panel, row = Panel(); eq(j.full.offset, row.y, "its row at the top"); eq(panel.y + panel.h, row.y + j.full.high, "the box fills the rest"); eq(Card(114).stem.shown, true, "marked"); eq(Card(113).stem.shown, false, "the only one")
     j.full:ScrollBy(500); eq(j.full.offset, row.y, "the wheel does not move the cards"); eq(j.full.bar.shown, false, "no bar"); book.Refresh(); eq(j.full.offset, row.y, "stays")
-    Press(113); eq(j.full.glide, nil, "another one of the row takes its place at once"); Has("item113/", "its details"); eq(j.full.offset, row.y, "the row stays")
+    Press(113); eq(j.full.glide, nil, "another one of the row takes its place at once"); eq(Panel().line.of, 113, "its details"); eq(j.full.offset, row.y, "the row stays")
     for _, f in ipairs(j.full.shownLines) do if f.cross then f.cross.scripts.OnClick() break end end
     assert(j.full.glide, "the cross closes it"); Rest(); eq(At(), rows, "closed"); eq(j.full.offset, 130, "where it was before")
     j.full:ScrollBy(1e6); local at = j.full.offset; Press(160); Rest(); eq(j.full.offset, select(2, Panel()).y, "the last row too"); Press(160); Rest(); eq(j.full.offset, at, "the card itself closes it too")
     j.full:ScrollBy(-1e6); j.full:ScrollBy(30); Press(10); Rest(); panel, row = Panel(); eq(j.full.offset, 0, "the first row: the tiles stay"); eq(panel.y + panel.h, j.full.high, "less room under it")
-    local inner = j.full.inner; inner.total = 900; inner.max = 500; inner.offset = 40; eq(inner.high, panel.h - 20, "its own room to scroll")
+    eq(j.full.inner[1].high, panel.h - 44, "its own room to scroll")
     Cell("Feralas | 9", "Map"); eq(j.full.shown, false, "the map"); j.back.scripts.OnClick(); eq(j.full.offset .. " " .. Panel().line.of, "0 10", "back from the map: still open")
     fm.ReopenJournal(fm.JournalState()); eq(Panel().line.of, 10, "after a reload too"); Press(10); Rest(); eq(j.full.offset, 30, "and closed as it was before")
     Tab("zones"); Tab("collection"); eq(j.full.offset, 30, "another tab between")

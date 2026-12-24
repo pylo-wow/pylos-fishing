@@ -5,14 +5,14 @@
 -- a line may have an id: the lines of a table and of the list beside a page that stand for the same have the same one
 -- (Book.lua slides one into the other);
 --   tiles:    { tiles = { { value, label, color, click = function, on = chosen }, ... } }
---   title:    { title, sub, icon, stats = tiles at its right end, where there is room }          cap:  { cap = small grey line }
+--   title:    { title, sub, icon }          cap:  { cap = small grey line }
 --   note:     { note = grey text, wraps }   advice: { advice = gold text with a bar at its left, wraps }
 --   gap:      { gap = height }
 --   switch:   { switch = { { name, on, click }, ... } }: buttons in a row
 --   prizes:   { prizes = { { id, reward, name, icon, got }, ... } }: icons, each with its name
---   pair:     { pair = { lines, lines }, left = width of the first, else both the same }: two columns
---   panel:    { panel = lines, of = what they are of, color = its edge, close = function }: a box under a line of cards. That line
---             goes to the top (the first of them stays under what is over it), the box fills the rest and scrolls for itself;
+--   pair:     { pair = { lines, lines } }: two columns, both the same width
+--   panel:    { panel = { left, right }, top = a line that stays over the left, left = width of that side, of = what they are of, color = its edge, close = function }: a box under a line of cards. That line
+--             goes to the top (the first of them stays under what is over it), the box fills the rest, each side scrolls for itself;
 --             the lines around it do not scroll until it is gone
 --   host:     { host = frame, height, indent }: a frame of the caller, for lines with controls of their own (Settings.lua)
 -- cells stand at the right end of a row, the last one outermost: { text, width, color, bar = 0..1 (a bar instead of a
@@ -27,8 +27,7 @@ local ROW, HEAD, ICON, FOLD = 26, 24, 20, 14
 local TILE, TILE_GAP = 46, 8
 local PAD, GAP = 6, 6     -- at both ends of a row; between two cells
 local PAIR_GAP = 12
-local STAT = 116          -- a tile beside a title
-local PANEL = 10          -- from the edge of a panel to its lines
+local PANEL = 10          -- from the edge of a panel to its lines, and between its sides
 local BAR_ROOM = 14       -- right of the lines, for the scroll bar; always kept free, so nothing moves
 local WHEEL = 52          -- pixels per turn of the wheel
 local GLIDE = 0.22        -- seconds: lines fold in and out
@@ -362,21 +361,11 @@ function MAKE.title(pane)
     f.icon:SetPoint("CENTER", f.edge)
     f.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
     f.title, f.sub = Text(f, "GameFontNormalLarge"), Text(f)
-    f.stats = CreateFrame("Frame", nil, f)
-    f.stats:SetPoint("TOPRIGHT", -14, -1) -- beside the cross of the panel
-    f.stats.tiles = {}
     return f
 end
 
 function DRAW.title(f, line, w)
     local x = line.icon and 52 or 0
-    f.stats:SetShown(line.stats ~= nil)
-    if line.stats then
-        local wide = #line.stats * (STAT + TILE_GAP) - TILE_GAP
-        f.stats:SetSize(wide, TILE)
-        DRAW.tiles(f.stats, { tiles = line.stats }, wide)
-        w = w - wide - TILE_GAP - 14
-    end
     f.edge:SetShown(line.icon ~= nil)
     f.icon:SetShown(line.icon ~= nil)
     if line.icon then f.icon:SetTexture(line.icon) end
@@ -513,27 +502,33 @@ end
 
 function MAKE.panel(pane)
     local f = CreateFrame("Frame", nil, pane.canvas)
-    f.outer, f.edge, f.pane = pane, Box(f), list.New(f)
-    f.pane.bar:SetPoint("TOPRIGHT", -1, -20) -- under the cross
+    f.outer, f.edge, f.sides = pane, Box(f), { list.New(f), list.New(f), list.New(f) } -- left, right, what stays over the left
     f.cross = fm.CloseButton(f, function() f.line.close() end)
     return f
 end
 
 function DRAW.panel(f, line, w)
-    if not f.line or f.line.of ~= line.of then f.pane.offset = 0 end
-    f.line, f.outer.inner = line, f.pane
+    local left, right, top = f.sides[1], f.sides[2], f.sides[3]
+    if not f.line or f.line.of ~= line.of then left.offset, right.offset = 0, 0 end
+    f.line, f.outer.inner = line, f.sides
     f.edge:SetColorTexture(line.color[1], line.color[2], line.color[3], 1)
-    f.pane:Place(PANEL, PANEL, w - PANEL - 2, line.high - 2 * PANEL)
-    f.pane:Draw(line.panel)
+    local x, y, high = 2 * PANEL + line.left, PANEL + HEAD, line.high - 2 * PANEL
+    local over = line.top and HEAD or 0
+    left:Place(PANEL, PANEL + over, line.left, high - over)
+    left:Draw(line.panel[1])
+    right:Place(x, y, w - x - 2, high - HEAD) -- under the cross
+    right:Draw(line.panel[2])
+    top:SetShown(line.top ~= nil)
+    top:Place(PANEL, PANEL, line.left, HEAD)
+    top:Draw({ line.top })
 end
 
 -- the place of every line: { line, class, x, y, w, h }; returns the height of all
 local function Layout(pane, lines, x, w, y, out)
     for _, line in ipairs(lines) do
         if line.pair then
-            local left = line.left or math.floor((w - PAIR_GAP) / 2)
-            local right = line.left and w - PAIR_GAP - left or left
-            y = math.max(Layout(pane, line.pair[1], x, left, y, out), Layout(pane, line.pair[2], x + left + PAIR_GAP, right, y, out))
+            local half = math.floor((w - PAIR_GAP) / 2)
+            y = math.max(Layout(pane, line.pair[1], x, half, y, out), Layout(pane, line.pair[2], x + half + PAIR_GAP, half, y, out))
         elseif line.panel then
             local before = out[#out - 1]
             pane.locked = before and before.class == "cards" and out[#out].y or 0
@@ -615,7 +610,7 @@ function Pane:Paint()
     local total = blend and blend.total or self.total
     self.max = math.max(0, total - height)
     if not blend then self.offset = self.locked or math.max(0, math.min(self.offset, self.max)) end
-    self.painted, self.inner = self.offset, nil -- inner: the pane in the panel, when one is drawn
+    self.painted, self.inner = self.offset, nil -- inner: the panes in the panel, when one is drawn
     local taken, hosts, slots, cuts = {}, {}, {}, 0
     -- the frame a line stands in: the canvas, or the slot that cuts it
     local function Holder(slot)
