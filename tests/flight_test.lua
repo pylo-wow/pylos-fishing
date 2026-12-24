@@ -413,21 +413,35 @@ assert(card.icon.shown and not card.mark.shown and card.bannerF.shown, "turned o
 late = true; Run(0.1)
 assert(card.name.text == "item7", "the name once the game has it")
 Run(8); assert(not stage.shown, "works again after an error")
--- the diamond card: longer charge, a wash over the screen at the flip, then all gone
-local diamond = { key = "diamond", name = "Diamond", color = { 0.45, 0.85, 1 } }
+-- the arcanite card: longer charge, a wash over the screen at the flip, then all gone
+local arcanite = { key = "arcanite", name = "Arcanite", color = { 0.45, 0.85, 1 } }
 local played = {}
 PlaySound = function(id) played[#played + 1] = id end
-ns.RevealCard(9, diamond, 5000)
+ns.RevealCard(9, arcanite, 5000)
 Run(0.5 + 0.45 + 0.95 + 0.34 + 0.1)
-assert(card.banner.text == "DIAMOND CARD" and card.icon.shown, "diamond card face up after its longer charge")
+assert(card.banner.text == "ARCANITE CARD" and card.icon.shown, "arcanite card face up after its longer charge")
 assert(card.screen.alpha and card.screen.alpha > 0, "the wash over the screen at the flip")
 Run(6 + 0.6 + FADE_AND_SPARKS)
-assert(not card.shown and not stage.shown, "diamond card gone, all done")
+assert(not card.shown and not stage.shown, "arcanite card gone, all done")
 assert(table.concat(played, ",") == "63971,97301,54127,50111", "layered sounds: " .. table.concat(played, ","))
+-- the other metals run too
+for _, key in ipairs({ "silver", "mithril", "thorium" }) do ns.RevealCard(9, { key = key, name = key, color = { 1, 1, 1 } }, 100) end
+Run(45); assert(card.banner.text == "THORIUM CARD" and not stage.shown, "all three went by")
+-- a new star: its line fades in, the star slams in, all gone; it waits for a card and a card for it
+ns.parts = { Star = function(t, on) t.lit = on end }
+played = {}
+first = #made + 1
+ns.RevealStar(9, bronze, 2); ns.RevealCard(7, bronze, 1)
+Run(0.4); local line; for i = first, #made do if made[i].stars then line = made[i] end end
+assert(not line.shown, "after the line of the catch"); Run(0.2)
+assert(line.shown and line.name.text == "item9" and line.stars[1].lit and not line.stars[2].lit and not line.stars[3].lit, "the old star, the new one still dark")
+Run(0.6); assert(line.stars[2].lit and not line.stars[3].lit and not card.shown, "the new one")
+Run(2); assert(not line.shown and card.shown, "gone, the card is next")
+Run(8); assert(not stage.shown and #played == 1, "a star makes no sound")
 -- the sound of the reveal can be switched off
 ns.db.cardSound = false
 played = {}
-ns.RevealCard(9, diamond, 5000)
+ns.RevealCard(9, arcanite, 5000)
 Run(0.5 + 0.45 + 0.95 + 0.34 + 6 + 0.6 + 6 + FADE_AND_SPARKS)
 assert(#played == 0, "cardSound off: silent")
 ns.db.cardSound = nil

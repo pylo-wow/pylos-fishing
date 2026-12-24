@@ -17,11 +17,11 @@ local function Go(entry) book.Go({ tab = "collection", entry = entry }) end
 --------------------------------------------------------------------
 
 local function Card(id, n)
-    local tier = fm.CardTier(n)
-    return { id = id, n = n, tier = tier, name = tier and parts.Label(id) or "???", icon = tier and parts.Icon(id) or parts.QUESTION,
+    local tier, stars = fm.CardTier(n)
+    return { id = id, n = n, tier = tier, stars = stars, name = tier and parts.Label(id) or "???", icon = tier and parts.Icon(id) or parts.QUESTION,
         click = function()
             local r = book.Route()
-            book.Go({ tab = "collection", view = r.view, fish = (r.fish ~= id or fm.db.cardLayout == "A") and id or nil })
+            book.Go({ tab = "collection", view = r.view, fish = r.fish ~= id and id or nil })
         end }
 end
 
@@ -55,13 +55,7 @@ end
 
 local Overview
 
--- the lines of what comes out of a card; panel: for the box under it, two sides, short lists, the numbers beside the name
-local function Details(card, panel) return Overview(card, fm.boxes.Is(card.id) and fm.ContainerContents(card.id) or nil, panel) end
-
--- Fills the page, in one of three layouts (db.cardLayout). A: small cards at the left, beside them the details, always of one
--- card. B: under the row of the open card a box with its details fills the window. C: the cards move into two columns while one is open, its details
--- beside them.
--- shortcut: three ways and the button between them only until one is chosen, then the others go.
+-- Fills the page: under the row of the open card a box with its details fills the window.
 local function CardTable(page, cards, query, view, open)
     local got, by = 0, {}
     for _, c in ipairs(cards) do
@@ -77,27 +71,18 @@ local function CardTable(page, cards, query, view, open)
         local n = by[tier.key] or 0
         tiles[#tiles + 1] = Tile(tostring(n), tier.name, tier.color, tier.key, n)
     end
-    local layout = fm.db.cardLayout or "B"
-    local lines, small, row = { { tiles = tiles }, { gap = 4 } }, {}, nil
+    local lines, row, shown = { { tiles = tiles }, { gap = 4 } }, nil, nil
     local found = Search(cards, query, level[view])
-    local shown
-    for _, c in ipairs(found) do if c.id == open then shown = c end end
-    if layout == "A" then shown = shown or found[1] end
-    if shown then shown.on, shown.stem = true, layout == "B" end
-    local beside = layout == "A" or layout == "C" and shown ~= nil
-    local kind = layout == "A" and "icons" or "cards"
-    local into, per = beside and small or lines, beside and parts.BESIDE[kind].per or parts.PER_ROW
     for i, c in ipairs(found) do
-        if (i - 1) % per == 0 then row = { id = c.id, [kind] = {} }; into[#into + 1] = row end
-        row[kind][#row[kind] + 1] = c
-        row.on = row.on or c.on
-        if row.on and not beside and (i % per == 0 or i == #found) then
-            into[#into + 1] = { panel = Details(shown, true), of = shown.id, close = shown.click, color = shown.tier and shown.tier.color or GREY }
-            into[#into + 1] = { gap = 9 }
+        if (i - 1) % parts.PER_ROW == 0 then row = { id = c.id, cards = {} }; lines[#lines + 1] = row end
+        row.cards[#row.cards + 1] = c
+        if c.id == open then c.on, row.on, shown = true, true, c end
+        if row.on and (i % parts.PER_ROW == 0 or i == #found) then
+            lines[#lines + 1] = { panel = Overview(shown), of = shown.id, close = shown.click, color = shown.tier and shown.tier.color or GREY }
+            lines[#lines + 1] = { gap = 9 }
         end
     end
-    if beside then page.list, page.detail, page.top, page.side = small, shown and Details(shown) or {}, 58, parts.BESIDE[kind].width end
-    if #found == 0 then into[#into + 1] = { note = L((query ~= "" or level[view]) and "Nothing found." or "No container caught yet.") } end
+    if #found == 0 then lines[#lines + 1] = { note = L((query ~= "" or level[view]) and "Nothing found." or "No container caught yet.") } end
     page.full = lines
 end
 
@@ -127,52 +112,52 @@ local function AlsoIn(id, zones)
     return out
 end
 
--- The columns: under each other over the whole width, or (NARROW) in the panel under a card, which has two sides.
-local BROAD = { caught = 60, bar = 120, pools = 92, open = 92, map = 70, inside = 220, cook = 230 }
-local NARROW = { caught = 48, bar = 80, pools = 64, open = 84, map = 44, inside = 110, cook = 170 }
-local LEFT = 418                  -- the left side of the panel
-local MOST = 6                    -- lines of a list in the panel, so that it fits the window
+-- The columns; the box under a card has two sides.
+local WIDE = { caught = 48, bar = 80, pools = 64, open = 84, map = 44, inside = 110, cook = 170 }
+local LEFT = 418                  -- the left side
+local MOST = 6                    -- lines of a list in the box, so that it fits the window
 local all = {}                    -- [list] = true: it shows all of them
 
--- How many of the n lines of a list are shown, and the line for the others; `key` nil: all.
+-- How many of the n lines of a list are shown, and the line for the others.
 local function Few(n, key)
-    if not key or n <= MOST then return n end
+    if n <= MOST then return n end
     local on = all[key]
     return on and n or MOST - 1, { id = key, name = on and L("Show less") or LF("Show all %d", n), arrow = on and "open" or "closed", color = list.GOLD,
         click = function() all[key] = not on or nil; book.Refresh() end }
 end
 
 -- in how many places its pools can appear, and whether it bites in open water; a fish only
-local function Waters(id, map, wide)
+local function Waters(id, map)
     local places, own = nil, nil
     if map then places, own = fm.poolMap.Fish(map) end
     local n, open = places and places[id], false
     for _, fish in ipairs(fm.zoneFish[map] or {}) do open = open or fish == id end
     for _, field in ipairs(map and fm.spots.Fields(id, map) or {}) do open = open or field.open > 0 end
-    return { text = n and LF(own and "%d own" or n == 1 and "%d place" or "%d places", n) or "-", width = wide.pools, color = not n and GREY or nil },
-        { text = open and L("yes") or "-", width = wide.open, color = open and list.GREEN or GREY }
+    return { text = n and LF(own and "%d own" or n == 1 and "%d place" or "%d places", n) or "-", width = WIDE.pools, color = not n and GREY or nil },
+        { text = open and L("yes") or "-", width = WIDE.open, color = open and list.GREEN or GREY }
 end
 
 -- the map of a zone with this fish chosen; none where it could not show the fish
-local function MapCell(id, map, wide)
-    if not (map and fm.spots.OnMap(map)[id]) then return { text = "", width = wide.map } end
-    return { text = L("Map"), width = wide.map, arrow = true, color = list.GOLD, click = function() book.Go({ tab = "zones", entry = map, view = "map", fish = id }) end }
+local function MapCell(id, map)
+    if not (map and fm.spots.OnMap(map)[id]) then return { text = "", width = WIDE.map } end
+    return { text = L("Map"), width = WIDE.map, arrow = true, color = list.GOLD, click = function() book.Go({ tab = "zones", entry = map, view = "map", fish = id }) end }
 end
 
-local function WhereCaught(lines, id, zones, wide, key)
-    if #zones == 0 then return end
+local function WhereCaught(id, zones)
+    local lines = {}
+    if #zones == 0 then return lines end
     local fish = fm.data.IS_FISH[id]
-    lines[#lines + 1] = { head = L("Where caught"), cells = fish and { { text = L("Caught"), width = wide.caught }, { text = L("Pools"), width = wide.pools },
-        { text = L("Open water"), width = wide.open }, { text = "", width = wide.map } } or { { text = "", width = wide.bar }, { text = L("Caught"), width = wide.caught }, { text = "", width = wide.map } } }
-    local n, rest = Few(#zones, key and key .. "/caught")
+    lines[#lines + 1] = { head = L("Where caught"), cells = fish and { { text = L("Caught"), width = WIDE.caught }, { text = L("Pools"), width = WIDE.pools },
+        { text = L("Open water"), width = WIDE.open }, { text = "", width = WIDE.map } } or { { text = "", width = WIDE.bar }, { text = L("Caught"), width = WIDE.caught }, { text = "", width = WIDE.map } } }
+    local n, rest = Few(#zones, id .. "/caught")
     for i = 1, n do
         local z = zones[i]
         local fold, _, subs = id .. "/" .. z.name, fm.spots.Fields(id, z.id)
-        local go = MapCell(id, z.id, wide)
-        local cells = { { bar = z.n / zones[1].n, width = wide.bar }, { text = tostring(z.n), width = wide.caught }, go }
+        local go = MapCell(id, z.id)
+        local cells = { { bar = z.n / zones[1].n, width = WIDE.bar }, { text = tostring(z.n), width = WIDE.caught }, go }
         if fish then
-            local pools, open = Waters(id, z.id, wide)
-            cells = { { text = tostring(z.n), width = wide.caught }, pools, open, go }
+            local pools, open = Waters(id, z.id)
+            cells = { { text = tostring(z.n), width = WIDE.caught }, pools, open, go }
         end
         lines[#lines + 1] = { name = z.name, arrow = subs[1] and (opened[fold] and "open" or "closed") or nil,
             click = subs[1] and function() opened[fold] = not opened[fold] or nil; book.Refresh() end or nil,
@@ -180,51 +165,56 @@ local function WhereCaught(lines, id, zones, wide, key)
         if opened[fold] then
             for _, s in ipairs(subs) do
                 lines[#lines + 1] = { name = s.key ~= "" and s.key or L("(no sub-zone)"), indent = 24, color = GREY,
-                    cells = fish and { { text = tostring(s.n), width = wide.caught }, { text = "", width = wide.pools }, { text = "", width = wide.open }, { text = "", width = wide.map } }
-                        or { { text = tostring(s.n), width = wide.caught }, { text = "", width = wide.map } } }
+                    cells = fish and { { text = tostring(s.n), width = WIDE.caught }, { text = "", width = WIDE.pools }, { text = "", width = WIDE.open }, { text = "", width = WIDE.map } }
+                        or { { text = tostring(s.n), width = WIDE.caught }, { text = "", width = WIDE.map } } }
             end
         end
     end
     lines[#lines + 1] = rest
+    return lines
 end
 
-local function AlsoFound(lines, id, also, wide, key) -- under the other list its columns are those of that
-    if #also == 0 then return end
+local function AlsoFound(id, also)
+    local lines = {}
+    if #also == 0 then return lines end
     lines[#lines + 1] = { head = L("Also found in"), count = #also,
-        cells = key and { { text = L("Pools"), width = wide.pools }, { text = L("Open water"), width = wide.open }, { text = "", width = wide.map } } or nil }
-    local n, rest = Few(#also, key and key .. "/also")
+        cells = { { text = L("Pools"), width = WIDE.pools }, { text = L("Open water"), width = WIDE.open }, { text = "", width = WIDE.map } } }
+    local n, rest = Few(#also, id .. "/also")
     for i = 1, n do
         local z = also[i]
-        local pools, open = Waters(id, z.id, wide)
-        local cells = { pools, open, MapCell(id, z.id, wide) }
-        if not key then table.insert(cells, 1, { text = "-", width = wide.caught, color = GREY }) end
-        lines[#lines + 1] = { name = z.name, color = GREY, cells = cells }
+        local pools, open = Waters(id, z.id)
+        lines[#lines + 1] = { name = z.name, color = GREY, cells = { pools, open, MapCell(id, z.id) } }
     end
     lines[#lines + 1] = rest
+    return lines
 end
 
-local function Inside(lines, inside, wide, key)
-    if not inside or #inside.list == 0 then return end
-    lines[#lines + 1] = { head = L("Inside"), cells = { { text = LF("%d opened", inside.opens), width = wide.inside, color = GREY } } }
-    local n, rest = Few(#inside.list, key and key .. "/inside")
+local function Inside(id)
+    local inside, lines = fm.boxes.Is(id) and fm.ContainerContents(id), {}
+    if not inside or #inside.list == 0 then return lines end
+    lines[#lines + 1] = { head = L("Inside"), cells = { { text = LF("%d opened", inside.opens), width = WIDE.inside, color = GREY } } }
+    local n, rest = Few(#inside.list, id .. "/inside")
     for i = 1, n do
         local item = inside.list[i]
         local row = parts.Item(item.id)
-        row.cells = { { text = item.text, width = wide.inside } }
+        row.cells = { { text = item.text, width = WIDE.inside } }
         lines[#lines + 1] = row
     end
     lines[#lines + 1] = rest
+    return lines
 end
 
-local function Cooked(lines, id, wide) -- what cooking it would bring
-    if not fm.CookLines then return end
-    local head, cook = fm.CookLines(id)
-    if not head then return end
-    lines[#lines + 1] = { head = head }
-    for _, row in ipairs(cook) do lines[#lines + 1] = { name = row[1], cells = { { text = row[2], width = wide.cook } } } end
+local function Cooked(id) -- what cooking it would bring
+    local head, cook
+    if fm.CookLines then head, cook = fm.CookLines(id) end -- (an "and" would keep only the first value)
+    if not head then return {} end
+    local lines = { { head = head } }
+    for _, row in ipairs(cook) do lines[#lines + 1] = { name = row[1], cells = { { text = row[2], width = WIDE.cook } } } end
+    return lines
 end
 
-function Overview(card, inside, panel)
+-- the lines of the box under a card
+function Overview(card)
     local id = card.id
     if not card.tier then return { { title = "???", sub = L("Locked"), icon = parts.QUESTION }, { gap = 6 }, { note = L("Catch this fish once to unlock its card.") } } end
     local price = parts.Price(id)
@@ -237,27 +227,11 @@ function Overview(card, inside, panel)
         tiles[3] = { bites and L(bites) or "?", "bites" }
     end
     tiles[#tiles + 1] = { #also > 0 and #zones .. "/" .. #zones + #also or tostring(#zones), "zones" }
-    local wide, key = panel and NARROW or BROAD, panel and "all" .. id or nil
-    local contents, caught, others, cook = {}, {}, {}, {}
-    Inside(contents, inside, wide, key)
-    WhereCaught(caught, id, zones, wide, key)
-    AlsoFound(others, id, also, wide, key)
-    Cooked(cook, id, wide)
-    local function Join(...) -- under each other
-        local out = {}
-        for _, lines in ipairs({ ... }) do
-            if #out > 0 and #lines > 0 then out[#out + 1] = { gap = 8 } end
-            for _, line in ipairs(lines) do out[#out + 1] = line end
-        end
-        return out
-    end
-    if panel then
-        local first = #contents > 0 and contents or caught
-        return { { title = card.name, icon = card.icon, stats = tiles }, { gap = 6 }, { pair = { first, first == caught and Join(others, cook) or Join(caught, cook) }, left = LEFT } }
-    end
-    local lines = Join(contents, caught, others, cook)
-    for i, line in ipairs({ { title = card.name, icon = card.icon }, { gap = 6 }, { tiles = tiles }, { gap = 6 } }) do table.insert(lines, i, line) end
-    return lines
+    local left, right, cook = Inside(id), WhereCaught(id, zones), Cooked(id)
+    if #left == 0 then left, right = right, AlsoFound(id, also) end
+    if #right > 0 and #cook > 0 then right[#right + 1] = { gap = 8 } end
+    for _, line in ipairs(cook) do right[#right + 1] = line end
+    return { { title = card.name, icon = card.icon, stats = tiles }, { gap = 6 }, { pair = { left, right }, left = LEFT } }
 end
 
 --------------------------------------------------------------------
@@ -314,7 +288,7 @@ local function Page(route, query)
     end
     local fish, boxes = Fish(), Boxes()
     local view = (route.view == "boxes" or route.view == "pools") and route.view or "fish"
-    local page = { views = { { "layout", "Layout: " .. (fm.db.cardLayout or "B"), function() fm.db.cardLayout = ({ A = "B", B = "C", C = "A" })[fm.db.cardLayout or "B"]; book.Refresh() end }, { "fish", L("Fish") .. " " .. #fish }, { "boxes", L("Containers") .. " " .. #boxes }, { "pools", L("Pools") .. " " .. #pools } }, view = view }
+    local page = { views = { { "fish", L("Fish") .. " " .. #fish }, { "boxes", L("Containers") .. " " .. #boxes }, { "pools", L("Pools") .. " " .. #pools } }, view = view }
     if view == "pools" then page.full = PoolTable(pools, query) else CardTable(page, view == "boxes" and boxes or fish, query, view, route.fish) end
     return page
 end

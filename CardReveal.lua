@@ -1,7 +1,7 @@
 -- CardReveal.lua: a new collector card (Cards.lua). It flies in face down above the screen middle,
 -- trembles, flips with a flash, a sound and a burst of sparks in its tier colour, shows itself with rays behind it and
 -- a light sweeping over it, then flies into the minimap button. Several wait for each other. It takes no clicks: it
--- stands where the bobber lands.
+-- stands where the bobber lands. A new star of a card only passes by: a line of icon, name and stars, the new one slams in.
 -- It lives on the stage of Flight.lua, which runs it every frame and throws its sparks.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -28,16 +28,24 @@ local REVEAL_TIER = {
         sound = "UI_RAID_LOOT_TOAST_LESSER_ITEM_WON", soundID = 51402 },
     gold = { hold = 4.0, burst = 120, rays = 3.0, shower = 40, sweep = 1.6, banner = "GOLD CARD",
         sound = "UI_LEGENDARY_LOOT_TOAST", soundID = 63971 },
-    -- the diamond card on top of that: a longer, harder charge, a bigger card, white sparks between the coloured
-    -- ones, three more rings of sparks after the flip, a wash of its colour over the whole screen, a bigger flash
-    diamond = { hold = 6.0, burst = 260, rays = 4.4, shower = 140, sweep = 0.9, banner = "DIAMOND CARD",
+    -- the higher ones on top of that, each more than the one before: a longer, harder charge, a bigger card, white sparks between
+    -- the coloured ones, rings of sparks after the flip, a wash of its colour over the whole screen, a bigger flash
+    mithril = { hold = 4.4, burst = 150, rays = 3.3, shower = 60, sweep = 1.4, banner = "MITHRIL CARD",
+        sound = "UI_LEGENDARY_LOOT_TOAST", soundID = 63971,
+        charge = 0.6, shake = 1.3, size = 1.08, white = true, waves = 1, screen = 0.12, flashLen = 0.6, blast = 1.2 },
+    thorium = { hold = 5.0, burst = 200, rays = 3.8, shower = 95, sweep = 1.1, banner = "THORIUM CARD",
+        sound = "UI_LEGENDARY_LOOT_TOAST", soundID = 63971, waveSounds = { 54127 },
+        charge = 0.75, shake = 1.7, size = 1.18, white = true, waves = 2, screen = 0.22, flashLen = 0.75, blast = 1.5 },
+    arcanite = { hold = 6.0, burst = 260, rays = 4.4, shower = 140, sweep = 0.9, banner = "ARCANITE CARD",
         sound = "UI_LEGENDARY_LOOT_TOAST", soundID = 63971,
         boom = { 97301 }, waveSounds = { 54127, nil, 50111 }, -- sound kits layered on the flip and the rings (the ids of the game's SOUNDKIT; one the client lacks is silent)
         charge = 0.95, shake = 2.2, size = 1.3, white = true, waves = 3, screen = 0.35, flashLen = 0.9, blast = 1.8 },
 }
+local STAR, STAR_IN, STAR_SLAM, STAR_HOLD, STAR_OUT = 22, 0.25, 0.3, 1.5, 0.35 -- the size of a star; the line fades in, the new star slams in, it stands, leaves
 local BACK_ICON = "Interface/Icons/Trade_Fishing"
 local revealCard                 -- the card frame, made with the first one
-local reveal                     -- the one on screen: { id, tier, n, at, t0, flipped, landed, named }
+local starLine                   -- the line of a new star
+local reveal                     -- the one on screen: { id, tier, n, at, t0, flipped, landed, named }, a new star: { id, tier, star, at, t0, landed }
 local reveals = {}               -- waiting ones
 
 -- An atlas of the game where it has one, else a plain file.
@@ -196,12 +204,73 @@ local function RevealTarget(cx, cy)
     return cx, cy + 160, false
 end
 
+local function MakeStarLine()
+    local f = CreateFrame("Frame", nil, fm.FlightStage())
+    f:SetSize(1, STAR)
+    f:SetFrameLevel(fm.FlightStage():GetFrameLevel() + 20)
+    f.icon = Round(f, f:CreateTexture(nil, "ARTWORK"))
+    f.icon:SetSize(30, 30)
+    f.icon:SetPoint("BOTTOM", f, "TOP", 0, 24)
+    f.name = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    f.name:SetPoint("BOTTOM", f, "TOP", 0, 4)
+    f.name:SetShadowOffset(1, -1)
+    f.stars = {}
+    for i = 1, 3 do f.stars[i] = f:CreateTexture(nil, "OVERLAY") end
+    f:Hide()
+    return f
+end
+
+-- One frame of a new star; false when it is over.
+local function StepStar(r, now)
+    local t, f, col = now - r.t0, starLine, r.tier.color
+    if t < 0 then return true end
+    local slam, outAt = Clamp((t - STAR_IN) / STAR_SLAM), STAR_IN + STAR_SLAM + STAR_HOLD
+    if t >= outAt + STAR_OUT then f:Hide() return false end
+    local x, y = ScreenFallback(0, REVEAL_Y)
+    local out = Clamp((t - outAt) / STAR_OUT)
+    y = y + 18 * Smooth(out)
+    local k = ScaleOf(f)
+    PlaceAt(f, x / k, y / k)
+    f:SetAlpha(Clamp(t / STAR_IN) * (1 - out))
+    f.name:SetText(fm.ItemName(r.id) or L("A new fish")) -- the game may have the item only later
+    for i, s in ipairs(f.stars) do
+        local new = i == r.star
+        local big = new and slam > 0 and Lerp(3, 1, BackOut(slam)) or 1
+        fm.parts.Star(s, i < r.star or new and slam > 0)
+        s:SetSize(STAR * big, STAR * 0.9 * big)
+        s:SetPoint("CENTER", f, "CENTER", (i - 2) * (STAR + 4), 0)
+        s:SetAlpha(new and slam > 0 and math.min(1, slam * 3) or 1)
+    end
+    if slam >= 0.5 and not r.landed then
+        r.landed = true
+        for i = 1, 8 + 8 * r.star do
+            local a = math.random() * 2 * math.pi
+            Emit(x + (r.star - 2) * (STAR + 4) * k, y, math.cos(a) * 110, math.sin(a) * 110 + 40, 40, i % 3 == 0 and WHITE or col)
+        end
+    end
+    f:Show()
+    return true
+end
+
 -- One frame of the running card; false once there is none left to show.
 function cards.Step(now, dt)
     if not reveal then
         reveal = table.remove(reveals, 1)
         if not reveal then return false end
         reveal.t0 = math.max(now, reveal.at)
+        if reveal.star then
+            starLine = starLine or MakeStarLine()
+            starLine.icon:SetTexture(IconOf(reveal.id))
+            starLine.name:SetTextColor(unpack(reveal.tier.color))
+        end
+    end
+    if reveal.star then
+        if StepStar(reveal, now) then return true end
+        reveal = nil
+        if reveals[1] then reveals[1].at = math.max(reveals[1].at, now) end
+        return #reveals > 0
+    end
+    if not reveal.wave then -- not dressed yet
         revealCard = revealCard or MakeReveal() -- here, so an error in it goes through the guard of the frame
         DressReveal(reveal)
         ShowFace(false)
@@ -373,8 +442,17 @@ function fm.RevealCard(id, tier, n)
     stage:Show()
 end
 
+-- Shows that the card of fish `id` in `tier` got its star number `star`.
+function fm.RevealStar(id, tier, star)
+    local stage = fm.FlightStage()
+    if not stage then return end
+    reveals[#reveals + 1] = { id = id, tier = tier, star = star, at = GetTime() + REVEAL_DELAY }
+    stage:Show()
+end
+
 -- after an error: nothing runs or waits any more
 function cards.Reset()
     reveal, reveals = nil, {}
     if revealCard then revealCard:Hide() end
+    if starLine then starLine:Hide() end
 end

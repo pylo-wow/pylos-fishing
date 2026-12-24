@@ -63,7 +63,6 @@ fm.DEFAULTS.account = {
     windowFolded = false,      -- the fish window shows only the mode and immersion buttons
     useBaganator = true,       -- what is in the bank comes from Baganator when it is there (Bank.lua)
     journalView = nil,         -- the page of the journal: { tab, entry, view, fish }, until the next login (Book.lua)
-    cardLayout = nil,          -- the collection: "A", "B" (nil) or "C" (BookCollection.lua)
     poolMap = true,            -- the pool pins are on the world map and the maps of the journal
     poolMapSize = 24,          -- pool pins on the world map: size in pixels, opacity in percent
     poolMapOpacity = 100,

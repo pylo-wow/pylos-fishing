@@ -9,7 +9,6 @@
 --   { title, views = { { key, name }, ... } (buttons at the upper right), view = the shown one, search = false (no search
 --     line) or its hint, full = lines, or list = lines and detail = lines (List.lua), or map = a map (CatchMap.lua): in
 --     place of the search line stands the button choose = { text, menu (list.Dropdown) } }
---   top = height: `full` is only that high and stands over list and detail, side = width of that list (the collection)
 -- From a table to a page of the same tab the page slides in from the right, over the table, and out again on the way back
 -- (StartSlide). So the list beside a page is the same table made narrow (list.Table with `beside`), and its lines
 -- have ids.
@@ -38,7 +37,6 @@ local last = {}                          -- [tab] = its route when it was left
 local query = {}                         -- [tab] = text of its search line
 local offsets = {}                       -- [table or list] = how far it is scrolled
 local slide                              -- { time, back, height, fade }: a page slides in, or out again
-local top, side = 0, LIST_W              -- as the page has it: the room over list and detail, how wide the list is
 local reveal                             -- the chosen entry has to be scrolled into sight
 
 function book.Add(tab)
@@ -73,30 +71,27 @@ local function OffsetKey(route) return route.tab .. (route.entry and ":list" or 
 
 local function Keep() -- how far the lists are scrolled
     if not (frame and now) then return end
-    if top > 0 then offsets[OffsetKey(now) .. ":beside"] = frame.list.offset
-    elseif now.entry then offsets[OffsetKey(now)] = frame.list.offset
+    if now.entry then offsets[OffsetKey(now)] = frame.list.offset
     elseif not frame.full.locked then offsets[OffsetKey(now)] = frame.full.offset end -- with a card open: as it was before
 end
 
 local function Scrolled() -- as far as they were
-    local offset = offsets[OffsetKey(now)] or 0
-    frame.list.offset = now.entry and offset or offsets[OffsetKey(now) .. ":beside"] or 0
-    if not now.entry then frame.full.offset = offset end
+    (now.entry and frame.list or frame.full).offset = offsets[OffsetKey(now)] or 0
 end
 
 -- The table `w` wide, the page with its left edge at x of the body, its buttons as clear as `seen`.
 local function Stand(w, x, seen)
     frame.full.squeeze = book.WIDTH - w
-    frame.full:Place(PAD, BODY_Y, w, top > 0 and top or book.HEIGHT)
-    frame.detail:Place(x, ROOM + top, book.WIDTH - side - LIST_GAP, book.HEIGHT - top)
+    frame.full:Place(PAD, BODY_Y, w, book.HEIGHT)
+    frame.detail:Place(x, ROOM, book.WIDTH - LIST_W - LIST_GAP, book.HEIGHT)
     frame.back:SetAlpha(seen)
     for _, b in ipairs(frame.views) do b:SetAlpha(seen) end
 end
 
 local function EndSlide()
     slide = nil
-    Stand(book.WIDTH, side + LIST_GAP, 1)
-    frame.list:Place(PAD, BODY_Y + top, side, book.HEIGHT - top)
+    Stand(book.WIDTH, LIST_W + LIST_GAP, 1)
+    frame.list:Place(PAD, BODY_Y, LIST_W, book.HEIGHT)
     frame.full.shift = 0
     frame.full:SetAlpha(1)
     frame.list:SetAlpha(1)
@@ -429,7 +424,7 @@ local function PlaceViews(page)
     local specs = {}
     for i, view in ipairs(page.views or {}) do
         specs[i] = { key = view[1], name = view[2], on = view[1] == page.view,
-            click = view[3] or function() book.Go({ tab = now.tab, entry = now.entry, view = view[1] }) end }
+            click = function() book.Go({ tab = now.tab, entry = now.entry, view = view[1] }) end }
     end
     fm.list.Buttons(frame, frame.views, specs)
     local x = PAD
@@ -462,11 +457,6 @@ function book.Refresh()
         frame.choose.Write(page.choose.text, page.choose.menu)
     end
     if page.map then fm.spots.DrawMap(frame.map, page.map, MAP_W) end
-    if (page.top or 0) ~= top or (page.side or LIST_W) ~= side then
-        top, side = page.top or 0, page.side or LIST_W
-        frame.full.smooth = nil -- another layout is there at once
-        EndSlide()
-    end
     if page.full then frame.full:Draw(page.full, reveal) end
     if page.list then
         for _, line in ipairs(page.list) do if line.on and not tab.home then line.click = ToTable end end

@@ -1,31 +1,45 @@
 -- collector cards, one per fish of Forever (data.FISH). A fish caught once unlocks its
--- card in bronze, 100 caught make it silver, 1000 gold, 5000 diamond. The count is everything the addon has counted in every zone
+-- card in bronze, more of it make it a better metal (CARD_TIERS), with up to three stars on the way to the next one. The count is everything the addon has counted in every zone
 -- (db.zoneStats), so the catches from before the cards existed are on them too.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
--- From the highest down; `color` for the card edge in the journal and the reveal (CardReveal.lua).
+-- From the highest down; `stars`: the counts that bring them, `color` for the card edge in the journal and the reveal
+-- (CardReveal.lua), `rays`: how bright they are behind the icon in the journal.
 fm.CARD_TIERS = {
-    { n = 5000, key = "diamond", name = "Diamond", color = { 0.45, 0.85, 1 } },
-    { n = 1000, key = "gold", name = "Gold", color = { 1, 0.82, 0.10 } },
-    { n = 100, key = "silver", name = "Silver", color = { 0.80, 0.82, 0.88 } },
-    { n = 1, key = "bronze", name = "Bronze", color = { 0.80, 0.50, 0.25 } },
+    { n = 5000, stars = { 7500, 10000, 15000 }, key = "arcanite", name = "Arcanite", color = { 0.35, 0.62, 1 }, rays = 1.9 },
+    { n = 2500, stars = { 3125, 3750, 4375 }, key = "thorium", name = "Thorium", color = { 0.37, 0.68, 0.42 }, rays = 1.6 },
+    { n = 1000, stars = { 1375, 1750, 2125 }, key = "mithril", name = "Mithril", color = { 0.37, 0.79, 0.77 }, rays = 1.3 },
+    { n = 500, stars = { 625, 750, 875 }, key = "gold", name = "Gold", color = { 1, 0.82, 0.10 }, rays = 1 },
+    { n = 100, stars = { 200, 300, 400 }, key = "silver", name = "Silver", color = { 0.80, 0.82, 0.88 } },
+    { n = 1, stars = { 25, 50, 75 }, key = "bronze", name = "Bronze", color = { 0.80, 0.50, 0.25 } },
 }
 
--- The tier reached with `n` caught, nil below the first.
+-- The tier reached with `n` caught and how many of its stars, nil below the first.
 function fm.CardTier(n)
     for _, tier in ipairs(fm.CARD_TIERS) do
-        if (n or 0) >= tier.n then return tier end
+        if (n or 0) >= tier.n then
+            local stars = 0
+            for _, at in ipairs(tier.stars) do if n >= at then stars = stars + 1 end end
+            return tier, stars
+        end
     end
 end
 
--- The next tier to reach, nil at diamond.
+-- The next tier to reach, nil at the highest.
 function fm.CardNext(n)
     local tiers = fm.CARD_TIERS
     for i = #tiers, 1, -1 do
         if (n or 0) < tiers[i].n then return tiers[i] end
     end
+end
+
+-- How many bring the next star or tier, nil with all of them.
+function fm.CardGoal(n)
+    local tier, stars = fm.CardTier(n)
+    local nextTier = fm.CardNext(n)
+    return tier and tier.stars[stars + 1] or nextTier and nextTier.n
 end
 
 -- How many of the fish were caught, all zones together.
@@ -46,7 +60,7 @@ function fm.Cards()
 end
 
 -- A new card or a better tier is announced when the catch counted pushes a fish or a container over the line: a line in the chat and
--- the card shown big (fm.RevealCard), with the effects off a raid warning as before.
+-- the card shown big (fm.RevealCard), with the effects off a raid warning as before. A star is told in passing (fm.RevealStar).
 local function Announce(drops)
     local got = {}
     for _, drop in ipairs(drops or {}) do
@@ -54,8 +68,12 @@ local function Announce(drops)
     end
     for id, qty in pairs(got) do
         local after = fm.FishCaught(id)
-        local tier = fm.CardTier(after)
-        if tier and tier ~= fm.CardTier(after - qty) then
+        local tier, stars = fm.CardTier(after)
+        local before, had = fm.CardTier(after - qty)
+        if tier and tier == before and stars > had then
+            fm.Print(LF("%s card, star %d: %s", L(tier.name), stars, fm.ItemName(id) or L("a fish")))
+            if fm.db.cardReveal and fm.RevealStar then fm.RevealStar(id, tier, stars) end
+        elseif tier and tier ~= before then
             local name = fm.ItemName(id) or L("a fish")
             local text = tier.key == "bronze" and LF("New card: %s", name) or LF("%s card: %s", L(tier.name), name)
             if fm.db.cardReveal and fm.RevealCard then

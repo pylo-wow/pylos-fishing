@@ -32,13 +32,13 @@ local PANEL = 10          -- from the edge of a panel to its lines
 local BAR_ROOM = 14       -- right of the lines, for the scroll bar; always kept free, so nothing moves
 local WHEEL = 52          -- pixels per turn of the wheel
 local GLIDE = 0.22        -- seconds: lines fold in and out
-list.ROW, list.BAR_ROOM = ROW, BAR_ROOM
+list.ROW = ROW
 
 local GOLD, GREY, WHITE = { 1, 0.82, 0 }, { 0.6, 0.6, 0.6 }, { 1, 1, 1 }
 list.GOLD, list.GREY, list.WHITE = GOLD, GREY, WHITE
 list.GREEN, list.ORANGE, list.RED = { 0.25, 1, 0.25 }, { 1, 0.6, 0.2 }, { 1, 0.25, 0.25 }
 
-local HEIGHTS = { row = ROW, head = HEAD, tiles = TILE + 8, title = 52, cap = 20, switch = 32, prizes = 84, cards = 123, check = 54 }
+local HEIGHTS = { row = ROW, head = HEAD, tiles = TILE + 8, title = 52, cap = 20, switch = 32, prizes = 84, check = 54 }
 
 --------------------------------------------------------------------
 -- Drawing helpers
@@ -496,7 +496,7 @@ end
 local function Class(line)
     if line.head then return "head" end
     if line.host then return "host" end
-    for _, key in ipairs({ "tiles", "title", "cap", "switch", "prizes", "cards", "icons", "check", "panel" }) do
+    for _, key in ipairs({ "tiles", "title", "cap", "switch", "prizes", "cards", "check", "panel" }) do
         if line[key] then return key end
     end
     if line.note or line.advice then return "text" end

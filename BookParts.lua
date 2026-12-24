@@ -140,14 +140,12 @@ end
 -- Collector cards
 --------------------------------------------------------------------
 
--- a line { cards = { { id, n, tier, name, icon, click, on = open, stem = tied to a panel under it }, ... } }: up to PER_ROW beside each other, the edge in the
--- colour of the tier, grey while locked; { icons = ... }: small ones without a name
-local SIZES = { cards = { w = 126, h = 114, gap = 9, icon = 44, top = 10 }, icons = { w = 68, h = 62, gap = 6, icon = 34, top = 6 } }
-list.HEIGHTS.icons = 68
+-- a line { cards = { { id, n, tier, stars, name, icon, click, on = open }, ... } }: up to PER_ROW beside each other, the edge in the
+-- colour of the tier, grey while locked, the open one tied to the box under it
+local CARD_W, CARD_H, CARD_GAP, CARD_ICON = 126, 126, 9, 44
+local STAR = 12
 local LOCKED = { 0.30, 0.30, 0.30 }
 parts.PER_ROW = 6
-parts.BESIDE = {} -- with the details at their right
-for kind, per in pairs({ cards = 2, icons = 4 }) do parts.BESIDE[kind] = { per = per, width = per * (SIZES[kind].w + SIZES[kind].gap) - SIZES[kind].gap + list.BAR_ROOM } end
 
 local function CardTip(frame)
     local c = frame.card
@@ -160,16 +158,18 @@ local function CardTip(frame)
         GameTooltip:SetText(c.name, 1, 1, 1)
         local nextTier = fm.CardNext(c.n)
         GameTooltip:AddLine(LF("%s card, %d caught", L(c.tier.name), c.n), 0.8, 0.8, 0.8)
-        GameTooltip:AddLine(nextTier and LF("%s at %d", L(nextTier.name), nextTier.n) or L("Complete"), 0.8, 0.8, 0.8)
+        local goal = fm.CardGoal(c.n)
+        if goal and not (nextTier and goal == nextTier.n) then GameTooltip:AddLine(LF("Next star at %d", goal), 0.8, 0.8, 0.8) end
+        if nextTier or not goal then GameTooltip:AddLine(nextTier and LF("%s at %d", L(nextTier.name), nextTier.n) or L("Complete"), 0.8, 0.8, 0.8) end
     end
     GameTooltip:Show()
 end
 
--- A gold card: faint rays behind its icon, two stars turning slowly against each other, that breathe. By the clock, so a page
--- drawn again does not disturb them, and on every card at another time.
+-- From gold up: faint rays in the colour of the tier behind the icon, two stars turning slowly against each other, that breathe, the
+-- higher the tier the brighter. By the clock, so a page drawn again does not disturb them, and on every card at another time.
 local BREATH, FAINT, BRIGHT = 5, 0.12, 0.30 -- seconds from bright to bright, how bright
 local STARS = { { size = 2.5, turn = 50 }, { size = 2.0, turn = -70 } } -- in icons; seconds for a turn
-local function MakeRays(f, size)
+local function MakeRays(f)
     local mask = f:CreateMaskTexture() -- keeps them inside the edge
     mask:SetTexture("Interface/Buttons/WHITE8x8", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetPoint("TOPLEFT", 2, -2)
@@ -178,9 +178,8 @@ local function MakeRays(f, size)
     for i, star in ipairs(STARS) do
         local t = f:CreateTexture(nil, "BORDER") -- over the ground, under the icon
         t:SetTexture("Interface/Cooldown/star4")
-        t:SetVertexColor(1, 0.80, 0.30)
         t:SetBlendMode("ADD")
-        t:SetSize(size.icon * star.size, size.icon * star.size)
+        t:SetSize(CARD_ICON * star.size, CARD_ICON * star.size)
         t:SetPoint("CENTER", f.icon)
         t:AddMaskTexture(mask)
         rays[i] = t
@@ -190,16 +189,19 @@ end
 
 local function Breathe(f)
     local now = GetTime() + f.card.id * 0.37
-    local alpha = FAINT + (BRIGHT - FAINT) * (0.5 - 0.5 * math.cos(now / BREATH * 2 * math.pi))
+    local alpha = (FAINT + (BRIGHT - FAINT) * (0.5 - 0.5 * math.cos(now / BREATH * 2 * math.pi))) * f.card.tier.rays
     for i, t in ipairs(f.rays) do
         t:SetRotation(now / STARS[i].turn * 2 * math.pi)
         t:SetAlpha(alpha)
     end
 end
 
-local function MakeCard(row, size)
+-- the stars of a tier: `on` of three are reached
+function parts.Star(t, on) t:SetAtlas(on and "auctionhouse-icon-favorite" or "auctionhouse-icon-favorite-off") end
+
+local function MakeCard(row)
     local f = CreateFrame("Button", nil, row)
-    f:SetSize(size.w, size.h)
+    f:SetSize(CARD_W, CARD_H)
     f.edge = list.Solid(f, "BACKGROUND", 0, 1, 1, 1)
     f.edge:SetAllPoints()
     f.back = list.Solid(f, "BACKGROUND", 1, 0.08, 0.08, 0.08, 0.95)
@@ -209,67 +211,75 @@ local function MakeCard(row, size)
     local light = f:GetHighlightTexture()
     if light then light:SetVertexColor(1, 1, 1, 0.08) end
     f.icon = f:CreateTexture(nil, "ARTWORK")
-    f.icon:SetSize(size.icon, size.icon)
-    f.icon:SetPoint("TOP", 0, -size.top)
+    f.icon:SetSize(CARD_ICON, CARD_ICON)
+    f.icon:SetPoint("TOP", 0, -10)
     f.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
-    f.count = list.Text(f, "GameFontHighlightSmall", "CENTER")
-    f.count:SetPoint("BOTTOM", 0, size == SIZES.cards and 8 or 5)
-    if size == SIZES.cards then
-        f.name = list.Text(f, "GameFontHighlight", "CENTER")
-        f.name:SetPoint("TOP", 0, -60)
-        f.name:SetWidth(size.w - 10)
-        f.tier = list.Text(f, "GameFontNormalSmall", "CENTER")
-        f.tier:SetPoint("TOP", 0, -78)
-        f.stem = list.Solid(f, "BACKGROUND", 0, 1, 1, 1) -- from the open one to what is open under it
-        f.stem:SetPoint("TOP", f, "BOTTOM")
-        f.stem:SetSize(24, size.gap)
+    f.name = list.Text(f, "GameFontHighlight", "CENTER")
+    f.name:SetPoint("TOP", 0, -60)
+    f.name:SetWidth(CARD_W - 10)
+    f.tier = list.Text(f, "GameFontNormalSmall", "CENTER")
+    f.tier:SetPoint("TOP", 0, -77)
+    f.stars = {}
+    for i = 1, 3 do
+        f.stars[i] = f:CreateTexture(nil, "ARTWORK")
+        f.stars[i]:SetSize(STAR, STAR * 0.9) -- as wide as its picture
+        f.stars[i]:SetPoint("TOP", (i - 2) * (STAR + 2), -91)
     end
+    f.count = list.Text(f, "GameFontHighlightSmall", "CENTER")
+    f.count:SetPoint("BOTTOM", 0, 8)
+    f.stem = list.Solid(f, "BACKGROUND", 0, 1, 1, 1) -- from the open one to what is open under it
+    f.stem:SetPoint("TOP", f, "BOTTOM")
+    f.stem:SetSize(24, CARD_GAP)
     f:SetScript("OnClick", function(self) self.card.click() end)
     f:SetScript("OnEnter", CardTip)
     f:SetScript("OnLeave", function() fm.HideTooltip() end)
     return f
 end
 
-for kind, size in pairs(SIZES) do
-    list.MAKE[kind] = function(pane)
-        local f = CreateFrame("Frame", nil, pane.canvas)
-        f.cards = {}
-        return f
-    end
+list.HEIGHTS.cards = CARD_H + CARD_GAP
 
-    list.DRAW[kind] = function(row, line)
-        for i = 1, math.max(#line[kind], #row.cards) do
-            local f, c = row.cards[i], line[kind][i]
-            if not f then
-                f = MakeCard(row, size)
-                f:SetPoint("TOPLEFT", (i - 1) * (size.w + size.gap), 0)
-                row.cards[i] = f
+list.MAKE.cards = function(pane)
+    local f = CreateFrame("Frame", nil, pane.canvas)
+    f.cards = {}
+    return f
+end
+
+list.DRAW.cards = function(row, line)
+    for i = 1, math.max(#line.cards, #row.cards) do
+        local f, c = row.cards[i], line.cards[i]
+        if not f then
+            f = MakeCard(row)
+            f:SetPoint("TOPLEFT", (i - 1) * (CARD_W + CARD_GAP), 0)
+            row.cards[i] = f
+        end
+        f:SetShown(c ~= nil)
+        if c then
+            local color = c.tier and c.tier.color or LOCKED
+            f.card = c
+            f.edge:SetColorTexture(color[1], color[2], color[3], 1)
+            f.back:SetColorTexture(c.on and color[1] * 0.35 or 0.08, c.on and color[2] * 0.35 or 0.08, c.on and color[3] * 0.35 or 0.08, 0.95)
+            local shines = c.tier ~= nil and c.tier.rays ~= nil
+            if shines and not f.rays then f.rays = MakeRays(f) end
+            for _, t in ipairs(f.rays or {}) do
+                t:SetShown(shines)
+                t:SetVertexColor(color[1], color[2], color[3])
             end
-            f:SetShown(c ~= nil)
-            if c then
-                local color = c.tier and c.tier.color or LOCKED
-                f.card = c
-                f.edge:SetColorTexture(color[1], color[2], color[3], 1)
-                f.back:SetColorTexture(c.on and color[1] * 0.35 or 0.08, c.on and color[2] * 0.35 or 0.08, c.on and color[3] * 0.35 or 0.08, 0.95)
-                local gold = c.tier ~= nil and c.tier.key == "gold"
-                if gold and not f.rays then f.rays = MakeRays(f, size) end
-                for _, t in ipairs(f.rays or {}) do t:SetShown(gold) end
-                f:SetScript("OnUpdate", gold and Breathe or nil)
-                if gold then Breathe(f) end
-                f.icon:SetTexture(c.icon)
-                f.icon:SetDesaturated(not c.tier)
-                f.icon:SetAlpha(c.tier and 1 or 0.5)
-                if f.name then
-                    f.name:SetText(c.name)
-                    f.tier:SetText(c.tier and L(c.tier.name) or L("Locked"))
-                    f.tier:SetTextColor(color[1], color[2], color[3])
-                    f.stem:SetShown(c.stem and true or false)
-                    f.stem:SetColorTexture(color[1], color[2], color[3], 1)
-                end
-                if c.on and not c.stem then f.edge:SetColorTexture(1, 1, 1, 1) end
-                local nextTier = f.name and fm.CardNext(c.n)
-                f.count:SetText(not c.tier and "" or nextTier and ("%d/%d"):format(c.n, nextTier.n) or tostring(c.n))
+            f:SetScript("OnUpdate", shines and Breathe or nil)
+            if shines then Breathe(f) end
+            f.icon:SetTexture(c.icon)
+            f.icon:SetDesaturated(not c.tier)
+            f.icon:SetAlpha(c.tier and 1 or 0.5)
+            f.name:SetText(c.name)
+            f.tier:SetText(c.tier and L(c.tier.name) or L("Locked"))
+            f.tier:SetTextColor(color[1], color[2], color[3])
+            for k, t in ipairs(f.stars) do
+                t:SetShown(c.tier ~= nil)
+                parts.Star(t, k <= (c.stars or 0))
             end
+            f.stem:SetShown(c.on and true or false)
+            f.stem:SetColorTexture(color[1], color[2], color[3], 1)
+            local goal = fm.CardGoal(c.n)
+            f.count:SetText(not c.tier and "" or goal and ("%d/%d"):format(c.n, goal) or tostring(c.n))
         end
     end
 end
