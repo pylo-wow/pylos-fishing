@@ -13,7 +13,7 @@ ex.RARE = {
     { fish = 19805, quest = 8221, reward = 19972 }, -- Keefer's Angelfish: Lucky Fishing Hat
     { fish = 19806, quest = 8224, reward = 19971 }, -- Dezian Queenfish: High Test Eternium Fishing Line
 }
-ex.TASTY, ex.MACE, ex.NEEDED = TASTY, MACE, NEEDED
+ex.TASTY, ex.MACE, ex.NEEDED, ex.MAP = TASTY, MACE, NEEDED, 1434 -- Stranglethorn Vale
 local KEEP = 52
 
 -- the day of time t on the server's calendar (the tournament is Sunday there; the PC's date splits a week when local

@@ -7,7 +7,7 @@ local L, LF = fm.L, fm.LF
 local win = {}
 fm.extraWindow = win
 
-local STV = 1434
+local STV = fm.extra.MAP
 local BOOTY_BAY = { ["Booty Bay"] = true, ["Beutebucht"] = true } -- the hearthstone place as the client names it
 -- shortcut: server time of the start (2 pm Sunday) and the end (2 hours later, the schools go on after it), no check
 -- against the yell

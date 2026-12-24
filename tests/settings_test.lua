@@ -91,7 +91,7 @@ H.eq(pagesCalls, 0, "nothing is built before")
 settings.Refresh()
 settings.Toggle()
 win = book.Frame(); win.SetTitle = function(_, text) title = text end; book.Refresh()
-H.eq(title, "Journal - Settings: Keybinds", "title"); H.eq(win.back.shown, false, "no table: nothing to go back to")
+H.eq(title, "Journal - Settings: Keybinds", "title");
 H.eq(win.search.hint.text, "Search all options", "search")
 local names = {}; for i, f in ipairs(win.list.shownLines) do names[i] = f.name.text end
 H.eq(table.concat(names, ","), "Fishing,Keybinds,Keys,Data,Danger,Prices,Reading", "pages and groups")

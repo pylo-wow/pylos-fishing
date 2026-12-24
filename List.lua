@@ -2,16 +2,14 @@
 -- only the lines in sight have frames, taken from a pool. A page (Book.lua) hands over plain tables, one per line:
 --   row:      { name, icon, cells, indent, arrow = "open" | "closed", fold = click on that sign alone, on = chosen, dim, click, tip, water, bonus }
 --   head:     { head = text, count = grey behind it, cells, arrow, click, sorted = "up" | "down" }
--- a line may have an id: the lines of a table and of the list beside a page that stand for the same have the same one
--- (Book.lua slides one into the other);
+-- a line may have an id: what it is known by in the next drawing, when lines fold in or out;
 --   tiles:    { tiles = { { value, label, color, click = function, on = chosen, tip }, ... }, short = room left free at the right }
 --   title:    { title, sub, icon }          cap:  { cap = small grey line }
 --   note:     { note = grey text, wraps }   advice: { advice = gold text with a bar at its left, wraps }
 --   gap:      { gap = height }
 --   switch:   { switch = { { name, on, click }, ... } }: buttons in a row
 --   prizes:   { prizes = { { id, reward, name, icon, got }, ... } }: icons, each with its name
---   pair:     { pair = { lines, lines } }: two columns, both the same width
---   panel:    { panel = { left, right }, top = a line that stays over the left, left = width of that side, of = what they are of, color = its edge, close = function }: a box under a line of cards. That line
+--   panel:    { panel = { left, right }, top = a line that stays over the left, left = width of that side (without a right one it takes all), views = buttons over both { { name, on, click }, ... }, of = what they are of, color = its edge, close = function }: a box under a line of cards. That line
 --             goes to the top (the first of them stays under what is over it), the box fills the rest, each side scrolls for itself;
 --             the lines around it do not scroll until it is gone
 --   host:     { host = frame, height, indent }: a frame of the caller, for lines with controls of their own (Settings.lua)
@@ -26,12 +24,12 @@ fm.list = list
 local ROW, HEAD, ICON, FOLD = 26, 24, 20, 14
 local TILE, TILE_GAP = 46, 8
 local PAD, GAP = 6, 6     -- at both ends of a row; between two cells
-local PAIR_GAP = 12
 local PANEL = 10          -- from the edge of a panel to its lines, and between its sides
+local STRIP = 30          -- the buttons over both
 local BAR_ROOM = 14       -- right of the lines, for the scroll bar; always kept free, so nothing moves
 local WHEEL = 52          -- pixels per turn of the wheel
 local GLIDE = 0.22        -- seconds: lines fold in and out
-list.ROW = ROW
+list.ROW, list.STRIP = ROW, STRIP
 
 local GOLD, GREY, WHITE = { 1, 0.82, 0 }, { 0.6, 0.6, 0.6 }, { 1, 1, 1 }
 list.GOLD, list.GREY, list.WHITE = GOLD, GREY, WHITE
@@ -222,9 +220,7 @@ local function Sorted(tex, way)
     tex:SetTexCoord(0, 1, way == "up" and 1 or 0, way == "up" and 0 or 1)
 end
 
--- `squeeze`: the row is this much narrower than its table (Book.lua slides a page over it). The cells stay where they were,
--- past its end; `push`: the first one is taken along.
-local function DrawRow(row, line, w, squeeze, push)
+local function DrawRow(row, line, w)
     row.line = line
     row.back:SetShown((line.head or line.on) and true or false)
     if row.light then row.light:SetAlpha(line.click and row.strength or 0) end
@@ -246,8 +242,7 @@ local function DrawRow(row, line, w, squeeze, push)
     local cells = line.cells or {}
     if type(cells) == "function" then cells = cells(line) end
     local color = line.head and GOLD or line.dim and GREY or line.color or WHITE
-    local right, taken, before, first = PAD, PAD, {}, 1
-    while cells[first] and cells[first].left do first = first + 1 end
+    local right, before = PAD, {}
     for i = #cells, 1, -1 do
         local c, cell = cells[i], row.cells[i] or MakeCell(row, i)
         cell:ClearAllPoints()
@@ -255,12 +250,7 @@ local function DrawRow(row, line, w, squeeze, push)
         if c.left then
             before[#before + 1] = i
         else
-            local at = right - squeeze
-            if i == first then
-                if push then at = math.max(at, PAD) end
-                taken = math.max(PAD, at + c.width + GAP)
-            end
-            cell:SetPoint("RIGHT", -at, 0)
+            cell:SetPoint("RIGHT", -right, 0)
             right = right + c.width + GAP
         end
         cell.click = c.click
@@ -306,7 +296,7 @@ local function DrawRow(row, line, w, squeeze, push)
     end
     row.name:ClearAllPoints()
     row.name:SetPoint("LEFT", x, 0)
-    local room = math.max(10, w - x - taken)
+    local room = math.max(10, w - x - right)
     row.name:SetWidth(room)
     row.name:SetText((line.head or line.name or "") .. (line.count and " |cff999999(" .. line.count .. ")|r" or ""))
     local after = x + math.min(room, row.name:GetUnboundedStringWidth() or room)
@@ -441,15 +431,14 @@ function list.Buttons(parent, pool, specs)
     return pool
 end
 
-function DRAW.switch(f, line)
-    local x = 0
-    for i, b in ipairs(list.Buttons(f, f.buttons, line.switch)) do
-        if line.switch[i] then
-            b:SetPoint("TOPLEFT", x, 0)
-            x = x + b.wide + 4
-        end
+local function RowOf(buttons, x, y)
+    for _, b in ipairs(buttons) do
+        b:SetPoint("TOPLEFT", x, y)
+        x = x + b.wide + 4
     end
 end
+
+function DRAW.switch(f, line) RowOf(list.Buttons(f, f.buttons, line.switch), 0, 0) end
 
 -- icons, grey until the item is had (the rare fish of the extravaganza), an equal part of the width each
 function MAKE.prizes(pane)
@@ -517,7 +506,7 @@ end
 
 function MAKE.panel(pane)
     local f = CreateFrame("Frame", nil, pane.canvas)
-    f.outer, f.edge, f.sides = pane, Box(f), { list.New(f), list.New(f), list.New(f) } -- left, right, what stays over the left
+    f.outer, f.edge, f.buttons, f.sides = pane, Box(f), {}, { list.New(f), list.New(f), list.New(f) } -- left, right, what stays over the left
     f.sides[2].bar:SetPoint("TOPRIGHT", -1, -20) -- under the cross
     f.cross = fm.CloseButton(f, function() f.line.close() end)
     return f
@@ -525,27 +514,31 @@ end
 
 function DRAW.panel(f, line, w)
     local left, right, top = f.sides[1], f.sides[2], f.sides[3]
+    local y = PANEL
+    RowOf(list.Buttons(f, f.buttons, line.views or {}), PANEL, -8)
     if not f.line or f.line.of ~= line.of then left.offset, right.offset = 0, 0 end
     f.line, f.outer.inner = line, f.sides
     f.edge:SetColorTexture(line.color[1], line.color[2], line.color[3], 1)
-    local x, high = 2 * PANEL + line.left, line.high - 2 * PANEL
+    if line.views then y = y + STRIP end
+    local wide = line.panel[2] and line.left or w - PANEL - 2
+    local x, high = 2 * PANEL + wide, line.high - y - PANEL
     local over = line.top and HEAD or 0
-    left:Place(PANEL, PANEL + over, line.left, high - over)
+    left:Place(PANEL, y + over, wide, high - over)
     left:Draw(line.panel[1])
-    right:Place(x, PANEL, w - x - 2, high) -- its first line leaves the cross room
-    right:Draw(line.panel[2])
+    right:SetShown(line.panel[2] ~= nil)
+    if line.panel[2] then
+        right:Place(x, y, w - x - 2, high) -- its first line leaves the cross room
+        right:Draw(line.panel[2])
+    end
     top:SetShown(line.top ~= nil)
-    top:Place(PANEL, PANEL, line.left, HEAD)
+    top:Place(PANEL, y, wide, HEAD)
     top:Draw({ line.top })
 end
 
 -- the place of every line: { line, class, x, y, w, h }; returns the height of all
 local function Layout(pane, lines, x, w, y, out)
     for _, line in ipairs(lines) do
-        if line.pair then
-            local half = math.floor((w - PAIR_GAP) / 2)
-            y = math.max(Layout(pane, line.pair[1], x, half, y, out), Layout(pane, line.pair[2], x + half + PAIR_GAP, half, y, out))
-        elseif line.panel then
+        if line.panel then
             local before = out[#out - 1]
             pane.locked = before and before.class == "cards" and out[#out].y or 0
             line.high = pane.high - (y - pane.locked)
@@ -561,7 +554,7 @@ local function Layout(pane, lines, x, w, y, out)
     return y
 end
 
--- What a line is known by in two drawings of a pane, or in a table and the list beside its page: its id or text and the
+-- What a line is known by in two drawings of a pane: its id or text and the
 -- line with an arrow it stands under.
 local function Keys(places)
     local keys, seen, above = {}, {}, ""
@@ -640,7 +633,7 @@ function Pane:Paint()
                 self.cuts[cuts] = f
             end
             f:ClearAllPoints()
-            f:SetPoint("TOPLEFT", self.canvas, "TOPLEFT", 0, -(slot.y - self.offset - self.shift))
+            f:SetPoint("TOPLEFT", self.canvas, "TOPLEFT", 0, -(slot.y - self.offset))
             f:SetSize(self.wide, slot.h)
             f:Show()
             slots[slot] = f
@@ -649,7 +642,7 @@ function Pane:Paint()
     end
     self.shownLines = {}
     for _, at in ipairs(blend or self.places) do
-        local y, slot = at.y - self.offset - self.shift, at.slot
+        local y, slot = at.y - self.offset, at.slot
         local seen = y < height and y + at.h > 0 and (not slot or slot.h >= 1 and at.y < slot.y + slot.h and at.y + at.h > slot.y)
         if seen and at.class == "host" then
             local f, indent, holder = at.line.host, at.line.indent or 0, Holder(slot)
@@ -671,9 +664,8 @@ function Pane:Paint()
             if f.holder ~= holder then f:SetParent(holder); f.holder = holder end
             f:ClearAllPoints()
             f:SetPoint("TOPLEFT", self.canvas, "TOPLEFT", at.x, -y)
-            local w = at.w + ((at.class == "row" or at.class == "head") and 0 or self.squeeze) -- the others do not shrink
-            f:SetSize(w, at.h)
-            DRAW[at.class](f, at.line, w, self.squeeze, self.push)
+            f:SetSize(at.w, at.h)
+            DRAW[at.class](f, at.line, at.w)
             f:Show()
             self.shownLines[#self.shownLines + 1] = f
         end
@@ -763,7 +755,6 @@ function list.New(parent)
     for name, fn in pairs(Pane) do pane[name] = fn end
     pane.pool, pane.places, pane.shownLines, pane.offset, pane.total, pane.wide, pane.high = {}, {}, {}, 0, 0, 100, 100
     pane.cuts = {}
-    pane.squeeze, pane.shift = 0, 0 -- while a page slides over it (Book.lua)
     pane.canvas = CreateFrame("Frame", nil, pane) -- cuts the lines; the bar stands beside it
     pane.canvas:SetPoint("TOPLEFT")
     pane.canvas:SetPoint("BOTTOMRIGHT", -BAR_ROOM, 0)
@@ -830,11 +821,9 @@ end
 -- A table that can be sorted by its heads. columns: { { name, width (nil: the one that takes the room left, the name of
 -- the row), left, get = function(item) -> number or text to sort by (nil: always last), text = function(item) -> text,
 -- color }, ... }; state = { by = number of the column, up }, kept by the caller; row(item) -> the line without its cells;
--- beside = true: the same table as the narrow list beside a page
--- (Book.lua): of the columns at the right only the one with `beside = true` is left. again(): draws the page. Returns the lines: the head and one per item. `items` is not changed.
+-- again(): draws the page. Returns the lines: the head and one per item. `items` is not changed.
 function list.Table(spec)
     local columns, state = spec.columns, spec.state
-    local function Shown(column) return column.width and (not spec.beside or column.left or column.beside) end
     local head = { head = "", cells = {} }
     for i, column in ipairs(columns) do
         local function Sort()
@@ -843,9 +832,9 @@ function list.Table(spec)
             spec.again()
         end
         local sorted = state.by == i and (state.up and "up" or "down") or nil
-        if Shown(column) then
+        if column.width then
             head.cells[#head.cells + 1] = { text = L(column.name), width = column.width, left = column.left, click = Sort, sorted = sorted }
-        elseif not column.width then
+        else
             head.head, head.click, head.sorted = L(column.name), Sort, sorted
         end
     end
@@ -855,7 +844,7 @@ function list.Table(spec)
         line.cells = function()
             local cells = {}
             for _, column in ipairs(columns) do
-                if Shown(column) then
+                if column.width then
                     local text, color = column.text(item)
                     cells[#cells + 1] = { text = text or "-", width = column.width, left = column.left, color = color or column.color }
                 end

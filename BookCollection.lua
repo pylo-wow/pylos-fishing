@@ -1,5 +1,5 @@
 -- BookCollection.lua: the tab "Collection" of the journal: a card for each fish (Cards.lua) and each container, and the
--- pools. The open card is the route's fish, it has no page of its own; an entry is the name of a pool.
+-- pools. What is open in it, a card or a pool, is the entry of the route; its details stand in a box under it.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local parts, list, book = fm.parts, fm.list, fm.book
@@ -10,8 +10,6 @@ local poolSort = { by = 3 }  -- gold per hour
 local level = {}             -- ["fish" or "boxes"] = the tile chosen over the cards: the key of a tier, or "all" caught; nil: every card
 local opened = {}            -- [item/zone] = true: the zones that show their sub-zones
 
-local function Go(entry) book.Go({ tab = "collection", entry = entry }) end
-
 --------------------------------------------------------------------
 -- Cards
 --------------------------------------------------------------------
@@ -19,10 +17,7 @@ local function Go(entry) book.Go({ tab = "collection", entry = entry }) end
 local function Card(id, n)
     local tier, stars = fm.CardTier(n)
     return { id = id, n = n, tier = tier, stars = stars, name = tier and parts.Label(id) or "???", icon = tier and parts.Icon(id) or parts.QUESTION,
-        click = function()
-            local r = book.Route()
-            book.Go({ tab = "collection", view = r.view, fish = r.fish ~= id and id or nil })
-        end }
+        click = function() book.Toggle(id) end }
 end
 
 -- the most caught first; the same count stays in the order it came in
@@ -116,7 +111,7 @@ end
 -- The columns of that box.
 local WIDE = { caught = 48, pools = 64, map = 44, inside = 190 }
 local LEFT_BOX = 470 -- the left side for a container with its contents
-local AROUND, BESIDE = 20, 50 -- what the edges, the space between the sides and the room of the scroll bars take of the box: in height, in width
+local shownZone = {} -- [pool] = the zone whose map is shown
 local chosen = {} -- [fish] = the zone whose map is shown
 
 -- in how many places its pools can appear; a fish only
@@ -131,17 +126,6 @@ end
 local function MapCell(id, map)
     if not (map and fm.spots.OnMap(map)[id]) then return { text = "", width = WIDE.map } end
     return { text = L("Map"), width = WIDE.map, arrow = true, color = list.GOLD, click = function() book.OpenMap(map, id) end }
-end
-
--- the small map: the zone with the waters and pools of this fish, `width` wide; if none are known for it (the trophy fish), with all of them
-local small
-local function SmallMap(id, map, width)
-    if not small then
-        small = CreateFrame("Frame", nil, book.Frame())
-        fm.spots.MakeMap(small, function() book.OpenMap(small.map.id, small.map.item) end)
-    end
-    fm.spots.DrawMap(small, fm.spots.MapOf(map, fm.spots.OnMap(map)[id] and id or nil), width)
-    return { host = small, height = fm.spots.Height(width) }
 end
 
 -- Every zone, first those it was caught in, then the others the fish is known for; the head of the list; the zone on the map. A click on a
@@ -211,19 +195,15 @@ function Overview(card, first)
             tiles[#tiles + 1] = { best or "-", "craft profit", tip = tip }
         end
     end
-    local right = { { tiles = tiles, short = 24 } } -- beside the cross
     local found, head, map = Zones(id, zones, fish and AlsoIn(id, zones) or {}, fish)
     local left, top = Inside(id)
     if left then
-        right[2] = head
+        local right = { { tiles = tiles, short = 24 }, head } -- beside the cross
         for _, line in ipairs(found) do right[#right + 1] = line end
         return { left, right }, top, LEFT_BOX
     end
-    -- the map is as high as the box leaves room under its tiles, the zones have what is left of the width
-    local high = book.HEIGHT - list.HEIGHTS.cards - (first and list.HEIGHTS.tiles + 4 or 0) - AROUND - list.HEIGHTS.tiles
-    local width = math.floor(high * 1.5)
-    if map then right[2] = SmallMap(id, map, width) end
-    return { found, right }, head, book.WIDTH - BESIDE - width
+    local sides, width = parts.Sides(book.HEIGHT - list.HEIGHTS.cards - (first and list.HEIGHTS.tiles + 4 or 0), found, tiles, map, id)
+    return sides, head, width
 end
 
 --------------------------------------------------------------------
@@ -232,7 +212,7 @@ end
 
 local POOL_COLUMNS = {
     { name = "Pool", get = function(p) return p.name end },
-    { name = "Catches", width = 60, beside = true, get = function(p) return p.catches end, text = function(p) return tostring(p.catches) end },
+    { name = "Catches", width = 60, get = function(p) return p.catches end, text = function(p) return tostring(p.catches) end },
     { name = "Gold/h", width = 110, get = function(p) return p.goldPerHour end, text = function(p) return p.goldPerHour and Money(p.goldPerHour) end },
     { name = "Catches/h", width = 110, get = function(p) return p.perHour end, text = function(p) return p.perHour and ("%.0f"):format(p.perHour) end },
     { name = "per pool", width = 90, get = function(p) return p.perPool end, text = function(p) return p.perPool and Rate(p.perPool) end },
@@ -240,31 +220,39 @@ local POOL_COLUMNS = {
 
 local function PoolName(p) return p.name end
 
-local function PoolTable(pools, query, chosen) -- with a chosen one: the list beside its page
-    local beside = chosen ~= nil
+local function PoolTable(pools, query, chosen)
     if #pools == 0 then return { { note = L("No pool fished yet (pools are found by hovering them).") } } end
-    local lines = list.Table({ columns = POOL_COLUMNS, items = fm.Found(pools, query, PoolName), state = poolSort, again = book.Refresh, beside = beside,
-        row = function(p) return { id = p.name, name = p.name, on = p == chosen, click = function() Go(p.name) end } end })
+    local lines = list.Table({ columns = POOL_COLUMNS, items = fm.Found(pools, query, PoolName), state = poolSort, again = book.Refresh,
+        row = function(p) return { id = p.name, name = p.name, on = p.name == chosen, click = function() book.Toggle(p.name) end } end })
     local open = pools.open
     if open then
-        lines[#lines + 1] = { name = L("Open water, to compare"), color = GREY, cells = not beside and { { text = "", width = 60 }, { text = Money(open.goldPerHour), width = 110 },
-            { text = ("%.0f"):format(open.perHour), width = 110 }, { text = "", width = 90 } } or nil }
+        lines[#lines + 1] = { name = L("Open water, to compare"), color = GREY, cells = { { text = "", width = 60 }, { text = Money(open.goldPerHour), width = 110 },
+            { text = ("%.0f"):format(open.perHour), width = 110 }, { text = "", width = 90 } } }
     end
     return lines
 end
 
-local function PoolPage(p, open)
-    local lines = { { title = p.name, sub = open and LF("Open water brings %s per hour", Money(open.goldPerHour)) or nil, icon = "Interface/Icons/INV_Fishingpole_02" }, { gap = 6 },
-        { tiles = { { p.goldPerHour and Money(p.goldPerHour) or "-", "gold per hour" }, { p.perHour and ("%.0f"):format(p.perHour) or "-", "catches per hour" },
-            { tostring(p.catches), "catches" }, { p.perPool and Rate(p.perPool) or "-", "per pool" } } }, { gap = 6 },
-        { head = L("Loot"), cells = { { text = "", width = 120 }, { text = L("Count"), width = 60 }, { text = L("Share"), width = 60 } } } }
-    for _, l in ipairs(p.loot) do
-        local row = parts.Item(l.id)
-        row.cells = { { bar = l.pct / 100, width = 120 }, { text = tostring(l.amount), width = 60 }, { text = ("%.0f%%"):format(l.pct), width = 60, color = GREY } }
-        lines[#lines + 1] = row
+-- The box of a pool: the zones it was fished in (a click shows the map of one) and what it held; at the right what the table does not say.
+local function PoolBox(p, open)
+    local zones, amounts, shown = {}, {}, nil
+    for id, n in pairs(p.zones) do
+        local info = C_Map.GetMapInfo(id)
+        if info then zones[#zones + 1] = { id = id, name = info.name, n = n } end
     end
-    if #p.loot == 0 then lines[#lines + 1] = { note = L("Nothing caught yet.") } end
-    return lines
+    table.sort(zones, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
+    for _, z in ipairs(zones) do if shownZone[p.name] == z.id then shown = z end end
+    shown = shown or zones[1]
+    local lines = { { head = L("Zones") .. " " .. #zones, cells = { { text = L("Catches"), width = 76 } } } }
+    for _, z in ipairs(zones) do
+        lines[#lines + 1] = { name = z.name, on = z == shown, click = function() shownZone[p.name] = z.id; book.Refresh() end, cells = { { text = tostring(z.n), width = 76 } } }
+    end
+    for _, l in ipairs(p.loot) do amounts[l.id] = l.amount end
+    for _, line in ipairs(parts.Loot(amounts, true)) do lines[#lines + 1] = line end
+    local more = open and open.goldPerHour > 0 and p.goldPerHour and (p.goldPerHour / open.goldPerHour - 1) * 100
+    local tiles = { { p.perCatch and Money(p.perCatch) or "-", "value per catch" }, { tostring(p.visits), "pools fished" },
+        { more and ("%+.0f%%"):format(more) or "-", "to open water", tip = open and { title = L("Gold/h"), LF("Open water brings %s per hour", Money(open.goldPerHour)) } or nil } }
+    local sides, width = parts.Sides(book.BOX, lines, tiles, shown and shown.id, p.loot[1] and p.loot[1].id)
+    return { panel = sides, left = width }
 end
 
 --------------------------------------------------------------------
@@ -273,17 +261,16 @@ end
 
 local function Page(route, query)
     local pools = fm.JournalPools()
-    if type(route.entry) == "string" then
-        local chosen
-        for _, p in ipairs(pools) do if p.name == route.entry then chosen = p end end
-        if chosen then return { title = chosen.name, list = PoolTable(pools, query, chosen), detail = PoolPage(chosen, pools.open) } end
-    end
     local fish, boxes = Fish(), Boxes()
     local view = (route.view == "boxes" or route.view == "pools") and route.view or "fish"
     local page = { views = { { "fish", L("Fish") .. " " .. #fish }, { "boxes", L("Containers") .. " " .. #boxes }, { "pools", L("Pools") .. " " .. #pools } }, view = view }
-    if view == "pools" then page.full = PoolTable(pools, query) else CardTable(page, view == "boxes" and boxes or fish, query, view, route.fish) end
+    if view ~= "pools" then
+        CardTable(page, view == "boxes" and boxes or fish, query, view, route.entry)
+        return page
+    end
+    page.full = PoolTable(pools, query, route.entry)
+    for _, p in ipairs(pools) do if p.name == route.entry then page.title, page.box = p.name, PoolBox(p, pools.open) end end
     return page
 end
 
-book.Add{ key = "collection", name = "Collection", icon = "Interface/Icons/INV_Misc_Note_02", order = 1, Page = Page,
-    TableView = function(entry) return entry and "pools" or nil end }
+book.Add{ key = "collection", name = "Collection", icon = "Interface/Icons/INV_Misc_Note_02", order = 1, Page = Page }

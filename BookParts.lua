@@ -57,6 +57,34 @@ end
 function parts.Item(id) return { name = parts.Label(id), icon = parts.Icon(id), tip = parts.Tip(id) } end
 
 --------------------------------------------------------------------
+-- The box with the details
+--------------------------------------------------------------------
+
+-- the small map: a zone with the waters and pools of this fish, `width` wide; without one, or if none are known for it (the trophy fish), with all of them
+local small
+local function SmallMap(map, id, width)
+    if not small then
+        small = CreateFrame("Frame", nil, fm.book.Frame())
+        fm.spots.MakeMap(small, function() fm.book.OpenMap(small.map.id, small.map.item) end)
+    end
+    fm.spots.DrawMap(small, fm.spots.MapOf(map, id and fm.spots.OnMap(map)[id] and id or nil), width)
+    return { host = small, height = fm.spots.Height(width) }
+end
+
+-- what the edges, the space between the sides and the room of the scroll bars take of the box: in height, in width
+local AROUND, BESIDE = 20, 50
+
+-- The two sides of a box this high: lines at the left; at the right tiles (nil: none) and under them the map of a zone, as large as the
+-- room is high. Second value: how wide the left side is. Without tiles and map there is only one side.
+function parts.Sides(high, lines, tiles, map, item)
+    high = high - AROUND - (tiles and list.HEIGHTS.tiles or 0)
+    local width, right = math.floor(high * 1.5), {}
+    if tiles then right[1] = { tiles = tiles, short = 24 } end -- beside the cross
+    if map then right[#right + 1] = SmallMap(map, item, width) end
+    return { lines, #right > 0 and right or nil }, fm.book.WIDTH - BESIDE - width
+end
+
+--------------------------------------------------------------------
 -- Items in groups
 --------------------------------------------------------------------
 
@@ -75,8 +103,9 @@ end
 
 local folded = {} -- [group] = true, for all pages, not saved
 
--- All items under the heads of their groups, each group with its sums; a click on a head folds it.
-function parts.Loot(items, empty)
+-- All items under the heads of their groups, each group with its sums; a click on a head folds it. narrow: without the bars
+-- and the price of one, which is in the tooltip too.
+function parts.Loot(items, narrow)
     local all, groups = 0, {}
     for _, item in ipairs(parts.Sorted(items)) do
         local key = parts.Group(item.id)
@@ -86,7 +115,12 @@ function parts.Loot(items, empty)
         item.price = parts.Price(item.id)
         g.n, g.value, all = g.n + item.n, g.value + (item.price or 0) * item.n, all + item.n
     end
-    if all == 0 then return { { note = L(empty or "Nothing caught yet.") } } end
+    local function Cells(first, ...)
+        local out = { first, ... }
+        if narrow then table.remove(out, #out - 1); if first.bar then table.remove(out, 1) end end
+        return out
+    end
+    if all == 0 then return { { note = L("Nothing caught yet.") } } end
     local lines = {}
     local most = 0
     for _, g in pairs(groups) do most = math.max(most, g[1].n) end
@@ -95,21 +129,21 @@ function parts.Loot(items, empty)
         if g then
             local first = #lines == 0 -- the titles of the columns stand in the first head only
             if first then
-                lines[1] = { head = "", cells = { { text = L("Count"), width = 44, color = list.GREY }, { text = L("Share"), width = 44, color = list.GREY },
-                    { text = L("Each"), width = 66, color = list.GREY }, { text = L("Total"), width = 76, color = list.GREY } } }
+                lines[1] = { head = "", cells = Cells({ text = L("Count"), width = 44, color = list.GREY }, { text = L("Share"), width = 44, color = list.GREY },
+                    { text = L("Each"), width = 66, color = list.GREY }, { text = L("Total"), width = 76, color = list.GREY }) }
             end
             lines[#lines + 1] = { head = L(def[2]), count = #g, arrow = folded[key] and "closed" or "open",
                 click = function() folded[key] = not folded[key] or nil; fm.book.Refresh() end,
-                cells = { { text = tostring(g.n), width = 44 }, { text = parts.Percent(g.n, all), width = 44 }, { text = "", width = 66 },
-                    { text = parts.Money(g.value), width = 76 } } }
+                cells = Cells({ text = tostring(g.n), width = 44 }, { text = parts.Percent(g.n, all), width = 44 }, { text = "", width = 66 },
+                    { text = parts.Money(g.value), width = 76 }) }
             if not folded[key] then
                 for _, item in ipairs(g) do
                     local row = parts.Item(item.id)
                     row.cells = function()
-                        return { { width = 70, bar = item.n / most }, { text = tostring(item.n), width = 44 },
+                        return Cells({ width = 70, bar = item.n / most }, { text = tostring(item.n), width = 44 },
                             { text = parts.Percent(item.n, all), width = 44, color = list.GREY },
                             { text = item.price and parts.Money(item.price) or "-", width = 66 },
-                            { text = item.price and parts.Money(item.price * item.n) or "-", width = 76 } }
+                            { text = item.price and parts.Money(item.price * item.n) or "-", width = 76 })
                     end
                     lines[#lines + 1] = row
                 end
@@ -130,7 +164,7 @@ function parts.Most(items, count, all)
             rows[#rows + 1] = row
         end
     end
-    table.insert(rows, 1, { head = L("Most caught"), click = kinds > 0 and all or nil,
+    table.insert(rows, 1, { head = L("Most caught"), count = total > 0 and total or nil, click = kinds > 0 and all or nil,
         cells = kinds > 0 and { { text = LF("all %d", kinds), width = 70, arrow = true, color = list.GREY } } or nil })
     if kinds == 0 then rows[2] = { note = L("Nothing caught yet.") } end
     return rows

@@ -1,5 +1,5 @@
--- BookZones.lua: the tab "Zones" of the journal. The table compares all zones; a zone's page shows what decides a trip,
--- its catches, its waters and sub-zones, its map and the gear it asks for. An entry is a map id (or the name of a zone
+-- BookZones.lua: the tab "Zones" of the journal. The table compares all zones; the box of the open one shows what
+-- decides a trip and its map, its catches, its waters and sub-zones and the gear it asks for (the part of the route). An entry is a map id (or the name of a zone
 -- without one), "map:area" for a sub-zone with a skill of its own, or "here": where you stand, it goes with you.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -112,12 +112,12 @@ end
 -- The table
 --------------------------------------------------------------------
 
-local function Go(entry, view) book.Go({ tab = "zones", entry = entry, view = view }) end
+local function Go(entry, part) book.Go({ tab = "zones", entry = entry, part = part }) end
 
 local function Columns()
     return {
         { name = "Zone", get = function(z) return z.name end },
-        { name = "Gold/h", width = 76, beside = true, get = function(z) return z.journal and z.journal.goldPerHour end, text = function(z) return z.journal and Money(z.journal.goldPerHour) end },
+        { name = "Gold/h", width = 76, get = function(z) return z.journal and z.journal.goldPerHour end, text = function(z) return z.journal and Money(z.journal.goldPerHour) end },
         { name = "Time", width = 92, get = function(z) return z.journal and z.journal.seconds end, text = function(z) return z.journal and fm.Duration(z.journal.seconds) end },
         { name = "Catches/h", width = 80, get = function(z) return z.journal and z.journal.catchesPerHour end,
             text = function(z) return z.journal and ("%.0f"):format(z.journal.catchesPerHour or 0) end },
@@ -126,27 +126,27 @@ local function Columns()
     }
 end
 
-local pageFor -- the zone of the page the list was last drawn for
+local lastOpen -- the open zone when the table was last drawn
 
--- With the zone of a page: the list beside it.
-local function ZoneTable(fished, new, query, entry, view)
-    local columns, beside = Columns(), entry ~= nil
-    if entry ~= pageFor then
-        pageFor = entry
+local function ZoneTable(fished, new, query, entry)
+    local columns = Columns()
+    if entry ~= lastOpen then
+        lastOpen = entry
         for _, z in ipairs(new) do newOpen = newOpen or z.id == entry end -- the chosen one can be seen
     end
     local function Name(z) return z.name end
     local function Row(z, color)
-        return { id = z.id, name = z.name, color = color, on = entry == z.id, click = function() Go(z.id, view) end }
+        local on = entry == z.id
+        return { id = z.id, name = z.name, color = color, on = on, click = function() book.Toggle(on and book.Route().entry or z.id) end } -- open as "here" or a sub-zone too
     end
-    local lines = list.Table({ columns = columns, items = fm.Found(fished, query, Name), state = tableSort, again = book.Refresh, beside = beside,
+    local lines = list.Table({ columns = columns, items = fm.Found(fished, query, Name), state = tableSort, again = book.Refresh,
         row = function(z) return Row(z) end })
     if #fished == 0 then lines[2] = { note = L("No zone has data yet. Cast a line, and this table fills.") } end
     new = fm.Found(new, query, Name)
     if #new > 0 then
         local open = newOpen or query ~= ""
         lines[#lines + 1] = { head = L("Not fished yet"), count = #new, arrow = open and "open" or "closed", click = function() newOpen = not newOpen; book.Refresh() end }
-        local more = open and list.Table({ columns = columns, items = new, state = tableSort, again = book.Refresh, beside = beside,
+        local more = open and list.Table({ columns = columns, items = new, state = tableSort, again = book.Refresh,
             row = function(z) return Row(z, GREY) end }) or {}
         for i = 2, #more do lines[#lines + 1] = more[i] end
     end
@@ -167,13 +167,13 @@ local function SubZones(id)
     return subs
 end
 
-local VISITED = 8
+local MOST = 5
 
 local function MostVisited(z)
     local subs = SubZones(z.id)
-    local rows = { { head = L("Most visited"), click = #subs > 0 and function() group = "subs"; Go(z.id, "places") end or nil,
+    local rows = { { head = L("Most visited"), click = #subs > 0 and function() group = "subs"; Go(book.Route().entry, "places") end or nil,
         cells = #subs > 0 and { { text = LF("all %d", #subs), width = 70, arrow = true, color = GREY } } or nil } }
-    for i = 1, math.min(VISITED, #subs) do
+    for i = 1, math.min(MOST, #subs) do
         local s = subs[i]
         rows[#rows + 1] = { name = s.name, cells = { { text = tostring(s.casts), width = 40 }, { text = Percent(s.catches, s.casts), width = 40, color = GREY } },
             tip = { title = s.name, LF("%d casts, %s caught", s.casts, Percent(s.catches, s.casts)) } }
@@ -182,30 +182,20 @@ local function MostVisited(z)
     return rows
 end
 
+-- What the table does not say; the map stands beside it.
 local function Overview(z, sub, place)
-    local tile = fm.SkillTile(type(z.id) == "number" and z.id or nil, sub)
-    local needs = { (tile[3] or "") .. tile[1], tile[2] }
-    local lines = { { title = z.name, icon = parts.ZONE_ICON } }
-    local function Add(line) lines[#lines + 1] = line end
-    local j = z.journal
-    if j then
-        Add({ cap = j.n == 1 and L("From 1 session") or LF("From %d sessions", j.n) })
-        Add({ tiles = { { Money(j.goldPerHour), "gold per hour" }, { fm.Duration(j.seconds), "fished" }, { ("%.0f"):format(j.catchesPerHour or 0), "catches per hour" },
-            { j.catches > 0 and Money(j.value / j.catches) or "-", "value per catch" } } })
-    end
+    local id = type(z.id) == "number" and z.id or nil
+    local tile, j = fm.SkillTile(id, sub), z.journal
+    local away, of = fm.RecentEscapes(z.recent)
+    local lines = { { tiles = { { j and j.catches > 0 and Money(j.value / j.catches) or "-", "value per catch" },
+        { of > 0 and Percent(away, of) or "-", "got away", tip = of > 0 and { title = L("got away"), LF("last %d casts", of) } or nil }, { (tile[3] or "") .. tile[1], tile[2] } } } }
+    if id then lines[2] = { advice = (fm.check.Hint(fm.check.Look(place))) } end
     if z.casts > 0 then
-        Add({ cap = LF("From all %d casts", z.casts) })
-        local away, of = fm.RecentEscapes(z.recent)
-        Add({ tiles = { { tostring(z.catches), "catches" }, of > 0 and { Percent(away, of), LF("got away, last %d casts", of) } or { "-", "got away" }, needs } })
-    else
-        Add({ gap = 6 })
-        Add({ tiles = { needs } })
+        for _, more in ipairs({ parts.Most(z.items, MOST, function() Go(book.Route().entry, "loot") end), MostVisited(z) }) do
+            for _, line in ipairs(more) do lines[#lines + 1] = line end
+        end
     end
-    if type(z.id) == "number" then Add({ advice = (fm.check.Hint(fm.check.Look(place))) }) end
-    if z.casts > 0 then
-        Add({ pair = { parts.Most(z.items, VISITED, function() Go(z.id, "loot") end), MostVisited(z) } })
-    end
-    return lines
+    return parts.Sides(book.BOX - list.STRIP, lines, nil, id)
 end
 
 --------------------------------------------------------------------
@@ -385,22 +375,18 @@ local function Page(route, query)
     if not z then
         return { search = "Search a zone", full = ZoneTable(fished, new, query) }
     end
-    local views = { { "overview", L("Overview") }, { "loot", L("Catches") }, { "places", L("Places") } }
-    if type(z.id) == "number" then
-        views[4], views[5] = { "map", L("Map"), function() book.OpenMap(z.id) end }, { "gear", L("Gear") }
-    end
-    local view = "overview"
-    for _, v in ipairs(views) do if v[1] == route.view and not v[3] then view = route.view end end
-    local page = { title = (view == "gear" or route.entry == HERE) and sub and z.name .. ": " .. sub or z.name, views = views, view = view, search = "Search a zone" }
-    if view ~= "gear" and route.entry ~= HERE then sub, place = nil, { map = z.id } end -- the others are about the whole zone
-    page.list = ZoneTable(fished, new, query, z.id, route.view)
-    if view == "loot" then page.detail = Catches(z)
-    elseif view == "places" then page.detail = Places(z)
-    elseif view == "gear" then page.detail = Gear(z, sub, place)
-    else
-        page.detail = Overview(z, sub, place)
-    end
-    return page
+    local spec = { { "overview", "Overview" }, { "loot", "Catches" }, { "places", "Places" }, type(z.id) == "number" and { "gear", "Gear" } or nil }
+    local part, views = "overview", {}
+    for _, v in ipairs(spec) do if v[1] == route.part then part = v[1] end end
+    for i, v in ipairs(spec) do views[i] = { name = L(v[2]), on = v[1] == part, click = function() Go(route.entry, v[1]) end } end
+    local title = (part == "gear" or route.entry == HERE) and sub and z.name .. ": " .. sub or z.name
+    if part ~= "gear" and route.entry ~= HERE then sub, place = nil, { map = z.id } end -- the others are about the whole zone
+    local sides, width
+    if part == "loot" then sides = { Catches(z) }
+    elseif part == "places" then sides = { Places(z) }
+    elseif part == "gear" then sides = { Gear(z, sub, place) }
+    else sides, width = Overview(z, sub, place) end
+    return { title = title, search = "Search a zone", full = ZoneTable(fished, new, query, z.id), box = { panel = sides, left = width, views = views } }
 end
 
 book.Add{ key = "zones", name = "Zones", icon = parts.ZONE_ICON, order = 2, Page = Page, Map = Map }
@@ -408,6 +394,6 @@ book.Add{ key = "zones", name = "Zones", icon = parts.ZONE_ICON, order = 2, Page
 -- The gear for the water you stand at; a second time closes the journal (the zone block, Zone.lua).
 function fm.OpenSkillCheck()
     local route = book.IsShown() and book.Route()
-    if route and route.tab == "zones" and route.entry == HERE and route.view == "gear" then return fm.ToggleJournal() end
-    book.Open({ tab = "zones", entry = HERE, view = "gear" })
+    if route and route.tab == "zones" and route.entry == HERE and route.part == "gear" then return fm.ToggleJournal() end
+    book.Open({ tab = "zones", entry = HERE, part = "gear" })
 end

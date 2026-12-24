@@ -205,14 +205,16 @@ function fm.JournalPools()
     local byName = {}
     local function Pool(name)
         local p = byName[name]
-        if not p then p = { name = name, catches = 0, loot = {}, total = 0, visits = 0, visited = 0 }; byName[name] = p end
+        if not p then p = { name = name, catches = 0, loot = {}, visits = 0, visited = 0, zones = {} }; byName[name] = p end
         return p
     end
-    for _, spots in pairs(fm.db.poolSpots or {}) do
+    for map, spots in pairs(fm.db.poolSpots or {}) do
+        map = tonumber(map)
         for _, spot in ipairs(spots) do
             if spot.name and fm.IsPoolName(spot.name) then -- older spots may carry "Fishing Bobber"
                 local p = Pool(spot.name)
                 p.catches = p.catches + spot.n
+                if map and spot.n > 0 then p.zones[map] = (p.zones[map] or 0) + spot.n end
                 if (spot.visits or 0) > 0 then p.visits, p.visited = p.visits + spot.visits, p.visited + spot.n end -- spots from before visits were counted have none
             end
         end
@@ -223,7 +225,6 @@ function fm.JournalPools()
         for id, n in pairs(items) do
             -- n catches had the item; amount items in all (older data has no amount: one per catch)
             p.loot[#p.loot + 1] = { id = id, n = n, amount = math.max(amounts[id] or 0, n) }
-            p.total = p.total + n
         end
     end
     local out = {}
@@ -231,7 +232,7 @@ function fm.JournalPools()
         if p.visits > 0 then p.perPool = p.visited / p.visits end -- catches one pool gives on average
         local s = fm.db.poolStats and fm.db.poolStats[p.name]
         if s and s.secs >= MIN_RATE_SECONDS then p.perHour, p.goldPerHour = s.n / s.secs * 3600, s.value / s.secs * 3600 end
-        for _, l in ipairs(p.loot) do l.pct = l.n / p.total * 100 end
+        if s and s.n > 0 then p.perCatch = s.value / s.n end
         table.sort(p.loot, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
         out[#out + 1] = p
     end
