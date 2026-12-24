@@ -73,6 +73,7 @@ assert(#Draw() == 1, "a square minimap has corners"); GetMinimapShape = nil
 ns.db.poolMinimap = false; ns.poolMap.Refresh(); assert(mini.shown == false, "option off")
 ns.db.poolMinimap = true; ns.poolMap.Refresh(); assert(mini.shown == true, "and on")
 
+local picked; ns.water = { Picked = function() return picked end, Keep = function() end } -- WaterMap.lua
 -- the map of the waters: the same icons on the canvas of a row, not made again while nothing changed, gone on another map
 local row = { canvas = plain("Frame"), box = plain("Frame") }
 local options, refreshed, redrawn = {}, 0, 0
@@ -87,7 +88,9 @@ ns.db.poolSpots[7][1].n = 9; ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolP
 ns.DrawPoolPins(row, 7, 1800, 1200); assert(#row.poolPins == 2 and at[row.poolPins[1]][1] == 900, "zoomed: moved, not more")
 local tip = {}
 ns.Tooltip = function() return { SetOwner = function() end, SetText = function() end, AddLine = function(_, s) tip[#tip + 1] = s end, Show = function() end } end
-row.poolPins[1].scripts.OnEnter(row.poolPins[1]); assert(#tip == 2 and tip[1]:find("Oily Blackmouth School"), "what was caught there")
+local one = row.poolPins[1]; one.scripts.OnEnter(one); assert(not tip or #tip == 0, "the mouse only lights it up"); assert(row.poolOver == one and one.glow.shown); one.scripts.OnLeave(one); assert(not row.poolOver and not one.glow.shown)
+picked = one.cluster; ns.LightPools(row); assert(one.glow.shown and not row.poolPins[2].glow.shown, "lit while its tooltip is open"); picked = nil; ns.LightPools(row)
+row.poolPins[1].Tip(); assert(#tip == 2 and tip[1]:find("Oily Blackmouth School"), "what was caught there")
 ns.DrawPoolPins(row, 77, 900, 600); assert(not row.poolPins[1].shown and not row.poolPins[2].shown and not row.poolControls.shown, "another map: none, no sliders")
 -- its sliders: the values of the settings, the icons follow at once
 ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolControls.shown and options.poolMapSize and options.poolMapOpacity, "sliders where pools are")
@@ -114,7 +117,7 @@ assert(#grey == 1 and #gold == 2, "one not fished, two fished: " .. #grey .. ", 
 assert(at[gold[1]][1] == 508 and #gold[1].cluster.names == 2 and gold[1].isGrey == false, "both schools on the known place, in colour")
 assert(grey[1].cluster.x == 0.8, "the far one is not fished"); assert(gold[1].height == 11 and grey[1].height == 10, "over the grey ones")
 row.canvas.GetFrameLevel = function() return 50 end; ns.DrawPoolPins(row, 7, 2000, 2000); assert(gold[1].height == 56 and grey[1].height == 55, "the window was raised: still on its map")
-tip = {}; grey[1].scripts.OnEnter(grey[1]); assert(#tip == 1 and tip[1] == "Not fished yet", "says so")
+tip = {}; grey[1].Tip(); assert(#tip == 1 and tip[1] == "Not fished yet", "says so")
 ns.db.poolSpots[7][5] = { name = "Sagefish School", x = 0.803, y = 0.8, n = 1, visits = 1 }
 ns.DrawPoolPins(row, 7, 1000, 1000); grey, gold = Grey(); assert(#grey == 0 and #gold == 3, "fished there: not grey any more")
 ns.db.poolSpots[7][5] = nil; px, py, radius = 0.8, 0.8, 100
@@ -134,8 +137,8 @@ ns.db.poolSpots[7] = { { name = "Sagefish School", x = 0.42, y = 0.45, n = 1, vi
 Again(); assert(Tiers() == "1 0 4 1 4", "of the place, a new place as the next one that has a trunk: " .. Tiers())
 local first, none, third = row.poolPins[1], row.poolPins[2], row.poolPins[3]
 assert(rim[first] and rim[third] and not rim[none] and color[first][3] == 1 and color[third][2] == 0.35, "a colour of its own, none: the rim of the picture")
-tip = {}; third.scripts.OnEnter(third); assert(tip[1]:find("t trunk 21228", 1, true) and tip[2] == "Not fished yet", "named: " .. tostring(tip[1])); tip = {}; none.scripts.OnEnter(none); assert(tip[1] == "Not fished yet", "no trunk: no line")
-ns.poolTiers[7] = "204"; Again(); tip = {}; first.scripts.OnEnter(first); assert(rim[first] and color[first][1] == 0.12 and color[first][3] == 0 and tip[1]:find("t trunk 21113", 1, true), "the Watertight Trunk is green")
+tip = {}; third.Tip(); assert(tip[1]:find("t trunk 21228", 1, true) and tip[2] == "Not fished yet", "named: " .. tostring(tip[1])); tip = {}; none.Tip(); assert(tip[1] == "Not fished yet", "no trunk: no line")
+ns.poolTiers[7] = "204"; Again(); tip = {}; first.Tip(); assert(rim[first] and color[first][1] == 0.12 and color[first][3] == 0 and tip[1]:find("t trunk 21113", 1, true), "the Watertight Trunk is green")
 -- looking for a fish or a trunk: only the places with it, all as solid as the slider says
 do
     local solidOf = {}
@@ -157,7 +160,7 @@ ns.db.poolSpots[7][1].trunks = { [21150] = 2, [21228] = 1 }; Again(); assert(Tie
 ns.poolPlaces[7], ns.poolTiers[7] = { 42000, 45000, 70000, 75000 }, "44"; Again(); assert(Tiers() == "3 4", "surer than the list: " .. Tiers()); ns.poolPlaces[7], ns.poolTiers[7] = nil, nil
 -- the pools that can appear at a place: what was fished there stands with its catches, the rest below
 ns.poolPlaces[7], ns.poolKinds[7] = { 42000, 45000, 70000, 75000, 90000, 90000 }, "dh gh -"; Again()
-local function Lines(i) tip = {}; row.poolPins[i].scripts.OnEnter(row.poolPins[i]); return table.concat(tip, " / ") end
+local function Lines(i) tip = {}; row.poolPins[i].Tip(); return table.concat(tip, " / ") end
 assert(Lines(1):find("Sagefish School: 1 catches, fished 1 times / Can also appear here: / Floating Wreckage", 1, true), Lines(1))
 ns.db.poolSpots[7] = nil; Again(); assert(Lines(1) == "Not fished yet / Can appear here: / Sagefish School / Floating Wreckage", Lines(1))
 assert(Lines(2):find("School of Tastyfish (tournament) / Floating Wreckage", 1, true), Lines(2)); assert(Lines(3) == "Not fished yet", Lines(3))
@@ -180,7 +183,7 @@ do
         local n, bundle = 0, nil; for _, pin in ipairs(row.poolPins) do if pin.shown then n = n + 1; if pin.cluster.count then bundle = pin end end end return n, bundle end
     local n, bundle = Shown(1); assert(n == 2 and bundle and bundle.cluster.count == 3 and bundle.cluster.new == 2, "three as one: " .. n)
     assert(at[bundle][1] == 410, "on the place in their middle: " .. at[bundle][1]); assert(bundle.cluster.tier == 0 and #bundle.cluster.tiers == 2, "two trunks: no colour of one")
-    tip = {}; bundle.scripts.OnEnter(bundle); local text = table.concat(tip, " / ")
+    tip = {}; bundle.Tip(); local text = table.concat(tip, " / ")
     assert(text:find("2 not fished yet / Sagefish School: 2 catches, fished 1 times / Can also appear here: / Floating Wreckage", 1, true), text)
     n, bundle = Shown(0.25); assert(n == 4 and not bundle, "closer in: each for itself, " .. n)
     n, bundle = Shown(1); assert(n == 2 and bundle, "and back")

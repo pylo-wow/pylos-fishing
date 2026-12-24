@@ -12,6 +12,7 @@ for _, name in ipairs({ "CatchMap", "Waters", "ZoneFish", "WaterMap" }) do asser
 local water, spots, db = ns.water, ns.spots, ns.db
 local poolsOf, poolsFor
 ns.SkillTile = function(_, sub) return { sub == "area2" and "330 / 425" or "-", "skill: catch / safe", "" } end -- Journal.lua
+ns.LightPools = function() end
 ns.DrawPoolPins = function(_, mapID, _, _, item) poolsOf, poolsFor = mapID, item end -- PoolMap.lua
 C_Map = { GetAreaInfo = function(id) return "area" .. id end }
 
@@ -146,6 +147,17 @@ Click()
 assert(own.open and pond.red == 0.27 and shown.title == "area1 (sea)" and table.concat(shown, ",") == "Can be caught here:,|Ticon:16:16|t item9,|Ticon:16:16|t item11,|Ticon:16:16|t item12" and laid == 11 and sea.red == 1, "a water without catches")
 Click(); assert(not own.open, "the same water again: closed"); Click(mx + 9); assert(not own.open, "dragged: no click"); mx = 250; Click(); assert(own.open); mx = 200; Click(); assert(not own.open, "beside the waters: closed")
 mx = 250; Click(); row.scripts.OnHide(); assert(not own.open, "the map is gone"); spots.DrawMap(row, map, 300)
+-- the pools: the same tooltip, one at a time; it stays while they stand together, zoomed out of each other it closes
+do
+    local pools, asked = { x = 0.1, y = 0.1, count = 3 }, nil
+    local pin = { cluster = pools }; pin.Tip = function(t) asked = t; t:Show() end
+    mx = 36; Click(); assert(own.open and pond.red == 1)
+    row.poolOver = pin; Click(); assert(own.open and asked == own and water.Picked() == pools and pond.red ~= 1, "the icon over the water comes first")
+    local again = { x = 0.1, y = 0.1, count = 3 }; water.Keep(row, { again }); assert(own.open and water.Picked() == again, "drawn anew")
+    spots.DrawMap(row, map, 300); assert(own.open, "a water map drawn again does not close it")
+    pin.cluster = again; Click(); assert(not own.open and not water.Picked(), "again: closed")
+    Click(); water.Keep(row, { { x = 0.1, y = 0.1 } }); assert(not own.open, "not together any more"); row.poolOver = nil
+end
 mx = 290; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85, "far out, where the sea has faded: nothing")
 mx = 200; row.watch.scripts.OnUpdate(); assert(sea.red == 0.85, "beside it: nothing")
 water.Point(zone[1]); assert(pond.red == 1); spots.DrawMap(row, map, 330); assert(pond.red == 1 and row.waterTiles[3].shown and row.waterUsed == 10, "resized: still golden"); spots.DrawMap(row, map, 300); row.box.scripts.OnLeave(); assert(pond.red == 0.27 and not row.watch.shown, "gone")

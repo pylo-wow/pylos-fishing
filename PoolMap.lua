@@ -250,11 +250,11 @@ local function Pin(parent)
     pin.glow:SetBlendMode("ADD")
     pin.glow:SetAlpha(0.35)
     pin.glow:Hide()
-    function pin.Tip()
+    function pin.Tip(tip) -- tip: one that stays open, placed by who asks for it
         local c = pin.cluster
         if not c then return end
-        local GameTooltip = fm.Tooltip()
-        GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
+        local GameTooltip = tip or fm.Tooltip()
+        GameTooltip:SetOwner(tip and pin.ground or pin, tip and "ANCHOR_NONE" or "ANCHOR_RIGHT")
         GameTooltip:SetText(c.count and LF("%d fishing pools", c.count) or L("Fishing pool"), 1, 0.82, 0)
         for _, tier in ipairs(c.tiers or TRUNKS[c.tier] and { c.tier } or {}) do
             local trunk = TRUNKS[tier]
@@ -358,6 +358,11 @@ end
 
 -- The pools of a map on a row of CatchMap.lua, its canvas is `width` x `height`; the pins move with it. item: only the
 -- places with this fish or trunk.
+-- lights up the icon under the mouse and the one whose tooltip is open
+function fm.LightPools(row)
+    for _, pin in ipairs(row.poolPins or {}) do pin.glow:SetShown(pin == row.poolOver or pin.cluster ~= nil and pin.cluster == fm.water.Picked()) end
+end
+
 function fm.DrawPoolPins(row, mapID, width, height, item)
     local spots = fm.db.poolSpots and fm.db.poolSpots[mapID] or {}
     local count, named = 0, 0 -- new catches change the tooltip, a spot gets its name later
@@ -376,11 +381,16 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
     local size = fm.db.poolMapSize
     local big = math.max(BUNDLE, size * 1.2)
     clusters = Bundles(clusters, width, height, size, big)
+    fm.water.Keep(row, clusters)
     for i, c in ipairs(clusters) do
         local pin = row.poolPins[i]
         if not pin then
             pin = Pin(row.canvas)
-            pin:SetMouseClickEnabled(false) -- a click goes to the map under it, to drag it
+            pin:SetMouseClickEnabled(false) -- a click goes to the map under it: to drag it, or to open the tooltip (fm.water.Click)
+            pin:SetScript("OnEnter", function(self) row.poolOver = self; fm.LightPools(row) end)
+            local function Leave(self) if row.poolOver == self then row.poolOver = nil end; fm.LightPools(row) end
+            pin:SetScript("OnLeave", Leave)
+            pin:SetScript("OnHide", Leave)
             row.poolPins[i] = pin
         end
         Fill(pin, c)
@@ -395,7 +405,8 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
         pin:SetPoint("CENTER", row.canvas, "TOPLEFT", c.x * width, -c.y * height)
         pin:Show()
     end
-    for i = #clusters + 1, #row.poolPins do row.poolPins[i]:Hide() end
+    for i = #clusters + 1, #row.poolPins do row.poolPins[i].cluster = nil; row.poolPins[i]:Hide() end
+    fm.LightPools(row)
     if all[1] and not row.poolControls then row.poolControls = Controls(row) end
     if row.poolControls then
         row.poolControls:SetShown(all[1] ~= nil)

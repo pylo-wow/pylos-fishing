@@ -185,7 +185,7 @@ local TILE, SHEET = 32, 1024 -- pixels: a tile in the picture, the width of the 
 local EDGE = 3 -- pixels beside a water that still count, a pond is small
 
 local pointed -- the water under the mouse
-local picked, pickedOn -- the water whose tooltip is open, and the map it was clicked on
+local picked, pickedOn -- the water or the pools (a cluster of PoolMap.lua) whose tooltip is open, and the map it was clicked on
 local maps = {} -- [row of CatchMap.lua] = true: the maps that show waters
 
 -- the tiles of one layer of a water, put on the map: { from, to } in row.waterTiles
@@ -316,12 +316,14 @@ local function Follow(row)
     water.Point(Under(row, x, y))
 end
 
--- The tooltip of a water stays open where it was clicked: one of its own, those of the pools come and go beside it.
+-- The tooltip of a water or of pools stays open where it was clicked, one at a time. pin: the icon of the pools.
 local pickTip
-local function Pick(row, one)
-    local before = picked
+local function Pick(row, one, pin)
+    local before, beforeOn = picked, pickedOn
     picked, pickedOn = one, one and row
-    Repaint(before, one)
+    Repaint(before and before.layers and before, one and one.layers and one)
+    if beforeOn then fm.LightPools(beforeOn) end
+    fm.LightPools(row)
     if not one then
         if pickTip then pickTip:Hide() end
         return
@@ -330,19 +332,31 @@ local function Pick(row, one)
         pickTip = CreateFrame("GameTooltip", "PylosFishingWaterTooltip", fm.Root(), "GameTooltipTemplate")
         pickTip:SetFrameStrata("TOOLTIP")
     end
-    water.Tip(row.box, "ANCHOR_NONE", one, row.map.id, pickTip)
+    if pin then pin.Tip(pickTip) else water.Tip(row.box, "ANCHOR_NONE", one, row.map.id, pickTip) end
     local x, y = GetCursorPosition()
     local scale = pickTip:GetEffectiveScale()
     pickTip:ClearAllPoints()
     pickTip:SetPoint("BOTTOMLEFT", fm.Root(), "BOTTOMLEFT", x / scale + 12, y / scale + 4)
 end
 
--- A click on the map: opens the tooltip of the water there; on the same water again, or beside the waters, closes it.
+-- A click on the map: opens the tooltip of the pools or the water there; on the same again, or beside them, closes it.
 function water.Click(row)
-    if not row.waterShows then return end
-    local one = Under(row, fm.spots.Cursor(row))
+    local pin = row.poolOver
+    local one = pin and pin.cluster
+    if not one and row.waterShows then one = Under(row, fm.spots.Cursor(row)) end
     if one == picked then one = nil end
-    if one or picked then Pick(row, one) end
+    if one or picked then Pick(row, one, pin) end
+end
+
+function water.Picked() return picked end
+
+-- The pools of this map are drawn anew: the open tooltip stays if they still stand together at the same place.
+function water.Keep(row, clusters)
+    if not picked or picked.layers or pickedOn ~= row then return end
+    for _, c in ipairs(clusters) do
+        if c.x == picked.x and c.y == picked.y and c.count == picked.count then picked = c return end
+    end
+    water.Close(row)
 end
 
 function water.Close(row) -- the tooltip opened on this map
@@ -361,7 +375,7 @@ end
 
 -- Draws the waters of the map into its canvas, `width` wide; fished: water.Fished, nil takes them off the row.
 function water.Draw(row, fished, width)
-    if picked and (not fished or picked.map ~= row.map.id) then water.Close(row) end
+    if picked and picked.layers and (not fished or picked.map ~= row.map.id) then water.Close(row) end
     if not row.waterTiles then
         if not fished then return end
         row.waterTiles = {}
