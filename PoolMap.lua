@@ -18,15 +18,19 @@ local layer, pins, hooked = nil, {}, false
 -- always = a known place whose pools do not belong to the fishing tournament, tier = the trunk in its pools, 1 to 4 }.
 local TRUNKS = { { 20708, 1, 1, 1 }, { 21113, 0.12, 1, 0 }, { 21150, 0.2, 0.55, 1 }, { 21228, 0.75, 0.35, 1 } } -- the trunk of a tier, its colour
 
--- The trunk that came out of the pools of a map most often: for the zones without known places.
-local function TierOf(mapID)
-    local best, most = nil, 0
-    for tier, trunk in ipairs(TRUNKS) do
-        local n = 0
-        for _, field in pairs(fm.db.catchSpots and fm.db.catchSpots[mapID] or {}) do n = n + (field.pool and field.pool[trunk[1]] or 0) end
-        if n > most then best, most = tier, n end
+local TIER = {}
+for tier, trunk in ipairs(TRUNKS) do TIER[trunk[1]] = tier end
+
+-- The Riverglades have no known places; seen in game: Mithril Bound by the sea, Iron Bound inland. Other zones: nil.
+local RIVERGLADES, bySea = 2548, {}
+local function ByWater(mapID, x, y)
+    if mapID ~= RIVERGLADES then return nil end
+    local key = math.floor(x * 1000) * 1000 + math.floor(y * 1000)
+    if bySea[key] == nil then
+        local one = fm.water.Near(fm.water.Of(mapID), x, y, 100)
+        bySea[key] = one and (one.sea and 4 or 3) or false
     end
-    return best
+    return bySea[key] or nil
 end
 
 local function Clusters(mapID)
@@ -37,7 +41,7 @@ local function Clusters(mapID)
     for i = 1, #known, 2 do out[#out + 1] = { x = known[i] / 1e5, y = known[i + 1] / 1e5, pools = {}, names = {}, always = true } end
     local tiers = fm.poolTiers[mapID]
     for i, c in ipairs(out) do c.tier = tiers and tonumber(tiers:sub(i, i)) or 0 end
-    local count, all = #out, not tiers and TierOf(mapID) or nil
+    local count = #out
     for _, i in ipairs(fm.tournamentPlaces[mapID] or {}) do out[i].always = false end
     for _, spot in ipairs(fm.db.poolSpots and fm.db.poolSpots[mapID] or {}) do
         if spot.name and fm.IsPoolName and fm.IsPoolName(spot.name) then
@@ -46,7 +50,7 @@ local function Clusters(mapID)
                 local dx, dy = (other.x - spot.x) * w, (other.y - spot.y) * h
                 if dx * dx + dy * dy <= best then c, best = other, dx * dx + dy * dy end
             end
-            if not c then c = { x = spot.x, y = spot.y, pools = {}, names = {}, tier = all }
+            if not c then c = { x = spot.x, y = spot.y, pools = {}, names = {}, tier = ByWater(mapID, spot.x, spot.y) }
                 local near = math.huge
                 for i = 1, count do -- a new place in a known zone: as the next one that has a trunk
                     local dx, dy = (out[i].x - c.x) * w, (out[i].y - c.y) * h
@@ -54,6 +58,7 @@ local function Clusters(mapID)
                 end
                 out[#out + 1] = c
             end
+            c.tier = TIER[spot.trunk] or c.tier -- what came out of it is surer than any list
             local p = c.pools[spot.name]
             if not p then p = { n = 0, visits = 0 }; c.pools[spot.name] = p; c.names[#c.names + 1] = spot.name end
             p.n, p.visits = p.n + (spot.n or 0), p.visits + (spot.visits or 0)

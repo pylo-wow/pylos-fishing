@@ -21,6 +21,8 @@ local TURN = 0.6         -- ... and so does turning more than this (radians)
 local STALE = 300        -- seconds without a pool catch after which "in a pool" ends (pools go away)
 local MAX_SPOTS = 1500   -- shortcut: new spots stop at this number, no pruning of old ones
 
+local TRUNKS = { [20708] = true, [21113] = true, [21150] = true, [21228] = true } -- which one a pool holds: PoolMap.lua
+
 local state -- the pool being fished: { entry, spawn, map, x, y, facing, count, time, name }
 
 -- Size of a map in yards.
@@ -83,7 +85,8 @@ local function Enter(ctx, entry, hover)
     if not spot then return end
     local visit = state.count == 1 and 1 or 0
     spot.visits = spot.visits + visit
-    ctx.learned = { spot = spot, list = list, x = x, y = y, visit = visit }
+    ctx.learned = { spot = spot, list = list, x = x, y = y, visit = visit, trunk = spot.trunk }
+    for _, drop in ipairs(ctx.items or {}) do if TRUNKS[drop.id] then spot.trunk = drop.id end end
 end
 
 -- The player said it was not that pool: its spot loses this catch, and goes away when it was the only one.
@@ -92,6 +95,7 @@ local function Unlearn(ctx)
     if not l then return end
     ctx.learned = nil
     local spot, left = l.spot, l.spot.n - 1
+    spot.trunk = l.trunk
     if left > 0 then
         spot.x, spot.y = (spot.x * spot.n - l.x) / left, (spot.y * spot.n - l.y) / left
         spot.n, spot.visits = left, spot.visits - l.visit
@@ -427,7 +431,8 @@ local function Answer(answer, pick)
     if pick then answer = (unsure or pick == detected) and "yes" or "no" end
     if answer == "yes" then
         if detected then
-            if not unsure then LearnLoot(detected, ctx) end -- the loot of two pools in one is no pool's loot
+            if not unsure then LearnLoot(detected, ctx) -- the loot of two pools in one is no pool's loot
+            elseif ctx.learned then ctx.learned.spot.trunk = ctx.learned.trunk end
             Track(ctx, detected)
         elseif guess then
             LearnLoot(guess, ctx)

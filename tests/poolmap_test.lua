@@ -132,8 +132,14 @@ local first, none, third = row.poolPins[1], row.poolPins[2], row.poolPins[3]
 assert(rim[first] and rim[third] and not rim[none] and color[first][3] == 1 and color[third][2] == 0.35, "a colour of its own, none: the rim of the picture")
 tip = {}; third.scripts.OnEnter(third); assert(tip[1]:find("t trunk 21228", 1, true) and tip[2] == "Not fished yet", "named: " .. tostring(tip[1])); tip = {}; none.scripts.OnEnter(none); assert(tip[1] == "Not fished yet", "no trunk: no line")
 ns.poolPlaces[7], ns.poolTiers[7] = nil, nil; Again(); assert(Tiers() == "- -", "a zone the addon does not know: " .. Tiers())
-ns.db.catchSpots = { [7] = { [3] = { pool = { [21150] = 2, [6358] = 9 } }, [4] = { pool = { [21150] = 1, [21228] = 2 }, open = { [21228] = 9 } }, [5] = {} } }
-Again(); assert(Tiers() == "3 3", "the trunk its pools gave you most often: " .. Tiers()); ns.db.catchSpots = nil
+ns.db.poolSpots[7][1].trunk = 21150; Again(); assert(Tiers() == "3 -", "what came out of this very one: " .. Tiers())
+ns.poolPlaces[7], ns.poolTiers[7] = { 42000, 45000, 70000, 75000 }, "44"; Again(); assert(Tiers() == "3 4", "surer than the list: " .. Tiers()); ns.poolPlaces[7], ns.poolTiers[7] = nil, nil
+-- the Riverglades: Mithril Bound by the sea, Iron Bound inland, else what came out of it
+ns.water = { Of = function(id) return id end, Near = function(_, x) if x < 0.9 then return { sea = x > 0.5 } end end }
+ns.db.poolSpots[2548] = {}
+for i, x in ipairs({ 0.2, 0.8, 0.95, 0.3 }) do ns.db.poolSpots[2548][i] = { name = "Sagefish School", x = x, y = 0.5, n = 1, visits = 1, trunk = i == 4 and 21228 or nil } end
+local got = {}; for i, c in ipairs(ns.poolMap.Clusters(2548)) do got[i] = c.tier or "-" end
+assert(table.concat(got, " ") == "3 4 - 4", "by its water: " .. table.concat(got, " "))
 -- the data itself: pairs inside the map
 ns.poolPlaces = nil; assert(loadfile(dir .. "/PoolPlaces.lua"))("PylosFishing", ns)
 local places = 0
