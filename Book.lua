@@ -4,11 +4,12 @@
 --                Leave = function() end (optional: the page is left or the window closes),
 --                home = entry (optional: the tab has no table, it opens on this entry),
 --                TableView = function(entry) return view end (optional: the view of the table this entry is in) }
--- route = { tab, entry, view, fish = the one a map shows }: without an entry the table over the whole width, with one its page: the list of entries at
+-- route = { tab, entry, view, fish = the one a map shows, or the open card of the collection }: without an entry the table over the whole width, with one its page: the list of entries at
 -- the left, the entry at the right. book.Go(route) opens it. A page is a table made anew with every draw:
 --   { title, views = { { key, name }, ... } (buttons at the upper right), view = the shown one, search = false (no search
 --     line) or its hint, full = lines, or list = lines and detail = lines (List.lua), or map = a map (CatchMap.lua): in
 --     place of the search line stands the button choose = { text, menu (list.Dropdown) } }
+--   top = height: `full` is only that high and stands over list and detail, side = width of that list (the collection)
 -- From a table to a page of the same tab the page slides in from the right, over the table, and out again on the way back
 -- (StartSlide). So the list beside a page is the same table made narrow (list.Table with `beside`), and its lines
 -- have ids.
@@ -27,7 +28,6 @@ local TAB_Y, TAB_STEP = 32, 58
 local ROOM = 8                            -- the scroll bar of a page stands out of it by less
 local SLIDE = 0.3                         -- seconds
 book.WIDTH, book.HEIGHT = WIDTH - 2 * PAD, HEIGHT - BODY_Y - FOOT -- of the body
-book.DETAIL = book.WIDTH - LIST_W - LIST_GAP
 local MAP_W = math.floor(book.HEIGHT * 1.5) -- a map as high as the body, in its middle
 
 local tabs, byKey = {}, {}
@@ -38,6 +38,7 @@ local last = {}                          -- [tab] = its route when it was left
 local query = {}                         -- [tab] = text of its search line
 local offsets = {}                       -- [table or list] = how far it is scrolled
 local slide                              -- { time, back, height, fade }: a page slides in, or out again
+local top, side = 0, LIST_W              -- as the page has it: the room over list and detail, how wide the list is
 local reveal                             -- the chosen entry has to be scrolled into sight
 
 function book.Add(tab)
@@ -72,21 +73,22 @@ local function OffsetKey(route) return route.tab .. (route.entry and ":list" or 
 
 local function Keep() -- how far the lists are scrolled
     if not (frame and now) then return end
-    offsets[OffsetKey(now)] = (now.entry and frame.list or frame.full).offset
+    offsets[OffsetKey(now)] = ((now.entry or top > 0) and frame.list or frame.full).offset
 end
 
 -- The table `w` wide, the page with its left edge at x of the body, its buttons as clear as `seen`.
 local function Stand(w, x, seen)
     frame.full.squeeze = book.WIDTH - w
-    frame.full:Place(PAD, BODY_Y, w, book.HEIGHT)
-    frame.detail:Place(x, ROOM, book.DETAIL, book.HEIGHT)
+    frame.full:Place(PAD, BODY_Y, w, top > 0 and top or book.HEIGHT)
+    frame.detail:Place(x, ROOM + top, book.WIDTH - side - LIST_GAP, book.HEIGHT - top)
     frame.back:SetAlpha(seen)
     for _, b in ipairs(frame.views) do b:SetAlpha(seen) end
 end
 
 local function EndSlide()
     slide = nil
-    Stand(book.WIDTH, LIST_W + LIST_GAP, 1)
+    Stand(book.WIDTH, side + LIST_GAP, 1)
+    frame.list:Place(PAD, BODY_Y + top, side, book.HEIGHT - top)
     frame.full.shift = 0
     frame.full:SetAlpha(1)
     frame.list:SetAlpha(1)
@@ -152,13 +154,18 @@ local function Show(route)
     last[now.tab] = now
     fm.db.journalView = { tab = now.tab, entry = now.entry, view = now.view, fish = now.fish }
     if frame then
-        (now.entry and frame.list or frame.full).offset = offsets[OffsetKey(now)] or 0
-        if not (SameEntry(before, now) and before.view == now.view) then frame.detail.offset = 0 end
-        reveal = now.entry ~= nil
+        local offset = offsets[OffsetKey(now)] or 0
+        frame.list.offset = offset
+        if not now.entry then frame.full.offset = offset end
+        if not (SameEntry(before, now) and before.view == now.view and before.fish == now.fish) then frame.detail.offset = 0 end
+        -- another card of the table is open, or none; coming from somewhere else it stands as it was left
+        local folds = before and SameEntry(before, now) and not now.entry and before.view == now.view and before.fish ~= now.fish
+        reveal = now.entry ~= nil or folds
+        frame.full.smooth = folds and frame.full:IsShown()
         frame.list.smooth = before and before.tab == now.tab and before.entry and now.entry and not SameEntry(before, now) and frame.list:IsShown()
         frame.search:SetText(query[now.tab] or "")
         book.Refresh()
-        frame.list.smooth = nil
+        frame.list.smooth, frame.full.smooth = nil, nil
         if slides and not frame.map:IsShown() then StartSlide(now.entry == nil) end
     end
 end
@@ -381,7 +388,6 @@ local function Build()
     body:SetSize(book.WIDTH + ROOM, book.HEIGHT + 2 * ROOM)
     body:SetClipsChildren(true)
     frame.full, frame.list, frame.detail = fm.list.New(frame), fm.list.New(frame), fm.list.New(body)
-    frame.list:Place(PAD, BODY_Y, LIST_W, book.HEIGHT)
     EndSlide()
     frame.map = CreateFrame("Frame", nil, frame)
     frame.map:SetPoint("TOP", 0, -BODY_Y)
@@ -417,7 +423,7 @@ local function PlaceViews(page)
     local specs = {}
     for i, view in ipairs(page.views or {}) do
         specs[i] = { key = view[1], name = view[2], on = view[1] == page.view,
-            click = function() book.Go({ tab = now.tab, entry = now.entry, view = view[1] }) end }
+            click = view[3] or function() book.Go({ tab = now.tab, entry = now.entry, view = view[1] }) end }
     end
     fm.list.Buttons(frame, frame.views, specs)
     local x = PAD
@@ -450,7 +456,11 @@ function book.Refresh()
         frame.choose.Write(page.choose.text, page.choose.menu)
     end
     if page.map then fm.spots.DrawMap(frame.map, page.map, MAP_W) end
-    if page.full then frame.full:Draw(page.full) end
+    if (page.top or 0) ~= top or (page.side or LIST_W) ~= side then
+        top, side = page.top or 0, page.side or LIST_W
+        EndSlide()
+    end
+    if page.full then frame.full:Draw(page.full, reveal) end
     if page.list then
         for _, line in ipairs(page.list) do if line.on and not tab.home then line.click = ToTable end end
         frame.list:Draw(page.list, reveal)
@@ -493,8 +503,8 @@ function fm.ReopenJournal(state)
     stack = {}
     for i, route in ipairs(state.stack or {}) do stack[i] = Clean(route) end
     offsets = state.offsets or {}
-    local pane = now.entry and frame.list or frame.full
-    pane.offset, frame.detail.offset = offsets[OffsetKey(now)] or 0, state.detail or 0
+    frame.list.offset, frame.detail.offset = offsets[OffsetKey(now)] or 0, state.detail or 0
+    if not now.entry then frame.full.offset = frame.list.offset end
     book.Refresh()
 end
 

@@ -140,11 +140,13 @@ end
 -- Collector cards
 --------------------------------------------------------------------
 
--- a line { cards = { { id, n, tier, name, icon, click }, ... } }: up to PER_ROW beside each other, the edge in the colour
--- of the tier, grey while locked
-local CARD_W, CARD_H, CARD_GAP = 126, 114, 9
+-- a line { cards = { { id, n, tier, name, icon, click, on = open }, ... } }: up to PER_ROW beside each other, the edge in the
+-- colour of the tier, grey while locked; { icons = ... }: small ones without a name
+local SIZES = { cards = { w = 126, h = 114, gap = 9, icon = 44, top = 10 }, icons = { w = 68, h = 62, gap = 6, icon = 34, top = 6 } }
+list.HEIGHTS.icons = 68
 local LOCKED = { 0.30, 0.30, 0.30 }
 parts.PER_ROW = 6
+parts.ICONS_PER_ROW, parts.ICONS_WIDTH = 4, 4 * 68 + 3 * 6 + list.BAR_ROOM
 
 local function CardTip(frame)
     local c = frame.card
@@ -162,9 +164,9 @@ local function CardTip(frame)
     GameTooltip:Show()
 end
 
-local function MakeCard(row)
+local function MakeCard(row, size)
     local f = CreateFrame("Button", nil, row)
-    f:SetSize(CARD_W, CARD_H)
+    f:SetSize(size.w, size.h)
     f.edge = list.Solid(f, "BACKGROUND", 0, 1, 1, 1)
     f.edge:SetAllPoints()
     f.back = list.Solid(f, "BACKGROUND", 1, 0.08, 0.08, 0.08, 0.95)
@@ -174,49 +176,61 @@ local function MakeCard(row)
     local light = f:GetHighlightTexture()
     if light then light:SetVertexColor(1, 1, 1, 0.08) end
     f.icon = f:CreateTexture(nil, "ARTWORK")
-    f.icon:SetSize(44, 44)
-    f.icon:SetPoint("TOP", 0, -10)
+    f.icon:SetSize(size.icon, size.icon)
+    f.icon:SetPoint("TOP", 0, -size.top)
     f.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
-    f.name = list.Text(f, "GameFontHighlight", "CENTER")
-    f.name:SetPoint("TOP", 0, -60)
-    f.name:SetWidth(CARD_W - 10)
-    f.tier = list.Text(f, "GameFontNormalSmall", "CENTER")
-    f.tier:SetPoint("TOP", 0, -78)
     f.count = list.Text(f, "GameFontHighlightSmall", "CENTER")
-    f.count:SetPoint("BOTTOM", 0, 8)
+    f.count:SetPoint("BOTTOM", 0, size == SIZES.cards and 8 or 5)
+    if size == SIZES.cards then
+        f.name = list.Text(f, "GameFontHighlight", "CENTER")
+        f.name:SetPoint("TOP", 0, -60)
+        f.name:SetWidth(size.w - 10)
+        f.tier = list.Text(f, "GameFontNormalSmall", "CENTER")
+        f.tier:SetPoint("TOP", 0, -78)
+        f.stem = list.Solid(f, "BACKGROUND", 0, 1, 1, 1) -- from the open one to what is open under it
+        f.stem:SetPoint("TOP", f, "BOTTOM")
+        f.stem:SetSize(24, size.gap)
+    end
     f:SetScript("OnClick", function(self) self.card.click() end)
     f:SetScript("OnEnter", CardTip)
     f:SetScript("OnLeave", function() fm.HideTooltip() end)
     return f
 end
 
-list.MAKE.cards = function(pane)
-    local f = CreateFrame("Frame", nil, pane.canvas)
-    f.cards = {}
-    return f
-end
+for kind, size in pairs(SIZES) do
+    list.MAKE[kind] = function(pane)
+        local f = CreateFrame("Frame", nil, pane.canvas)
+        f.cards = {}
+        return f
+    end
 
-list.DRAW.cards = function(row, line)
-    for i = 1, math.max(#line.cards, #row.cards) do
-        local f, c = row.cards[i], line.cards[i]
-        if not f then
-            f = MakeCard(row)
-            f:SetPoint("TOPLEFT", (i - 1) * (CARD_W + CARD_GAP), 0)
-            row.cards[i] = f
-        end
-        f:SetShown(c ~= nil)
-        if c then
-            local color = c.tier and c.tier.color or LOCKED
-            f.card = c
-            f.edge:SetColorTexture(color[1], color[2], color[3], 1)
-            f.icon:SetTexture(c.icon)
-            f.icon:SetDesaturated(not c.tier)
-            f.icon:SetAlpha(c.tier and 1 or 0.5)
-            f.name:SetText(c.name)
-            f.tier:SetText(c.tier and L(c.tier.name) or L("Locked"))
-            f.tier:SetTextColor(color[1], color[2], color[3])
-            local nextTier = fm.CardNext(c.n)
-            f.count:SetText(not c.tier and "" or nextTier and ("%d/%d"):format(c.n, nextTier.n) or tostring(c.n))
+    list.DRAW[kind] = function(row, line)
+        for i = 1, math.max(#line[kind], #row.cards) do
+            local f, c = row.cards[i], line[kind][i]
+            if not f then
+                f = MakeCard(row, size)
+                f:SetPoint("TOPLEFT", (i - 1) * (size.w + size.gap), 0)
+                row.cards[i] = f
+            end
+            f:SetShown(c ~= nil)
+            if c then
+                local color = c.tier and c.tier.color or LOCKED
+                f.card = c
+                f.edge:SetColorTexture(color[1], color[2], color[3], 1)
+                f.back:SetColorTexture(c.on and color[1] * 0.35 or 0.08, c.on and color[2] * 0.35 or 0.08, c.on and color[3] * 0.35 or 0.08, 0.95)
+                f.icon:SetTexture(c.icon)
+                f.icon:SetDesaturated(not c.tier)
+                f.icon:SetAlpha(c.tier and 1 or 0.5)
+                if f.name then
+                    f.name:SetText(c.name)
+                    f.tier:SetText(c.tier and L(c.tier.name) or L("Locked"))
+                    f.tier:SetTextColor(color[1], color[2], color[3])
+                    f.stem:SetShown(c.on and true or false)
+                    f.stem:SetColorTexture(color[1], color[2], color[3], 1)
+                elseif c.on then f.edge:SetColorTexture(1, 1, 1, 1) end
+                local nextTier = f.name and fm.CardNext(c.n)
+                f.count:SetText(not c.tier and "" or nextTier and ("%d/%d"):format(c.n, nextTier.n) or tostring(c.n))
+            end
         end
     end
 end
