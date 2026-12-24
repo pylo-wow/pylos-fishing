@@ -97,11 +97,11 @@ ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolControls.shown and options.poo
 local wide, solid, pin = nil, nil, row.poolPins[1]
 pin.SetSize = function(_, w) wide = w end; pin.SetAlpha = function(_, a) solid = a end
 refreshed = 0; ns.db.poolMapSize, ns.db.poolMapOpacity = 40, 50; options.poolMapSize.changed(40)
-assert(redrawn == 1 and wide == 40 and solid == 0.5 and refreshed == 3, "moved: the icons, the box and both sliders follow")
-ns.db.poolMap = false; options.poolMap.changed(false); local held = {}; ns.poolMap.Held(7, held)
-assert(not row.poolPins[1].shown and not row.poolPins[2].shown and row.poolControls.shown and next(held) == nil, "switched off: no icons, the box to switch them on stays")
+assert(redrawn == 1 and wide == 40 and solid == 0.5 and refreshed == 2, "moved: the icons, the box and both sliders follow")
+ns.db.poolMap = false; ns.poolMap.Refresh(); ns.book.Refresh(); local held = {}; ns.poolMap.Held(7, held)
+assert(not row.poolPins[1].shown and not row.poolPins[2].shown and not row.poolControls.shown and next(held) == nil, "switched off in the settings: no icons, no sliders")
 shown = true; hooks[1](); for _, fr in ipairs(ALL_FRAMES) do assert(not (fr.cluster and fr.shown and fr.ground ~= mini), "nor on the world map") end
-ns.db.poolMap = true; options.poolMap.changed(true); assert(row.poolPins[1].shown, "on again")
+ns.db.poolMap = true; ns.poolMap.Refresh(); ns.book.Refresh(); assert(row.poolPins[1].shown, "on again")
 ns.db.poolMapSize, ns.db.poolMapOpacity = 24, 100
 
 -- known places: grey until fished there; a catch next to one is shown on it; the option takes only the grey ones away

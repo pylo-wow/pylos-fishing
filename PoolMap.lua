@@ -326,43 +326,37 @@ local function Update()
     for i = used + 1, #pins do pins[i]:Hide() end
 end
 
--- A check box and two sliders in the lower left corner of the journal's map, while it has pools: those of the settings
--- (Options.lua). Without the pools only the check box is left.
+-- Two small sliders in the lower left corner of the journal's map, while it shows pools: those of the settings (Options.lua).
 local function Controls(row)
     local box = CreateFrame("Frame", nil, row.box)
-    box:SetWidth(310)
-    box:SetPoint("BOTTOMLEFT", 4, 4)
+    box:SetSize(270, 56)
+    box:SetScale(0.75)
+    box:SetPoint("BOTTOMLEFT", 5, 5)
     box:SetFrameLevel(row.box:GetFrameLevel() + 10) -- over the icons
     box:EnableMouse(true) -- the map under it is not dragged
     local ground = box:CreateTexture(nil, "BACKGROUND")
     ground:SetAllPoints()
     ground:SetColorTexture(0, 0, 0, 0.7)
-    local refresh, lines = {}, {}
+    local refresh = {}
     local function changed() fm.poolMap.Refresh(); fm.book.Refresh() end
-    for i, label in ipairs({ "Pools", "Icon size", "Opacity" }) do
-        local option = setmetatable({ label = label, narrow = true, changed = changed }, { __index = fm.settings.POOL_ICONS[i] })
+    for i, label in ipairs({ "Icon size", "Opacity" }) do
+        local option = setmetatable({ label = label, narrow = true, changed = changed }, { __index = fm.settings.POOL_ICONS[i + 1] })
         local line = CreateFrame("Frame", nil, box)
-        line:SetSize(310, 26)
+        line:SetSize(270, 26)
         line:SetPoint("TOPLEFT", 0, -2 - (i - 1) * 26)
-        refresh[i], lines[i] = fm.settings.builders[option.kind](option, line), line
+        refresh[i] = fm.settings.builders[option.kind](option, line)
     end
-    function box.Refresh()
-        for i, fn in ipairs(refresh) do
-            fn()
-            lines[i]:SetShown(i == 1 or fm.db.poolMap)
-        end
-        box:SetHeight(fm.db.poolMap and 82 or 30)
-    end
+    function box.Refresh() for _, fn in ipairs(refresh) do fn() end end
     return box
 end
 
--- The pools of a map on a row of CatchMap.lua, its canvas is `width` x `height`; the pins move with it. item: only the
--- places with this fish or trunk.
 -- lights up the icon under the mouse and the one whose tooltip is open
 function fm.LightPools(row)
     for _, pin in ipairs(row.poolPins or {}) do pin.glow:SetShown(pin == row.poolOver or pin.cluster ~= nil and pin.cluster == fm.water.Picked()) end
 end
 
+-- The pools of a map on a row of CatchMap.lua, its canvas is `width` x `height`; the pins move with it. item: only the
+-- places with this fish or trunk.
 function fm.DrawPoolPins(row, mapID, width, height, item)
     local spots = fm.db.poolSpots and fm.db.poolSpots[mapID] or {}
     local count, named = 0, 0 -- new catches change the tooltip, a spot gets its name later
@@ -409,7 +403,7 @@ function fm.DrawPoolPins(row, mapID, width, height, item)
     fm.LightPools(row)
     if all[1] and not row.poolControls then row.poolControls = Controls(row) end
     if row.poolControls then
-        row.poolControls:SetShown(all[1] ~= nil)
+        row.poolControls:SetShown(all[1] ~= nil and fm.db.poolMap)
         row.poolControls.Refresh()
     end
 end

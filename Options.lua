@@ -26,7 +26,7 @@ local function reprice() fm.worth.Reset(); redraw() end
 -- also on the journal's map (PoolMap.lua)
 settings.POOL_ICONS = {
     { kind = "check", field = "poolMap", label = "Pools on the world map", changed = repin,
-      tip = "Shows the pools on the world map and on the maps of the journal. The mouse over one says what you caught there." },
+      tip = "Shows the pools on the world map and on the maps of the journal. The mouse over one says what you caught there, in the journal a click." },
     { kind = "slider", field = "poolMapSize", label = "World map: icon size", min = 8, max = 48, unit = " px", dep = "poolMap", changed = repin,
       tip = "Size of the pool icons on the world map and on the maps of the journal." },
     { kind = "slider", field = "poolMapOpacity", label = "World map: icon opacity", min = 10, max = 100, unit = "%", dep = "poolMap", changed = repin,

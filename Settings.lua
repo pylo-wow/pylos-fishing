@@ -147,7 +147,7 @@ end
 -- (PoolMap.lua).
 function builders.slider(option, row)
     local slider = CreateFrame("Frame", nil, row, "MinimalSliderWithSteppersTemplate")
-    slider:SetSize(option.narrow and 150 or 190, option.narrow and 24 or 34)
+    slider:SetSize(option.narrow and 120 or 190, option.narrow and 24 or 34)
     slider:SetPoint("RIGHT", option.narrow and -52 or -100, 0) -- the value stands right of the slider, outside its frame, then the play button
     makeLabel(row, slider):SetText(L(option.label))
     local play
