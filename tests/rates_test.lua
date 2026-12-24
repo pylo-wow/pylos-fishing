@@ -56,5 +56,6 @@ login()
 o, wreck = db.fishRates[7]["~open"], db.fishRates[7].Wreck
 eq(o.n, 7, "two of the log, five of the open session"); eq(o.secs, 150, "20, 30 and the session"); eq(o.items[2], 1, "two items, one catch"); eq(wreck.n, 4); eq(wreck.pools, 3, "walked on; came back later"); eq(wreck.secs, 190, "100, 20, 50 and one after a break")
 eq(db.fishRates[8]["~open"].n, 10, "a zone without pools: its sessions, but not those of the log or at pools"); eq(db.fishRates[8]["~open"].secs, 140, "real time, else fishing time")
-login(); eq(o.n, 7, "once")
+fm.session = { catches = 3 }; login(); eq(o.n, 7, "once"); eq(fm.session.unsplit, true, "a session from before this was counted")
+fm.session = { catches = 3, openSecs = 40 }; login(); eq(fm.session.unsplit, nil, "a reload later"); fm.session = { catches = 0 }; login(); eq(fm.session.unsplit, nil, "nothing caught yet")
 print("rates tests ok")

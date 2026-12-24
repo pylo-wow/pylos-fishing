@@ -33,7 +33,7 @@ local function Entry(s)
         opened = opened, costs = costs, cost = fm.worth and fm.worth.Spent(s) or 0,
         id = s.id, date = s.date, zone = s.zone or ZoneName(s.mapID), mapID = s.mapID, seconds = fm.FishingTime(s), real = fm.RealSeconds(s),
         walked = s.walked, -- nil: older than this number
-        poolSecs = s.poolSecs, openSecs = s.openSecs, -- the time its catches took, from pools and from open water (Rates.lua)
+        poolSecs = not s.unsplit and s.poolSecs or nil, openSecs = not s.unsplit and s.openSecs or nil, -- the time its catches took, from pools and from open water (Rates.lua)
         casts = s.casts or 0, catches = s.catches or 0, escapes = s.escapes or 0,
         value = math.max(fm.worth and fm.worth.Session(s) or 0, s.savedValue or 0), items = items,
         places = s.places, -- no copy: the last catch may still come in after the zone changed or the session ended

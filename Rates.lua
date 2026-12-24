@@ -112,6 +112,8 @@ local function FromSessions(first, final)
 end
 
 fm.OnLogin(function()
+    local s = fm.session -- one from before the update goes on: its first catches have no time, so it is not split (Journal.lua)
+    if s and (s.catches or 0) > 0 and not (s.poolSecs or s.openSecs) then s.unsplit = true end
     if fm.db.fishRatesFilled then return end
     fm.db.fishRatesFilled = true
     FromSessions(FromLog())

@@ -47,7 +47,7 @@ end
 
 -- What it brought at pools and in open water, each beside what is usual in the zone; nil before their time was counted.
 local function Split(e)
-    if not (e.poolSecs or e.openSecs) then return {} end
+    if (e.poolSecs or 0) + (e.openSecs or 0) <= 0 then return {} end
     local pool, open = fm.SessionSplit(e)
     local usualOpen, usualPool = fm.rates.Zone(tonumber(e.mapID))
     local lines = { { head = L("This session"), cells = { { text = L("Time"), width = 56 }, { text = L("Catches"), width = 50 }, { text = L("Gold/h"), width = 64 }, { text = L("usual here"), width = 74 } } } }

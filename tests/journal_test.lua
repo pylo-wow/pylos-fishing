@@ -187,7 +187,7 @@ do
     local pool, open = ns.SessionSplit({ poolSecs = 600, openSecs = 200, places = { { poolCatches = 3, openCatches = 1, pools = { Eel = { [10] = 40 }, Oil = { [11] = 10 } }, open = { [10] = 5 } }, { poolCatches = 2 } } })
     assert(pool.n == 5 and pool.perHour == 300 and open.n == 1 and not open.perHour, "both apart, no rate for three minutes")
     s = ns.session; s.poolSecs = 90; ns.ClosePart(s); s.poolSecs, s.openSecs, s.casts = 150, 30, (s.casts or 0) + 1
-    assert(s.parts[1].poolSecs == 90 and ns.JournalEntries()[1].poolSecs == 60 and ns.JournalEntries()[1].openSecs == 30, "each zone its own time"); s.parts, s.poolSecs, s.openSecs, s.casts = nil, nil, nil, s.casts - 1
+    assert(s.parts[1].poolSecs == 90 and ns.JournalEntries()[1].poolSecs == 60 and ns.JournalEntries()[1].openSecs == 30, "each zone its own time"); s.unsplit = true; assert(not ns.JournalEntries()[1].poolSecs and not ns.JournalEntries()[1].openSecs, "not of a session begun before"); s.unsplit = nil; s.parts, s.poolSecs, s.openSecs, s.casts = nil, nil, nil, s.casts - 1
 end
 -- what came out of containers: each zone has its own
 s = ns.session; s.casts, s.opened, s.openedN, s.openedCopper = 1, { [11] = { [500] = 2 } }, { [11] = 1 }, { [11] = 30 }
