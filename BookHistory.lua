@@ -68,7 +68,10 @@ end
 
 -- What was caught and used up; at the right what the table does not say, and where you fished.
 local function SessionBox(e)
-    local lines, costs, spent = parts.Loot(e.items, true), {}, e.cost or 0
+    local items = {}
+    for id, n in pairs(e.items) do items[id] = n end
+    for id in pairs(e.opened or {}) do items[id] = items[id] or 0 end -- from the bags, or caught in the zone before
+    local lines, costs, spent = parts.Loot(items, true, e.opened), {}, e.cost or 0
     for id, c in pairs(e.costs or {}) do costs[#costs + 1] = { id = id, n = c.n, spent = c.spent or 0 } end
     table.sort(costs, function(a, b) if a.spent ~= b.spent then return a.spent > b.spent end return a.id < b.id end)
     if spent > 0 then lines[#lines + 1] = { head = L("Used up"), cells = { { text = Money(spent), width = 76 } } } end

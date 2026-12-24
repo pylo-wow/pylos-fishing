@@ -179,4 +179,9 @@ map, mapName = 200, "Feralas"; local d = Cast(0.6, 0.5); assert(#s.places == 1 a
 ns.CountPlace(c); ns.CountPlace(c, false); assert(s.parts[1].places[2].open[10] == 2, "a late catch goes to the old zone")
 ns.StopClock(); listens.LINE_OUT({ ctx = { map = 200, x = 0.6, y = 0.5 } }); assert(s.places[1].casts == 1, "a paused session does not count")
 ns.NewSession(); ns.CountPlace(d); ns.CountPlace(d, "Eel Swarm"); assert(db.journal[2].places[1].pools["Eel Swarm"][10] == 2, "answered after the session ended"); assert(not ns.session.places, "the next one begins without")
+-- what came out of containers: each zone has its own
+s = ns.session; s.casts, s.opened, s.openedN, s.openedCopper = 1, { [11] = { [500] = 2 } }, { [11] = 1 }, { [11] = 30 }
+map, mapName = 100, "Tanaris"; Cast(0.5, 0.5); s.opened[11][500], s.opened[11][501], s.openedN[11], s.openedCopper[11] = 5, 1, 3, 40
+local o = s.parts[1].opened[11]; assert(o.n == 1 and o.copper == 30 and o.items[500] == 2, "the first zone keeps its opening")
+o = ns.JournalEntries()[1].opened[11]; assert(o.n == 2 and o.copper == 10 and o.items[500] == 3 and o.items[501] == 1, "the rest is the second one's"); assert(s.opened[11][500] == 5, "the session itself is not touched")
 print("journal tests ok")

@@ -342,6 +342,9 @@ Click("Feralas | 02.12 10:00"); Has("3100c left over | 0 got away | 18 catches p
 eq(Map().map.waters, nil, "empty"); eq(Map().note.shown, true, "an old one: no places known"); fm.db.journal[2].places = { { x = 0.5, y = 0.5, casts = 10 } }; book.Refresh()
 eq(#Map().map.places, 1, "where you fished"); eq(Map().note.shown, false, "no note"); Map().open.scripts.OnClick(); eq(j.map.shown and #j.map.map.places, 1, "the same large"); eq(j.map.map.waters, nil, "empty too"); eq(j.map.filter.shown or j.choose.shown, false, "nothing to choose")
 eq(title, "Journal - Feralas, 02.12 10:00", "its title"); book.Refresh(); eq(j.map.shown, true, "it stays"); Cross(); eq(j.box.shown, true, "back to the box"); fm.db.journal[2].places = nil; book.Refresh()
+fm.db.journal[2].items[50], fm.db.journal[2].opened = 3, { [50] = { n = 2, copper = 30, items = { [500] = 4, [501] = 1 } }, [51] = { n = 1, copper = 0, items = { [502] = 2 } } }; book.Refresh()
+Has("item50 (2 opened) | 3 | 25% | 72c"); HasNot("Coins |", "what came out is folded in"); Click("item50 "); Has("Coins |  |  | 30c"); Has("item500 | 4 |  | 28c"); HasNot("item502", "each for itself"); Has("item51 (1 opened) | 0 | 0% | 14c")
+Click("item50 "); HasNot("item500 |", "and in again"); fm.db.journal[2].items[50], fm.db.journal[2].opened = nil, nil; book.Refresh()
 fm.session = { id = 3, date = "03.12", zone = "Tanaris", mapID = 1, casts = 1, catches = 0, items = {}, elapsed = 10, real = 10 }
 book.Refresh(); eq(title, "Journal - Feralas, 02.12 10:00", "a new session does not move the box"); fm.session = nil
 View("Tournaments"); Has("2 attended | 1 won | 1700s fastest win"); Has("Won in 1700s | 52 | 1400s | 1700s"); Has("No win | 12"); eq(#j.full.shownLines[2].prizes, 1, "the rare fish")

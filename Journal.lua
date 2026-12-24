@@ -22,8 +22,14 @@ local function Entry(s)
     for id, count in pairs(s.items or {}) do items[id] = count end -- a copy, Current() takes the parts off it
     local costs = {}
     for id, c in pairs(s.costs or {}) do costs[id] = { n = c.n, spent = c.spent } end
+    local opened = {} -- { [container] = { n = openings, copper, items = { [id] = n } } }
+    for cid, inside in pairs(s.opened or {}) do
+        local o = { n = (s.openedN or {})[cid] or 0, copper = (s.openedCopper or {})[cid] or 0, items = {} }
+        for id, n in pairs(inside) do o.items[id] = n end
+        opened[cid] = o
+    end
     return {
-        costs = costs, cost = fm.worth and fm.worth.Spent(s) or 0,
+        opened = opened, costs = costs, cost = fm.worth and fm.worth.Spent(s) or 0,
         id = s.id, date = s.date, zone = s.zone or ZoneName(s.mapID), mapID = s.mapID, seconds = fm.FishingTime(s), real = fm.RealSeconds(s),
         walked = s.walked, -- nil: older than this number
         casts = s.casts or 0, catches = s.catches or 0, escapes = s.escapes or 0,
@@ -51,7 +57,19 @@ local function Current(s)
                 if mine.n <= 0 then e.costs[id] = nil end
             end
         end
+        for cid, before in pairs(p.opened or {}) do
+            local o = e.opened[cid]
+            if o then
+                o.n, o.copper = o.n - before.n, o.copper - before.copper
+                for id, n in pairs(before.items) do
+                    o.items[id] = (o.items[id] or 0) - n
+                    if o.items[id] <= 0 then o.items[id] = nil end
+                end
+                if o.n <= 0 then e.opened[cid] = nil end
+            end
+        end
     end
+    if not next(e.opened) then e.opened = nil end
     -- the total is priced now, the closed parts at their close; prices that fell since
     -- must not make this part worth less than nothing
     e.value = math.max(0, e.value)

@@ -102,10 +102,29 @@ function parts.Group(id)
 end
 
 local folded = {} -- [group] = true, for all pages, not saved
+local unfolded = {} -- [container] = true, the same
+
+-- what an opened container ({ n, copper, items } of a journal entry) gave: its lines, and what it is worth
+local function Contents(cid, o)
+    local lines, value = {}, o.copper
+    local function Line(id, row, n, worth)
+        row.id, row.indent = cid .. ":" .. id, 24
+        row.cells = { { text = n, width = 44 }, { text = "", width = 44 }, { text = worth and parts.Money(worth) or "-", width = 76 } }
+        lines[#lines + 1] = row
+    end
+    if o.copper > 0 then Line("coins", { name = L("Coins"), icon = "Interface/Icons/INV_Misc_Coin_01" }, "", o.copper) end
+    for _, item in ipairs(parts.Sorted(o.items)) do
+        local price = parts.Price(item.id)
+        value = value + (price or 0) * item.n
+        Line(item.id, parts.Item(item.id), tostring(item.n), price and price * item.n)
+    end
+    return lines, value
+end
 
 -- All items under the heads of their groups, each group with its sums; a click on a head folds it. narrow: without the bars
--- and the price of one, which is in the tooltip too.
-function parts.Loot(items, narrow)
+-- and the price of one, which is in the tooltip too. opened: of a journal entry (Journal.lua), what came out of its containers is
+-- under them; the opened ones are worth that, as in the value of the session (Worth.lua).
+function parts.Loot(items, narrow, opened)
     local all, groups = 0, {}
     for _, item in ipairs(parts.Sorted(items)) do
         local key = parts.Group(item.id)
@@ -113,7 +132,14 @@ function parts.Loot(items, narrow)
         local g = groups[key]
         g[#g + 1] = item
         item.price = parts.Price(item.id)
-        g.n, g.value, all = g.n + item.n, g.value + (item.price or 0) * item.n, all + item.n
+        item.total = item.price and item.price * item.n
+        local o = opened and opened[item.id]
+        if o then
+            local inside
+            item.inside, inside = Contents(item.id, o)
+            item.total = (item.price or 0) * math.max(0, item.n - o.n) + inside
+        end
+        g.n, g.value, all = g.n + item.n, g.value + (item.total or 0), all + item.n
     end
     local function Cells(first, ...)
         local out = { first, ... }
@@ -143,9 +169,15 @@ function parts.Loot(items, narrow)
                         return Cells({ width = 70, bar = item.n / most }, { text = tostring(item.n), width = 44 },
                             { text = parts.Percent(item.n, all), width = 44, color = list.GREY },
                             { text = item.price and parts.Money(item.price) or "-", width = 66 },
-                            { text = item.price and parts.Money(item.price * item.n) or "-", width = 76 })
+                            { text = item.total and parts.Money(item.total) or "-", width = 76 })
                     end
                     lines[#lines + 1] = row
+                    if item.inside then
+                        row.name = parts.Counted(row.name, LF("%d opened", opened[item.id].n))
+                        row.id, row.arrow = item.id, unfolded[item.id] and "open" or "closed"
+                        row.click = function() unfolded[item.id] = not unfolded[item.id] or nil; fm.book.Refresh() end
+                        for _, line in ipairs(unfolded[item.id] and item.inside or {}) do lines[#lines + 1] = line end
+                    end
                 end
             end
         end
