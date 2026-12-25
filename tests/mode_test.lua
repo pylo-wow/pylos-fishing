@@ -1,7 +1,7 @@
 -- Offline check: Mode.lua with the real Rod.lua: what is worn when fishing mode starts, in and after a fight, and when it stops.
 local dir = arg[1]
 local H = dofile(dir .. "/tests/harness.lua")
-local POLE, SWORD, HAT, CAP = 6256, 25, 33820, 1001
+local POLE, SWORD, HAT, CAP, AXE = 6256, 25, 33820, 1001, 26
 local fm = H.newFm()
 local worn, bags, dead, refuse = {}, {}, false, 0
 GetInventoryItemID = function(_, slot) return worn[slot] end
@@ -52,4 +52,11 @@ H.eq(worn[16], SWORD, "dead: the weapon stays"); dead = false
 fm.db.fightSwap = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); H.advance(1); H.eq(worn[16], SWORD, "option off: the weapon stays")
 -- stopped with the weapon in hand: the armor comes back at the end of the next fight
 fm.mode.Set(false); H.advance(3); H.emit(fm, "PLAYER_REGEN_ENABLED"); H.advance(3); wears(SWORD, CAP, "stopped with the weapon in hand")
+-- stopped with a weapon put on by hand: it stays, the armor comes back without a fight
+fm.db.fightSwap = true; bags[#bags + 1] = AXE; fm.mode.Set(true); H.advance(3); wears(POLE, HAT, "fishing again")
+C_Item.EquipItemByName(AXE, 16); fm.mode.Set(false); H.advance(3); wears(AXE, CAP, "own weapon in hand"); H.eq(next(fm.char.usualArmor), nil, "armor done")
+-- the pole put on by hand: the axe was noted before, it comes back
+H.advance(1); C_Item.EquipItemByName(POLE, 16); fm.mode.Set(true); H.advance(3); wears(POLE, HAT, "pole by hand")
+H.combat = true; H.emit(fm, "PLAYER_REGEN_DISABLED"); H.advance(1); wears(AXE, HAT, "axe in the fight")
+H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); H.advance(1); fm.mode.Set(false); H.advance(3); wears(AXE, CAP, "axe back")
 print("mode tests ok")

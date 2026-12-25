@@ -692,7 +692,7 @@ end
 
 local function UpdateCaught(s)
     local rows, rowOf, sum, biggest = {}, nil, 0, 0
-    if s and next(s.items) then
+    if s and (next(s.items) or next(s.opened or {})) then
         rows, rowOf, sum, biggest = fm.CatchRows(s.items, s.opened, s.openedN, s.openedCopper,
             { groups = fm.db.catchGroups, each = fm.db.catchEach, collapsed = parts.collapsed })
     end
@@ -770,6 +770,8 @@ function fm.CatchRowTip(owner, idx)
         end
         if row.chest and (row.opened or 0) > 0 then
             lines[#lines + 1] = LF("Opened %d of %d", row.opened, row.count)
+        elseif row.bags then
+            lines[#lines + 1] = LF("%d opened from the bags, none caught in this session", row.bags)
         end
         if row.fold then lines[#lines + 1] = grey(L("Click: show or hide what came out.")) end
         lines[#lines + 1] = grey(L("Shift-click: link in the chat."))

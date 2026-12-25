@@ -58,6 +58,7 @@ local function Entry(id, count, opened, openedN, copper, single)
     if not (fm.boxes and fm.boxes.Is(id)) then return e end
     e.chest = true
     e.opened = math.min(openedN and openedN[id] or 0, count)
+    e.bags = count == 0 and openedN and openedN[id] or nil
     e.coins = copper and copper[id] or 0
     e.value = (count - e.opened) * each + e.coins
     e.average = ChestValue(id, opened, openedN, copper)
@@ -76,13 +77,14 @@ end
 -- items = { [itemID] = count }, opened[chestID][itemID] = count, openedN[chestID] = openings, copper[chestID] = coins.
 -- view = { groups, each = the price of one, collapsed = { ["g:fish"] = true, [chestID] = true } }.
 -- Returns rows, rowOf = { [itemID] = index of its own row, else of the first under a container }, the value of everything and the
--- biggest one shown. A row is { kind = "group" | "item" | "inner" | "coins", id, count, value, each, shown, ... }.
+-- biggest one shown. A row is { kind = "group" | "item" | "inner" | "coins", id, count, value, each, shown,
+-- bags = how many were opened when none was caught, ... }.
 function fm.CatchRows(items, opened, openedN, copper, view)
     view = view or {}
     local collapsed = view.collapsed or {}
     local isFish = fm.data and fm.data.IS_FISH or {}
     local buckets, total, biggest = {}, 0, 0
-    for id, count in pairs(items) do
+    local function Take(id, count)
         local e = Entry(id, count, opened, openedN, copper, view.each)
         local key = view.groups and (e.chest and "box" or isFish[id] and "fish" or "other") or "all"
         buckets[key] = buckets[key] or {}
@@ -90,6 +92,8 @@ function fm.CatchRows(items, opened, openedN, copper, view)
         total = total + e.value
         biggest = math.max(biggest, e.shown)
     end
+    for id, count in pairs(items) do Take(id, count) end
+    for id in pairs(opened or {}) do if not items[id] then Take(id, 0) end end -- opened from the bags, not caught in this session
     local rows, rowOf = {}, {}
     local function Add(row)
         rows[#rows + 1] = row
@@ -98,7 +102,7 @@ function fm.CatchRows(items, opened, openedN, copper, view)
     local function Emit(list)
         for _, e in ipairs(Sorted(list)) do
             local row = { kind = "item", id = e.id, count = e.count, each = e.each, value = e.value, shown = e.shown, chest = e.chest,
-                opened = e.opened, average = e.average }
+                opened = e.opened, bags = e.bags, average = e.average }
             if e.chest and #e.inner > 0 then
                 row.fold = collapsed[e.id] and "plus" or "minus"
             end
@@ -145,5 +149,6 @@ function fm.CatchCells(row)
     if row.fold then text = text .. " |cffffd100" .. (row.fold == "plus" and "+" or "-") .. "|r" end
     local count = row.count
     if row.chest and (row.opened or 0) > 0 then count = row.opened .. "/" .. row.count end -- opened of caught
+    if row.bags then count = "|cff999999" .. row.bags .. "|r" end
     return text, fm.ShortMoney(row.shown), count
 end

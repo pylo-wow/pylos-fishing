@@ -35,9 +35,9 @@ function mode.Set(on)
         if fm.rod.Held() then
             fm.rod.SwapBack()
         else
-            -- a swap may still have been under way
+            -- the armor; and a pole may still have been under way
             C_Timer.After(0.7, function()
-                if not mode.on and fm.rod.Held() then fm.rod.SwapBack() end
+                if not mode.on then fm.rod.SwapBack() end
             end)
         end
     end

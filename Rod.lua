@@ -31,8 +31,10 @@ fm.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
     itemsAt = -1000
     rod.CountBonus()
     rod.Settle(slot)
+    -- a pole put on by hand: the weapons are gone when it is told, so they are noted before. Later, as the off hand empties first.
+    if slot == MAIN or slot == OFF then C_Timer.After(CHECK_GAP, function() if not fm.mode.on then rod.KeepWeapons() end end) end
 end)
-fm.OnLogin(function() rod.CountBonus() end)
+fm.OnLogin(function() rod.CountBonus(); rod.KeepWeapons() end)
 
 function rod.Held()
     local id = worn(MAIN)
@@ -249,7 +251,7 @@ local function armorBack(wants)
 end
 
 function rod.SwapBack()
-    local gear, wants = fm.char.usualGear, {}
+    local gear, wants = rod.Held() and fm.char.usualGear, {} -- a weapon put on by hand stays
     for _, slot in ipairs({ MAIN, OFF }) do
         if gear and gear[slot] then wants[#wants + 1] = { slot = slot, id = gear[slot] } end
     end

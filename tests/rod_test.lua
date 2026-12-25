@@ -19,7 +19,7 @@ local tip
 tip = { SetOwner = function() end, SetHyperlink = function(_, l) tip.link = l end, Show = function() end }
 local fm = {
     skill = { Rank = function() return rank end },
-    data = { GEAR_NEEDS = {}, POLE_CLASS = 2, POLE_SUBCLASS = 20, LINE = { bonus = 5, enchant = 2603 }, GLOVE_ENCHANT = { bonus = 2, enchant = 846 } }, MAIN_HAND = 16, OFF_HAND = 17, char = {},
+    data = { GEAR_NEEDS = {}, POLE_CLASS = 2, POLE_SUBCLASS = 20, LINE = { bonus = 5, enchant = 2603 }, GLOVE_ENCHANT = { bonus = 2, enchant = 846 } }, MAIN_HAND = 16, OFF_HAND = 17, char = {}, mode = { on = false },
     ItemClass = function(id) if classes[id] then return classes[id][1], classes[id][2] end end,
     ItemCount = count, ItemLink = function(id) return "[" .. id .. "]" end, ItemIcon = function(id) return id end,
     EachBagItem = function(fn) scans = scans + 1; for i, id in ipairs(bags) do fn(id, 0, i) end end,
@@ -79,6 +79,10 @@ is(fm.char.usualGear[16], SWORD, "main noted"); is(fm.char.usualGear[17], SHIELD
 worn[16], worn[17] = POLE_A, nil; rod.KeepWeapons(); is(fm.char.usualGear[17], SHIELD, "pole held: unchanged")
 worn[16] = nil; rod.KeepWeapons(); is(fm.char.usualGear[16], SWORD, "empty main: unchanged")
 worn[16], worn[17] = SWORD, nil; rod.KeepWeapons(); is(fm.char.usualGear[17], nil, "no off hand noted as nil")
+-- put on by hand: weapons are noted as they come, and a pole does not take the off hand off the note
+reset(); worn[16], worn[17] = SWORD, SHIELD; handlers.PLAYER_EQUIPMENT_CHANGED(17); step(); is(fm.char.usualGear[17], SHIELD, "noted by hand")
+worn[17] = nil; handlers.PLAYER_EQUIPMENT_CHANGED(17); worn[16] = POLE_A; handlers.PLAYER_EQUIPMENT_CHANGED(16); step()
+is(fm.char.usualGear[16], SWORD, "pole by hand: sword kept"); is(fm.char.usualGear[17], SHIELD, "and the shield")
 
 -- TryWear
 reset(); bags = { POLE_A }

@@ -110,6 +110,13 @@ assert(#rows == 3 and rows[1].id == 13758 and rows[2].id == 6291 and rows[3].id 
 assert(rows[1].value == 37035 and rows[1].each == 12345 and rows[1].count == 3, "value of the pile")
 assert(total == 40035 and biggest == 37035, "total and biggest pile: " .. total .. " " .. biggest)
 assert(rowOf[13758] == 1 and rowOf[999] == 3, "row of an item")
+do -- opened from the bags, none caught: a row of its own, its contents count
+    local list, at, sum = rowsOf({ [6291] = 1 }, { [5000] = { [13758] = 2 } }, { [5000] = 3 }, { [5000] = 7 })
+    local box = list[at[5000]]
+    assert(box and box.count == 0 and box.bags == 3 and box.value == 2 * 12345 + 7, "a row for the box from the bags")
+    assert(strip(select(3, ns.CatchCells(box))) == "3", "how many were opened"); assert(sum == box.value + 250, "in the value: " .. sum)
+    assert(rowsOf({ [5000] = 2 }, { [5000] = {} }, { [5000] = 1 })[1].bags == nil, "caught: opened of caught")
+end
 do -- a fish that also came out of a container above it: the flight goes to its own row
     local list, at = rowsOf({ [13758] = 3, [6291] = 1 }, { [13758] = { [6291] = 2 } }, { [13758] = 1 })
     assert(list[at[6291]].kind == "item", "its own row")
