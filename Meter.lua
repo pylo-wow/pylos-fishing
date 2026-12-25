@@ -714,7 +714,7 @@ local function DrawBuffs()
             if new or fresh then b.still = nil end
             if settled and not s.missing and (new or b.missing) then b.litAt = GetTime() end
             b.key, b.gone, b.goalX, b.step, b.missing = key, nil, x, s.step, s.missing
-            b.icon:SetTexture(s.texture)
+            if new then b.icon:SetTexture(s.texture) end
             b.lowAt = s.step == "lure" and s.left and GetTime() + s.left - 30 or nil
             b.left:SetText(s.missing and "|cff999999" .. fm.L("Missing") .. "|r" or s.left and castBar.ShortTime(s.left) or "")
             b.count:SetText((s.count or 0) > 0 and s.count or "")

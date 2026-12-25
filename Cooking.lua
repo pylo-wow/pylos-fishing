@@ -18,20 +18,10 @@ local function Profession()
     return (profession == COOKING or profession == FISHING) and profession or nil
 end
 
-local function Tsm(source, id)
-    if type(TSM_API) ~= "table" or type(TSM_API.GetCustomPriceValue) ~= "function" then return nil end
-    local ok, price = pcall(TSM_API.GetCustomPriceValue, source, "i:" .. id)
-    return ok and type(price) == "number" and price > 0 and price or nil
-end
-
 -- What buying one costs: price, "vendor" or "ah", then both prices (nil = unknown). The cheapest listing; fm.worth.Auction is what it sells for.
 function fm.MatPrice(id)
-    local vendor = Tsm("VendorBuy", id) or fm.data.VENDOR_BUY[id]
-    local auction = Tsm("first(DBMinBuyout, DBMarket)", id)
-    if not auction and fm.worth.Auctionator() then
-        local ok, price = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, "PylosFishing", id)
-        auction = ok and type(price) == "number" and price > 0 and price or nil
-    end
+    local vendor = fm.worth.Tsm("VendorBuy", id) or fm.data.VENDOR_BUY[id]
+    local auction = fm.worth.Tsm("first(DBMinBuyout, DBMarket)", id) or fm.worth.FromAuctionator(id)
     if vendor and (not auction or vendor <= auction) then return vendor, "vendor", vendor, auction end
     if auction then return auction, "ah", vendor, auction end
     return nil

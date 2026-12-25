@@ -32,20 +32,6 @@ local function Pick(entry)
 end
 camp.Pick = Pick
 
-local function Dress(b)
-    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    local edge = b:CreateTexture(nil, "BACKGROUND")
-    edge:SetColorTexture(0, 0, 0, 1)
-    edge:SetPoint("TOPLEFT", -1, 1)
-    edge:SetPoint("BOTTOMRIGHT", 1, -1)
-    local slot = b:CreateTexture(nil, "OVERLAY")
-    slot:SetTexture("Interface/Buttons/UI-Quickslot2")
-    slot:SetPoint("TOPLEFT", -15, 15)
-    slot:SetPoint("BOTTOMRIGHT", 15, -15)
-    slot:SetAlpha(0.9)
-    b:SetPushedTexture("Interface/Buttons/UI-Quickslot-Depress")
-end
-
 local cells = {}
 
 local function BuildButtons(content)
@@ -60,7 +46,7 @@ local function BuildButtons(content)
         b.entry = entry
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetAllPoints()
-        Dress(b)
+        fm.SlotArt(b, 15)
         b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
         b.count:SetPoint("BOTTOMRIGHT", -2, 2)
         b.label = content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")

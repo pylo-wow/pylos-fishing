@@ -252,7 +252,7 @@ function water.Point(one)
     Repaint(before, one)
 end
 
-local function Item(id)
+function water.Item(id) -- also for PoolMap.lua
     return ("|T%s:16:16|t %s"):format(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark", fm.ItemName(id) or "?")
 end
 
@@ -274,7 +274,7 @@ function water.Tip(owner, anchor, one, mapID, tip)
     if not c then
         local known = one.fish and one.fish[1]
         GameTooltip:AddLine(L(known and "Can be caught here:" or "no data"), known and 1 or 0.6, known and 0.82 or 0.6, known and 0 or 0.6)
-        for _, id in ipairs(one.fish or {}) do GameTooltip:AddLine(Item(id), 1, 1, 1) end
+        for _, id in ipairs(one.fish or {}) do GameTooltip:AddLine(water.Item(id), 1, 1, 1) end
         GameTooltip:Show()
         return
     end
@@ -283,7 +283,7 @@ function water.Tip(owner, anchor, one, mapID, tip)
     for id, n in pairs(c.items) do if not fm.data.TROPHY[id] then list[#list + 1] = { id = id, n = n } end end
     table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.id < b.id end)
     for _, item in ipairs(list) do
-        GameTooltip:AddDoubleLine(Item(item.id), ("%.0f%%"):format(math.max(1, item.n / c.n * 100)), 1, 1, 1, 1, 0.82, 0)
+        GameTooltip:AddDoubleLine(water.Item(item.id), ("%.0f%%"):format(math.max(1, item.n / c.n * 100)), 1, 1, 1, 1, 0.82, 0)
     end
     fm.spots.TipWater(GameTooltip, Sum(c.pool), Sum(c.open))
     GameTooltip:Show()

@@ -268,10 +268,6 @@ function fm.poolMap.Fish(mapID)
     return out, true
 end
 
-local function Named(id)
-    return ("|T%s:16:16|t %s"):format(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark", fm.ItemName(id) or "?")
-end
-
 local function FishingTip(tip, c)
     tip:SetText(c.casts == 1 and L("1 cast") or LF("%d casts", c.casts), 1, 0.82, 0)
     if c.count then tip:AddLine(LF("%d places", c.count), 0.6, 0.6, 0.6) end
@@ -283,7 +279,7 @@ local function FishingTip(tip, c)
         any = true
         table.sort(ids, function(a, b) if items[a] ~= items[b] then return items[a] > items[b] end return a < b end)
         tip:AddLine(head, 1, 0.82, 0)
-        for _, id in ipairs(ids) do tip:AddDoubleLine(Named(id), tostring(items[id]), 1, 1, 1, 1, 1, 1) end
+        for _, id in ipairs(ids) do tip:AddDoubleLine(fm.water.Item(id), tostring(items[id]), 1, 1, 1, 1, 1, 1) end
     end
     Items(L("Open water"), c.open)
     local names = {}
@@ -325,7 +321,7 @@ local function Pin(parent)
         GameTooltip:SetText(c.count and LF("%d fishing pools", c.count) or L("Fishing pool"), 1, 0.82, 0)
         for _, tier in ipairs(c.tiers or TRUNKS[c.tier] and { c.tier } or {}) do
             local trunk = TRUNKS[tier]
-            GameTooltip:AddLine(Named(trunk[1]), trunk[2], trunk[3], trunk[4])
+            GameTooltip:AddLine(fm.water.Item(trunk[1]), trunk[2], trunk[3], trunk[4])
         end
         if not c.names[1] then GameTooltip:AddLine(L("Not fished yet"), 0.6, 0.6, 0.6)
         elseif c.count and c.new > 0 then GameTooltip:AddLine(LF("%d not fished yet", c.new), 0.6, 0.6, 0.6) end

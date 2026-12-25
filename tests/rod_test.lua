@@ -178,7 +178,7 @@ combat = false; handlers.PLAYER_REGEN_ENABLED(); step(); is(worn[1], CAP, "back 
 -- a fishing piece that arrives late keeps the note, a piece of the player's own choice ends it, a sold one too
 fm.char.usualArmor = { [1] = CAP }; worn[1] = HAT; handlers.PLAYER_EQUIPMENT_CHANGED(1); is(fm.char.usualArmor[1], CAP, "the hat came late: noted")
 worn[1] = SHIELD; handlers.PLAYER_EQUIPMENT_CHANGED(1); is(next(fm.char.usualArmor), nil, "another piece by hand: done")
-fm.char.usualArmor = { [1] = CAP }; worn[1] = HAT; bags = {}; orders = {}; rod.SwapBack(true); is(next(fm.char.usualArmor), nil, "cap sold: done")
+fm.char.usualArmor = { [1] = CAP }; worn[1] = HAT; bags = {}; orders = {}; rod.SwapBack(); is(next(fm.char.usualArmor), nil, "cap sold: done")
 fm.mode.on = true
 print("rod gear ok")
 

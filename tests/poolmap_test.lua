@@ -73,7 +73,7 @@ assert(#Draw() == 1, "a square minimap has corners"); GetMinimapShape = nil
 ns.db.poolMinimap = false; ns.poolMap.Refresh(); assert(mini.shown == false, "option off")
 ns.db.poolMinimap = true; ns.poolMap.Refresh(); assert(mini.shown == true, "and on")
 
-local picked; ns.water = { Picked = function() return picked end, Keep = function() end } -- WaterMap.lua
+local picked; ns.water = { Item = function(id) return ("|T%s:16:16|t %s"):format(ns.ItemIcon(id), ns.ItemName(id)) end, Picked = function() return picked end, Keep = function() end } -- WaterMap.lua
 -- the map of the waters: the same icons on the canvas of a row, not made again while nothing changed, gone on another map
 local row = { canvas = plain("Frame"), box = plain("Frame") }
 local options, refreshed, redrawn = {}, 0, 0

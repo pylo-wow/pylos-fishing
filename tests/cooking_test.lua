@@ -33,6 +33,12 @@ local fm = {
     LegacyRank = function(id) return id == 1225457 and chef or 0 end,
 }
 assert(loadfile(repo .. "/Locale.lua"))("PylosFishing", fm)
+do -- the prices of the auction addons come from Worth.lua, the rest of it stays the stand-in
+    local stub = fm.worth
+    assert(loadfile(repo .. "/Worth.lua"))("PylosFishing", fm)
+    stub.Tsm, stub.FromAuctionator = fm.worth.Tsm, fm.worth.FromAuctionator
+    for key, fn in pairs(stub) do fm.worth[key] = fn end
+end
 assert(loadfile(repo .. "/Cooking.lua"))("PylosFishing", fm)
 
 local price, source = fm.MatPrice(1); assert(price == 400 and source == "vendor", "vendor cheaper")

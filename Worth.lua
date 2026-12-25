@@ -37,15 +37,19 @@ function worth.Auctionator()
         and Auctionator.API.v1.GetAuctionPriceByItemID ~= nil
 end
 
+function worth.FromAuctionator(id)
+    return worth.Auctionator() and price(pcall(Auctionator.API.v1.GetAuctionPriceByItemID, "PylosFishing", id)) or nil
+end
+
+function worth.Tsm(source, id)
+    return TSM_API and TSM_API.GetCustomPriceValue and price(pcall(TSM_API.GetCustomPriceValue, source, "i:" .. id)) or nil
+end
+
 function worth.Auction(id)
-    if worth.Auctionator() then
-        local value = price(pcall(Auctionator.API.v1.GetAuctionPriceByItemID, "PylosFishing", id))
-        if value then return value, "Auctionator" end
-    end
-    if TSM_API and TSM_API.GetCustomPriceValue then
-        local value = price(pcall(TSM_API.GetCustomPriceValue, tsmExpression(), "i:" .. id))
-        if value then return value, "TSM" end
-    end
+    local value = worth.FromAuctionator(id)
+    if value then return value, "Auctionator" end
+    value = worth.Tsm(tsmExpression(), id)
+    if value then return value, "TSM" end
 end
 
 function worth.Of(id)

@@ -50,6 +50,7 @@ function H.newFm()
     function fm.OnTick(fn) table.insert(fm.ticks, fn) end
     function fm.Print(text) table.insert(fm.texts, text) end
     function fm.Alert(text) table.insert(fm.alerts, text) end
+    function fm.SlotArt() end
     function fm.Ping() fm.pings = fm.pings + 1 end
     fm.windows = {}
     function fm.AddWindow(frame, rank, close) fm.windows[#fm.windows + 1] = { frame = frame, rank = rank, close = close } end -- Window.lua

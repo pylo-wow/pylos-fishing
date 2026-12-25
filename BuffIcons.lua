@@ -21,6 +21,21 @@ end
 
 fm.NoneMark = NoneMark -- also for Meter.lua
 
+-- the look of an action bar button: cut rim, black edge, the slot `reach` pixels past the icon, a pressed look (also for Camping.lua)
+function fm.SlotArt(b, reach)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local edge = b:CreateTexture(nil, "BACKGROUND")
+    edge:SetColorTexture(0, 0, 0, 1)
+    edge:SetPoint("TOPLEFT", -1, 1)
+    edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    local slot = b:CreateTexture(nil, "OVERLAY")
+    slot:SetTexture("Interface/Buttons/UI-Quickslot2")
+    slot:SetPoint("TOPLEFT", -reach, reach)
+    slot:SetPoint("BOTTOMRIGHT", reach, -reach)
+    slot:SetAlpha(0.9)
+    b:SetPushedTexture("Interface/Buttons/UI-Quickslot-Depress")
+end
+
 local function CountText(parent)
     local fs = parent:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     fs:SetPoint("TOPRIGHT", -1, -1)
@@ -312,7 +327,7 @@ end
 
 -- grey: it does nothing now; none: crossed out
 local function Dress(b, texture, grey, count, none)
-    b.icon:SetTexture(texture)
+    if b.texture ~= texture then b.texture = texture; b.icon:SetTexture(texture) end
     b.grey = grey and true or false -- AnimateQuick fades it
     b.count:SetText(count > 0 and count or "")
     b.none:SetShown(none and true or false)
@@ -363,21 +378,10 @@ fm.OnLogin(function()
     for i, key in ipairs(ORDER) do
         local b = quick[key]
         b:SetPoint("TOPLEFT", quick, "TOPLEFT", BUTTON_X[key], BUTTON_Y) -- explicit frame: a protected frame refuses an implicit anchor
-        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        local edge = b:CreateTexture(nil, "BACKGROUND")
-        edge:SetColorTexture(0, 0, 0, 1)
-        edge:SetPoint("TOPLEFT", -1, 1)
-        edge:SetPoint("BOTTOMRIGHT", 1, -1)
         b.none = NoneMark(b)
         b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
         b.cooldown:SetAllPoints()
-        -- the action bar's slot around the icon
-        local slot = b:CreateTexture(nil, "OVERLAY")
-        slot:SetTexture("Interface/Buttons/UI-Quickslot2")
-        slot:SetPoint("TOPLEFT", -11, 11)
-        slot:SetPoint("BOTTOMRIGHT", 11, -11)
-        slot:SetAlpha(0.9)
-        b:SetPushedTexture("Interface/Buttons/UI-Quickslot-Depress")
+        fm.SlotArt(b, 11)
         local function Rim(r, g, bl, alpha)
             local t = b:CreateTexture(nil, "OVERLAY", nil, 2)
             t:SetTexture("Interface/Buttons/UI-ActionButton-Border")
