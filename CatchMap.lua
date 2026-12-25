@@ -130,22 +130,19 @@ function spots.Places(mapID)
     return out
 end
 
--- The fields of a map this item was caught in and their sub-zones, the most first.
-function spots.Fields(id, mapID)
-    local fields, subs, byName = {}, {}, {}
-    for key, field in pairs(fm.db.catchSpots[mapID] or {}) do
+-- The sub-zones of a map this item was caught in, the most first: { { key = its name, n }, ... }.
+function spots.Subs(id, mapID)
+    local subs, byName = {}, {}
+    for _, field in pairs(fm.db.catchSpots[mapID] or {}) do
         local n = field.items[id]
         if n then
-            local x, y = PlaceOf(key, field)
-            fields[#fields + 1] = { key = key, x = x, y = y, n = n, sub = field.sub, open = field.open and field.open[id] or 0 }
             local s = byName[field.sub]
             if not s then s = { key = field.sub, n = 0 }; byName[field.sub] = s; subs[#subs + 1] = s end
             s.n = s.n + n
         end
     end
-    table.sort(fields, MostFirst)
     table.sort(subs, MostFirst)
-    return fields, subs
+    return subs
 end
 
 --------------------------------------------------------------------

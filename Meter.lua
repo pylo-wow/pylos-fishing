@@ -806,18 +806,8 @@ fm.Listen("CAST_RESULT", function(_, _, _, record)
     if record == cast and frame and frame:IsShown() then hideAt = GetTime() + KEEP.cast; Soon() end
 end)
 
--- The lure's own cast, about 5 s; the spell tells its end apart from that of other casts.
 local function Guid(id) return not fm.IsHidden(id) and id or nil end
-fm.On("UNIT_SPELLCAST_START", function(caster, guid, spell)
-    if caster ~= "player" or fm.IsHidden(spell) or not fm.data.LURE_SPELLS[spell] then return end
-    local info = { UnitCastingInfo("player") } -- name first, begin and end in ms at 4 and 5
-    local from, to = info[4], info[5]
-    if fm.IsHidden(from) or fm.IsHidden(to) or not (from and to) then return end
-    act = { kind = "lure", guid = Guid(guid), spell = spell, name = info[1], start = from / 1000, ends = to / 1000 }
-    Open()
-end)
 
--- a mount cast in fishing mode (about 1.5 s; Ghost Wolf and Travel Form too) shows on the bar
 local function IsMountSpell(spell)
     for _, form in pairs(fm.data.TRAVEL_FORMS) do if form.spell == spell then return true end end
     if not (C_MountJournal and C_MountJournal.GetMountFromSpell) then return false end
@@ -825,13 +815,15 @@ local function IsMountSpell(spell)
     return ok and id ~= nil
 end
 
+-- The lure's own cast (about 5 s), and in fishing mode that of a mount or form; the spell tells its end apart from that of other casts.
 fm.On("UNIT_SPELLCAST_START", function(caster, guid, spell)
-    if caster ~= "player" or fm.IsHidden(spell) or not (fm.mode.on and fm.db.castTimer) or InCombatLockdown() then return end
-    if (cast and not cast.result) or not IsMountSpell(spell) then return end
+    if caster ~= "player" or fm.IsHidden(spell) then return end
+    local lure = fm.data.LURE_SPELLS[spell]
+    if not lure and (not (fm.mode.on and fm.db.castTimer) or InCombatLockdown() or cast and not cast.result or not IsMountSpell(spell)) then return end
     local info = { UnitCastingInfo("player") } -- name first, texture third, begin and end in ms at 4 and 5
     local from, to = info[4], info[5]
     if fm.IsHidden(from) or fm.IsHidden(to) or not (from and to) then return end
-    act = { kind = "mount", guid = Guid(guid), spell = spell, name = info[1], icon = info[3], start = from / 1000, ends = to / 1000 }
+    act = { kind = lure and "lure" or "mount", guid = Guid(guid), spell = spell, name = info[1], icon = info[3], start = from / 1000, ends = to / 1000 }
     Open()
 end)
 

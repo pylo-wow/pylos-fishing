@@ -116,7 +116,6 @@ end
 -- The columns of that box.
 local WIDE = { caught = 48, pools = 64, map = 44, inside = 190 }
 local LEFT_BOX = 470 -- the left side for a container with its contents
-local shownZone = {} -- [pool] = the zone whose map is shown
 local chosen = {} -- [fish] = the zone whose map is shown
 
 -- in how many places its pools can appear; a fish only
@@ -157,7 +156,7 @@ local function Zones(id, zones, also, fish, secret)
         end
     end
     for _, z in ipairs(zones) do
-        local fold, _, subs = id .. "/" .. z.name, fm.spots.Fields(id, z.id)
+        local fold, subs = id .. "/" .. z.name, fm.spots.Subs(id, z.id)
         local line = { name = z.name }
         Row(z, line, tostring(z.n))
         if subs[1] then

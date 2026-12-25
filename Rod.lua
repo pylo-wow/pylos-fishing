@@ -219,10 +219,6 @@ function rod.WearGear()
 end
 
 function rod.Wear(id)
-    if InCombatLockdown() then
-        fm.Print("The pole cannot be changed in combat.")
-        return
-    end
     local wants = {}
     if worn(MAIN) ~= id then
         rod.KeepWeapons()
@@ -256,17 +252,13 @@ local function armorBack(wants)
     return wants
 end
 
-function rod.SwapBack(quiet)
+function rod.SwapBack()
     local gear, wants = fm.char.usualGear, {}
     for _, slot in ipairs({ MAIN, OFF }) do
         if gear and gear[slot] then wants[#wants + 1] = { slot = slot, id = gear[slot] } end
     end
     armorBack(wants)
-    if #wants > 0 then
-        swap(wants)
-    elseif not quiet then
-        fm.Print("No normal weapons are noted yet. Wear them once, then start fishing.")
-    end
+    if #wants > 0 then swap(wants) end
 end
 
 function rod.Stop()

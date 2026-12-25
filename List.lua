@@ -32,8 +32,7 @@ local GLIDE = 0.22        -- seconds: lines fold in and out
 list.ROW, list.STRIP = ROW, STRIP
 
 local GOLD, GREY, WHITE = { 1, 0.82, 0 }, { 0.6, 0.6, 0.6 }, { 1, 1, 1 }
-list.GOLD, list.GREY, list.WHITE = GOLD, GREY, WHITE
-list.GREEN, list.ORANGE, list.RED = { 0.25, 1, 0.25 }, { 1, 0.6, 0.2 }, { 1, 0.25, 0.25 }
+list.GOLD, list.GREY, list.GREEN = GOLD, GREY, { 0.25, 1, 0.25 }
 
 local HEIGHTS = { row = ROW, head = HEAD, tiles = TILE + 8, title = 52, cap = 20, switch = 32, prizes = 84, check = 54 }
 
@@ -66,7 +65,6 @@ local function Box(frame)
     fill:SetPoint("BOTTOMRIGHT", -1, 1)
     return edge, fill
 end
-list.Box = Box
 
 -- The game's red button, `b.Mark(true)` = the chosen one: lit, white text. As wide as its text.
 function list.Button(parent, text, click)

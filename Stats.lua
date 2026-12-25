@@ -33,6 +33,15 @@ function fm.NoteBiteCast()
     if zb then Bump(zb.casts, hour) end
 end
 
+local function Bite(zb, id, hour, month)
+    zb.fish[id] = zb.fish[id] or {}
+    Bump(zb.fish[id], hour)
+    if month then
+        zb.months[id] = zb.months[id] or {}
+        Bump(zb.months[id], month)
+    end
+end
+
 local function Counted(id) return fm.data.IS_FISH[id] or (fm.data.CLAMS or {})[id] end
 
 -- Once: the casts the cast log already holds (written before the logs were switched off) count into zoneBites, so the
@@ -53,12 +62,7 @@ local function FillFromLog(db, counts, withCasts)
                 id = tonumber(id)
                 if counts[id] and not seen[id] then
                     seen[id] = true
-                    zb.fish[id] = zb.fish[id] or {}
-                    Bump(zb.fish[id], hour)
-                    if month and month >= 1 and month <= 12 then
-                        zb.months[id] = zb.months[id] or {}
-                        Bump(zb.months[id], month)
-                    end
+                    Bite(zb, id, hour, month and month >= 1 and month <= 12 and month)
                 end
             end
         end
@@ -86,12 +90,7 @@ fm.Listen("CATCH", function(caught, record)
         local id = c.id
         if Counted(id) and not seen[id] then
             seen[id] = true
-            zb.fish[id] = zb.fish[id] or {}
-            Bump(zb.fish[id], hour)
-            if month then
-                zb.months[id] = zb.months[id] or {}
-                Bump(zb.months[id], month)
-            end
+            Bite(zb, id, hour, month)
         end
     end
 end)
@@ -218,18 +217,13 @@ fm.Listen("CAST_RESULT", function(result, seconds, ctx)
     C_Timer.After(SETTLE, function() CountCasts() end)
 end)
 
-fm.Listen("CATCH", function(caught)
+local function AddItems(caught)
     local ctx = lastContext
     if not ctx then return end
     for _, drop in ipairs(caught or {}) do ctx.items[#ctx.items + 1] = { id = drop.id, qty = drop.qty } end
-end)
-
--- more items of the window that was counted already (Tally.lua): they belong to the same cast
-fm.Listen("CATCH_MORE", function(extra)
-    local ctx = lastContext
-    if not ctx then return end
-    for _, drop in ipairs(extra) do ctx.items[#ctx.items + 1] = { id = drop.id, qty = drop.qty } end
-end)
+end
+fm.Listen("CATCH", AddItems)
+fm.Listen("CATCH_MORE", AddItems) -- more items of the window that was counted already (Tally.lua): they belong to the same cast
 
 -- The loot window named what the loot came from: kept with the cast; Pools.lua decides what it means.
 function fm.NoteLootSource(guid)

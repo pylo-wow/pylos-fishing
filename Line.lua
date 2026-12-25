@@ -8,8 +8,6 @@ line.outSince = nil  -- time the line went out, nil while it is in
 line.bobber = "none" -- none, flying, far, friend, unknown, reached, object, covered
 line.cast = nil      -- record of the latest cast
 
-local serial = 0
-
 function line.IsOut()
     local name, _, _, _, _, _, _, spellID = UnitChannelInfo("player")
     if fm.IsHidden(name) or fm.IsHidden(spellID) or not name then return false end
@@ -57,8 +55,7 @@ end
 -- the line went out at `since` (GetTime); again: before a reload, the cast is counted already
 local function Begin(since, again)
     local _, _, _, startMs, endMs = UnitChannelInfo("player")
-    serial = serial + 1
-    local cast = { id = serial, start = since, ctx = fm.CastContext() }
+    local cast = { start = since, ctx = fm.CastContext() }
     if startMs and endMs and not fm.IsHidden(startMs) and not fm.IsHidden(endMs) and endMs > startMs then
         cast.start, cast.ends = startMs / 1000, endMs / 1000
         cast.duration = cast.ends - cast.start

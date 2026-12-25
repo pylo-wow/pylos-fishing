@@ -27,8 +27,8 @@ Cast(2, nil, nil, "Cave", 5); Cast(2, 0, 0, "Cave", 5); Cast(nil, 0.5, 0.5, "", 
 assert(db.catchSpots[2] == nil, "nothing to mark")
 
 Cast(1, 0.501, 0.111, "Bay", 6)
-local dots = spots.Fields(5, 1)
-assert(field.at[1] == 2 and math.abs(dots[1].x - 0.512) < 1e-9 and math.abs(dots[1].y - 0.11) < 1e-9, "the dot is where the fish were caught on average, junk does not move it")
+local dot; for _, place in ipairs(spots.Places(1)) do if place.field == field then dot = place end end
+assert(field.at[1] == 2 and math.abs(dot.x - 0.512) < 1e-9 and math.abs(dot.y - 0.11) < 1e-9, "the dot is where the fish were caught on average, junk does not move it")
 
 -- pool or open water: told a moment later, or before the cast itself is counted
 spots.Water({ map = 1, x = 0.505, y = 0.101, sub = "Bay", items = { { id = 5, qty = 2 }, { id = 6, qty = 1 } } }, true)
@@ -65,8 +65,7 @@ db.catchSpots = {
     [4] = { [0] = { sub = "F", items = { [7] = 9 } } },
 }
 C_Map = { GetMapInfo = function(id) return { name = "zone" .. id } end }
-local fields, subs = spots.Fields(5, 1)
-assert(#fields == 3 and fields[1].sub == "A" and fields[3].n == 1 and fields[2].x == 0.03 and fields[2].y == 0.03, "the most first, in the middle of its field")
+local subs = spots.Subs(5, 1)
 assert(#subs == 2 and subs[2].key == "B" and subs[2].n == 5, "sub-zones")
 -- the art: tiles cut at the edge, the pieces over them (explored or not) from files of 16 (some: 32), 64 ...; not again while nothing changed
 local reads = 0

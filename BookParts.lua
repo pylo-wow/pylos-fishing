@@ -81,7 +81,6 @@ end
 -- The head an item stands under, as in the fish window (CatchList.lua): fish, containers, the rest, and grey junk (a
 -- cast below the skill of the water). What came out of containers is not listed: the containers are.
 local GROUPS = { { "fish", "Fish" }, { "box", "Containers" }, { "other", "Other" }, { "junk", "Junk" } }
-parts.GROUPS = GROUPS
 
 function parts.Group(id)
     if fm.data and fm.data.IS_FISH and fm.data.IS_FISH[id] then return "fish" end

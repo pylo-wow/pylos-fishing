@@ -56,6 +56,14 @@ fm.OnLogin(function()
     end
 end)
 
+-- the pool fished most first
+local function SortNames(c)
+    table.sort(c.names, function(p, q)
+        if c.pools[p].n ~= c.pools[q].n then return c.pools[p].n > c.pools[q].n end
+        return p < q
+    end)
+end
+
 -- The spots of a map as icons: { x, y, pools = { [name] = { n = catches, visits } }, names = sorted names, none: not fished yet,
 -- kinds = letters of the pools that can appear there,
 -- tier = the trunk in its pools, 1 to 4 }.
@@ -100,10 +108,7 @@ local function Clusters(mapID)
             if n > most or n == most and TIER[id] > c.tier then c.tier, most = TIER[id], n end
         end
         if c.names[1] or fm.db.poolKnown then shown[#shown + 1] = c end
-        table.sort(c.names, function(p, q)
-            if c.pools[p].n ~= c.pools[q].n then return c.pools[p].n > c.pools[q].n end
-            return p < q
-        end)
+        SortNames(c)
     end
     return shown
 end
@@ -220,10 +225,7 @@ local function Bundles(clusters, width, height, size, big)
                 if TRUNKS[c.tier] and not seen[c.tier] then seen[c.tier] = true; b.tiers[#b.tiers + 1] = c.tier end
             end
             table.sort(b.tiers)
-            table.sort(b.names, function(p, q)
-                if b.pools[p].n ~= b.pools[q].n then return b.pools[p].n > b.pools[q].n end
-                return p < q
-            end)
+            SortNames(b)
             b.tier = #b.tiers == 1 and b.tiers[1] or 0
             out[i] = b
         end
@@ -523,8 +525,8 @@ local function MiniPlaces(mapID)
 end
 
 -- How the minimap shows this map now, nil: not (no position in instances, turned without a facing).
-local view = { edge = MINI_EDGE }
-function fm.poolMap.View(mapID)
+local view = {}
+local function View(mapID)
     local x, y = fm.MapPosition(mapID)
     local w, h = fm.MapYards(mapID)
     local radius = C_Minimap and C_Minimap.GetViewRadius and C_Minimap.GetViewRadius()
@@ -538,7 +540,7 @@ function fm.poolMap.View(mapID)
     return view
 end
 
-function fm.poolMap.ToMini(v, x, y) -- a place of the map: right and up of you, 1 is the radius of the minimap
+local function ToMini(v, x, y) -- a place of the map: right and up of you, 1 is the radius of the minimap
     local east, north = (x - v.x) * v.w, (v.y - y) * v.h
     return (east * v.cos + north * v.sin) / v.radius, (north * v.cos - east * v.sin) / v.radius
 end
@@ -548,7 +550,7 @@ local drawn = {} -- the view the icons stand for
 local function UpdateMini() -- true while an icon is in sight
     local mapID = fm.Whereabouts()
     local list = mapID and MiniPlaces(mapID) or {}
-    local v = #list > 0 and fm.poolMap.View(mapID)
+    local v = #list > 0 and View(mapID)
     if not v then list = {} end
     local same = v and drawn.list == list
     for _, key in ipairs(VIEW) do
@@ -563,7 +565,7 @@ local function UpdateMini() -- true while an icon is in sight
         local c, pin = list[i], near[i]
         local right, up, inside = 0, 0, false
         if c then
-            right, up = fm.poolMap.ToMini(v, c.x, c.y)
+            right, up = ToMini(v, c.x, c.y)
             inside = (v.square and math.max(math.abs(right), math.abs(up)) or math.sqrt(right * right + up * up)) <= MINI_EDGE
         end
         if inside then

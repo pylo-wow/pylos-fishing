@@ -626,14 +626,14 @@ local function UpdateSession(s)
         parts.sessionTime:SetText(GREY .. L("No session") .. "|r")
         for i = 1, 6 do parts["statValue" .. i]:SetText("") end
     else
-        local value, perHour, fishHour = fm.worth.PerHour()
+        local value, perHour = fm.worth.PerHour()
         local now = GetTime()
         local fresh = fm.RealSeconds(s) - (s.lead or 0) < PER_HOUR_FRESH
             and (value ~= parts.perHourValue or s.catches ~= parts.perHourCatches)
         if parts.perHourFor ~= s or fresh or now - parts.perHourAt >= PER_HOUR_SECONDS then
             parts.perHourValue, parts.perHourCatches = value, s.catches
             parts.catchHour = math.floor((s.catches or 0) * 3600 / math.max(60, fm.FishingTime(s)) + 0.5) -- effective time, like the journal
-            parts.perHourFor, parts.perHourAt, parts.perHour, parts.fishHour = s, now, perHour, fishHour
+            parts.perHourFor, parts.perHourAt, parts.perHour = s, now, perHour
         end
         -- the bar of the list: the gold caught in the session (containers by what was inside), in brackets per hour
         parts.caughtValue:SetText(("%s (%s/h)"):format(fm.ShortMoney(value, true), fm.ShortMoney(parts.perHour, true)))
@@ -711,12 +711,11 @@ local function UpdateChips()
         if chip.toggle then
             chip.back:SetColorTexture(on and 0.85 or 0.5, on and 0.68 or 0.5, on and 0.2 or 0.5, 0.9)
             chip.fill:SetColorTexture(1, 0.82, 0, on and 1 or 0)
-            chip.label:SetText((on and "|cffffd100" or "|cff9d9d9d") .. L(chip.title) .. "|r")
         else
             chip.back:SetColorTexture(1, 0.82, 0, on and 0.22 or 0)
             chip.line:SetColorTexture(1, 0.82, 0, on and 0.9 or 0)
-            chip.label:SetText((on and "|cffffd100" or "|cff9d9d9d") .. L(chip.title) .. "|r")
         end
+        chip.label:SetText((on and "|cffffd100" or "|cff9d9d9d") .. L(chip.title) .. "|r")
     end
 end
 

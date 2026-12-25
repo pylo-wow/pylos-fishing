@@ -54,7 +54,6 @@ local function resetOptions()
         for _, group in ipairs(page.groups) do
             for _, option in ipairs(group.options or {}) do
                 for _, toggle in ipairs(option.toggles or {}) do fm.db[toggle[1]] = fm.DEFAULTS.account[toggle[1]] end
-                for _, field in ipairs(option.fields or {}) do fm.db[field] = fm.DEFAULTS.account[field] end
                 if VALUE_KINDS[option.kind] and option.field or option.toggles then
                     if option.field then fm.db[option.field] = fm.DEFAULTS.account[option.field] end
                     if option.changed and not seen[option.changed] then

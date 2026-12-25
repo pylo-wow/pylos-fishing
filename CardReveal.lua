@@ -450,14 +450,6 @@ function cards.Step(now, dt)
     return true
 end
 
--- Shows the card of fish `id` reaching `tier` (an entry of fm.CARD_TIERS) with `n` caught.
-function fm.RevealCard(id, tier, n)
-    local stage = fm.FlightStage()
-    if not stage then return end
-    reveals[#reveals + 1] = { id = id, tier = tier, n = n, at = GetTime() + REVEAL_DELAY }
-    stage:Show()
-end
-
 -- Shows the card of fish `id` in `tier` getting its star number `star` with `n` caught.
 function fm.RevealStar(id, tier, star, n)
     local stage = fm.FlightStage()
@@ -465,6 +457,9 @@ function fm.RevealStar(id, tier, star, n)
     reveals[#reveals + 1] = { id = id, tier = tier, star = star, n = n, at = GetTime() + REVEAL_DELAY }
     stage:Show()
 end
+
+-- Shows the card of fish `id` reaching `tier` (an entry of fm.CARD_TIERS) with `n` caught.
+function fm.RevealCard(id, tier, n) fm.RevealStar(id, tier, nil, n) end
 
 -- after an error: nothing runs or waits any more
 function cards.Reset()

@@ -108,7 +108,6 @@ function fm.CatchRows(items, opened, openedN, copper, view)
                 opened = e.opened, average = e.average }
             if e.chest and #e.inner > 0 then
                 row.fold = collapsed[e.id] and "plus" or "minus"
-                row.inner = #e.inner
             end
             Add(row)
             if row.fold == "minus" then

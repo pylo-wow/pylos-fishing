@@ -36,7 +36,7 @@ fm.pad = { Clear = function(field) padCleared = field end, Stop = function() pad
 local sounds = { stops = 0 }
 fm.soundTest = { Playing = function() return sounds.on end, Toggle = function(field) sounds.on = sounds.on ~= field and field or nil end,
     Stop = function() sounds.on = nil; sounds.stops = sounds.stops + 1 end }
-local deny, changes, wiped, pagesCalls, deferredRuns = false, {}, 0, 0, 0
+local changes, wiped, pagesCalls, deferredRuns = {}, 0, 0, 0
 fm.settings = { Pages = function()
     pagesCalls = pagesCalls + 1
     return {
@@ -46,7 +46,7 @@ fm.settings = { Pages = function()
                 { kind = "check", field = "idleOpt", label = "Waiting switch", idle = function() return fm.db.volume == 0 and "needs more" or nil end },
                 { kind = "check", field = "hiddenOpt", label = "Hidden option", visible = function() return false end },
                 { kind = "check", field = "quickLoot", label = "Auto loot", tip = "Loots by itself.",
-                    changed = function(v) changes[#changes + 1] = tostring(v); if deny then return false end end },
+                    changed = function(v) changes[#changes + 1] = tostring(v) end },
                 { kind = "step", field = "volume", label = "Volume", min = 0, max = 3, step = 1, unit = "%" },
                 { kind = "slider", field = "size", label = "Bar size", min = 1, max = 10 },
                 { kind = "slider", field = "scale", label = "Scale", min = 1, max = 10, deferred = true, changed = function() deferredRuns = deferredRuns + 1 end },
@@ -100,10 +100,9 @@ H.eq(#rows, 8, "one row for each option that is shown"); H.eq(find(win.detail, "
 local dep, idle, quick, step, bar, scale, loud, style = unpack(rows)
 H.eq(dep.alpha, 0.45, "dim while the other is off"); H.eq(quick.alpha, 1, "not dim"); H.eq(dep.w, quick.w - 20, "it hangs under the other")
 
--- check box: change, refused change, a click on the row
+-- check box: change, a click on the row
 local check = control(quick, "UICheckButtonTemplate")
 click(check); H.eq(fm.db.quickLoot, true, "checked"); H.eq(check.checked, true, "shows the value"); H.eq(dep.alpha, 1, "the one under it wakes up")
-deny = true; quick.scripts.OnMouseUp(quick, "LeftButton"); H.eq(fm.db.quickLoot, true, "refused: value goes back"); H.eq(check.checked, true, "refused: box too"); deny = false
 quick.scripts.OnMouseUp(quick, "RightButton"); H.eq(fm.db.quickLoot, true, "right click does nothing")
 quick.scripts.OnMouseUp(quick, "LeftButton"); H.eq(fm.db.quickLoot, false, "a click on the row toggles")
 fm.db.quickLoot = true; settings.Refresh(); H.eq(check.checked, true, "changed elsewhere: it follows"); fm.db.quickLoot = false

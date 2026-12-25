@@ -27,7 +27,7 @@ local searched = ""  -- the text of the last drawing
 local function allRefresh() settings.Refresh() end
 
 local function changed(option, value)
-    if option.changed then return option.changed(value) end
+    if option.changed then option.changed(value) end
 end
 
 ---------------------------------------------------------------- tooltip
@@ -91,10 +91,8 @@ function builders.check(option, row)
     check:SetPoint("RIGHT", -EDGE, 0)
     local label = makeLabel(row, check)
     local function toggle()
-        local old = fm.db[option.field]
-        local new = not old
-        fm.db[option.field] = new
-        if changed(option, new) == false then fm.db[option.field] = old end
+        fm.db[option.field] = not fm.db[option.field]
+        changed(option, fm.db[option.field])
         allRefresh()
     end
     check:SetScript("OnClick", toggle)

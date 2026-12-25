@@ -24,13 +24,13 @@ function fm.Ping()
     if PlaySound then pcall(PlaySound, id) end
 end
 
-function fm.Alert(text, silent)
+function fm.Alert(text)
     text = fm.L(text)
     fm.Print(text)
     if RaidNotice_AddMessage and RaidWarningFrame and ChatTypeInfo then
         pcall(RaidNotice_AddMessage, RaidWarningFrame, text, ChatTypeInfo.RAID_WARNING)
     end
-    if not silent and PlaySound and not (fm.db and fm.db.alertSound == false) then
+    if PlaySound and not (fm.db and fm.db.alertSound == false) then
         pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959)
     end
 end

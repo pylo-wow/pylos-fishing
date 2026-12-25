@@ -91,9 +91,7 @@ combat = false; bags = { SWORD }; throws = true; is(rod.TryWear(SWORD, 5), false
 throws = false
 
 -- Wear
-reset(); worn[16], worn[17] = SWORD, SHIELD; bags = { POLE_A, SWORD }; combat = true
-rod.Wear(POLE_A); is(#orders, 0, "no swap in combat"); is(#printed, 1, "message in combat");
-combat = false; printed = {}
+reset(); worn[16], worn[17] = SWORD, SHIELD; bags = { POLE_A, SWORD }
 rod.Wear(POLE_A)
 is(#orders, 1, "sent at once"); is(worn[16], POLE_A, "pole in hand");
 is(fm.char.usualGear[16], SWORD, "weapons noted before the swap"); is(fm.char.usualGear[17], SHIELD, "off hand noted")
@@ -124,7 +122,7 @@ reset(); worn[16] = SWORD; bags = { POLE_A }; ignore = 99
 rod.Wear(POLE_A); rod.Stop(); for _ = 1, 4 do step() end; is(#orders, 1, "stopped: no retries"); is(#printed, 0, "stopped: no message")
 
 -- SwapBack
-reset(); rod.SwapBack(); is(#printed, 1, "message with no weapons noted"); rod.SwapBack(true); is(#printed, 1, "quiet")
+reset(); rod.SwapBack(); is(#printed + #orders, 0, "no weapons noted: nothing")
 worn[16] = POLE_A; bags = { SWORD, SHIELD }; fm.char.usualGear = { [16] = SWORD, [17] = SHIELD }
 rod.SwapBack(); is(orders[1], SWORD .. "@16", "main first"); is(orders[2], SHIELD .. "@17", "off hand second")
 combat = true; worn[16], worn[17] = POLE_A, nil; orders = {}; rod.SwapBack(); is(#orders, 2, "hands change in combat")

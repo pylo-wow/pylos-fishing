@@ -33,11 +33,11 @@ function mode.Set(on)
         fm.tuning.Restore()
         fm.rod.Stop()
         if fm.rod.Held() then
-            fm.rod.SwapBack(true)
+            fm.rod.SwapBack()
         else
             -- a swap may still have been under way
             C_Timer.After(0.7, function()
-                if not mode.on and fm.rod.Held() then fm.rod.SwapBack(true) end
+                if not mode.on and fm.rod.Held() then fm.rod.SwapBack() end
             end)
         end
     end

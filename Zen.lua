@@ -241,10 +241,10 @@ end
 
 function fm.Immerse(on)
     if on == (fm.zenActive and true or false) then return end
-    if InCombatLockdown() then
-        if on then fm.Print("Immersion mode has to wait until the fight is over.") end
+    if on and InCombatLockdown() then
         -- leaving is tried anyway (see PLAYER_REGEN_DISABLED), not every client allows it
-        if on then return end
+        fm.Print("Immersion mode has to wait until the fight is over.")
+        return
     end
     if not on then
         Show()

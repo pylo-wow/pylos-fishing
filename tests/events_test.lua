@@ -148,7 +148,7 @@ local sounds = {}
 PlaySound = function(id) sounds[#sounds + 1] = id end
 RaidNotice_AddMessage = function() error("no") end
 RaidWarningFrame, ChatTypeInfo = {}, { RAID_WARNING = {} }
-fm.Alert("x"); fm.Alert("y", true); fm.Ping()
+fm.Alert("x"); fm.Ping()
 H.eq(table.concat(sounds, ","), "8959,3175", "sounds")
 
 print("core tests ok")
