@@ -1,6 +1,4 @@
--- BookHistory.lua: the tab "History" of the journal: every finished session (Journal.lua keeps them) and the weeks of the
--- Stranglethorn Fishing Extravaganza (Extravaganza.lua). A session's entry is its key, a week's its day;
--- what is open has its details in a box under the table.
+-- The tab "History" of the journal: the sessions and the weeks of the Extravaganza. A session's entry is its key, a week's its day.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local parts, list, book = fm.parts, fm.list, fm.book
@@ -8,12 +6,10 @@ local Money = parts.Money
 
 local ICON = "Interface/Icons/INV_Misc_PocketWatch_01"
 
---------------------------------------------------------------------
--- Sessions
---------------------------------------------------------------------
+---------------- Sessions
 
--- All sessions, the newest first, each with .at, .key, .took and .perHour (not kept in the saved entry). A session can have two parts in one zone: they are numbered from the
--- oldest on, so a key stays when a new one comes.
+-- Newest first, with .at, .key, .took and .perHour (not kept in the saved entry). A session can have two parts in one zone: numbered
+-- from the oldest on, so a key stays when a new one comes.
 local function Sessions()
     local all, seen, out = fm.JournalEntries(), {}, {}
     for i = #all, 1, -1 do
@@ -45,7 +41,7 @@ local function PoolTip(e)
     return share and { title = ZoneOf(e), LF("%d from a pool", pool), LF("%d from open water", open) } or nil
 end
 
--- What it brought at pools and in open water, each beside what is usual in the zone; nil before their time was counted.
+-- pools and open water, each beside what is usual in the zone; nil before their time was counted
 local function Split(e)
     if e.contest or (e.poolSecs or 0) + (e.openSecs or 0) <= 0 then return {} end
     local pool, open = fm.SessionSplit(e)
@@ -75,7 +71,7 @@ local COLUMNS = {
 }
 local sessionSort, weekSort = { by = 1 }, { by = 1 }
 
--- The choice over the table: what is ticked holds together; pools and open water rule each other out.
+-- The filter: what is ticked holds together; pools and open water rule each other out.
 local LONG = 20 * 60
 local FILTERS = {
     { key = "long", name = "Over 20 minutes", fits = function(e) return e.took > LONG end },
@@ -119,20 +115,18 @@ end
 
 local function Title(e) return ZoneOf(e) .. ", " .. (e.date or "?") end
 
--- the empty map of its zone with the places you fished at; nil: the zone is not known
+-- its zone with the places you fished at; nil: the zone is not known
 local function PlacesMap(e)
     local id = tonumber(e.mapID)
     return id and { id = id, places = e.places or {}, session = e.key } or nil
 end
 
--- the same large (book.OpenMap)
 local function Map(over)
     for _, e in ipairs(Sessions()) do
         if e.key == over.session then return { title = Title(e), map = PlacesMap(e) } end
     end
 end
 
--- What was caught and used up; at the right what the table does not say, and where you fished.
 local function SessionBox(e)
     local items = {}
     for id, n in pairs(e.items) do items[id] = n end
@@ -152,29 +146,27 @@ local function SessionBox(e)
     return { panel = sides, left = width }
 end
 
---------------------------------------------------------------------
--- Tournaments
---------------------------------------------------------------------
+---------------- Tournaments
 
 local GREEN_TEXT, GOLD_TEXT = "|cff33ff33", "|cffffd100"
 
 local function WeekName(w) return fm.extra.Day(w.time or 0, "%a %d %b %Y") end
 
--- what came of a week: the win with its time, else how far the 40 fish got
+-- the win with its time, else how far the 40 fish got
 local function Result(w)
     local ex = fm.extra
     local to40, toWin = ex.Spans(w)
     if w.won then return GREEN_TEXT .. (toWin and LF("Won in %s", fm.Duration(toWin)) or L("Won")) .. "|r" end
     local win = fm.extraWindow
     local sod = win and select(2, win.ServerNow())
-    if sod and w.day == ex.Day(time()) and sod < win.END then -- today's event is still on: how far it is; not handed in by 4 pm means no win
+    if sod and w.day == ex.Day(time()) and sod < win.END then -- today's event is still on; not handed in by 4 pm means no win
         if w.at40 then return GOLD_TEXT .. (to40 and LF("40 fish in %s", fm.Duration(to40)) or L("40 fish")) .. "|r" end
         return LF("%d/%d fish", w.fish, ex.NEEDED)
     end
     return L("No win")
 end
 
--- attended: a Speckled Tastyfish was caught that day (or the win was handed in); newest first
+-- the weeks with a Speckled Tastyfish or a win, newest first
 local function Weeks()
     local out = {}
     for _, w in ipairs(fm.extra.Weeks()) do
@@ -247,9 +239,7 @@ local function WeekBox(w)
     return { panel = sides, left = width }
 end
 
---------------------------------------------------------------------
--- The tab
---------------------------------------------------------------------
+---------------- The tab
 
 local function Page(route, query)
     local sessions, weeks = Sessions(), Weeks()

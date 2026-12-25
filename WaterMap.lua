@@ -1,6 +1,5 @@
--- The waters of a zone: what was caught in which of them (db.waterCatches), and their shapes on the map of
--- the journal (CatchMap.lua). A water is a pond, a lake, or a part of a
--- river or the sea with its own sub-zone (Waters.lua has the shapes).
+-- The waters of a zone: what was caught in which (db.waterCatches), and their shapes (Waters.lua) on the journal's map. A water is a pond, a
+-- lake, or a part of a river or the sea with its own sub-zone.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -12,16 +11,13 @@ local AHEAD = 15 -- yards: the bobber lands about this far in front of you
 local REACH = 60 -- yards: the water of a catch is not further away than this
 local FIELD = 120 -- the same for old catches that have only their field of the map, not their place
 
---------------------------------------------------------------------
--- The shapes
---------------------------------------------------------------------
+---------------- The shapes
 
 local SIGN = {} -- [byte] = 0 to 90; the signs from # to ~ without the backslash
 for byte = 35, 126 do
     if byte ~= 92 then SIGN[byte] = byte - (byte > 92 and 36 or 35) end
 end
 
--- reads one number after the other, and whether there are more
 local function Reader(text)
     local at = 1
     return function()
@@ -33,7 +29,7 @@ local function Reader(text)
     end, function() return at <= #text end
 end
 
--- the pieces of a shape as { x, y, width, height, x, ... } in cells of the grid
+-- { x, y, width, height, x, ... } in cells of the grid
 local function Pieces(text)
     local Next, More = Reader(text)
     local out, y = {}, 0
@@ -45,8 +41,8 @@ local function Pieces(text)
     return out
 end
 
--- The picture of a zone (Media/waters<map>.blp) holds all its waters, each in three layers (fill, rim, glow) cut into square tiles. A
--- layer: { side of a tile on the map, number of its first tile in the picture, column, row, column, ... }.
+-- Media/waters<map>.blp holds all waters of a zone, each in three layers (fill, rim, glow) cut into square tiles. A layer: { side of a tile
+-- on the map, number of its first tile in the picture, column, row, column, ... }.
 local MAP, INNER = 1002, 30 -- pixels: the width of a zone map; what a tile shows (1 more on each side is the neighbour's)
 local LAYERS = 3
 
@@ -64,7 +60,7 @@ end
 local read = {} -- [map id] = its waters: { { map, key, name, pieces, layers, sea, fish }, ... } with cols, rows, wide, tall and
 -- byKey; fish = what is known to be caught there (ZoneFish.lua), nil: not known
 
--- The waters of a zone map, or nil when the addon has none for it.
+-- nil when the addon has none for it
 function water.Of(mapID)
     local raw = mapID and fm.waters[mapID]
     if not raw or read[mapID] then return raw and read[mapID] end
@@ -75,18 +71,18 @@ function water.Of(mapID)
         local name = C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(area) or "?"
         if area == raw.zone then name = LF(raw[i] < 0 and "%s (sea)" or "%s (inland)", name) end -- no sub-zone of its own
         local pieces = Pieces(raw[i + 1])
-        -- the key in the save is its first cell, so it is found again when the shapes were made anew
+        -- the key is its first cell, so a catch finds it again when the shapes were made anew
         local one = { map = mapID, key = pieces[2] * raw.cols + pieces[1], name = name, sub = area ~= raw.zone and name or "", pieces = pieces, sea = raw[i] < 0,
             fish = fm.areaFish[raw[i]] or fm.areaFish[area] or fm.areaFish[raw.zone] }
         one.layers, tile = Tiles(raw[i + 2], tile)
         zone[#zone + 1], zone.byKey[one.key] = one, one
-        for _, id in ipairs(one.fish or {}) do fm.ItemName(id) end -- the game loads a name it does not know yet: there for the tooltip
+        for _, id in ipairs(one.fish or {}) do fm.ItemName(id) end -- the game loads a name it does not know yet
     end
     read[mapID] = zone
     return zone
 end
 
--- The water nearest to a place of the map (0 to 1), at most `reach` yards away, or nil.
+-- x, y: 0 to 1; at most `reach` yards away, or nil
 function water.Near(zone, x, y, reach)
     local wide, tall = zone.wide / zone.cols, zone.tall / zone.rows
     x, y = x * zone.cols, y * zone.rows
@@ -103,9 +99,7 @@ function water.Near(zone, x, y, reach)
     return found
 end
 
---------------------------------------------------------------------
--- Counting
---------------------------------------------------------------------
+---------------- Counting
 
 -- db.waterCatches[mapID][water key] = { items = { [id] = how many were caught }, pool, open = { [id] = of these } }
 local function Add(all, key, into, id, qty)
@@ -114,7 +108,7 @@ local function Add(all, key, into, id, qty)
     c[into][id] = (c[into][id] or 0) + qty
 end
 
--- What was caught on a map, begun with the catches the collection has already: each belongs to the water next to its place.
+-- Begun with the catches the collection has already: each belongs to the water next to its place.
 local function Saved(mapID, zone)
     local all = fm.db.waterCatches[mapID]
     if all then return all end
@@ -129,7 +123,7 @@ local function Saved(mapID, zone)
     return all
 end
 
--- A catch (Stats.lua, Pools.lua through CatchMap.lua, before it counts there). into: "items", then "pool" or "open".
+-- Runs before CatchMap.lua counts the catch. into: "items", then "pool" or "open".
 function water.Count(ctx, into)
     local zone = water.Of(ctx.map)
     if not (zone and ctx.x and ctx.y) or (ctx.x == 0 and ctx.y == 0) then return end
@@ -150,7 +144,7 @@ local function Sum(items)
     return n
 end
 
--- The waters of a map with catches, the most first: { { one = the water, n, items, pool, open }, ... }.
+-- The waters with catches, the most first: { { one = the water, n, items, pool, open }, ... }.
 function water.Fished(mapID)
     local zone, by, out = water.Of(mapID), {}, {}
     if not zone then return out end
@@ -174,9 +168,7 @@ function water.Fished(mapID)
     return out
 end
 
---------------------------------------------------------------------
--- The map (drawn on the one of CatchMap.lua) and the water under the mouse
---------------------------------------------------------------------
+---------------- The map (drawn on the one of CatchMap.lua) and the water under the mouse
 
 -- the colours of fill, rim and glow
 local LIT = { { 0.27, 0.6, 1, 0.4 }, { 0.65, 0.84, 1, 0.65 } } -- with a fish chosen: where it is caught
@@ -189,7 +181,7 @@ local pointed -- the water under the mouse
 local picked, pickedOn -- the water or the pools (a cluster of PoolMap.lua) whose tooltip is open, and the map it was clicked on
 local maps = {} -- [row of CatchMap.lua] = true: the maps that show waters
 
--- the tiles of one layer of a water, put on the map: { from, to } in row.waterTiles
+-- the tiles of one layer on the map: { from, to } in row.waterTiles
 local function Lay(row, one, n)
     local layer, k = one.layers[n], row.waterWidth / MAP
     local side, tall = layer[1] * k, water.Of(one.map).height
@@ -214,7 +206,7 @@ local function Lay(row, one, n)
     return { from, row.waterUsed }
 end
 
--- colours a water: golden under the mouse and while its tooltip is open, else blue, or faint without the chosen fish
+-- golden under the mouse and while its tooltip is open, else blue, or faint without the chosen fish
 local function Paint(row, one)
     local gold = one == pointed or one == picked
     local colors = gold and POINTED or row.waterLit[one] and LIT or EMPTY
@@ -235,7 +227,7 @@ local function Paint(row, one)
     end
 end
 
--- Whether a water is drawn near this place: far out the sea fades away (the picture has no tiles there).
+-- far out the sea fades away: the picture has no tiles there
 local function Drawn(one, x, y)
     local layer = one.layers[1]
     local column, line = math.floor(x * MAP / layer[1]), math.floor(y * MAP * 2 / 3 / layer[1])
@@ -252,7 +244,7 @@ local function Repaint(before, one)
     end
 end
 
--- Marks a water on the map (nil: none).
+-- nil: none
 function water.Point(one)
     if one == pointed then return end
     local before = pointed
@@ -264,7 +256,7 @@ local function Item(id)
     return ("|T%s:16:16|t %s"):format(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark", fm.ItemName(id) or "?")
 end
 
--- Your own catches count only in the waters nothing is known of (the new zones): elsewhere the list of the water says it all.
+-- Your own catches count only where nothing is known (the new zones), else the list of the water says it all.
 function water.Own(fished)
     local out = {}
     for _, c in ipairs(fished) do if not (c.one.fish and c.one.fish[1]) then out[#out + 1] = c end end
@@ -297,14 +289,14 @@ function water.Tip(owner, anchor, one, mapID, tip)
     GameTooltip:Show()
 end
 
-local function Under(row, x, y) -- the water at this place of the map
+local function Under(row, x, y)
     local zone = water.Of(row.map.id)
     local one = water.Near(zone, x, y, EDGE / row.waterWidth * zone.wide)
     if one and one.sea and not Drawn(one, x, y) then return nil end
     return one
 end
 
--- marks the water under the mouse; runs only while the mouse is on the map
+-- runs only while the mouse is on the map
 local function Follow(row)
     local x, y = fm.spots.Cursor(row)
     if x == row.mouseX and y == row.mouseY then return end
@@ -312,7 +304,7 @@ local function Follow(row)
     water.Point(Under(row, x, y))
 end
 
--- The tooltip of a water or of pools stays open where it was clicked, one at a time. pin: the icon of the pools.
+-- stays open where it was clicked, one at a time. pin: the icon of the pools.
 local pickTip
 local function Pick(row, one, pin)
     local before, beforeOn = picked, pickedOn
@@ -335,7 +327,7 @@ local function Pick(row, one, pin)
     pickTip:SetPoint("BOTTOMLEFT", fm.Root(), "BOTTOMLEFT", x / scale + 12, y / scale + 4)
 end
 
--- A click on the map: opens the tooltip of the pools or the water there; on the same again, or beside them, closes it.
+-- Opens the tooltip of the pools or the water there; on the same again, or beside them, closes it.
 function water.Click(row)
     local pin = row.poolOver
     local one = pin and pin.cluster
@@ -346,7 +338,7 @@ end
 
 function water.Picked() return picked end
 
--- The pools of this map are drawn anew: the open tooltip stays if they still stand together at the same place.
+-- The pools are drawn anew: the open tooltip stays if they still stand together at the same place.
 function water.Keep(row, clusters)
     if not picked or picked.layers or pickedOn ~= row then return end
     for _, c in ipairs(clusters) do
@@ -359,7 +351,7 @@ function water.Close(row) -- the tooltip opened on this map
     if picked and pickedOn == row then Pick(row, nil) end
 end
 
--- The waters to colour: all, with a fish chosen those it is known for, or was caught in where nothing is known.
+-- all; with a fish chosen those it is known for, or was caught in where nothing is known
 local function Lit(map, fished)
     local out = {}
     for _, one in ipairs(water.Of(map.id) or {}) do
@@ -370,7 +362,7 @@ local function Lit(map, fished)
     return out
 end
 
--- Draws the waters of the map into its canvas, `width` wide; fished: water.Fished, nil takes them off the row.
+-- fished: water.Fished, nil takes them off the row
 function water.Draw(row, fished, width)
     if picked and picked.layers and (not fished or picked.map ~= row.map.id) then water.Close(row) end
     if not row.waterTiles then

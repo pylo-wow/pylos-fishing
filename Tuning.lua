@@ -19,7 +19,7 @@ local function same(a, b)
     return a == b or (tonumber(a) ~= nil and tonumber(a) == tonumber(b))
 end
 
--- Changes one setting and notes it. True when the change was made and noted.
+-- true when the change was made and noted
 local function set(name, value)
     local found, notes = fm.GetCVar(name) or "", fm.char.tuned
     if found == "" or same(found, value) then return false end
@@ -40,7 +40,7 @@ local function atLeast(name, min)
     if cur and cur < min then set(name, min) end
 end
 
--- Puts one noted setting back, but only while the game still holds our value.
+-- only while the game still holds our value
 local function putBack(name, note)
     local cur = fm.GetCVar(name)
     if cur ~= nil and same(cur, note.ours) and not same(cur, note.before) then
@@ -50,16 +50,15 @@ local function putBack(name, note)
     return false
 end
 
--- Frames that are gone while fishing mode is on, by option. The game has a tag for it (a "roleset"): a frame that carries it is
--- not drawn and takes no mouse, yet to all other code it is shown as before, and the keys of the action bars go on working.
--- In a fight they are back. The tag cannot be changed then.
+-- Frames that are gone while fishing. With this "roleset" of the game a frame is not drawn and takes no mouse, but all other code
+-- sees it as shown and the action bar keys go on working. In a fight they are back: the tag cannot be changed then.
 local TAG = "alwaysBlocked"
 local FRAMES = {
     hideQuests = { "ObjectiveTrackerFrame", "QuestWatchFrame", "WatchFrame", "Questie_BaseFrame" },
     hideCooldowns = { "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer", "BuffBarCooldownViewer" },
     hideUnits = { "PlayerFrame", "PetFrame", "PetCastingBarFrame", "PersonalResourceDisplayFrame", "TargetFrame", "ComboFrame",
         "FocusFrame", "BossTargetFrameContainer", "PartyFrame", "CompactRaidFrameContainer", "CompactRaidFrameManager" },
-    -- the bars with the numbers of the game's settings, only while hideBars is on
+    -- numbered as in the game's settings, only while hideBars is on
     hideBar1 = { "MainActionBar", "GamepadMainActionBarFrame" },
     hideBar2 = { "MultiBarBottomLeft" },
     hideBar3 = { "MultiBarBottomRight" },
@@ -70,7 +69,7 @@ local FRAMES = {
     hideBar8 = { "MultiBar7" },
     hideBarStance = { "StanceBar", "MultiCastActionBarFrame" },
     hideBarPet = { "PetActionBar" },
-    hideXP = { "StatusTrackingBarManager" }, -- experience and reputation
+    hideXP = { "StatusTrackingBarManager" },
     hideMenu = { "MicroMenuContainer" },
     hideBags = { "BagsBar" },
     hideMinimap = { "MinimapCluster" },
@@ -88,16 +87,15 @@ for i = 1, 10 do
     table.insert(FRAMES.hideChat, "ChatFrame" .. i)
     table.insert(FRAMES.hideChat, "ChatFrame" .. i .. "Tab")
 end
-local tagged = {} -- [frame] = true: by us
-local fighting, editing = false, false -- the game's Edit Mode is open: all frames are there to be moved
+local tagged = {} -- [frame] = true
+local fighting, editing = false, false -- the game's Edit Mode is open
 
-local function Tagged(frame) -- by another addon (HealKit does it to the target frame): that one stays theirs
+local function Tagged(frame) -- by another addon (HealKit): that one stays theirs
     for _, name in ipairs(frame:GetRolesetNames()) do if name == TAG then return true end end
     return false
 end
 
--- The line to type in stays on screen, faint, in the chat style "IM" of the game. It must not get the tag: it would not open.
--- So it is only hidden while nobody writes in it (the game shows it itself when it opens).
+-- The line to type in (chat style "IM") would not open with the tag: it is hidden while nobody writes in it.
 local lineGone, lineHidden = false, false
 local lines = {} -- [i] = true: hooked
 local function HideLine(box)
@@ -137,8 +135,8 @@ function tuning.Frames()
     end
 end
 
--- The volumes of fishing mode: the option (0 to 100), or while it was never moved the standard, made from the player's own
--- volume. The channels that can be switched off in the game are switched on for a volume the player picked.
+-- The option (0 to 100), or while it was never moved a standard made from the player's own volume. A channel that is switched off
+-- in the game is switched on for a volume the player picked.
 local VOLUMES = {
     volumeMaster = { cvar = "Sound_MasterVolume", standard = function(own) return own end },
     volumeSFX = { cvar = "Sound_SFXVolume", standard = function() return 100 end }, -- the splash
@@ -147,7 +145,7 @@ local VOLUMES = {
     volumeDialog = { cvar = "Sound_DialogVolume", switch = "Sound_EnableDialog", standard = function() return 0 end },
 }
 local previewing = false -- the settings play examples (SoundTest.lua)
-local waking = false     -- wakeMusic has the music off for a moment: that is not the player's choice
+local waking = false     -- music off for a moment by wakeMusic, not the player's choice
 
 -- the player's own value of a setting, also while ours is on
 local function own(name)
@@ -168,7 +166,7 @@ local function applySound()
     for field, channel in pairs(VOLUMES) do
         local volume = tuning.Volume(field)
         if fm.db[field] or field ~= "volumeMaster" then set(channel.cvar, volume / 100)
-        elseif fm.char.tuned[channel.cvar] then set(channel.cvar, own(channel.cvar)) end -- the standard again
+        elseif fm.char.tuned[channel.cvar] then set(channel.cvar, own(channel.cvar)) end
         if channel.switch and fm.db[field] then
             if volume > 0 then if own(channel.switch) ~= "1" then set(channel.switch, 1) end
             elseif fm.char.tuned[channel.switch] then set(channel.switch, own(channel.switch)) end
@@ -178,8 +176,7 @@ local function applySound()
     setAll({ "Sound_EnableSoundWhenGameIsInBG", "Sound_EnableSFX", "Sound_EnableAllSound" }, 1)
 end
 
--- The game does not resume music that was muted by volume on its own. Not when we switched it on ourselves: then it
--- started with that.
+-- The game does not resume music muted by volume. When we switched it on ourselves it started with that.
 local function wakeMusic()
     if waking or fm.char.tuned.Sound_EnableMusic or tonumber(fm.GetCVar("Sound_EnableMusic")) ~= 1 then return end
     waking = true
@@ -187,7 +184,7 @@ local function wakeMusic()
     C_Timer.After(0.2, function() waking = false; fm.SetCVar("Sound_EnableMusic", 1) end)
 end
 
--- A volume was moved. True when the music can be heard again.
+-- True when the music can be heard again.
 function tuning.Volumes()
     if not (previewing or fm.mode.on and fm.db.loudSplash) then return false end
     local silent = tonumber(fm.GetCVar("Sound_MusicVolume")) == 0
@@ -197,7 +194,7 @@ function tuning.Volumes()
     return true
 end
 
--- The volumes of fishing mode for as long as the examples play.
+-- for as long as the examples play
 function tuning.Preview(on)
     previewing = on
     if on then applySound()
@@ -205,7 +202,7 @@ function tuning.Preview(on)
     elseif not fm.db.loudSplash then tuning.Reapply() end
 end
 
--- The names and nameplates in the world: gone in fishing mode with the option hideNames, but not in a fight.
+-- Names and nameplates in the world, not in a fight.
 local function Names()
     if fm.zenActive or fm.mode.on and fm.db.hideNames and not fighting then return setAll(NAME_SETTINGS, 0) end
     for _, name in ipairs(NAME_SETTINGS) do
@@ -223,7 +220,7 @@ function tuning.Apply()
         fm.Print("Right clicks on the ground do not move you for now: a quick double click would end in the water. After fishing your setting returns.")
     end
     if db.loudSplash then applySound() end
-    set("SoftTargetInteract", 3) -- the key and the right click reel in with the game's interact action
+    set("SoftTargetInteract", 3) -- reeling in is the game's interact action
     atLeast("SoftTargetInteractArc", 2)
     atLeast("SoftTargetInteractRange", 30)
     setAll({ "SoftTargetIconGameObject", "SoftTargetIconInteract" }, 1)
@@ -266,7 +263,7 @@ function tuning.Restore(atLogout)
 end
 
 function tuning.Reapply()
-    if not fm.mode.on then return end -- an option changed outside fishing mode: nothing to renew
+    if not fm.mode.on then return end -- nothing to renew
     if InCombatLockdown() then
         tuning.waiting = true
         return
@@ -300,7 +297,7 @@ fm.On("PLAYER_REGEN_ENABLED", function()
     if fm.mode.on then tuning.Reapply() else tuning.Restore() end
 end)
 
--- the game was closed while fishing: undo what the last run left behind
+-- the game was closed while fishing
 fm.OnLogin(function()
     tuning.Restore()
     for name, note in pairs(fm.db.tunedAtLogout or {}) do putBack(name, note) end

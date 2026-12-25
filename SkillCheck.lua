@@ -1,31 +1,29 @@
--- SkillCheck.lua: to plan with (the view "Gear" of a zone, BookZones.lua): what does the water of a zone ask for, what do
--- I wear and carry, and what is there that would be better? `place` is a zone, nil where you stand. Nothing here is used
--- by a click: the cast key and the fish window do that.
+-- To plan with (the view "Gear" of a zone): what its water asks for, what you wear and carry, what would be better. `place` is a zone, nil
+-- where you stand.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local check = {}
 fm.check = check
 
-local SECRET_BAIT = 268880 -- "Secret" Bait: only listed when it is there
+local SECRET_BAIT = 268880 -- only listed when it is there
 local GREEN, ORANGE, GREY, GOLD = "|cff40ff40", "|cffff9933", "|cff999999", "|cffffd100"
 
 local function FoodBonus(value) return value[1] end
 local function LureBonus(value) return value end
 
--- The plan there as if no lure and no meal were on, also while those options are off. from, none: see supply.Plan.
+-- As if no lure and no meal were on, also while those options are off. from, none: see supply.Plan.
 local function PlanWith(place, gain, pole, from, none)
     return fm.supply.Plan({ place = place, fresh = true, extra = gain, all = true, noPole = not pole, from = from, none = none })
 end
 
 local function InBank(id) return fm.ItemCount(id) > 0 and 0 or fm.BankCount(id) > 0 and 1 or nil end
-local BUY = 3 -- more trouble than two things from the bank; to go without weighs the same there, so the weakest pair wins over one strong item
+local BUY = 3 -- more trouble than two things from the bank; going without weighs the same, so the weakest pair wins over one strong item
 local function InShop(id) return InBank(id) or id ~= SECRET_BAIT and not fm.data.FREE[id] and BUY or nil end
 
--- What to get when the bags are not enough: { bank = { ids to get there }, lure, food = bonus of the one to buy }, or { line = true }
--- (the line from the bags is enough), or {} (nothing to get that helps enough). Not enough for 100 %: also bonus = lure and food together.
--- check.Look adds: percent = the chance with that, level = skill points still to gain for 100 %, when your character level allows that
--- many; without anything to get also cap = the next rank has to be learned for them, hard = most fish get away until then.
--- `best`: the piece planned for each slot, `gain`: see rod.Plan.
+-- What to get when the bags are not enough: { bank = { ids to get there }, lure, food = bonus of the one to buy }, { line = true } (the line
+-- from the bags is enough), or {} (nothing helps enough). Not enough for 100 %: also bonus = lure and food together. check.Look adds: percent =
+-- the chance with that, level = skill points still to gain for 100 % when your character level allows them; without anything to get cap = the
+-- next rank has to be learned, hard = most fish get away until then. `best`: the piece planned for each slot, `gain`: see rod.Plan.
 local function Way(place, best, gain, rank)
     local data, pole = fm.data, best[fm.MAIN_HAND]
     local line = pole and rank >= data.LINE.skill and data.LINE.bonus or 0
@@ -33,7 +31,7 @@ local function Way(place, best, gain, rank)
     local function Found(plan, piece)
         local way = { bank = { piece } }
         for key, id in pairs({ lure = plan.newLure, food = plan.newFood }) do
-            if fm.ItemCount(id) > 0 then -- it is there
+            if fm.ItemCount(id) > 0 then
             elseif fm.BankCount(id) > 0 then way.bank[#way.bank + 1] = id
             else way[key] = plan[key .. "Bonus"] end
         end
@@ -62,8 +60,8 @@ local function Way(place, best, gain, rank)
     return way
 end
 
--- The most skill lure, food and gear could add to your best from the bags: the best pieces and the line you own, bank included, and the
--- strongest lure and meal you can use, wherever they come from.
+-- The most that lure, food and gear could add: the best pieces and the line you own, bank included, the strongest lure and meal you can use,
+-- wherever they come from.
 local function Most(best, rank)
     local data, pole, more, gain = fm.data, best[fm.MAIN_HAND], {}, 0
     for _, entry in ipairs(data.FISHING_GEAR) do
@@ -77,11 +75,10 @@ local function Most(best, rank)
     return gain + plan.lureBonus + plan.foodBonus
 end
 
--- Fishing there with the best gear, lure and food from the bags (check.Auto). What is on right now does not count: this is
--- to plan with. { state, skill = rank + gear + lure + food, need, percent = of the fish hooked that are caught, poleID, lureID, foodID,
--- way = see Way, top = the skill with the most you could have (see Most; "part" with a pole only) }. `place`: { map, sub } of a chosen zone, nil = where you stand:
---   "unlearned", "unknown" (no numbers for this water), "plain" (enough without lure and food), "full" (enough with them),
---   "part" (some get away)
+-- Fishing there with the best from the bags; what is on now does not count. { state, skill = rank + gear + lure + food, need, percent = of the
+-- hooked fish that are caught, poleID, lureID, foodID, way = see Way, top = the skill with the most you could have (see Most; "part" with a
+-- pole only) }. States: "unlearned", "unknown" (no numbers for this water), "plain" (enough without lure and food), "full" (enough with them),
+-- "part" (some get away).
 function check.Look(place)
     local now, rank, maxRank = fm.skill.Total()
     if not now then return { state = "unlearned" } end
@@ -122,7 +119,7 @@ function check.Look(place)
     return info
 end
 
--- The one thing to do next, and which list of the page helps (nil: none). The zone block says the same (Zone.lua).
+-- The one thing to do next, and which list of the page helps (nil: none); the zone block says the same.
 function check.Hint(info)
     local s, lure, food, way = info.state, info.lure, info.food, info.way
     if s == "unlearned" then return L("A fishing trainer teaches you.") end
@@ -173,7 +170,7 @@ function check.Hint(info)
     return text, see
 end
 
--- the texts: the big number, what it means, and the hint under it
+-- the big number, what it means, the hint under it
 function check.Words(info)
     local s, hint, see = info.state, check.Hint(info)
     hint = hint .. (see and " " .. see or "")
@@ -191,8 +188,8 @@ function check.Words(info)
         and LF("Skill %d + %d = %d, needed %d", info.rank, skill - info.rank, skill, info.need) or LF("Skill %d, needed %d", skill, info.need)) .. "|r", hint
 end
 
--- The plan there (supply.Plan), for lure and food { id = item id, bonus, off = true when the option is off (it says what the
--- key would take if it were on), none = why it takes none }, with the gear from the bags on, as the key puts that on first.
+-- supply.Plan there with the gear from the bags on, for lure and food { id, bonus, off = true when the option is off (it says what the key would
+-- take), none = why it takes none }.
 function check.Auto(place)
     local db = fm.db
     local gain, pole = fm.rod.Plan()
@@ -201,11 +198,9 @@ function check.Auto(place)
         { id = plan.food, bonus = plan.foodBonus, none = plan.noFood, off = db.autoSupplies == false }
 end
 
--- The list: { { name, reach = what the sum at the top counts of it,
--- items = { { id, bonus, state = "on" | "bag" | "bank" | "missing", count = in the bags, bank = in
--- the bank, cost = of a minute, unknown = 1 without a price, auto = true for the one of the plan and those with the same bonus }, ... }, auto = the answer of
--- check.Auto (lure and food only) }, ... }, in a group the strongest first. Missing gear only when it beats what is there;
--- lures and food all but the "Secret" Bait.
+-- { { name, reach = what the sum at the top counts of it, items = { { id, bonus, state = "on" | "bag" | "bank" | "missing", count = in the bags,
+-- bank = in the bank, cost = of a minute, unknown = 1 without a price, auto = the one of the plan and those with the same bonus }, ... }, auto =
+-- the answer of check.Auto (lure and food only) }, ... }, the strongest first. Missing gear only when it beats what is there.
 function check.Groups(place)
     local data, supply = fm.data, fm.supply
     local groups = {}
@@ -222,11 +217,11 @@ function check.Groups(place)
         groups[#groups + 1] = { name = name, items = items, reach = reach }
     end
 
-    -- pole, line and gear in one group, in this order
+    -- one group, in this order
     local POLE, LINE, GEAR = 1, 2, 3
     local gear, best = {}, {}
     local held, anyLine
-    local listed, tops, loose = {}, {}, 0 -- tops: the best piece for each slot, as rod.Plan takes them
+    local listed, tops, loose = {}, {}, 0 -- as rod.Plan takes them
     for _, item in ipairs(fm.rod.FishingItems()) do
         if item.kind == "pole" or item.bonus > 0 then
             gear[#gear + 1] = { order = item.kind == "pole" and POLE or GEAR, id = item.id, bonus = item.bonus, state = item.worn and "on" or "bag", count = item.worn and 0 or 1 }
@@ -264,7 +259,7 @@ function check.Groups(place)
     end
     Group("Gear", gear, worth)
 
-    -- lures and food: all there are. `auto`: what the cast key would take (check.Auto)
+    -- `auto`: what the cast key would take
     local function Used(name, set, bonusOf, auto)
         local items = {}
         for id, value in pairs(set) do
@@ -284,9 +279,7 @@ function check.Groups(place)
     return groups
 end
 
---------------------------------------------------------------------
--- The page
---------------------------------------------------------------------
+---------------- The page
 
 local MOST = 4 -- lines of a group until all are wanted
 local GREY_TEXT = { 0.6, 0.6, 0.6 }
@@ -317,8 +310,8 @@ local function ItemLine(item, priced)
         icon = fm.ItemIcon(item.id) or "Interface/Icons/INV_Misc_QuestionMark", dim = missing, on = item.auto and not missing, cells = cells }
 end
 
--- all: { [name of a group] = true } where every item is wanted; toggle(name) switches it. Of the lures and meals the
--- strongest and what the plan takes, of the gear all you own come first.
+-- all: { [name of a group] = true } where every item is wanted; toggle(name) switches it. Else the strongest and what the plan takes, of the
+-- gear all you own.
 function check.Lines(place, all, toggle)
     local percent, text, hint = check.Words(check.Look(place))
     local lines = { { check = percent, text = text }, { advice = hint } }

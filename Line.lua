@@ -1,12 +1,12 @@
--- The fishing line and its bobber: when it is out, where the bobber is, bite times and how each cast ended.
+-- The fishing line and its bobber: when it is out, where the bobber is and how each cast ended.
 local _, fm = ...
 local line = {}
 fm.line = line
-line.FIRST = 3       -- seconds before no fish bites (the earliest of 2170 catches came after 5.7): the key casts again
+line.FIRST = 3       -- seconds before no fish bites (the earliest of 2170 catches: 5.7): the key casts again
 
-line.outSince = nil  -- time the line went out, nil while it is in
+line.outSince = nil  -- nil while it is in
 line.bobber = "none" -- none, flying, far, friend, unknown, reached, object, covered
-line.cast = nil      -- record of the latest cast
+line.cast = nil
 
 function line.IsOut()
     local name, _, _, _, _, _, _, spellID = UnitChannelInfo("player")
@@ -22,7 +22,6 @@ function line.Note(kind)
     if line.cast then line.cast.note = kind end
 end
 
--- A result is set once per cast.
 local function finish(cast, result)
     if cast.result then return end
     cast.result = result
@@ -32,7 +31,7 @@ local function finish(cast, result)
     fm.keys.Refresh()
 end
 
--- A cast that ended without loot gets its result a moment after the line came in.
+-- without loot: a moment after the line came in
 local function settle(cast)
     if cast.result then return end
     local result = cast.note
@@ -41,7 +40,7 @@ local function settle(cast)
         if later ~= cast and later.start - cast.stopped < 1 then
             result = "recast"
         elseif cast.ends and cast.stopped < cast.ends - 0.5 then
-            result = "cut" -- the line had time left: moved, jumped or cancelled; counts as nothing
+            result = "cut" -- moved, jumped or cancelled; counts as nothing
         else
             result = "missed"
             for _, counts in pairs({ zone = fm.tally.Zone(), session = fm.RunningSession() or nil }) do
@@ -52,7 +51,7 @@ local function settle(cast)
     finish(cast, result)
 end
 
--- the line went out at `since` (GetTime); again: before a reload, the cast is counted already
+-- again: before a reload, the cast is counted already
 local function Begin(since, again)
     local _, _, _, startMs, endMs = UnitChannelInfo("player")
     local cast = { start = since, ctx = fm.CastContext() }
@@ -69,8 +68,8 @@ fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
     Begin(GetTime())
 end)
 
--- A /reload during a cast: no CHANNEL_START comes, but the line is out. It went out when the channel started (not
--- now: the key would cast again "too early" instead of reeling in).
+-- A /reload during a cast brings no CHANNEL_START. The line went out when the channel started: from now the key would cast again
+-- instead of reeling in.
 fm.On("PLAYER_ENTERING_WORLD", function(_, isReload)
     if not isReload or line.outSince or not line.IsOut() then return end
     local _, _, _, startMs = UnitChannelInfo("player")
@@ -89,7 +88,7 @@ fm.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)
     if wasOut then fm.Fire("LINE_IN") end
 end)
 
--- Loot ends a cast as a catch. `fishingOnly`: the loot window must be one of a fishing cast.
+-- `fishingOnly`: the loot window must be one of a fishing cast.
 local function looted(fishingOnly)
     if fm.LootWindowKind() == "container" or (fishingOnly and not fm.tally.IsFishingLoot()) then return end
     local cast = line.cast
@@ -108,8 +107,7 @@ function line.Look()
     local age = GetTime() - line.outSince
     if age < 0.4 then return "flying" end
     if UnitExists("target") and not UnitCanAttack("player", "target") then return "friend" end
-    -- soft targeting off for the keyboard (the game's setting, when it did not take ours): "softinteract"
-    -- is always empty, so the bobber cannot be told and is not "far"
+    -- off for the keyboard: "softinteract" is always empty, the bobber cannot be told
     local soft = tonumber(fm.GetCVar("SoftTargetInteract") or "")
     if soft and soft < 2 then return "unknown" end
     local ok, guid = pcall(UnitGUID, "softinteract")

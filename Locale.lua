@@ -1,5 +1,4 @@
--- Texts: the English text is the key. fm.L(text) gives the text in the player's language; Locales\deDE.lua holds the
--- German ones. What is not translated shows in English. The language is the one of the game client (deDE: German).
+-- The English text is the key; what Locales/deDE.lua does not have shows in English.
 local _, fm = ...
 
 fm.translations = {} -- fm.translations.deDE = { ["English text"] = "Deutscher Text" }

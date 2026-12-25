@@ -1,6 +1,5 @@
--- BookZones.lua: the tab "Zones" of the journal, with the pools as its second view (BookPools.lua). The table compares all zones; the box of the open one shows what
--- decides a trip and its map, its catches, its waters and sub-zones and the gear it asks for (the part of the route). An entry is a map id (or the name of a zone
--- without one), "map:area" for a sub-zone with a skill of its own, or "here": where you stand, it goes with you.
+-- The tab "Zones" of the journal, with the pools as its second view (BookPools.lua). An entry is a map id (or the name of a zone
+-- without one), "map:area" for a sub-zone with a skill of its own, or "here": it goes with you.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local parts, list, book = fm.parts, fm.list, fm.book
@@ -16,11 +15,9 @@ local opened = {}                  -- [key] = true: the places that show their i
 local missingShut = false          -- the fish not caught in the zone yet are folded
 local showAll = {}                 -- the groups of the gear with every item
 
---------------------------------------------------------------------
--- The zones
---------------------------------------------------------------------
+---------------- The zones
 
-local names = {} -- [map id] = its name; the game's, it does not change
+local names = {} -- the game's names do not change
 local function MapName(id)
     if names[id] == nil and type(id) == "number" then
         local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(id)
@@ -34,8 +31,8 @@ local function At(saved, id) return saved and id and (saved[id] or saved[tostrin
 
 local function Gold(z) return z.journal and z.journal.goldPerHour or 0 end
 
--- Every zone: { id, name, casts, catches, recent = its record with the last casts, items, journal = its sessions (fm.JournalZones), fished, subs =
--- { { key, name } } with a skill of their own }: the fished ones, the most gold per hour first, and the others by name.
+-- { id, name, casts, catches, recent = its record with the last casts, items, journal = its sessions (fm.JournalZones), fished, subs =
+-- { { key, name } } with a skill of their own }: the fished ones, the most gold per hour first, then the others by name.
 local function Zones()
     local by, fished, new, seen = {}, {}, {}, {}
     local function Zone(id, name)
@@ -96,7 +93,7 @@ local function Here()
     return id, name, sub ~= "" and sub ~= name and sub or nil
 end
 
--- What an entry stands for: its zone, `sub` = the sub-zone the gear is asked for, `place` for the skill check (nil: here).
+-- its zone, `sub` = the sub-zone the gear is asked for, `place` for the skill check (nil: here)
 local function Resolve(entry, by)
     if entry == HERE then
         local id, name, sub = Here()
@@ -109,13 +106,11 @@ local function Resolve(entry, by)
     return by[entry], nil, { map = entry }
 end
 
---------------------------------------------------------------------
--- The table
---------------------------------------------------------------------
+---------------- The table
 
 local function Go(entry, part) book.Go({ tab = "zones", view = book.Route().view, entry = entry, part = part }) end
 
--- the gold per hour of Rates.lua, grey while it is still mostly luck
+-- grey while it is still mostly luck
 local function PerHour(rate)
     if rate and rate.perHour then return Money(rate.perHour), not rate.sure and GREY or nil end
 end
@@ -131,13 +126,13 @@ local function Columns()
     }
 end
 
-local lastOpen -- the open zone when the table was last drawn
+local lastOpen
 
 local function ZoneTable(fished, new, query, entry)
     local columns = Columns()
     if entry ~= lastOpen then
         lastOpen = entry
-        for _, z in ipairs(new) do newOpen = newOpen or z.id == entry end -- the chosen one can be seen
+        for _, z in ipairs(new) do newOpen = newOpen or z.id == entry end
     end
     local function Name(z) return z.name end
     local function Row(z, color)
@@ -158,9 +153,7 @@ local function ZoneTable(fished, new, query, entry)
     return lines
 end
 
---------------------------------------------------------------------
--- Overview
---------------------------------------------------------------------
+---------------- Overview
 
 local function SubZones(id)
     local subs = {}
@@ -187,7 +180,7 @@ local function MostVisited(z)
     return rows
 end
 
--- Open water and pools apart, and from how many pools an hour they are the better choice.
+-- open water and pools apart, and from how many pools an hour they are the better choice
 local function Rates(z)
     local lines = { { head = L("Water"), cells = { { text = L("Gold/h"), width = 64 }, { text = L("rare finds"), width = 88 }, { text = L("counted"), width = 70 } } } }
     for _, side in ipairs({ { "Open water", z.open }, { "Pools", z.pools } }) do
@@ -206,7 +199,6 @@ local function Rates(z)
     return lines
 end
 
--- What the table does not say; the map stands beside it.
 local function Overview(z, sub, place)
     local id = type(z.id) == "number" and z.id or nil
     local tile, j = fm.SkillTile(id, sub), z.journal
@@ -222,11 +214,9 @@ local function Overview(z, sub, place)
     return parts.Sides(book.BOX - list.STRIP, lines, nil, id)
 end
 
---------------------------------------------------------------------
--- Catches: all, or those with a camp buff on
---------------------------------------------------------------------
+---------------- Catches: all, or those with a camp buff on
 
--- The fish of the zone still to catch there. One without a card is not named, as in the collection.
+-- One without a card is not named, as in the collection.
 local function Missing(lines, z)
     local known, ids = fm.spots.Known(z.id), {}
     for _, id in ipairs(fm.data.FISH) do if known[id] and (z.items[id] or 0) == 0 then ids[#ids + 1] = id end end
@@ -261,13 +251,11 @@ local function Catches(z)
     local lines = {}
     if #switch > 1 then lines[1] = { switch = switch } end
     for _, line in ipairs(parts.Loot(items)) do lines[#lines + 1] = line end
-    if items == z.items then Missing(lines, z) end -- not for those with a camp buff
+    if items == z.items then Missing(lines, z) end
     return lines
 end
 
---------------------------------------------------------------------
--- Places: waters, sub-zones, pools. Three counters that cannot be added up, so one at a time.
---------------------------------------------------------------------
+---------------- places: waters, sub-zones, pools; three counters that cannot be added up, so one at a time
 
 local function Waters(id)
     local out = {}
@@ -277,7 +265,7 @@ local function Waters(id)
     return out
 end
 
-local function Pools(id) -- catches per pool name (Pools.lua saves the spots by zone)
+local function Pools(id) -- catches per pool name
     local by, out = {}, {}
     for _, spot in ipairs(At(fm.db.poolSpots, id) or {}) do
         if spot.name and fm.IsPoolName(spot.name) and not fm.poolMap.Tournament(spot.name) then -- older spots may carry "Fishing Bobber"
@@ -334,11 +322,8 @@ local function Places(z)
     return lines
 end
 
---------------------------------------------------------------------
--- The tab
---------------------------------------------------------------------
+---------------- The tab
 
--- every zone with a map, to choose from on the map
 local function Choices(fished, new)
     local out = {}
     for _, zones in ipairs({ fished, new }) do
@@ -348,7 +333,7 @@ local function Choices(fished, new)
     return out
 end
 
--- What to look for on the map: the fish and containers of the zone that have a card, the most caught there first.
+-- the fish and containers of the zone that have a card, the most caught there first
 local function ToFind(z)
     local out = {}
     for id in pairs(fm.spots.OnMap(z.id)) do
@@ -359,7 +344,7 @@ local function ToFind(z)
     return out
 end
 
--- The map of a zone over the page shown (book.OpenMap); over = { zone, fish = what stands out on it }. nil: no such zone.
+-- over = { zone, fish = what stands out on it }; nil: no such zone
 local function Map(over)
     local fished, new, by = Zones()
     local z = Resolve(over.zone, by)
@@ -378,7 +363,7 @@ end
 
 local function Toggle(name) showAll[name] = not showAll[name] or nil; book.Refresh() end
 
--- Gear: for the zone, or for one of its sub-zones with a skill of its own
+-- for the zone, or for one of its sub-zones with a skill of its own
 local function Gear(z, sub, place)
     local lines = fm.check.Lines(place, showAll, Toggle)
     if #z.subs == 0 then return lines end
@@ -418,7 +403,7 @@ end
 
 book.Add{ key = "zones", name = "Zones", icon = parts.ZONE_ICON, order = 2, Page = Page, Map = Map }
 
--- The gear for the water you stand at; a second time closes the journal (the zone block, Zone.lua).
+-- for the water you stand at; a second time closes the journal
 function fm.OpenSkillCheck()
     local route = book.IsShown() and book.Route()
     if route and route.tab == "zones" and route.entry == HERE and route.part == "gear" then return fm.ToggleJournal() end

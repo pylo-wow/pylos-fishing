@@ -1,11 +1,6 @@
--- Saved pool spots on the world map, the minimap and the map of a zone in the journal (CatchMap.lua).
--- The places where pools can appear are known for the old zones (PoolPlaces.lua): grey until you fished there; what you
--- caught next to one is shown on it, more exact than the guess where the bobber lay.
--- One icon (a fishing pool) per place with known pool spots on the shown map, own frames on the map canvas (no map
--- data provider: Blizzard's pin classes taint in Forever). Schools share their places, so the tooltip lists every pool
--- seen there with its catches and visits. Its rim has the colour of the trunk the pools there can hold.
--- The minimap shows the places of the zone you are in that lie inside its circle.
--- Size and opacity: Options.lua, those of the world map and the journal also on the map of the journal.
+-- Pool places on the world map, the minimap and the journal's map: the known ones (PoolPlaces.lua), grey until you fished there, and the
+-- saved spots. Schools share their places, so one icon stands for all pools there; its rim has the colour of the trunk they can hold.
+-- Own frames on the map canvas: Blizzard's pin classes taint in Forever.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -18,8 +13,7 @@ local layer, pins, hooked = nil, {}, false
 
 local TRUNKS = { { 20708, 1, 1, 1 }, { 21113, 0.12, 1, 0 }, { 21150, 0.2, 0.55, 1 }, { 21228, 0.75, 0.35, 1 } } -- the trunk of a tier, its colour
 
--- The kinds of pools in the order of the letters in fm.poolKinds (PoolPlaces.lua, made by gen_pools.mjs): name, a word of the
--- German names (the game has several for one kind; the first that fits counts), fish
+-- in the order of the letters in fm.poolKinds (PoolPlaces.lua): name, a word of the German names (the first that fits counts), fish
 local KINDS = { { "Oily Blackmouth School", "schwarzmaul", 6358 }, { "Firefin Snapper School", "feuerflossen", 6359 },
     { "Stonescale Eel Swarm", "steinschuppenaal", 13422 }, { "Sagefish School", "^weisenfisch", 21071 }, { "Greater Sagefish School", "weisenfisch", 21153 },
     { "School of Deviate Fish", "deviat", 6522 }, { "School of Tastyfish", "leckerfisch", 19807 }, { "Floating Wreckage", "wrack" },
@@ -30,8 +24,8 @@ local TOURNAMENT = 19807 -- Speckled Tastyfish: its schools are there only durin
 local TIER = {}
 for tier, trunk in ipairs(TRUNKS) do TIER[trunk[1]] = tier end
 
--- Once: the trunks of the catch log (up to 1.2.0 one line per item: 8 map, 12 and 13 place of the bobber, 17 item, 55 pool
--- name), each to the spot of its pool it was caught at.
+-- Once: the trunks of the catch log (up to 1.2.0 one line per item: 8 map, 12 and 13 place of the bobber, 17 item, 55 pool name), each to
+-- the spot of its pool.
 local FULL, SAME = 56, 10 -- fields of a line that knows its pool; yards
 fm.OnLogin(function()
     local db = fm.db
@@ -64,9 +58,8 @@ local function SortNames(c)
     end)
 end
 
--- The spots of a map as icons: { x, y, pools = { [name] = { n = catches, visits } }, names = sorted names, none: not fished yet,
--- kinds = letters of the pools that can appear there,
--- tier = the trunk in its pools, 1 to 4 }.
+-- { x, y, pools = { [name] = { n = catches, visits } }, names = sorted, none: not fished yet, kinds = letters of the pools that can appear
+-- there, tier = the trunk in its pools, 1 to 4 }
 local function Clusters(mapID)
     local w, h = nil, nil
     if fm.MapYards then w, h = fm.MapYards(mapID) end -- map size in yards; unknown: 1000
@@ -114,7 +107,6 @@ local function Clusters(mapID)
 end
 fm.poolMap.Clusters = Clusters
 
--- the kinds of pools that can appear at a place
 local kindsOf = {} -- [letters] = the answer
 local function KindsOf(letters)
     local out = kindsOf[letters or ""]
@@ -132,13 +124,12 @@ local function KindOf(name)
     return found
 end
 
--- a school of the tournament, by its name
 function fm.poolMap.Tournament(name)
     local kind = KindOf(name)
     return kind ~= nil and kind[3] == TOURNAMENT
 end
 
--- the kinds that were fished at a place: { [kind] = true }
+-- { [kind] = true }
 local function Fished(c)
     local out = {}
     for name in pairs(c.pools) do
@@ -148,7 +139,7 @@ local function Fished(c)
     return out
 end
 
--- Adds the fish and trunks that come out of the pools of a place: out[id] = true.
+-- the fish and trunks out of the pools of a place: out[id] = true
 local function Held(c, out)
     if TRUNKS[c.tier] then out[TRUNKS[c.tier][1]] = true end
     for id in pairs(c.caught or {}) do out[id] = true end
@@ -157,13 +148,13 @@ local function Held(c, out)
     return out
 end
 
--- The same for all places a map shows.
+-- the same for all places a map shows
 function fm.poolMap.Held(mapID, out)
     if not fm.db.poolMap then return end
     for _, c in ipairs(Clusters(mapID)) do Held(c, out) end
 end
 
--- a group stands on the place nearest to the middle of its places, so not on land
+-- the place nearest to the middle, so not on land
 local function Middle(g, width, height)
     local x, y, near = 0, 0, math.huge
     for _, c in ipairs(g) do x, y = x + c.x * width / #g, y + c.y * height / #g end
@@ -173,8 +164,7 @@ local function Middle(g, width, height)
     end
 end
 
--- Places whose icons would come closer than GAP pixels on a map `width` x `height` in one group, until none do; a place has an
--- icon of `size`, several one of `big`.
+-- Places whose icons would come closer than GAP pixels in one group, until none do; one place has an icon of `size`, several one of `big`.
 local function Groups(clusters, width, height, size, big)
     local groups = {}
     for i, c in ipairs(clusters) do groups[i] = { c, x = c.x, y = c.y } end
@@ -202,8 +192,7 @@ local function Groups(clusters, width, height, size, big)
     return groups
 end
 
--- The groups of pools as places: what Clusters gives, with count = how many places, new = how many of them were not
--- fished yet, tiers = the trunks there; tier only when there is but one.
+-- As Clusters, with count = how many places, new = how many not fished yet, tiers = the trunks there; tier only when there is but one.
 local function Bundles(clusters, width, height, size, big)
     local out = {}
     for i, g in ipairs(Groups(clusters, width, height, size, big)) do
@@ -233,7 +222,7 @@ local function Bundles(clusters, width, height, size, big)
     return out
 end
 
--- The places of a session (Journal.lua) grouped the same way: { x, y, casts, count = how many when several, open, pools, items }.
+-- The places of a session: { x, y, casts, count = how many when several, open, pools, items }.
 local function Fishings(places, width, height, big)
     local out = {}
     local function Add(to, items) for id, n in pairs(items or {}) do to[id] = (to[id] or 0) + n end end
@@ -253,8 +242,7 @@ local function Fishings(places, width, height, big)
     return out
 end
 
--- [fish] = at how many places of a map its pools can appear. Second value true: a zone the addon has no places for, these are
--- the ones fished so far.
+-- [fish] = at how many places its pools can appear. Second value true: a zone without known places, only those fished so far.
 local fishOf = {} -- [the kinds of a zone] = the answer
 function fm.poolMap.Fish(mapID)
     local all = fm.poolKinds[mapID]
@@ -284,7 +272,6 @@ local function Named(id)
     return ("|T%s:16:16|t %s"):format(fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark", fm.ItemName(id) or "?")
 end
 
--- what a session fished at a place: from open water, from each pool, and what is not known of
 local function FishingTip(tip, c)
     tip:SetText(c.casts == 1 and L("1 cast") or LF("%d casts", c.casts), 1, 0.82, 0)
     if c.count then tip:AddLine(LF("%d places", c.count), 0.6, 0.6, 0.6) end
@@ -318,8 +305,7 @@ end
 local function Pin(parent)
     local pin = CreateFrame("Button", nil, parent)
     pin.ground = parent
-    -- round pictures of its own (Picture; made by tools/make_pool_icon.lua): gold
-    -- fish and bronze rim on a night blue disc, readable down to 8 px; the rim is part of the picture
+    -- a picture of its own (tools/make_pool_icon.lua), readable down to 8 px
     pin.icon = pin:CreateTexture(nil, "ARTWORK")
     pin.icon:SetAllPoints()
     pin.rim = pin:CreateTexture(nil, "OVERLAY", nil, -1) -- in the colour of the trunk
@@ -408,7 +394,7 @@ local function Update()
     for i = used + 1, #pins do pins[i]:Hide() end
 end
 
--- Two small sliders in the lower left corner of the journal's map, while it shows pools: those of the settings (Options.lua).
+-- the sliders of the settings in the lower left corner of the journal's map, while it shows pools
 local function Controls(row)
     local box = CreateFrame("Frame", nil, row.box)
     box:SetSize(270, 56)
@@ -432,13 +418,13 @@ local function Controls(row)
     return box
 end
 
--- lights up the icon under the mouse and the one whose tooltip is open
+-- the icon under the mouse and the one whose tooltip is open
 function fm.LightPools(row)
     for _, pin in ipairs(row.poolPins or {}) do pin.glow:SetShown(pin == row.poolOver or pin.cluster ~= nil and pin.cluster == fm.water.Picked()) end
 end
 
--- The pools of a map on a row of CatchMap.lua, its canvas is `width` x `height`; the pins move with it. item: only the
--- places with this fish or trunk. places: those of a session, instead of the pools.
+-- On a row of CatchMap.lua, its canvas is `width` x `height`. item: only the places with this fish or trunk. places: those of a session,
+-- instead of the pools.
 function fm.DrawPoolPins(row, mapID, width, height, item, places)
     local spots = fm.db.poolSpots and fm.db.poolSpots[mapID] or {}
     local count, named = 0, 0 -- new catches change the tooltip, a spot gets its name later
@@ -472,7 +458,7 @@ function fm.DrawPoolPins(row, mapID, width, height, item, places)
         local pin = row.poolPins[i]
         if not pin then
             pin = Pin(row.canvas)
-            -- a click counts for the map under it: to drag it, or to open the tooltip (fm.water.Click)
+            -- a click counts for the map under it
             for _, press in ipairs({ "OnMouseDown", "OnMouseUp" }) do
                 pin:SetScript(press, function(_, button) row.box:GetScript(press)(row.box, button) end)
             end
@@ -504,9 +490,7 @@ function fm.DrawPoolPins(row, mapID, width, height, item, places)
     end
 end
 
---------------------------------------------------------------------
--- The minimap
---------------------------------------------------------------------
+---------------- The minimap
 
 local MINI_STEP = 0.05  -- seconds between two placings ...
 local MINI_REST = 0.5   -- ... and while none is in sight
@@ -524,7 +508,7 @@ local function MiniPlaces(mapID)
     return places
 end
 
--- How the minimap shows this map now, nil: not (no position in instances, turned without a facing).
+-- nil: no position in instances, or turned without a facing
 local view = {}
 local function View(mapID)
     local x, y = fm.MapPosition(mapID)
@@ -540,7 +524,7 @@ local function View(mapID)
     return view
 end
 
-local function ToMini(v, x, y) -- a place of the map: right and up of you, 1 is the radius of the minimap
+local function ToMini(v, x, y) -- right and up of you, 1 is the radius of the minimap
     local east, north = (x - v.x) * v.w, (v.y - y) * v.h
     return (east * v.cos + north * v.sin) / v.radius, (north * v.cos - east * v.sin) / v.radius
 end
@@ -587,7 +571,7 @@ local function UpdateMini() -- true while an icon is in sight
     return any
 end
 
--- The options of the group "Pools".
+-- the options of the group "Pools"
 function fm.poolMap.Refresh()
     if not mini then
         if not Minimap then return end

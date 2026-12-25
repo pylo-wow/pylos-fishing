@@ -1,7 +1,6 @@
--- Window.lua: what the addon's own windows share. Escape closes them one after the other: the game hides every frame of
--- UISpecialFrames with one press, so a single stand-in is registered there, shown while a window is open. When the game
--- hides it, the topmost window closes, and with the next frame it stands in for the one below. In immersion mode Escape
--- is bound to a button of ours, which asks here first (Zen.lua).
+-- Escape closes the addon's windows one after the other. The game hides every frame of UISpecialFrames with one press, so one
+-- stand-in is registered there: when it is hidden the topmost window closes, a frame later it stands in for the next. In
+-- immersion mode Escape is bound to a button of ours (Zen.lua).
 local _, fm = ...
 
 fm.RANK_BOOK, fm.RANK_ASK, fm.RANK_PICK = 1, 2, 3 -- the journal lies lowest, a choice on top
@@ -32,7 +31,7 @@ function fm.CloseTopWindow()
     return true
 end
 
--- fm.keepWindows: the game closes all windows for the start of immersion mode, ours stay (Zen.lua)
+-- fm.keepWindows: the game closes all windows when immersion mode starts, ours stay
 local function Hidden()
     if syncing then return end
     closing = true

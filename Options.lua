@@ -1,4 +1,4 @@
--- What the settings show: pages, groups and options. Settings.lua draws them and explains the kinds.
+-- What the settings show; the kinds: Settings.lua.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
@@ -7,7 +7,7 @@ fm.settings = settings
 
 local function redraw() if fm.Redraw then fm.Redraw() end end
 local function rebind() fm.keys.Bind() end
--- the key's steps changed: its macros, and the Open button (it hides while containers open by themselves)
+-- the Open button hides while containers open by themselves
 local function remacro()
     fm.keys.Refresh()
     if fm.boxes then fm.boxes.Update() end
@@ -33,7 +33,6 @@ settings.POOL_ICONS = {
       tip = "How solid the pool icons on the world map and on the maps of the journal are." },
 }
 
--- where the windows were dragged to is forgotten: they are back in their places
 local function resetPlaces()
     local char = fm.char
     char.windowPos, char.zenWindowPos, char.timerPos, char.zenTimerPos, char.journalPos, char.zenJournalPos = nil, nil, nil, nil, nil, nil
@@ -45,8 +44,7 @@ local function resetPlaces()
     end
 end
 
--- every option of the pages with a value of its own goes back to the standard (keys and controller buttons stay: they have
--- their own buttons)
+-- the options that go back to the standard; keys and controller buttons have buttons of their own
 local VALUE_KINDS = { check = true, slider = true, choice = true, step = true }
 local function resetOptions()
     local callbacks, seen = {}, {}
@@ -64,7 +62,7 @@ local function resetOptions()
             end
         end
     end
-    -- each follow-up once, with every value already back (the callbacks of a shared function do the same work)
+    -- each follow-up once, with every value already back
     for _, call in ipairs(callbacks) do
         local ok, err = pcall(call[1], call[2])
         if not ok then fm.Print(LF("An option could not be applied: %s", tostring(err))) end
@@ -82,7 +80,7 @@ local function clearPads()
     for _, slot in ipairs({ "padCast", "padStop", "padMount", "padWalk" }) do fm.pad.Clear(slot) end
 end
 
--- why an option that is on does nothing now (option.idle)
+-- (option.idle)
 local function noAutoLoot()
     return fm.db.autoOpen and not fm.db.quickLoot and fm.GetCVar("autoLootDefault") ~= "1" and "needs auto loot" or nil
 end

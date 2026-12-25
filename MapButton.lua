@@ -1,4 +1,4 @@
--- MapButton.lua: round button on the minimap edge (and an entry in the addon menu) that controls fishing mode.
+-- The button on the minimap edge and the entry in the addon menu.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local mapButton = {}
@@ -57,11 +57,11 @@ end
 
 local function create()
     button = CreateFrame("Button", "PylosFishingMapButton", Minimap)
-    button:SetFrameLevel(Minimap:GetFrameLevel() + 5) -- above the other things on the edge
+    button:SetFrameLevel(Minimap:GetFrameLevel() + 5)
     button:SetSize(32, 32)
     button:RegisterForDrag("LeftButton")
     button:RegisterForClicks("AnyUp")
-    -- the layout of the other minimap buttons (LibDBIcon): a dark disc, the icon cut round on it, the metal ring over both
+    -- as the other minimap buttons (LibDBIcon): a dark disc, the icon cut round, the metal ring
     local ground = button:CreateTexture(nil, "BACKGROUND")
     ground:SetSize(22, 22)
     ground:SetPoint("TOPLEFT", 5, -4)

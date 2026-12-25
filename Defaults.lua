@@ -17,35 +17,35 @@ fm.DEFAULTS.account = {
     rightClickCast = true,        -- cast with a double right-click
     -- immersion mode (the interface hidden) is only started by hand
     zenOwnPos = false,         -- the windows have their own positions in immersion mode (moved there, they stay there)
-    zenFade = true,            -- the fish window and the cast timer are see-through in immersion mode until the mouse is over it
+    zenFade = true,            -- see-through in immersion mode until the mouse is over them
     hideQuests = false,        -- the quest tracker is gone while fishing mode is on, but not in a fight
     hideUnits = false,         -- the frames of player, pet, target, focus and group too
     hideBars = false,          -- the action bars too, these of them:
     hideBar1 = true, hideBar2 = true, hideBar3 = true, hideBar4 = true, hideBar5 = true, hideBar6 = true, hideBar7 = true,
     hideBar8 = true, hideBarStance = true, hideBarPet = true,
-    hideXP = false,            -- the bars of experience and reputation too
-    hideMenu = false,          -- the micro menu too
-    hideBags = false,          -- the bag buttons too
-    hideMinimap = false,       -- the minimap too
-    hideBuffs = false,         -- the buffs and debuffs at the edge of the screen too
-    hideMeter = false,         -- the game's damage meter too
-    hideChat = false,          -- the chat windows too
-    hideCastBar = false,       -- the game's own cast bar too
-    hidePadHelp = false,       -- the game's list of controller buttons too
-    hideSmall = false,         -- swing timers, broken armor, group finder eye, extra abilities, displays at the top too
-    hideNames = false,         -- the names and nameplates in the world too
-    hideHealKit = false,       -- the frames of the addon HealKit too
-    hideCooldowns = false,     -- the game's cooldown manager too
+    hideXP = false,
+    hideMenu = false,
+    hideBags = false,
+    hideMinimap = false,
+    hideBuffs = false,
+    hideMeter = false,
+    hideChat = false,
+    hideCastBar = false,
+    hidePadHelp = false,
+    hideSmall = false,         -- swing timers, broken armor, group finder eye, extra abilities, displays at the top
+    hideNames = false,
+    hideHealKit = false,
+    hideCooldowns = false,
     noSoftEnemy = true,        -- no controller soft targeting of mobs and players while fishing mode is on
     quickLoot = true,           -- loot catches without the window while fishing
-    autoSupplies = true,        -- the cast key uses lure and food (Supplies.lua takes over the two older switches)
-    autoWalk = false,          -- the cast key drinks the water walking draught when it is due (its button in the cast bar)
+    autoSupplies = true,        -- the cast key uses lure and food
+    autoWalk = false,          -- the cast key drinks the draught when it is due
     autoOpen = true,           -- chests and clams from the bags open by themselves in fishing mode (Boxes.lua)
     equipMode = false,         -- equipping a pole turns fishing mode on
     autoGear = true,           -- fishing gear from the bags goes on with the pole, the usual pieces return afterwards
     fightSwap = true,         -- weapon back on when attacked, pole after the fight
     sessionGapMin = 15,        -- a session ends after this long with fishing mode off or without a cast
-    loudSplash = true,          -- volumes of its own while fishing: volumeMaster, volumeSFX, ... (nil: the standard, Tuning.lua)
+    loudSplash = true,          -- own volumes while fishing: volumeMaster, volumeSFX, ... (nil: the standard, Tuning.lua)
     catchLines = 5,            -- lines of the caught list shown at once, 5 to 20 (the rest scrolls)
     catchSort = "price",        -- order of the caught list: "price" (the value shown), "count" or "name"
     catchEach = false,          -- the caught list shows the price of one, not of the whole pile
@@ -57,10 +57,10 @@ fm.DEFAULTS.account = {
     alertSound = true,           -- the warning sound of the announcements (Core.lua Alert)
     extraWindow = true,          -- the STV Fishing Extravaganza window under the fish window on Sundays
     mountChoice = nil,         -- mount id picked for the mount button (nil = a random favorite)
-    ahMinOverVendor = 0,       -- the auction price counts only when it is this many percent above the vendor price (else the vendor price)
+    ahMinOverVendor = 0,       -- percent above the vendor price before the auction price counts
     showOnLogin = false,       -- the fish window is shown at login
     reopen = true,             -- after a /reload the windows are open again as they were (Book.lua)
-    tsmSource = "chain",      -- TSM price source for the value of catches ("chain" = sale avg, else market, else min buyout)
+    tsmSource = "chain",      -- "chain" = sale avg, else market, else min buyout
     windowFolded = false,      -- the fish window shows only the mode and immersion buttons
     useBaganator = true,       -- what is in the bank comes from Baganator when it is there (Bank.lua)
     journalView = nil,         -- the page of the journal: { tab, entry, view, fish }, until the next login (Book.lua)
@@ -85,28 +85,28 @@ fm.DEFAULTS.account = {
     zoneCollapsed = false,
     boxContents = {},        -- [container id] = { opened, [item id] = amount }
     containerHits = {},        -- [container id] = { opens, [item id] = openings it came out in }
-    catchPrices = {},          -- [item id][day] = { pieces caught with a price, sum of their unit prices }, the last 14 days (Worth.lua)
-    catchValues = {},          -- [map id] = { copper, day } of its last 100 catches in 14 days, what is usual there (Worth.lua)
+    catchPrices = {},          -- [item id][day] = { pieces with a price, sum of their unit prices }, 14 days (Worth.lua)
+    catchValues = {},          -- [map id] = { copper, day } of its last 100 catches in 14 days (Worth.lua)
     outcomes = {},             -- [mapID][sub-zone] = { [effective skill] = { catches, escapes, too early, missed } }
     poolAsk = true,            -- ask when a catch may have come from a pool and nothing else can tell (Pools.lua)
     extravaganza = {},         -- [day] = one Stranglethorn Fishing Extravaganza (Extravaganza.lua)
     serverOffset = nil,        -- the server's offset from UTC in seconds (Extravaganza.lua)
     extraDone = {},            -- [rare fish id] = its Fishbot quest was handed in
-    poolSpots = {},                -- [mapID] = { { entry, x, y, n catches, visits, last, name, trunks = { [item id] = how many were caught there } }, ... }: spots where the loot window named a pool (Pools.lua)
-    fishRates = {},            -- [mapID][pool name or "~open"] = { n catches, secs with the way, pools fished, items = { [id] = pieces } }: what pools and open water bring (Rates.lua)
+    poolSpots = {},                -- [mapID] = { { entry, x, y, n catches, visits, last, name, trunks = { [item id] = n } }, ... } (Pools.lua)
+    fishRates = {},            -- [mapID][pool name or "~open"] = { n catches, secs with the way, pools fished, items = { [id] = pieces } } (Rates.lua)
     fishRatesFilled = false,   -- what was fished before was counted into it once
-    zoneBites = {},            -- [mapID] = { casts = { [hour] = casts }, fish = { [item id] = { [hour] = catches } }, months = { [item id] = { [month] = catches } } }: when which fish was caught where, server hours (Stats.lua); shown nowhere
+    zoneBites = {},            -- [mapID] = { casts = { [hour] = n }, fish = { [item id] = { [hour] = n } }, months = { [item id] = { [month] = n } } }, server hours (Stats.lua); shown nowhere
     zoneBitesFromLog = false,  -- the cast log was counted into zoneBites once (Stats.lua)
     zoneBitesClams = false,    -- the clams of the cast log were counted into zoneBites once (Stats.lua)
-    catchSpots = {},           -- [mapID][field] = { sub = sub-zone, items = { [id] = caught }, pool = { [id] = of these from a pool }, open = { ... }, at = { casts, x, y } }: the map in the collection (CatchMap.lua)
-    waterCatches = {},         -- [mapID][water] = { items = { [id] = caught }, pool = { [id] = of these from a pool }, open = { ... } }: the waters on the zone page (WaterMap.lua)
+    catchSpots = {},           -- [mapID][field] = { sub, items = { [id] = n }, pool = { of these from a pool }, open = { ... }, at = { casts, x, y } } (CatchMap.lua)
+    waterCatches = {},         -- [mapID][water] = { items = { [id] = n }, pool = { of these from a pool }, open = { ... } } (WaterMap.lua)
     catchSpotsFromLog = false, -- the cast log was counted into catchSpots once
     catchSpotsPlaced = false,  -- ... and where in the field they were
     trunksFromLog = false,     -- the trunks of the catch log were counted into the pool spots (PoolMap.lua)
     catchSpotsWater = false,   -- ... and pool or open water from the catch log
     zoneStats = {},              -- [zone] = statistics
     journal = {},              -- finished sessions, oldest first (Journal.lua)
-    campFishing = {},          -- [buff spell id][map id] = { casts, catches, items }: what was caught under camp buffs (Journal.lua)
+    campFishing = {},          -- [buff spell id][map id] = { casts, catches, items } (Journal.lua)
     subFishing = {},           -- per map and sub-zone: casts, catches, items (Journal.lua)
     openFish = {},             -- [map id][item id] = catches that were open water, not a pool (Pools.lua)
 }

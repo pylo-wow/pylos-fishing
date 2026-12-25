@@ -1,5 +1,4 @@
--- Pick.lua: the small window to choose one thing from a list, or to confirm one. It opens at the button that called it,
--- else above the middle of the screen, and closes with the choice, Escape or a click beside it. One at a time.
+-- One thing from a list, or a confirmation; at the button that called it, else above the middle of the screen. One at a time.
 --   fm.Pick{ title, items = { { key, name, icon, note = grey text at the right, indent, tip (List.lua) }, ... }, chosen = key, pick = function(item), anchor }
 --   fm.Ask{ title, text, yes = text of the button, run = function(), anchor }
 local _, fm = ...
@@ -54,7 +53,7 @@ local function Build()
         DrawList()
     end)
     search:SetScript("OnEscapePressed", Close)
-    search:SetScript("OnEnterPressed", function() if win.found[1] then Choose(win.found[1]) end end) -- the first hit
+    search:SetScript("OnEnterPressed", function() if win.found[1] then Choose(win.found[1]) end end)
     win.search = search
     win.list = fm.list.New(win)
     win.text = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")

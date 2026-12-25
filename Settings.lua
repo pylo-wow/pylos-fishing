@@ -1,11 +1,8 @@
--- Settings.lua: the tab "Settings" of the journal (Book.lua): the groups at the left, the options of the chosen one at the
--- right, a search over all of them. What there is stands in Options.lua:
+-- The tab "Settings" of the journal: groups at the left, options at the right, a search over all. The contents: Options.lua.
 --   page = { name, groups = { { name, options, note = grey text under them, empty = { last section, text while none of its options is shown },
---            notes = { [section] = the same under the title of a section },
---            lines = function() return lines of List.lua end (in place of options) } } }
---   option = { kind, field, label, tip, changed = function(value), visible = function (left out while it says no),
---              dep = field it depends on (hangs under that one, dim while it is off), idle = function (says why the option
---              does nothing now, "" = only dim) }, and what its kind needs (see builders below).
+--            notes = { [section] = grey text under its title }, lines = function() return lines of List.lua end (in place of options) } } }
+--   option = { kind, field, label, tip, changed = function(value), visible = function, dep = field it hangs under (dim while that is off),
+--              idle = function (why the option does nothing now, "" = only dim) }, and what its kind needs (see builders).
 -- Every option has a row of its own, made when it is first shown.
 local _, fm = ...
 
@@ -22,7 +19,7 @@ local pages
 local rows = {}      -- option -> { frame, height, refresh }
 local binding        -- { button, field, label } while a key is being asked for
 local waiting        -- the field while a controller button is being asked for
-local searched = ""  -- the text of the last drawing
+local searched = ""
 
 local function allRefresh() settings.Refresh() end
 
@@ -30,9 +27,9 @@ local function changed(option, value)
     if option.changed then option.changed(value) end
 end
 
----------------------------------------------------------------- tooltip
+---------------- tooltip
 
--- at a fixed place that covers no option: right of the journal, left of it when there is no room
+-- at a fixed place that covers no option: right of the journal, or left of it
 local function attachTip(frame, label, tip)
     frame:HookScript("OnEnter", function(self)
         local tooltip, book = fm.Tooltip(), fm.book.Frame()
@@ -49,7 +46,7 @@ local function attachTip(frame, label, tip)
     frame:HookScript("OnLeave", function() fm.HideTooltip() end)
 end
 
----------------------------------------------------------------- the rows: the label at the left, what changes it at the right
+---------------- the rows: the label at the left, what changes it at the right
 
 local function makeButton(parent, text, width)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -107,7 +104,7 @@ function builders.check(option, row)
     end
 end
 
--- several on/off values in one row: option.toggles = { { field, name }, ... }, a lit button = on
+-- option.toggles = { { field, name }, ... }, a lit button = on
 function builders.toggles(option, row)
     local buttons = {}
     for i = #option.toggles, 1, -1 do -- from the right edge
@@ -148,14 +145,12 @@ function builders.step(option, row)
     return function() text:SetText((fm.db[option.field] or option.min) .. (option.unit or "")) end
 end
 
--- the game's own slider of its options window (with the steppers). option.deferred: `changed` runs when the mouse is let
--- go, not while dragging (the window size would change under the mouse). option.value: what counts while nothing was
--- picked. option.play: a button for examples of the sound (SoundTest.lua). option.narrow: for the small box on a map
--- (PoolMap.lua).
+-- option.deferred: `changed` runs when the mouse is let go (the window size would change under it). option.value: counts while
+-- nothing was picked. option.play: a button for examples of the sound. option.narrow: for the small box on a map.
 function builders.slider(option, row)
     local slider = CreateFrame("Frame", nil, row, "MinimalSliderWithSteppersTemplate")
     slider:SetSize(option.narrow and 120 or 190, option.narrow and 24 or 34)
-    slider:SetPoint("RIGHT", option.narrow and -52 or -100, 0) -- the value stands right of the slider, outside its frame, then the play button
+    slider:SetPoint("RIGHT", option.narrow and -52 or -100, 0) -- the value and the play button stand right of it
     makeLabel(row, slider):SetText(L(option.label))
     local play
     if option.play then
@@ -191,7 +186,7 @@ function builders.slider(option, row)
     return function()
         if play then play:SetNormalAtlas(fm.soundTest.Playing() == option.field and "creditsscreen-assets-buttons-pause" or "creditsscreen-assets-buttons-play") end
         local value = fm.db[option.field] or option.value and option.value() or option.min
-        if slider.shownValue == value then return end -- not while it is dragged: Init would start over
+        if slider.shownValue == value then return end -- while it is dragged Init would start over
         slider.shownValue = value
         refreshing = true
         slider:Init(value, option.min, option.max, option.max - option.min, formatters)
@@ -199,8 +194,7 @@ function builders.slider(option, row)
     end
 end
 
-
--- one of option.options = { { value, name }, ... }
+-- option.options = { { value, name }, ... }
 function builders.choice(option, row)
     local function current() -- an unknown value counts as the first
         for _, choice in ipairs(option.options) do
@@ -224,7 +218,7 @@ function builders.choice(option, row)
     return function() button.Write(L(current()[2]), menu) end
 end
 
----------------------------------------------------------------- binding a key
+---------------- binding a key
 
 local binder
 
@@ -385,7 +379,7 @@ local function Row(option)
     return row
 end
 
----------------------------------------------------------------- the page
+---------------- the page
 
 local function shown(option) return not option.visible or option.visible() end
 local function dim(option) return option.dep and not fm.db[option.dep] or option.idle and option.idle() end
@@ -438,7 +432,7 @@ local function Choose(group)
     fm.book.Go({ tab = "settings", entry = group.name })
 end
 
--- the search looks at all that is written at an option: its label, its buttons, its explanation, its group and page
+-- all that is written at an option, for the search
 local function Words(page, group, option)
     local parts = { L(option.label or ""), L(option.title or ""), L(option.tip or ""), L(option.section or ""), L(group.name), L(page.name) }
     for _, spec in ipairs(option.buttons or {}) do parts[#parts + 1] = L(spec[1]) end
@@ -472,7 +466,7 @@ local function Leave()
 end
 
 local function Page(route, query)
-    if query ~= searched then searched = query; Leave() end -- the rows change
+    if query ~= searched then searched = query; Leave() end
     local list, chosen = {}, nil
     for _, page in ipairs(Pages()) do
         list[#list + 1] = { head = L(page.name) }
@@ -492,14 +486,11 @@ fm.book.Add({ key = "settings", name = "Settings", icon = "Interface/Icons/INV_M
 
 local function IsOpen() return fm.book.IsShown() and fm.book.Route().tab == "settings" end
 
--- the rows follow the data again (a command, an icon or Options.lua changed it)
 function settings.Refresh() if IsOpen() then fm.book.Refresh() end end
 
 function settings.Toggle()
     if IsOpen() then fm.book.Close() else fm.book.OpenTab("settings") end
 end
-
----------------------------------------------------------------- entry in the game's settings
 
 fm.OnLogin(function()
     pcall(function()

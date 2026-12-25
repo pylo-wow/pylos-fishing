@@ -1,7 +1,5 @@
--- ExtraWindow.lua: on a Sunday in Stranglethorn Vale a notice (Notice.lua) under the fish window for the Extravaganza: before
--- it the countdown and the hearthstone check; while it runs the time left, a bar with the Tastyfish
--- counter (x/40 until the Master Angler quest is handed in, then just the fish in the bags) and the three rare fish of
--- the week as icons. Numbers come from Extravaganza.lua.
+-- On a Sunday in Stranglethorn Vale a notice under the fish window for the Extravaganza: countdown and hearthstone check, then the
+-- time left, the Tastyfish counter and the three rare fish of the week. Numbers: Extravaganza.lua.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local win = {}
@@ -9,14 +7,13 @@ fm.extraWindow = win
 
 local STV = fm.extra.MAP
 local BOOTY_BAY = { ["Booty Bay"] = true, ["Beutebucht"] = true } -- the hearthstone place as the client names it
--- shortcut: server time of the start (2 pm Sunday) and the end (2 hours later, the schools go on after it), no check
--- against the yell
+-- shortcut: 2 pm to 4 pm server time (the schools go on after it), no check against the yell
 local START, END, HAND_IN = 14 * 3600, 16 * 3600, 18 * 3600 -- the fish can be handed in for 2 more hours
 win.END = END
 
 local PAD = fm.NOTICE_PAD
 local INNER = fm.NOTICE_W - 2 * PAD
-local TOP, BAR_H, ROW_H, ICON = 34, 29, 30, 34 -- the blocks start under the title
+local TOP, BAR_H, ROW_H, ICON = 34, 29, 30, 34 -- under the title
 local SPACE, BOTTOM = 10, PAD -- between two rows; under the last row
 local HEARTHSTONE = "Interface/Icons/INV_Misc_Rune_01"
 
@@ -25,11 +22,11 @@ local function Clock(seconds)
     return ("%d:%02d:%02d"):format(math.floor(seconds / 3600), math.floor(seconds % 3600 / 60), seconds % 60)
 end
 
--- Server weekday (1 = Sunday) and seconds into the server day. The game gives whole minutes: the seconds are counted from
--- the moment the minute was seen to change; before that first change they count as 0.
+-- Server weekday (1 = Sunday) and seconds into the day. The game gives whole minutes: seconds count from the moment the minute
+-- was seen to change, before that they are 0.
 local lastMinute, edge
 local function ServerNow()
-    -- exact to the second: the server clock plus the offset measured from the calendar (Extravaganza.lua)
+    -- exact with the offset measured from the calendar (Extravaganza.lua)
     local offset = fm.db and fm.db.serverOffset
     if offset and GetServerTime then
         local t = GetServerTime() + offset
@@ -48,9 +45,8 @@ local function ServerNow()
 end
 win.ServerNow = ServerNow
 
--- What the window says, or nil when it has nothing to say (not Sunday, or not in Stranglethorn Vale):
--- { phase = "before" | "running" | "handin" | "over", label, clock, bar = { have, need, won }, hearth = { ok, bind },
---   rares = { { fish, got }, ... }, result }
+-- Nil on other days and in other zones, else { phase = "before" | "running" | "handin" | "over", label, clock, bar = { have, need,
+-- won }, hearth = { ok, bind }, rares = { { fish, got }, ... }, result }.
 function win.Status()
     local ex = fm.extra
     local weekday, sod = ServerNow()
@@ -71,14 +67,14 @@ function win.Status()
         local got = week and (week.rares[r.fish] or 0) > 0 or false
         rares[i] = { fish = r.fish, reward = r.reward, got = got }
     end
-    if sod >= HAND_IN or (handIn and not toHandIn) then -- nothing left to hand in: no need to wait for 6 pm
+    if sod >= HAND_IN or (handIn and not toHandIn) then -- nothing left to hand in
         local caught = week and week.fish or 0
         return { phase = "over", label = L("Event over"), clock = won and ("|cff33ff33" .. L("Won") .. "|r") or L("No win"), rares = rares,
             bar = { have = caught, need = ex.NEEDED, won = won, text = LF("%d Tastyfish caught", caught) } }
     end
     local label, left = L(handIn and "Hand in within" or "Ends in"), (handIn and HAND_IN or END) - sod
     return { phase = handIn and "handin" or "running", label = label, clock = Clock(left), rares = rares,
-        -- from 4 pm the win is decided: the bar says so, the fish in the bags can still be handed in
+        -- from 4 pm the win is decided, the fish in the bags can still be handed in
         bar = { have = have, need = ex.NEEDED, won = won, text = handIn and ((won and (L("Won") .. " - ") or (L("No win") .. " - ")) .. LF("%d Tastyfish", have)) or nil } }
 end
 
@@ -110,8 +106,6 @@ local function Close()
     win.Refresh()
 end
 
--- the title with the clock beside it, the bar of the Skills window (SkillsBarTemplate: blue, green once won), the
--- hearthstone check, the rare fish of the week
 local function Build(panel)
     local content = CreateFrame("Frame", "PylosFishingEvent", panel)
     content:Hide()
@@ -123,7 +117,6 @@ local function Build(panel)
     parts.bar = CreateFrame("StatusBar", nil, content, "SkillsBarTemplate")
     parts.bar:SetWidth(INNER)
     parts.bar:SetPoint("TOPLEFT", PAD, -TOP)
-    -- the hearthstone check, and the result after the end
     parts.row = CreateFrame("Frame", nil, content)
     parts.row:SetSize(INNER, ROW_H)
     parts.row:SetPoint("TOPLEFT", PAD, -TOP)
@@ -135,7 +128,6 @@ local function Build(panel)
     parts.rowText = Text(parts.row, "GameFontHighlight", "LEFT")
     parts.rowText:SetPoint("LEFT", parts.rowIcon, "RIGHT", 10, 0)
     parts.rowText:SetPoint("RIGHT", parts.row, "RIGHT", -2, 0)
-    -- the rare fish of the week
     parts.rareLabel = Text(content, "GameFontNormalSmall", "LEFT")
     parts.rareLabel:SetText(L("Rare fish this week"))
     parts.rares = {}
@@ -144,12 +136,12 @@ end
 
 local function Set(shown, ...) for _, f in ipairs({ ... }) do f:SetShown(shown) end end
 
--- fills it; returns its height
+-- returns its height
 local function Draw(s)
     local content = parts.content
     content.Write(L("Extravaganza"))
     parts.clock:SetText(s.label .. " " .. s.clock)
-    local running = s.bar ~= nil -- running or handing in: bar and rare fish
+    local running = s.bar ~= nil
     Set(running, parts.bar, parts.rareLabel)
     Set(not running, parts.row)
     for _, b in ipairs(parts.rares) do b:SetShown(running) end
@@ -187,8 +179,8 @@ local function Draw(s)
     return height
 end
 
--- It comes by itself on Sundays in Stranglethorn Vale, and once more when the event starts. db.extrasAuto.extravaganza = the
--- day and phase it came for, db.extraClosed = closed since then. When it is over it does not come, it only stays.
+-- It comes by itself, and once more when the event starts. db.extrasAuto.extravaganza = the day and phase it came for,
+-- db.extraClosed = closed since then. When the event is over it does not come, it only stays.
 function win.Refresh()
     local panel = fm.PanelFrame and fm.PanelFrame()
     if not panel then return end

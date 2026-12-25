@@ -1,89 +1,84 @@
--- Effects that fly between the windows. A catch stands above the cast bar like a receipt, without a background: one line
--- per kind (icon, name, value) and under them the total, always at the same place, for a single fish too. Then the icons
--- fly to their rows in the caught list. A skill-up sends a light around the cast bar and into the skill bar. Start and
--- target are read again every frame, so the windows can sit anywhere and be moved while it runs.
+-- Effects that fly between the windows. A catch stands above the cast bar like a receipt, a line per kind and the total, then its icons fly to
+-- their rows in the caught list. A skill-up sends a light around the cast bar into the skill bar. Start and target are read every frame, so the
+-- windows can be moved while it runs.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
--- Sizes of the catch display in units of the cast bar: it has the same scale (Scale) and is as wide as it is inside its frame.
-local WIDTH = 224                -- of a line and the total: fixed, so names, values and total keep their places
+-- in units of the cast bar (see Scale), as wide as it is inside its frame
+local WIDTH = 224                -- of a line and the total
 local ICON_SIZE = 18
-local CARD_H, CARD_GAP = 20, 1   -- one line per kind
-local SUM_H = 20                 -- the total under them
-local NAME_X = ICON_SIZE + 6     -- where the names start
+local CARD_H, CARD_GAP = 20, 1
+local SUM_H = 20
+local NAME_X = ICON_SIZE + 6
 local FONT, SUM_FONT = 11, 14
-local LANDED_SIZE = 14           -- the icon size in the list
--- How cards behave: at most `max` of them, one appearing `appear` seconds after the other, `hold` seconds above the
--- bar, then each icon flies for `fly` seconds, the next one `stagger` seconds after the one before.
+local LANDED_SIZE = 14           -- in the list
+-- at most `max` lines, one every `appear` seconds, `hold` seconds above the bar, `fly` seconds each on the way, one every `stagger` seconds
 local CATCH_FX = { max = 5, appear = 0.06, hold = 2.8, fly = 0.45, stagger = 0.06 }
 local OPENED_FX = { max = 6, appear = 0.06, hold = 2.2, fly = 0.45, stagger = 0.06 } -- what came out of a container
-local POP = 0.18                 -- a card pops in
-local SHAKE, BURST_OUT = 0.4, 0.25 -- a container: it shakes, then bursts and its content shoots out
+local POP = 0.18
+local SHAKE, BURST_OUT = 0.4, 0.25 -- a container shakes, then bursts
 local BOX_SIZE = 40
-local COUNT = 0.3                -- the total counts up at once, then
+local COUNT = 0.3                -- the total counts up, then
 local PUNCH, PUNCH_SIZE = 0.16, 0.3 -- it jumps: seconds, how much bigger
 local FADE = 0.2                 -- the texts fade once the icon has left
 local RAYS = "Interface/Cooldown/star4"
--- How much more than usual a line is worth (the whole stack, worth.Marks) decides how loud it is: `rays` = their size in icons (0 = none),
--- `sparks` thrown at the start, `slam` = how much too big the icon comes in, `hold` = seconds longer on screen,
--- `flash` = a burst of light, `shower` = sparks per second while it stands, `sound` = sound kit (by the whole catch, ShowItems) of the
--- game (measured from the files: every one louder and longer than the one before).
+-- How much more than usual a line is worth (worth.Marks) decides how loud it is: rays = size in icons, sparks at the start, slam = how much too
+-- big the icon comes in, hold = seconds longer, flash, shower = sparks per second while it stands, sound (each louder and longer than the one
+-- before, measured from the files; by the whole catch, ShowItems).
 local TIERS = {
     { rays = 0, sparks = 4, slam = 0, hold = 0 },
     { rays = 2, sparks = 16, slam = 0.3, hold = 0, sound = 31578 },
     { rays = 2.8, sparks = 40, slam = 0.8, hold = 0.8, flash = 3.5, gold = true, sound = 118238 },
     { rays = 3.8, sparks = 80, slam = 1.6, hold = 1.8, flash = 6, gold = true, shower = 45, sound = 63971 },
 }
-local QUALITY_TIER = { [2] = 2, [3] = 3, [4] = 4, [5] = 4 } -- a green or better item is never a quiet one
+local QUALITY_TIER = { [2] = 2, [3] = 3, [4] = 4, [5] = 4 }
 local GOLD, WHITE = { 1, 0.8, 0.2 }, { 1, 1, 1 }
 local COLORS = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 0.9, 0.82, 0.6 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 },
     [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 } }
-local MAX_BATCHES, MAX_CARDS = 4, 16 -- catches, and lines with totals, that may stand above each other; past either the oldest leaves at once
-local BATCH_GAP = 6              -- between two catches
-local DIM_STEP, DIM_MIN = 0.18, 0.55 -- each older catch is this much fainter than the one below it, down to this
--- Everything below moves by easing: this share of the way to where it should be, per second.
+local MAX_BATCHES, MAX_CARDS = 4, 16 -- on screen; past either the oldest leaves at once
+local BATCH_GAP = 6
+local DIM_STEP, DIM_MIN = 0.18, 0.55 -- each older catch fainter than the one below it, down to this
+-- the share of the way to where it should be, per second
 local LIFT_SPEED, DIM_SPEED = 14, 8
 local ARC = 40                   -- how far a flight bulges upwards
 local LAP = 1.1                  -- the light runs once around the cast bar
 local LIGHT_FLY = 0.8            -- from the bar to the skill bar
 local GLOW = 0.7                 -- the skill bar takes the light in
-local CLOSE_IN = 0.5             -- without a skill bar the light closes in on the middle of the cast bar
+local CLOSE_IN = 0.5             -- without a skill bar: on the middle of the cast bar
 local DOT = "Interface/Buttons/WHITE8x8" -- solid, so the balls stay sharp at any size
 local CIRCLE = "Interface/CharacterFrame/TempPortraitAlphaMask"
-local MAX_SPARKS = 180           -- sparks alive at once
-local EMIT = 110                 -- sparks per second thrown off by the light
+local MAX_SPARKS = 180           -- at once
+local EMIT = 110                 -- per second from the light
 local BURST = 45                 -- sparks when it lands
-local GRAVITY = 140              -- units per second squared the sparks fall
-local ABOVE_BAR = 18              -- the whole catch display stands this far above the cast bar
-local FALLBACK = { 0, -140 }     -- offset from the screen center when there is no cast bar
+local GRAVITY = 140              -- units per second squared
+local ABOVE_BAR = 18              -- of the catch display over the cast bar
+local FALLBACK = { 0, -140 }     -- from the screen center, without a cast bar
 
-local stage                      -- frame holding everything; shown only while something moves
-local icons, pool = {}, {}       -- catch cards, spare ones
-local batch                      -- the newest catch: { cards, total, more, fx, lift, ... } (the one more items are added to)
-local batches = {}               -- every catch on screen, the oldest first; an older one stands above the newer ones
-local spareSums = {}             -- totals not in use
-local spareBoxes = {}            -- container frames not in use
-local above                      -- sparks and light: a frame over the cards, or they would be drawn behind them
+local stage                      -- shown only while something moves
+local icons, pool = {}, {}
+local batch                      -- the newest catch, the one more items are added to: { cards, total, more, fx, lift, ... }
+local batches = {}               -- every catch on screen, the oldest first
+local spareSums = {}
+local spareBoxes = {}
+local above                      -- a frame over the cards for sparks and light
 local base                       -- { x, y }: top middle of the cast bar, kept while the bar is hidden
-local light                      -- running skill-up effect: { t0, lap, fx, fy }
-local head, glow                 -- the light's core and halo, the glow on the skill bar
-local sparks, spare = {}, {}       -- flying sparks, spare ones
+local light                      -- { t0, lap, fx, fy }
+local head, glow                 -- its core and halo, the glow on the skill bar
+local sparks, spare = {}, {}
 local madeSparks = 0
-local lastStep                   -- GetTime() of the last frame
+local lastStep
 local refreshedAt                -- icons that leave together refresh the window once
 
---------------------------------------------------------------------
--- Helpers
---------------------------------------------------------------------
+---------------- Helpers
 
 local function Smooth(e) return e * e * (3 - 2 * e) end
 local Lerp, Clamp, BackOut = fm.motion.Lerp, fm.motion.Clamp, fm.motion.BackOut
 
--- How many UIParent units one unit of `frame` is.
+-- UIParent units in one unit of `frame`
 local function ScaleOf(frame) return frame:GetEffectiveScale() / UIParent:GetEffectiveScale() end
 
--- Center of `frame` in UIParent coordinates; nil when it is not on screen (a hidden frame has no reliable position).
+-- in UIParent coordinates; nil when hidden (no reliable position)
 local function CenterOf(frame)
     if not frame:IsVisible() then return nil end
     local x, y = frame:GetCenter()
@@ -94,7 +89,7 @@ end
 
 local function Scale() return fm.WindowScale() end
 
--- `region.k`: the scale of a part of the catch display, its offsets count in it.
+-- `region.k`: the scale its offsets count in
 local function PlaceAt(region, x, y)
     local k = region.k or 1
     region:ClearAllPoints()
@@ -106,11 +101,9 @@ local function ScreenFallback(dx, dy)
     return ux + dx, uy + dy
 end
 
---------------------------------------------------------------------
--- Skill-up light
---------------------------------------------------------------------
+---------------- Skill-up light
 
--- Point on the outline of `frame` (UIParent coordinates), p from 0 to 1 clockwise from the top left corner.
+-- p from 0 to 1 clockwise from the top left corner
 local function OnOutline(frame, p)
     local cx, cy = CenterOf(frame)
     if not cx then return nil end
@@ -125,8 +118,7 @@ local function OnOutline(frame, p)
     return cx - w / 2, cy - h / 2 + (d - w)
 end
 
--- A round dot: a solid square cut to a circle by a mask, so it stays sharp at any size (the soft game glows
--- look blurry when scaled). Without mask support it stays a square.
+-- a solid square cut by a mask: the game's soft glows look blurry when scaled
 local function Round(parent, t)
     if parent.CreateMaskTexture then
         local m = parent:CreateMaskTexture()
@@ -150,7 +142,7 @@ local function NewSpark()
     return { t = Ball() }
 end
 
--- One spark at x, y that starts with velocity vx, vy plus a random push of up to `spread` units per second.
+-- velocity vx, vy plus a random push of up to `spread`
 local function Emit(x, y, vx, vy, spread, color)
     local s = table.remove(spare) or NewSpark()
     if not s then return end
@@ -190,13 +182,11 @@ local function StepSparks(dt)
     end
 end
 
---------------------------------------------------------------------
--- Catch cards (after the sparks: a card throws some)
---------------------------------------------------------------------
+---------------- Catch cards (after the sparks: a card throws some)
 
 local function IconOf(id) return fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark" end
 
--- Where the cards stand: above the cast bar (screen middle without one).
+-- above the cast bar, without one the screen middle
 local function Base()
     local meter = fm.castBar and fm.castBar.Frame()
     local cx, cy
@@ -209,26 +199,26 @@ local function Base()
     return base[1], base[2]
 end
 
--- Where a catch stands: the cast bar, and the older ones above the newer. A catch and an opened container stand alike.
+-- the older catches above the newer
 local function Origin(b)
     local x, y = Base()
     return x, y + ABOVE_BAR + (b.lift or 0)
 end
 
--- Lines of a catch that have not left yet.
+-- lines that have not left yet
 local function Standing(b)
     local n = 0
     for _, c in ipairs(b.cards) do if not c.t0 then n = n + 1 end end
     return n
 end
 
--- Middle of card `c`: the first one on top (c.at = its height over the total, eased in Stack).
+-- c.at: its height over the total, eased in Stack
 local function Home(c)
     local x, y = Origin(c.batch)
     return x, y + (SUM_H + c.at + CARD_H / 2) * Scale()
 end
 
--- Outlined: it stands on the world, without a background.
+-- outlined: it stands on the world
 local function Text(parent, font, size)
     local fs = parent:CreateFontString(nil, "OVERLAY", font)
     local file = fs.GetFont and fs:GetFont()
@@ -273,24 +263,24 @@ local function NewCard()
     return f
 end
 
--- The list row of a new catch is hidden until its icon is nearly there.
+-- the list row is hidden until the icon is nearly there
 local function Release(c)
     if c.hold then c.hold = false; if fm.ReleaseCatchRow then fm.ReleaseCatchRow(c.id) end end
 end
 
--- Texts that change when more of the same kind arrives, or when the game has the name at last.
+-- again when more of the kind arrives, or the game has the name at last
 local function Describe(c)
     local f = c.f
     local name = fm.ItemName(c.id)
     c.named = name ~= nil
     f.name:SetText((c.qty > 1 and c.qty .. "x " or "") .. (name or ""))
     local value = c.price * c.qty
-    if value >= 10000 then value = value - value % 100 end -- no copper from a gold on: room for the name; the total has it
+    if value >= 10000 then value = value - value % 100 end -- no copper from a gold on: room for the name
     f.worth:SetText(c.price > 0 and fm.Money(value) or L("no price"))
     if c.price > 0 then f.worth:SetTextColor(1, 1, 1) else f.worth:SetTextColor(0.6, 0.6, 0.6) end
 end
 
--- marks = the values from which the second, third and fourth step begin
+-- marks = where the second, third and fourth step begin
 local function TierOf(quality, value, marks)
     local tier = QUALITY_TIER[quality] or 1
     for i, from in ipairs(marks) do
@@ -299,7 +289,7 @@ local function TierOf(quality, value, marks)
     return tier
 end
 
--- The tier of a line. It can go up when more of the kind arrives: then it bursts again.
+-- It can go up when more of the kind arrives: then it bursts again.
 local function Rank(c)
     local tier = TierOf(c.quality, c.price * c.qty, c.batch.marks)
     if c.tier and tier > c.tier then c.sparked = false end
@@ -318,7 +308,7 @@ local function NewSum()
     s.rule:SetSize(WIDTH, 1)
     s.text = Text(s, "GameFontNormal", FONT)
     s.text:SetPoint("LEFT", s, "LEFT", NAME_X, -1)
-    s.big = CreateFrame("Frame", nil, s) -- grows from its right edge, which stays where it is
+    s.big = CreateFrame("Frame", nil, s) -- from its right edge
     s.big:SetSize(1, SUM_H)
     s.big:SetPoint("RIGHT", s, "RIGHT", 0, 0)
     s.value = Text(s.big, "GameFontNormalLarge", SUM_FONT)
@@ -346,7 +336,6 @@ local function TakeBox()
     return box
 end
 
--- A catch is over: its frames go back to the spares.
 local function DropBatch(b)
     if b.sum then b.sum:Hide(); spareSums[#spareSums + 1] = b.sum; b.sum = nil end
     if b.boxF then b.boxF:Hide(); spareBoxes[#spareBoxes + 1] = b.boxF; b.boxF = nil end
@@ -357,7 +346,7 @@ local function DropBatch(b)
 end
 
 local function PriceOf(item)
-    if fm.boxes.Is(item.id) then return fm.worth.PerOpening(item.id) or 0 end -- a container: what is in it on average, its vendor price is no value
+    if fm.boxes.Is(item.id) then return fm.worth.PerOpening(item.id) or 0 end -- its vendor price is no value
     return fm.worth.Of(item.id) or 0
 end
 
@@ -393,13 +382,13 @@ local function NewEntry(b, item, now, appear)
     return c
 end
 
--- Where the container shakes: the middle of the lines it will leave.
+-- the middle of the lines it will leave
 local function BoxHome(b)
     local x, y = Origin(b)
     return x, y + (SUM_H + #b.cards * (CARD_H + CARD_GAP) / 2) * Scale()
 end
 
--- The container of the batch: grows and rattles harder and harder, then goes off in a flash and sparks.
+-- rattles harder and harder, then goes off
 local function StepBox(b, now)
     local box = b.boxF
     local age = b.box and now - b.boxBorn
@@ -436,8 +425,7 @@ local function StepBox(b, now)
     box:Show()
 end
 
--- Every catch and every opened container is a receipt of its own: its lines and under them their total, nothing else. The
--- newest total is always at the same place, an older receipt slides up as a whole. A total fades with its last line.
+-- The newest total is always at the same place, an older receipt slides up as a whole. A total fades with its last line.
 local function StepSum(b, now)
     if now < b.born then return end
     if Standing(b) == 0 then b.sumGone = b.sumGone or now end
@@ -462,7 +450,7 @@ local function StepSum(b, now)
     sum:Show()
 end
 
--- Moves card `c` one frame on; false when it is done.
+-- false when it is done
 local function StepCard(c, now)
     local f = c.f
     if not c.t0 then
@@ -538,7 +526,7 @@ local function StepCard(c, now)
     return true
 end
 
--- What matters on top: containers, then the rarest and most valuable. `list`: items or cards.
+-- containers, then the rarest and most valuable; `list`: items or cards
 local function Sort(list, marks)
     local rank = {}
     for i, item in ipairs(list) do
@@ -552,7 +540,7 @@ local function Sort(list, marks)
     end)
 end
 
--- One entry per kind: the same item can sit in two loot slots.
+-- the same item can sit in two loot slots
 local function Merge(items, marks)
     local list, at = {}, {}
     for _, item in ipairs(items) do
@@ -568,7 +556,7 @@ local function Merge(items, marks)
     return list
 end
 
--- Too many catches on screen: the oldest ones leave now (they fly to the list as ever, only sooner).
+-- the oldest catches leave sooner
 local function MakeRoom(now)
     local live, cards = 0, 0
     for i = #batches, 1, -1 do
@@ -583,14 +571,13 @@ local function MakeRoom(now)
     end
 end
 
--- items = { { id, qty }, ... }: shows their cards above the cast bar, with `fx` as the timing. `append`: they
--- belong to the catch still on screen and are added to it.
+-- items = { { id, qty }, ... }; fx: the timing; append: they belong to the catch still on screen
 local function ShowItems(items, fx, session, append, boxID)
     if not fm.db.catchEffects then return end
     local now = GetTime()
     local b = batch
     if not (append and b and not b.gone and not b.box) then
-        -- the older catches stay where they are and slide up to make room; they do not end when a new one comes
+        -- older catches slide up; they do not end when a new one comes
         b = { cards = {}, total = 0, more = 0, fx = fx, marks = fm.worth.Marks((fm.Whereabouts()), boxID), born = now, countAt = now, countFrom = 0, shown = 0, lift = 0, live = 0, dim = 1 }
         batch = b
         batches[#batches + 1] = b
@@ -616,7 +603,7 @@ local function ShowItems(items, fx, session, append, boxID)
             c = NewEntry(b, item, now, (b.box and SHAKE or 0) + added * b.fx.appear)
             added = added + 1
             b.total = b.total + c.price * item.qty
-            -- a fish the list does not hold yet: its row appears when the icon lands (only for the first row of the kind)
+            -- a fish the list does not hold yet: its row appears when the icon lands
             if session and fm.HoldCatchRow and (session.items[item.id] or 0) <= item.qty then
                 c.hold, holding = true, true
                 fm.HoldCatchRow(item.id)
@@ -626,8 +613,8 @@ local function ShowItems(items, fx, session, append, boxID)
             b.total = b.total + PriceOf(item) * item.qty
         end
     end
-    Sort(b.cards, b.marks) -- more of the same window may be worth more than what stands already
-    -- the sound: a catch by all of it together, what is in a container by its best line; never less than the best item
+    Sort(b.cards, b.marks) -- more of the same window may be worth more
+    -- by the whole catch, of a container by its best line; never less than the best item
     b.step = TierOf(1, b.box and 0 or b.total, b.marks)
     for _, c in ipairs(b.cards) do b.step = math.max(b.step, c.tier) end
     for i, c in ipairs(b.cards) do c.at = c.at or (#b.cards - i) * (CARD_H + CARD_GAP) end
@@ -640,7 +627,6 @@ local function ShowItems(items, fx, session, append, boxID)
     stage:Show()
 end
 
--- The head of the light: a bright ball in a fainter, pulsing one.
 local function DrawHead(x, y, el, strength)
     local pulse = 1 + 0.2 * math.sin(el * 30)
     head.core:SetSize(9 * strength, 9 * strength)
@@ -663,7 +649,7 @@ local function EndLight()
     HideHead()
 end
 
--- The target of the light: the skill marker of the bar when there is one. Returns x, y and the bar.
+-- the skill marker of the bar when there is one: x, y and the bar
 local function LightTarget()
     local bar = fm.SkillBarTarget and fm.SkillBarTarget()
     if not bar then return nil end
@@ -672,8 +658,7 @@ local function LightTarget()
     if x then return x, y, bar end
 end
 
--- Moves and draws the light `el` seconds into the effect; false when it is over. Sparks fly off it all the way
--- and burst out where it lands.
+-- `el` seconds into the effect; false when it is over
 local function StepLight(el, dt)
     local meter = light.lap > 0 and fm.castBar and fm.castBar.Frame()
     local fx, fy
@@ -681,7 +666,7 @@ local function StepLight(el, dt)
     if fx then light.fx, light.fy = fx, fy end
     local tx, ty, bar = LightTarget()
     local toSkillBar, flyTime = tx ~= nil, LIGHT_FLY
-    if not toSkillBar then -- window hidden or zone folded: nothing to fly to, the light ends in the cast bar
+    if not toSkillBar then -- nothing to fly to: it ends in the cast bar
         flyTime = CLOSE_IN
         if meter then tx, ty = CenterOf(meter) end
         if not tx then tx, ty = light.fx, light.fy end
@@ -710,7 +695,7 @@ local function StepLight(el, dt)
         for _ = 1, BURST do Emit(x, y, 0, 40, 190) end
     end
     DrawHead(x, y, el, 1 - g)
-    if bar and g > 0 then -- the bar takes it in: it lights up and calms down
+    if bar and g > 0 then
         glow:ClearAllPoints()
         glow:SetPoint("TOPLEFT", bar, "TOPLEFT", -3, 3)
         glow:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 3, -3)
@@ -733,12 +718,9 @@ local function StartLight()
     stage:Show()
 end
 
---------------------------------------------------------------------
--- The frame
---------------------------------------------------------------------
+---------------- The frame
 
--- The catches stand above each other, each with its total, the newest at the bottom and the brightest; every older one slides to its place and
--- is a little fainter.
+-- Every older catch slides to its place and is a little fainter.
 local function Stack(dt)
     local up, rank = 0, 0
     for i = #batches, 1, -1 do
@@ -784,10 +766,10 @@ local function Step()
     if #icons == 0 and #batches == 0 and not light and #sparks == 0 and not revealing then stage:Hide() lastStep = nil end
 end
 
--- for immersion mode's fade (Zen.lua) and the collector cards; nil before the login
+-- nil before the login
 function fm.FlightStage() return stage end
 
--- what the collector cards share (CardReveal.lua)
+-- for CardReveal.lua
 fm.flight = { Smooth = Smooth, ScaleOf = ScaleOf, CenterOf = CenterOf, PlaceAt = PlaceAt, ScreenFallback = ScreenFallback,
     Round = Round, Emit = Emit, IconOf = IconOf, RAYS = RAYS, DOT = DOT, WHITE = WHITE }
 

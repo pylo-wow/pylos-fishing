@@ -1,17 +1,13 @@
--- Book.lua: the window of the journal. It stands for itself (not at the fish window), keeps the place it was dragged to,
--- and shows one page at a time. The tabs at its right edge are the parts of the journal; each is a module that adds itself:
+-- The window of the journal: one page at a time, the tabs at its right edge. Each tab is a module that adds itself:
 --   fm.book.Add{ key, name, icon, order, Page = function(route, query) return page end,
 --                Leave = function() end (optional: what is open is left, or the window closes),
 --                home = entry (optional: a list of entries at the left, the open one at the right; it opens on this one) }
--- route = { tab, view = the table shown, entry = what is open in it, part = the page of its box }. book.Go(route) opens it, book.Toggle(entry)
--- opens or closes something in the table shown. What it shows is made anew with every draw:
---   { title, views = { { key, name }, ... } (buttons at the upper right), view = the shown one, search = false (no search
---     line) or its hint, full = lines, box = the panel of the open entry (List.lua), or list = lines and detail = lines, or map = a map
---     (CatchMap.lua): in place of the search line stands the button choose = { text, menu (list.Dropdown) }; a table has it behind the search }
--- With a box the table keeps the top and scrolls for itself, the box fills the rest: nothing covers the place one came from, so
--- there is no way back. The cards do the same with a panel among their own lines (BookCollection.lua).
--- The big map of a zone lies over whatever is shown (book.OpenMap): the cross on it or Escape takes it off, and all is as it was.
--- Nothing here is protected, so the journal opens and closes in a fight too; no use button may ever hang on it.
+-- route = { tab, view = the table shown, entry = what is open in it, part = the page of its box }. A page is made anew with every draw:
+--   { title, views = { { key, name }, ... } (buttons at the upper right), view = the shown one, search = false (no search line) or its hint,
+--     full = lines, box = the panel of the open entry (List.lua), or list = lines and detail = lines, or map = a map (CatchMap.lua) with
+--     choose = { text, menu (list.Dropdown) } in place of the search line; a table has that behind the search }
+-- The big map of a zone lies over whatever is shown (book.OpenMap). Nothing here is protected: the journal opens in a fight too, no use
+-- button may ever hang on it.
 local _, fm = ...
 local L = fm.L
 local book = {}
@@ -31,7 +27,7 @@ local tabs, byKey = {}, {}
 local frame
 local now                                -- the route shown
 local last = {}                          -- [tab] = its route when it was left
-local over                               -- { zone, fish } or { session }: the map over the page (BookZones.lua, BookHistory.lua), nil: none
+local over                               -- { zone, fish } or { session }: the map over the page, nil: none
 local query = {}                         -- [tab] = text of its search line
 local offsets = {}                       -- [table or list] = how far it is scrolled
 local reveal                             -- the chosen entry has to be scrolled into sight
@@ -45,9 +41,7 @@ function book.Frame() return frame end
 function book.IsShown() return frame ~= nil and frame:IsShown() end
 function book.Route() return now end
 
---------------------------------------------------------------------
--- Where it goes
---------------------------------------------------------------------
+---------------- Where it goes
 
 -- numbers in saved data may have become texts; a tab that is gone opens the first one
 local function Clean(route)
@@ -61,13 +55,13 @@ local function SameEntry(a, b) return a and b and a.tab == b.tab and a.entry == 
 
 local function OffsetKey(route) return route.tab .. ":" .. (route.view or "") end
 
-local function Keep() -- how far the lists are scrolled
+local function Keep()
     if not (frame and now) then return end
     if byKey[now.tab].home then offsets[OffsetKey(now)] = frame.list.offset
-    elseif not now.entry then offsets[OffsetKey(now)] = frame.full.offset end -- with something open: as it was before
+    elseif not now.entry then offsets[OffsetKey(now)] = frame.full.offset end
 end
 
-local function Scrolled() -- as far as they were
+local function Scrolled()
     (byKey[now.tab].home and frame.list or frame.full).offset = offsets[OffsetKey(now)] or 0
 end
 
@@ -95,12 +89,12 @@ end
 
 function book.Go(route) Show(Clean(route)) end
 
--- Opens this in the table shown now; what is open is closed.
+-- opens or closes this in the table shown
 function book.Toggle(entry)
     book.Go({ tab = now.tab, view = now.view, entry = now.entry ~= entry and entry or nil, part = now.part })
 end
 
--- The map of a zone over the page, with a fish or container chosen or none; session: the key of one, only its places.
+-- fish: chosen on it, or nil; session: the key of one, only its places
 function book.OpenMap(zone, fish, session)
     over = { zone = zone, fish = fish, session = session }
     book.Refresh()
@@ -111,7 +105,6 @@ function book.CloseMap()
     book.Refresh()
 end
 
--- what the search line of the shown tab holds
 function book.Search(text)
     query[now.tab] = text
     frame.search:SetText(text)
@@ -127,11 +120,9 @@ local function ClickTab(key)
     end
 end
 
---------------------------------------------------------------------
--- The window
---------------------------------------------------------------------
+---------------- The window
 
--- its size on the screen: the option, but never larger than the screen
+-- the option, but never larger than the screen
 local function Scale()
     local k = math.max(0.8, math.min(1.3, (fm.db.journalScale or 100) / 100))
     local root = fm.Root()
@@ -142,14 +133,12 @@ local function Scale()
     return k
 end
 
--- The option journalDock: the journal stands where the game's own windows stand. The game places it: opened with its
--- ShowUIPanel the journal takes a place at the left, moves aside for others and closes when there is no room. Addons may not
--- do that in a fight, and in immersion mode the game's windows are hidden: then it opens on its own, at the left as well in a
--- fight, and joins the others afterwards (Dock).
+-- The option journalDock: the game places the journal among its own windows (ShowUIPanel). Addons may not do that in a fight, and
+-- in immersion mode the game's windows are hidden: then it opens on its own, at the left in a fight, and joins the others later.
 local docked = false -- the game places it now
 local function Fixed() return fm.db.journalDock and not fm.zenActive and true or false end
 
--- At its saved place (its middle, from the middle of the screen, in units of the screen), else in the middle.
+-- its saved place (its middle, from the middle of the screen, in units of the screen)
 function book.Place()
     if not frame then return end
     local k = Scale()
@@ -172,7 +161,7 @@ local function Reveal()
     if docked then
         ShowUIPanel(frame)
         if frame:IsShown() then return end
-        docked = false -- the game has no room for it now (a window of its own that allows no other)
+        docked = false -- no room now (a window that allows no other)
         book.Place()
     end
     frame:Show()
@@ -183,7 +172,7 @@ function book.Close()
     if docked and not InCombatLockdown() then HideUIPanel(frame) else frame:Hide() end -- after a plain Hide the game tidies up itself
 end
 
--- The open journal joins the game's windows or leaves them, when that has changed (the option, a fight, immersion mode).
+-- joins the game's windows or leaves them when that has changed (option, fight, immersion mode)
 function book.Dock()
     if not book.IsShown() or InCombatLockdown() or docked == Fixed() then return end
     local map = over
@@ -205,7 +194,6 @@ local function Dragged()
     book.Place()
 end
 
--- the game's side tab, made for a right edge
 local function MakeTab(f, def, onTab)
     local tab = CreateFrame("Frame", nil, f, "LargeSideTabButtonTemplate")
     tab.key = def.key
@@ -237,12 +225,12 @@ end
 
 local function Build()
     frame = CreateFrame("Frame", "PylosFishingJournal", fm.Root(), "PortraitFrameTemplate")
-    if frame.SetBorder then frame:SetBorder("ButtonFrameTemplateNoPortrait") end -- no big icon
+    if frame.SetBorder then frame:SetBorder("ButtonFrameTemplateNoPortrait") end
     if frame.SetPortraitShown then frame:SetPortraitShown(false) end
     fm.SkillsBackground(frame, "themeJournal", true)
     frame:SetSize(WIDTH, HEIGHT)
     frame:SetFrameStrata("HIGH") -- over the fish window
-    frame:SetFrameLevel(100) -- over the cast timer and its buttons, which are in the same strata
+    frame:SetFrameLevel(100) -- the cast timer is in the same strata
     frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
     frame:SetClampRectInsets(0, TAB_ROOM, 0, 0)
@@ -296,7 +284,7 @@ local function Build()
     frame.map:SetPoint("TOP", 0, -BODY_Y)
     frame.map:SetSize(MAP_W, book.HEIGHT)
     fm.spots.MakeMap(frame.map, nil, book.CloseMap)
-    local line = fm.list.Solid(frame.detail, "BACKGROUND", 0, 0.36, 0.30, 0.18) -- between list and page
+    local line = fm.list.Solid(frame.detail, "BACKGROUND", 0, 0.36, 0.30, 0.18)
     line:SetPoint("TOPLEFT", -4, 0)
     line:SetPoint("BOTTOMLEFT", -4, 0)
     line:SetWidth(1)
@@ -340,12 +328,11 @@ local function PlaceViews(page)
     end
 end
 
--- Draws the page again.
 function book.Refresh()
     if not (frame and frame:IsShown() and now) then return end
     local tab = byKey[now.tab]
     local page = over and byKey[over.session and "history" or "zones"].Map(over)
-    if not page then over, page = nil, tab.Page(now, query[now.tab] or "") end -- no such zone or session: no map to close
+    if not page then over, page = nil, tab.Page(now, query[now.tab] or "") end -- no such zone or session
     frame:SetTitle(L("Journal") .. " - " .. (page.title or L(tab.name)))
     for _, side in ipairs(frame.tabs) do side:SetChecked(side.key == now.tab) end
     frame.search:SetShown(page.search ~= false and not page.map)
@@ -376,28 +363,25 @@ function book.Refresh()
     reveal = false
 end
 
---------------------------------------------------------------------
--- Opening
---------------------------------------------------------------------
+---------------- Opening
 
--- Opens the journal on a page, without one on the last page.
+-- without a route: the last page
 function book.Open(route)
     if not frame then Build() end
     if route or not now then book.Go(route or fm.db.journalView) end
     Reveal()
 end
 
--- on the page this tab was left on
 function book.OpenTab(key) book.Open(last[key] or { tab = key }) end
 
--- The icon of the fish window: the last page, but never the settings, which have a click of their own.
+-- the last page, but never the settings: they have a click of their own
 function fm.ToggleJournal()
     local route = now or fm.db.journalView
     if type(route) == "table" and route.tab == "settings" then return book.Open({ tab = "collection" }) end
     if book.IsShown() then book.Close() else book.Open() end
 end
 
--- open again after a reload: the scrolling too; the search texts are not kept
+-- for a reload; the search texts are not kept
 function fm.JournalState()
     if not book.IsShown() then return nil end
     Keep()
@@ -414,8 +398,8 @@ function fm.ReopenJournal(state)
     book.Refresh()
 end
 
--- char.reopen: what was open at the reload, { panel = the fish window was, journal = its state }. The journal comes back in
--- a fight too, the fish window after it.
+-- char.reopen = { panel = the fish window was open, journal = its state }. The journal comes back in a fight too, the fish window
+-- after it.
 fm.On("PLAYER_LOGOUT", function()
     if not fm.char then return end
     local panel = fm.PanelFrame()

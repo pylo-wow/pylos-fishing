@@ -1,6 +1,5 @@
--- The row of buttons in the cast bar: one that switches lure and food for the cast key, the water walking draught (left
--- click drinks, right click: the cast key does it) and the mount (left click mounts, right click picks from the mount
--- collection).
+-- The row of buttons in the cast bar: lure and food for the cast key on or off, the water walking draught (right click: the cast key
+-- drinks it), the mount (right click: pick one).
 
 local _, fm = ...
 local L = fm.L
@@ -8,11 +7,9 @@ local L = fm.L
 local SIZE = 26
 local MOUNT_FALLBACK = "Interface/Icons/Ability_Mount_RidingHorse"
 
---------------------------------------------------------------------
--- Icons
---------------------------------------------------------------------
+---------------- Icons
 
--- The red crossed circle over a lure or food icon whose item is gone from the bags.
+-- for a lure or food whose item is gone from the bags
 local NONE_TEXTURE = "Interface/PaperDollInfoFrame/UI-GearManager-LeaveItem-Opaque"
 local function NoneMark(parent)
     local mark = parent:CreateTexture(nil, "OVERLAY")
@@ -37,7 +34,7 @@ local function Switch(flag, on)
     fm.UpdateQuickBar()
 end
 
--- A use-icon: /use item:ID, count in the corner, grey with none in the bags. A right click switches db[flag].
+-- /use item:ID; a right click switches db[flag].
 local function UseIcon(parent, itemID, fallback, name, what, flag, tip)
     local b = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
     b:SetSize(SIZE, SIZE)
@@ -69,8 +66,7 @@ local function UseIcon(parent, itemID, fallback, name, what, flag, tip)
     return b
 end
 
--- travel forms count as mounts of the mount button. The choice db.mountChoice is then the
--- key of a form ("wolf" for a shaman, "travel" for a druid) instead of a mount id.
+-- Travel forms count as mounts: db.mountChoice is then the key of a form instead of a mount id.
 local FORMS = fm.data.TRAVEL_FORMS
 local FORM_ORDER = { "wolf", "travel" }
 
@@ -83,7 +79,7 @@ local function FormSpell(key)
     return C_Spell.GetSpellName(form.spell), form.spell, (C_Spell.GetSpellTexture(form.spell))
 end
 
--- Is that very form on now? (Another form of a druid does not count.)
+-- Another form of a druid does not count.
 function fm.FormActive(key)
     local form = FORMS[key]
     if not (form and GetNumShapeshiftForms and GetShapeshiftFormInfo) then return false end
@@ -94,12 +90,11 @@ function fm.FormActive(key)
     return false
 end
 
--- The form picked on the mount button, as its spell name; nil for a mount or a form this character lacks.
+-- its spell name; nil for a mount or a form this character lacks
 function fm.MountForm() return type(fm.db.mountChoice) == "string" and (FormSpell(fm.db.mountChoice)) or nil end
 
--- is there anything for the mount button to do? A form (shaman, druid) or a riding skill.
--- The riding skills are the spells Apprentice to Master Riding; where the game does not tell (no spell API), or a
--- spell id is not the one this client uses, a collected mount that can be used is proof as well. Once known it stays.
+-- Apprentice to Master Riding. Without a spell API or with other ids a collected mount that can be used is proof as well; once
+-- known it stays.
 local RIDING = { 33388, 33391, 34090, 34091, 90265 }
 local ridingKnown, ridingLook
 local function RidingKnown()
@@ -124,7 +119,7 @@ function fm.CanMount()
     return RidingKnown()
 end
 
--- The mount collection (C_MountJournal): name, spell id, icon, favorite of a mount id; nil without the API.
+-- name, spell id, icon, favorite of a mount id; nil without the API
 function fm.MountInfo(mountID)
     if type(mountID) == "string" then return FormSpell(mountID) end
     if not (C_MountJournal and C_MountJournal.GetMountInfoByID) then return nil end
@@ -132,7 +127,7 @@ function fm.MountInfo(mountID)
     if ok and name then return name, spellID, icon, active, favorite end
 end
 
--- Forms, then the collected mounts of this character, favorites first, then by name.
+-- forms, then the collected mounts: favorites first, then by name
 local function MountList()
     local out = {}
     if not (C_MountJournal and C_MountJournal.GetMountIDs) then return out end
@@ -150,7 +145,7 @@ local function MountList()
     return ids
 end
 
--- The list to pick a mount from; without a key: a random favorite.
+-- without a key: a random favorite
 local function PickMount(owner)
     if InCombatLockdown() then fm.Print(L("Not possible in combat.")) return end
     local items = { { name = L("Random favorite mount"), icon = MOUNT_FALLBACK } }
@@ -166,8 +161,7 @@ local function PickMount(owner)
     end })
 end
 
--- The mount button: left click calls the chosen mount (db.mountChoice), without a choice a random favorite
--- (C_MountJournal.SummonByID(0)); on a mount it dismounts. Right click picks from the collection.
+-- Left click: the chosen mount, without a choice a random favorite (SummonByID(0)); mounted: dismounts. Right click: picks one.
 function fm.ToggleMount()
     if fm.MountForm() then return end -- a form is cast by the secure button itself (fm.ApplyMountForm)
     if IsMounted and IsMounted() and C_MountJournal and C_MountJournal.Dismiss then
@@ -177,9 +171,8 @@ function fm.ToggleMount()
     end
 end
 
--- the mount buttons (icon in the cast bar, controller button) cast a picked form with a
--- left click: a secure macro that switches the form on and off. A mount or "random favorite" leaves the attribute
--- empty, the click then runs ToggleMount. Attributes only change out of combat.
+-- A picked form is cast by a secure macro on left click; without one the attribute is empty and the click runs ToggleMount.
+-- Attributes only change out of combat.
 fm.mountButtons = fm.mountButtons or {}
 function fm.ApplyMountForm()
     if InCombatLockdown() then return end
@@ -215,7 +208,6 @@ local function MountButton(parent)
     return b
 end
 
--- The one switch for lure and food.
 local function AutoButton(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(SIZE, SIZE)
@@ -238,8 +230,7 @@ local function AutoButton(parent)
     return b
 end
 
--- The row, a frame of its own over the lower part of the cast bar: its buttons are protected, and a window that holds
--- some could not be hidden in a fight. It comes and goes with the bar, every button keeps its place.
+-- A frame of its own over the lower part of the cast bar: a window with protected buttons could not be hidden in a fight.
 local ROW_Y, ROW_H = 52, 40 -- as in Meter.lua
 local BUTTON_Y = -6
 local ORDER = { "auto", "walk", "mount" }
@@ -248,13 +239,13 @@ local quick
 function fm.PlaceQuickBar()
     local bar = fm.castBar and fm.castBar.Frame()
     if not (quick and bar) then return end
-    if InCombatLockdown() then return end -- the buttons are protected
+    if InCombatLockdown() then return end
     quick:SetScale(bar:GetScale())
     quick:ClearAllPoints()
     quick:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, -ROW_Y)
 end
 
--- the dark sweep of a button that is not ready yet; start and duration as the game gives them (0 = ready)
+-- start and duration as the game gives them (0 = ready)
 local function Sweep(b, start, duration)
     if not b.cooldown then return end
     if not (start and duration and not fm.IsHidden(start) and not fm.IsHidden(duration) and duration > 1.5) then
@@ -272,8 +263,7 @@ end
 
 local motion = fm.motion
 local POP = 0.12
--- Every frame, by the rules of Motion.lua: a button pops up when the bar opens (grows fast, slows down at its size and
--- settles), a rim that comes on lights up, rim and grey fade.
+-- Every frame, by the rules of Motion.lua: buttons pop up when the bar opens, a rim that comes on lights up.
 local function AnimateQuick(strip, dt)
     local now = GetTime()
     for _, key in ipairs(ORDER) do
@@ -305,8 +295,7 @@ local function AnimateQuick(strip, dt)
     end
 end
 
--- Gold rim: the cast key uses it now or next, or the automatic, the mount or the form is on. Light: runs at once on the game's events,
--- not only with the tick.
+-- Gold rim: the cast key uses it now or next, or it is on. Light enough to run on the game's events, not only with the tick.
 function fm.UpdateQuickRims(strip)
     strip = strip or quick
     if not strip or not strip:IsShown() then return end
@@ -371,7 +360,7 @@ fm.OnLogin(function()
     quick.walk.auto:SetText("|cffffd100A|r")
     quick.mount = MountButton(quick)
     quick.mount.count = CountText(quick.mount) -- stays empty
-    for i, key in ipairs(ORDER) do -- like the big icon of the bar: cut rim, black edge all round
+    for i, key in ipairs(ORDER) do
         local b = quick[key]
         b:SetPoint("TOPLEFT", quick, "TOPLEFT", BUTTON_X[key], BUTTON_Y) -- explicit frame: a protected frame refuses an implicit anchor
         b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -382,7 +371,7 @@ fm.OnLogin(function()
         b.none = NoneMark(b)
         b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
         b.cooldown:SetAllPoints()
-        -- it looks like a button: the action bar's slot around the icon, a pressed look
+        -- the action bar's slot around the icon
         local slot = b:CreateTexture(nil, "OVERLAY")
         slot:SetTexture("Interface/Buttons/UI-Quickslot2")
         slot:SetPoint("TOPLEFT", -11, 11)

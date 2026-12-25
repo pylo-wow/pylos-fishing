@@ -6,7 +6,7 @@ fm.boxes = boxes
 
 local list = {}
 local dirty = true
-local buttonDirty = false -- the button could not be dressed in combat
+local buttonDirty = false
 
 function boxes.ReadSlot(bag, slot)
     local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -14,13 +14,12 @@ function boxes.ReadSlot(bag, slot)
     return info.itemID, info.hasLoot and true or false, info.isLocked and true or false
 end
 
--- a container by the fixed lists in Data.lua, the locked chests included
+-- by the lists in Data.lua, locked chests included
 function boxes.Is(id)
     return fm.data.CONTAINERS[id] or fm.data.LOCKED_CHESTS[id] or false
 end
 
--- every box the button and the addon itself may open, read from the bags now: only what the list says, nothing is guessed from
--- the item data or the tooltip
+-- what the button and the addon may open: only what the list says, nothing is guessed
 function boxes.Find()
     local found = {}
     fm.EachBagItem(function(id, bag, slot)
@@ -52,8 +51,6 @@ function boxes.Open()
     return found
 end
 
----------------------------------------------------------------- the button
-
 local button
 
 function boxes.CreateButton(parent, x, y, width)
@@ -79,11 +76,10 @@ end
 
 ---------------------------------------------------------------- they open by themselves
 
--- In fishing mode the addon opens what is in the list, no key needed: when the time to cast again is over (line.FIRST), before
--- anything can bite, and in a pause (in the game on 2026-12-22: the line stays out and catches as ever; the contents are in
--- the bags after about 0.65 s).
-local LAST = 4.2      -- seconds after the line went out for the last one: it takes up to 0.8, the earliest of 2170 catches came after 5.7
-local PAUSE = 2       -- seconds without a new cast after which it counts as a pause
+-- In fishing mode they open by themselves: after line.FIRST, before anything can bite, and in a pause. The line stays out
+-- meanwhile, the contents are in the bags after about 0.65 s.
+local LAST = 4.2      -- seconds after the line went out: it takes up to 0.8, the earliest of 2170 catches came after 5.7
+local PAUSE = 2       -- seconds without a new cast
 local MIN_FREE = 5    -- free bag slots: the most kinds seen in one trunk
 local ANSWER = 3      -- seconds in which an opened one must leave the bags
 local HOLD = 30       -- seconds of rest after one that did not
@@ -104,12 +100,12 @@ local function FreeSlots()
     return free
 end
 
--- Do they open by themselves now? Not without auto loot: every one would leave a window open.
+-- Not without auto loot: every one would leave a window open.
 function boxes.Auto()
     return fm.db.autoOpen ~= false and fm.mode and fm.mode.on and fm.GetCVar("autoLootDefault") == "1" and true or false
 end
 
--- At a merchant, a bank, a letter or a trade the same call sells, stores, sends or trades the item.
+-- there the same call sells, stores, sends or trades the item
 local PLACES = { "TradePartner", "Merchant", "Banker", "GuildBanker", "Vendor", "MailInfo", "Auctioneer", "VoidStorageBanker",
     "BlackMarketAuctioneer", "ItemInteraction", "ScrappingMachine", "CharacterBanker", "AccountBanker" }
 local WINDOWS = { "MerchantFrame", "MailFrame", "TradeFrame", "BankFrame", "GuildBankFrame", "AuctionHouseFrame", "AuctionFrame" }
@@ -131,15 +127,14 @@ local function Busy()
     if InCombatLockdown() or lootOpen or Elsewhere() then return true end
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") or UnitOnTaxi and UnitOnTaxi("player") then return true end
     if GetCursorInfo and GetCursorInfo() or SpellIsTargeting and SpellIsTargeting() then return true end
-    if IsModifiedClick and IsModifiedClick("AUTOLOOTTOGGLE") then return true end -- held (a controller's shoulder button too): auto loot is turned round
+    if IsModifiedClick and IsModifiedClick("AUTOLOOTTOGGLE") then return true end -- (a controller's shoulder button too)
     if UnitCastingInfo("player") or fm.supply.Eating() then return true end
     local line = fm.line
     if line.IsOut() then
         local age = line.outSince and GetTime() - line.outSince
         return not age or age < line.FIRST or age > LAST
     end
-    -- just reeled in: first the catch's own loot window, then most likely the next cast, which would fall into the
-    -- container's loot window (never tried in the game)
+    -- just reeled in: most likely the next cast comes and would fall into the container's loot window
     local cast = line.cast
     if cast and (not cast.result or GetTime() - (cast.stopped or 0) < PAUSE) then return true end
     return UnitChannelInfo("player") ~= nil -- something else is being channeled
@@ -164,14 +159,14 @@ local function OpenNext()
         return
     end
     saidFull = false
-    local id, _, locked = boxes.ReadSlot(box.bag, box.slot) -- the bags may have been sorted since: only what is there now counts
+    local id, _, locked = boxes.ReadSlot(box.bag, box.slot) -- the bags may have been sorted since
     if id ~= box.id or locked then dirty = true return end
     trying = { id = id, count = fm.ItemCount(id), at = now }
     fm.RememberContainer(id)
     pcall(C_Container.UseContainerItem, box.bag, box.slot)
 end
 
--- a moment later, not in the event itself: everyone else has counted the last one by then
+-- a moment later: everyone else has counted the last one by then
 local planned = false
 local function Plan()
     if planned or not boxes.Auto() then return end
@@ -190,7 +185,7 @@ function boxes.Update()
     if InCombatLockdown() then buttonDirty = true return end
     buttonDirty = false
     local entry, count = boxes.Next()
-    -- it is there when they do not open by themselves: fishing mode or the option off, bags too full, one that did not open
+    -- only when they do not open by themselves: mode or option off, bags too full, one that did not open
     if entry and not fm.panelFolded and not (boxes.Auto() and GetTime() >= heldUntil and FreeSlots() >= MIN_FREE) then
         button.containerID = entry.id
         button:SetAttribute("macrotext", "/use " .. entry.bag .. " " .. entry.slot)
@@ -206,12 +201,12 @@ function boxes.Update()
 end
 
 fm.On("BAG_UPDATE_DELAYED", boxes.Update)
-fm.WhenMode(function() boxes.Update() end) -- the button comes back when fishing mode ends
+fm.WhenMode(function() boxes.Update() end)
 fm.On("PLAYER_REGEN_ENABLED", function()
     if buttonDirty then boxes.Update() end
 end)
 
----------------------------------------------------------------- boxes opened by hand
+---------------- boxes opened by hand
 
 if hooksecurefunc and C_Container and C_Container.UseContainerItem then
     hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)
@@ -236,11 +231,8 @@ end
 fm.On("LOOT_CLOSED", later)
 fm.On("ITEM_LOCK_CHANGED", later)
 
----------------------------------------------------------------- a box that shows up late
--- a box that just came into the bags can be missed by every event above: its slot is still locked for a moment, and
--- nothing says when that changes. So the bags are read again (1) at short intervals after a box was caught, until it
--- is there, and (2) once a second while fishing mode is on. The list is cached; it never waits for the next bag event
--- for more than a second.
+-- A box that just came in can be missed by every event: its slot is locked for a moment, and nothing says when that ends. So the
+-- bags are read at short intervals after a box was caught, and once a second in fishing mode.
 
 local function Listed(id)
     for _, c in ipairs(boxes.All()) do

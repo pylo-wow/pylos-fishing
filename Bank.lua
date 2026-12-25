@@ -1,6 +1,5 @@
--- Bank.lua: what of the fishing things lies in the bank of this character. The data of Baganator (its addon Syndicator)
--- comes first (db.useBaganator); without it, or when it has not seen this bank, what was found at the last visit counts:
--- the bank is looked through while it is open and remembered (char.bank).
+-- What of the fishing things lies in the bank: from Baganator (its addon Syndicator, db.useBaganator), else what was found
+-- at the last visit (char.bank).
 local _, fm = ...
 
 local TABS = 9 -- the tabs of the bank are bags of their own (Enum.BagIndex.CharacterBankTab_1 and on)
@@ -46,7 +45,6 @@ function fm.HasBaganator()
     return api ~= nil and api.GetCurrentCharacter ~= nil and api.GetCharacter ~= nil
 end
 
--- the same from Baganator: { [item id] = count }, nil when it has not seen this bank
 local function FromBaganator()
     local api = Syndicator.API
     local name = api.GetCurrentCharacter()

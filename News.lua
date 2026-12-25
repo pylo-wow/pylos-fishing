@@ -1,8 +1,6 @@
--- What is new, once after an update: a notice (Notice.lua) at the top of the screen, the first time the fish window is open
--- (login says nothing). It waits for the end of a fight, for the line, for an open journal and for the pool question. A
--- click opens the page in the journal; until that or the X it comes again.
--- For a release with something to tell: a new `version` and at most 7 points here, the old German texts out of deDE.lua.
--- A release with fixes only leaves this file alone: nobody sees a notice.
+-- What is new, once after an update: comes with the fish window, waits for the end of a fight, the line, the journal and the pool
+-- question, and comes again until the page was opened or the X clicked.
+-- A release with something to tell: a new `version`, at most 7 points, the old German texts out of deDE.lua. Fixes only: leave it.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local news = {}

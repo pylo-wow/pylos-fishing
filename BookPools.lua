@@ -1,12 +1,11 @@
--- BookPools.lua: the view "Pools" of the tab "Zones": what one pool of each kind gives, and in the box of the open one where it was
--- fished and what is in it.
+-- The view "Pools" of the tab "Zones": what one pool of each kind gives, where it was fished and what is in it.
 local _, fm = ...
 local L = fm.L
 local parts, list, book = fm.parts, fm.list, fm.book
 local Money, Rate = parts.Money, parts.Rate
 local GREY = list.GREY
 
-local poolSort = { by = 2 }  -- the worth of one pool
+local poolSort = { by = 2 }
 local shownZone = {}         -- [pool] = the zone whose map is shown
 
 local COLUMNS = {
@@ -26,7 +25,7 @@ local function PoolTable(pools, query, chosen)
         row = function(p) return { id = p.name, name = p.name, on = p.name == chosen, click = function() book.Toggle(p.name) end } end })
 end
 
--- The zones it was fished in (a click shows the map of one) and what one pool holds, the most worth first.
+-- the zones it was fished in and what one pool holds, the most worth first
 local function PoolBox(p)
     local zones, shown = {}, nil
     for id, n in pairs(p.zones) do

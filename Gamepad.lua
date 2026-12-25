@@ -34,8 +34,6 @@ local function inCombat()
     end
 end
 
----------------------------------------------------------------- setting a slot
-
 function pad.Assign(slot, combo)
     if inCombat() then return false end
     if not PURPOSE[slot] or type(combo) ~= "string" or combo == "" then return false end
@@ -81,8 +79,6 @@ function pad.Defaults()
         end
     end
 end
-
----------------------------------------------------------------- waiting for a button
 
 local catcher, done
 
@@ -147,8 +143,6 @@ end
 
 function pad.Stop() stop(nil) end
 fm.On("PLAYER_REGEN_DISABLED", pad.Stop)
-
----------------------------------------------------------------- is a controller in use?
 
 function pad.Active()
     if not (C_GamePad and C_GamePad.IsEnabled) then return false end

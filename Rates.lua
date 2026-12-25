@@ -1,14 +1,14 @@
--- Rates.lua: what open water and pools bring, kept apart, per zone and per kind of pool. A catch counts with the fishing and the way
--- since the one before it, so the way to a pool belongs to the pool; standing around counts for nothing. A container counts with what is in it on average: a lucky trunk changes nothing.
+-- What open water and pools bring, per zone and per kind of pool. A catch counts with the fishing and the way since the one before it, so
+-- the way to a pool belongs to the pool. A container counts with what is in it on average: a lucky trunk changes nothing.
 local _, fm = ...
 local rates = {}
 fm.rates = rates
 
 local OPEN = "~open"            -- as a kind, beside the names of the pools
-local BREAK = 600               -- more seconds between two catches are no way to a pool but a journey
+local BREAK = 600               -- seconds between two catches: more is a journey, not the way to a pool
 local FIRST = 20                -- seconds a catch counts without one before it
-local LEAST_SECS, LEAST_POOLS = 1200, 10 -- less says nothing: no number
-local SURE_SECS = 3600          -- less than that is still mostly luck: shown grey
+local LEAST_SECS, LEAST_POOLS = 1200, 10 -- less: no number
+local SURE_SECS = 3600          -- less is still mostly luck: grey
 local RARE = 0.02               -- fewer pieces than one in 50 catches: a rare find
 
 -- db.fishRates[map][kind] = { n = catches, secs, pools = how many were fished, items = { [id] = pieces } }
@@ -26,24 +26,22 @@ local function Add(map, pool, n, secs, items, new)
     for id, qty in pairs(items) do r.items[id] = (r.items[id] or 0) + qty end
 end
 
---------------------------------------------------------------------
--- Counting
---------------------------------------------------------------------
+---------------- Counting
 
 local last -- the catch before: { at, session, map, fished, moved }
 
--- Seconds since the catch before: the casts with the short gaps between them (the fishing time of the session) and the time on the move.
+-- Since the catch before: the fishing time of the session and the time on the move.
 local function Took(ctx)
     local s, before = fm.RunningSession(), last
     last = { at = GetTime(), session = s, map = ctx.map, fished = s and fm.FishingTime(s) or 0, moved = fm.MovedSeconds() }
     local cast = ctx.seconds or FIRST
     if not before or before.session ~= s or before.map ~= ctx.map then return cast end
-    -- a walk begins inside a gap that counts already: never more than the time that went by
+    -- a walk begins inside a gap that counts already
     local took = math.min(last.at - before.at, math.max(s and 0 or cast, last.fished - before.fished) + last.moved - before.moved)
     return took <= BREAK and math.max(cast, took) or cast
 end
 
--- The tournament counts nowhere, neither its schools nor anything else caught while it runs; its session is not rated either (Journal.lua).
+-- While the tournament runs nothing counts, neither its schools nor other catches; its session is not rated either (Journal.lua).
 local function Contest(map, pool, t, secs)
     return pool and fm.poolMap.Tournament(pool) or fm.extra.Running(map, t, secs)
 end
@@ -53,7 +51,7 @@ local function InContest(ctx, pool)
     return off
 end
 
--- A catch out of `pool` (nil: open water); ctx.newPool: the first of that pool (Pools.lua).
+-- `pool` nil: open water; ctx.newPool: the first catch of that pool (Pools.lua)
 function rates.Count(ctx, pool)
     local secs, items = Took(ctx), {}
     if InContest(ctx, pool) then return end
@@ -66,15 +64,13 @@ function rates.Count(ctx, pool)
     end
 end
 
--- A catch nobody knows the origin of: its time belongs to nothing.
+-- nobody knows its origin: its time belongs to nothing
 function rates.Skip(ctx) Took(ctx); InContest(ctx) end
 
---------------------------------------------------------------------
--- Once: what was fished before this was counted
---------------------------------------------------------------------
+---------------- Once: what was fished before this was counted
 
--- The catch log (up to 1.2.0 one line per item: 1 time, 8 map, 14 and 15 place, 17 item, 18 amount, 55 pool name). Second value: from when to when.
--- Each catch also tells the session it belongs to whether it came from a pool: the last one begun before it, its part in that zone.
+-- The catch log up to 1.2.0 has a line per item: 1 time, 8 map, 14 and 15 place, 17 item, 18 amount, 55 pool name. Second value: from
+-- when to when. Each catch also tells its session (the last one begun before it) whether it came from a pool.
 local DAY = 86400
 local function Mark(at, map, pool, contest)
     local id = at - DAY
@@ -118,8 +114,8 @@ local function FromLog()
     return first, final
 end
 
--- The sessions outside of the log that were open water: most of what they caught came from there, or, when that was not kept yet, hardly
--- anything in their zone ever came from a pool.
+-- Sessions outside of the log that were open water: most of their catches came from there, or, when that was not kept yet, hardly anything in
+-- their zone ever came from a pool.
 local FEW = 0.05
 local function FromSessions(first, final)
     local none = {} -- [map] = true: a zone without pools worth the name
@@ -138,18 +134,16 @@ local function FromSessions(first, final)
 end
 
 fm.OnLogin(function()
-    local s = fm.session -- one from before the update goes on: its first catches have no time, so it is not split (Journal.lua)
+    local s = fm.session -- one from before the update goes on: its first catches have no time (Journal.lua)
     if s and (s.catches or 0) > 0 and not (s.poolSecs or s.openSecs) then s.unsplit = true end
     if fm.db.fishRatesFilled == 2 then return end
     fm.db.fishRates, fm.db.fishRatesFilled = {}, 2 -- 2: without the tournament
     FromSessions(FromLog())
 end)
 
---------------------------------------------------------------------
--- Reading
---------------------------------------------------------------------
+---------------- Reading
 
--- The records together: { n, secs, pools, perHour = copper, rarePerHour = of it from rare finds, perPool = copper, items, sure = false: still
+-- Records together: { n, secs, pools, perHour = copper, rarePerHour = of it from rare finds, perPool = copper, items, sure = false: still
 -- mostly luck }; perHour and perPool are nil while there is too little. nil: nothing at all.
 local function Rate(records)
     local out, items = { n = 0, secs = 0, pools = 0 }, {}
@@ -171,7 +165,7 @@ local function Rate(records)
     return out
 end
 
--- Open water and all pools of a zone.
+-- open water, all pools
 function rates.Zone(map)
     local open, pools = {}, {}
     for kind, r in pairs(fm.db.fishRates[map] or {}) do
@@ -180,7 +174,7 @@ function rates.Zone(map)
     return Rate(open), Rate(pools)
 end
 
--- One kind of pool, in one zone or in all.
+-- in one zone or in all
 function rates.Pool(name, map)
     local found = {}
     for id, zone in pairs(fm.db.fishRates) do
@@ -189,7 +183,7 @@ function rates.Pool(name, map)
     return Rate(found)
 end
 
--- From how many pools an hour they bring more than open water; nil when one of the two is not known.
+-- From how many pools an hour they bring more than open water; nil when one is not known.
 function rates.Even(open, pools)
     if not (open and open.perHour and pools and pools.perPool and pools.perPool > 0) then return nil end
     return math.max(1, math.ceil(open.perHour / pools.perPool))

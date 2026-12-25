@@ -1,12 +1,11 @@
--- collector cards, one per fish of Forever (data.FISH). A fish caught once unlocks its
--- card in bronze, more of it make it a better metal (CARD_TIERS), with up to three stars on the way to the next one. The count is everything the addon has counted in every zone
--- (db.zoneStats), so the catches from before the cards existed are on them too.
+-- Collector cards, one per fish (data.FISH): bronze with the first catch, better metals with more (CARD_TIERS), up to three stars on the way.
+-- The count is that of all zones (db.zoneStats).
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
--- From the highest down; `n`: the count that brings it, `rare`: that of a fish of data.RARE, which has no stars; `stars`: the counts that bring them, `color` for the card edge in the journal and the reveal
--- (CardReveal.lua), from mithril up that of the icon of its bar, `rays`: how bright they are behind the icon in the journal.
+-- Highest first. n: the count that brings it, rare: that of a fish of data.RARE, which has no stars; stars: the counts that bring them; color:
+-- the card edge, from mithril up that of the icon of its bar; rays: how bright they are behind the icon in the journal.
 fm.CARD_TIERS = {
     { n = 5000, rare = 20, stars = { 7500, 10000, 15000 }, key = "arcanite", name = "Arcanite", color = { 1, 0.38, 0.10 }, rays = 1.9 },
     { n = 2500, rare = 10, stars = { 3125, 3750, 4375 }, key = "thorium", name = "Thorium", color = { 0.25, 0.85, 0.68 }, rays = 1.6 },
@@ -16,10 +15,9 @@ fm.CARD_TIERS = {
     { n = 1, rare = 1, stars = { 25, 50, 75 }, key = "bronze", name = "Bronze", color = { 0.80, 0.50, 0.25 } },
 }
 
--- How many of item `id` bring this tier.
 local function From(tier, id) return fm.data.RARE[id] and tier.rare or tier.n end
 
--- The tier reached with `n` caught of item `id` and how many of its stars, nil below the first.
+-- the tier reached and how many of its stars, nil below the first
 function fm.CardTier(n, id)
     for _, tier in ipairs(fm.CARD_TIERS) do
         if (n or 0) >= From(tier, id) then
@@ -30,7 +28,7 @@ function fm.CardTier(n, id)
     end
 end
 
--- The next tier to reach and its count, nil at the highest.
+-- the next tier and its count, nil at the highest
 function fm.CardNext(n, id)
     local tiers = fm.CARD_TIERS
     for i = #tiers, 1, -1 do
@@ -38,14 +36,14 @@ function fm.CardNext(n, id)
     end
 end
 
--- How many bring the next star or tier, nil with all of them.
+-- how many bring the next star or tier, nil with all of them
 function fm.CardGoal(n, id)
     local tier, stars = fm.CardTier(n, id)
     local _, at = fm.CardNext(n, id)
     return tier and not fm.data.RARE[id] and tier.stars[stars + 1] or at
 end
 
--- How many of the fish were caught, all zones together.
+-- all zones together
 function fm.FishCaught(id)
     local n = 0
     for _, zone in pairs(fm.db.zoneStats or {}) do n = n + (zone.items and zone.items[id] or 0) end
@@ -62,9 +60,8 @@ function fm.Cards()
     return list
 end
 
--- A new card or a better tier is announced when the catch counted pushes a fish or a container over the line: a line in the chat and
--- the card shown big (fm.RevealCard), with the effects off a raid warning as before. A star comes onto the card
--- shown again (fm.RevealStar).
+-- A new card or a better tier: a line in the chat and the card shown big, with the effects off a raid warning. A star comes onto the card
+-- shown again.
 local function Announce(drops, record)
     local got = {}
     for _, drop in ipairs(drops or {}) do
@@ -91,13 +88,12 @@ local function Announce(drops, record)
     end
 end
 
--- When and where a fish or container was caught first: db.firstCatch[id] = { time, map id or the name of the zone }. Once from the sessions
--- kept: only what they hold every catch of, of the others the first one is not known.
+-- db.firstCatch[id] = { time, map id or the name of the zone }. Once from the sessions kept: only what they hold every catch of.
 fm.OnLogin(function()
     if fm.db.firstCatch then return end
     fm.db.firstCatch = {}
     local seen = {}
-    for _, e in ipairs(fm.JournalEntries()) do -- the newest first
+    for _, e in ipairs(fm.JournalEntries()) do -- newest first
         for id, n in pairs(e.items or {}) do
             local s = seen[id] or { n = 0 }
             seen[id], s.n = s, s.n + n

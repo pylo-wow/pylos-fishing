@@ -1,4 +1,4 @@
--- Fishing mode: switching it on and off, starting it by equipping a pole, and the weapon swap in combat.
+-- Fishing mode: on and off, starting it by equipping a pole, and the weapon swap in combat.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local mode = {}
@@ -51,8 +51,7 @@ function mode.Toggle()
     mode.Set(not mode.on)
 end
 
--- After a reload the mode comes back by itself when the player wants that; not after a new login (logged out while
--- fishing, the mode would start by itself at the next reload in town).
+-- Not after a new login: logged out while fishing, the mode would start by itself at the next reload in town.
 fm.On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
     if isLogin then fm.char.fishing = false end
     if isReload and fm.char.fishing then
@@ -116,7 +115,7 @@ fm.On("PLAYER_REGEN_ENABLED", function()
     end
     if mode.on and fm.db.fightSwap and not fm.rod.Held() then
         C_Timer.After(0.5, function()
-            -- the fight also ends with death: a dead character equips nothing (the key puts the pole on later)
+            -- the fight also ends with death: a dead character equips nothing
             if mode.on and fm.db.fightSwap and not fm.rod.Held() and not InCombatLockdown() and not UnitIsDeadOrGhost("player")
                 and fm.rod.PutOn() then
                 fm.Print("Your fishing pole is back in your hand.")

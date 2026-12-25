@@ -1,5 +1,4 @@
--- Where a fish was caught and how often: the catches per field of the zone map (db.catchSpots), and the map that the
--- journal shows of a zone (Book.lua). Kept on this computer only, like everything here.
+-- Where a fish was caught and how often: the catches per field of the zone map, and the map of a zone in the journal.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -9,15 +8,11 @@ fm.spots = spots
 
 local SIDE = 50 -- fields per side of a map: one is 2 % of it, so a zone holds some dozens, not one entry per cast
 
---------------------------------------------------------------------
--- Counting
---------------------------------------------------------------------
+---------------- Counting
 
--- db.catchSpots[mapID][field] = { sub = sub-zone, items = { [id] = how many were caught }, pool = { [id] = of these from
--- a pool }, open = { [id] = from open water }, at = { casts, x, y } }; what is in neither pool nor open is not known.
--- at: the sums of where you stood (in 1/10000 of the map), their average is the place of the dot. x, y: 0 to 1; items:
--- { { id, qty } }; into: the list they count in, "items" with the place, "at" only the place. Only what has a card in the
--- collection is counted.
+-- db.catchSpots[mapID][field] = { sub = sub-zone, items = { [id] = how many }, pool, open = { [id] = of these }, at = { casts, x, y } };
+-- what is in neither pool nor open is not known. at: the sums of where you stood, in 1/10000 of the map. into: the list they count in,
+-- "items" with the place, "at" only the place. Only what has a card in the collection is counted.
 local function Count(mapID, sub, x, y, items, into)
     local all = fm.db.catchSpots
     if not (all and mapID and x and y) or (x == 0 and y == 0) then return end
@@ -50,14 +45,13 @@ function spots.Count(ctx)
     Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items, "items")
 end
 
--- the same catch once it is decided whether it came from a pool, by the addon or your answer (Pools.lua)
+-- the same catch once its origin is decided (Pools.lua)
 function spots.Water(ctx, pool)
     fm.water.Count(ctx, pool and "pool" or "open")
     Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items or {}, pool and "pool" or "open")
 end
 
--- Once: the catches of the cast log, so the map has something from the start (fields of a line: Stats.lua FillFromLog).
--- The places came later: a save that has the catches already gets only those.
+-- Once: the catches of the cast log (Stats.lua FillFromLog). Places came later: a save that has the catches gets only those.
 function spots.FillFromLog()
     local db = fm.db
     local into = not db.catchSpotsFromLog and "items" or not db.catchSpotsPlaced and "at"
@@ -73,8 +67,8 @@ function spots.FillFromLog()
 end
 fm.OnLogin(spots.FillFromLog)
 
--- Once: pool or open water of the catches in the catch log (up to 1.2.0 one line per item: 8 map, 10
--- sub-zone, 14 and 15 place, 17 item, 18 amount, 55 pool name). Shorter lines are from before the pools were told by their tooltip: not known.
+-- Once: pool or open water of the catches in the catch log (up to 1.2.0 one line per item: 8 map, 10 sub-zone, 14 and 15 place, 17 item,
+-- 18 amount, 55 pool name). Shorter lines do not know it.
 local FULL = 56
 function spots.WaterFromLog()
     local db = fm.db
@@ -92,17 +86,14 @@ function spots.WaterFromLog()
 end
 fm.OnLogin(spots.WaterFromLog)
 
---------------------------------------------------------------------
--- Reading
---------------------------------------------------------------------
+---------------- Reading
 
 local function MostFirst(a, b)
     if a.n ~= b.n then return a.n > b.n end
     return a.key < b.key
 end
 
--- The fish a zone is known for, without its own catches: { [id] = true }: its open water (ZoneFish.lua, data.MORE_IN) and its pools.
--- Empty for a zone the addon has no list for.
+-- The fish a zone is known for, in open water (ZoneFish.lua, data.MORE_IN) and pools: { [id] = true }; empty without a list for it.
 function spots.Known(mapID)
     local out = {}
     for _, id in ipairs(fm.zoneFish[mapID] or {}) do out[id] = true end
@@ -114,13 +105,13 @@ function spots.Known(mapID)
     return out
 end
 
--- Where in the map a field is: the average place of its casts, without one its middle.
+-- the average place of its casts, without one the middle of the field
 local function PlaceOf(key, field)
     if field.at then return field.at[2] / field.at[1] / 10000, field.at[3] / field.at[1] / 10000 end
     return (key % SIDE + 0.5) / SIDE, (math.floor(key / SIDE) + 0.5) / SIDE
 end
 
--- Every field of a map: { { x, y, field }, ... } (WaterMap.lua).
+-- { { x, y, field }, ... }
 function spots.Places(mapID)
     local out = {}
     for key, field in pairs((fm.db.catchSpots or {})[mapID] or {}) do
@@ -145,9 +136,7 @@ function spots.Subs(id, mapID)
     return subs
 end
 
---------------------------------------------------------------------
--- The map
---------------------------------------------------------------------
+---------------- The map
 
 local STEP, NEAREST = 1.5, 0.12 -- one click on + or -; the smallest part the buttons reach
 local CLICK = 4 -- pixels: the mouse moved further is dragging
@@ -155,7 +144,7 @@ local POOL, OPEN = { 0.25, 0.85, 1 }, { 1, 0.42, 0.17 }
 
 function spots.Height(width) return math.floor(width * 2 / 3) end -- the zone maps are 3 to 2
 
--- one piece of the map's art; x, y, w, h in the pixels of the map, the file is fileW x fileH
+-- x, y, w, h in the pixels of the map, the file is fileW x fileH
 local function Piece(row, file, x, y, w, h, fileW, fileH, sub)
     row.used = row.used + 1
     local t = row.pieces[row.used]
@@ -175,8 +164,7 @@ local function FileSize(pixels, least) -- a piece at the edge lies in the smalle
     return size
 end
 
--- The art of the zone map as the world map draws it where all is explored: the ground in tiles, over it every piece (MapArt.lua; the
--- game itself names only those the character has explored).
+-- As the world map draws it where all is explored: the ground in tiles, over it every piece (MapArt.lua; the game names only explored ones).
 local function DrawArt(row, mapID, width)
     local key = mapID .. ":" .. width
     if row.art == key then return end
@@ -206,13 +194,13 @@ local function DrawArt(row, mapID, width)
     for i = row.used + 1, #row.pieces do row.pieces[i]:Hide() end
 end
 
--- the lines of a tooltip: how many came from a pool and from open water
+-- how many came from a pool and from open water
 function spots.TipWater(tip, pool, open)
     if pool > 0 then tip:AddLine(LF("%d from a pool", pool), unpack(POOL)) end
     if open > 0 then tip:AddLine(LF("%d from open water", open), unpack(OPEN)) end
 end
 
--- Shows this part of the map until another one is wanted (row.view).
+-- kept in row.view
 local function Look(row, left, top, size)
     local function Edge(v) return math.max(0, math.min(1 - size, v)) end
     row.view = { Edge(left), Edge(top), size }
@@ -231,15 +219,14 @@ local function Cursor(row)
     return x / scale, y / scale
 end
 
--- the place of the map under the mouse, 0 to 1
+-- 0 to 1
 function spots.Cursor(row)
     local x, y = Cursor(row)
     return row.left + (x - row.box:GetLeft()) / row.width * row.size,
         row.top + (row.box:GetTop() - y) / spots.Height(row.width) * row.size
 end
 
--- open: for a small map that always shows the whole zone, the click on the button in its corner; else one to move
--- and zoom in, and close = the click on its cross
+-- open: a small map of the whole zone, the click on the button in its corner; else one to move and zoom in, close = the click on its cross
 function spots.MakeMap(row, open, close)
     row.pieces = {}
     row.box = CreateFrame("Frame", nil, row) -- the window on the map
@@ -308,7 +295,8 @@ function spots.MakeMap(row, open, close)
     end)
 end
 
--- map: see spots.MapOf, or { id, places, session }: only the places of a session (Journal.lua), bare = true: only the zone itself, not to be enlarged; filter = { text, menu (list.Dropdown) }: the choice in its corner, or none
+-- map: spots.MapOf, or { id, places, session }: only the places of a session (Journal.lua). bare = true: only the zone, not to be enlarged;
+-- filter = { text, menu (list.Dropdown) }: the choice in its corner
 function spots.DrawMap(row, map, width)
     local height = spots.Height(width)
     if row.shows ~= map.id then row.view = { 0, 0, 1 } end -- another zone begins with the whole zone
@@ -342,8 +330,7 @@ function spots.DrawMap(row, map, width)
     if row.note then row.note:SetShown(map.places ~= nil and not map.bare and not map.places[1]) end
 end
 
--- What the map of a zone can show the waters or pools of: { [id] = true }. Not all that was caught there: early catches
--- have no place.
+-- What the map of a zone can show the waters or pools of: { [id] = true }. Early catches have no place.
 function spots.OnMap(mapID)
     local out = {}
     for _, id in ipairs(fm.zoneFish[mapID] or {}) do out[id] = true end
@@ -353,8 +340,7 @@ function spots.OnMap(mapID)
     return out
 end
 
--- The map of a zone with its waters (nil: the addon has no shapes for it) and pools. item: a fish or a container, only what
--- it is caught in stands out.
+-- waters is nil where the addon has no shapes. item: a fish or a container, only what it is caught in stands out.
 function spots.MapOf(mapID, item)
     return { id = mapID, item = item, waters = fm.water.Of(mapID) and fm.water.Fished(mapID) or nil }
 end

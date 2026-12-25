@@ -1,12 +1,11 @@
--- Camping.lua: the camping window: a button for each camp item of fishing, campfire, Fishing Rack and Fishing Hut. A click
--- uses the item. A small tab at the lower right of the fish window opens and closes it, it slides out from behind the
--- fish window and back. The buttons are secure: nothing moves or changes in a fight, it catches up after.
+-- The camping window: a button for each camp item of fishing. A tab at the lower right of the fish window slides it out and back.
+-- The buttons are secure: nothing moves or changes in a fight.
 local _, fm = ...
 local L = fm.L
 local camp = {}
 fm.camp = camp
 
--- Expert, Journeyman and Basic campfire kit: the first one that is in the bags is used (shortcut: no choice between them)
+-- Expert, Journeyman and Basic campfire kit. shortcut: the first one in the bags is used, no choice
 local KITS = { 279974, 279961, 279981 }
 local ITEMS = {
     { name = "Campfire", ids = KITS },
@@ -19,12 +18,12 @@ local UNKNOWN = "Interface/Icons/INV_Misc_QuestionMark"
 local TOP, ICON, LABEL_H, BOTTOM = 14, 40, 34, 6 -- the slot art reaches 15 px past the icon
 local HEAD, FOOT = 29, 3 -- over the buttons (title and X) and under them, with the bars of the frame
 local HEIGHT = HEAD + TOP + ICON + LABEL_H + BOTTOM + FOOT
-local TAB_SCALE, TAB_LOW, TAB_IN = 0.75, 10, 2 -- of the side tabs of the journal; over the lower edge of the fish window; under its metal
-local DURATION = 0.25    -- seconds for the slide
+local TAB_SCALE, TAB_LOW, TAB_IN = 0.75, 10, 2 -- size of the journal's side tabs; over the lower edge of the fish window; under its metal
+local DURATION = 0.25    -- seconds
 local GAP = fm.NOTICE_GAP
 local MARGIN = 20        -- what the slot leaves free around the window
 
--- the item of this entry that is in the bags (the best kit first), and how many; nil when there is none
+-- the item of this entry in the bags (the best kit first) and how many
 local function Pick(entry)
     for _, id in ipairs(entry.ids) do
         local n = fm.ItemCount(id)
@@ -33,7 +32,6 @@ local function Pick(entry)
 end
 camp.Pick = Pick
 
--- a button in the look of an action bar button: cut rim, black edge, the bronze slot, a pressed look
 local function Dress(b)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     local edge = b:CreateTexture(nil, "BACKGROUND")
@@ -71,8 +69,7 @@ local function BuildButtons(content)
         b:SetScript("OnEnter", function(self)
             local GameTooltip = fm.Tooltip()
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            -- the lines of the game's item tooltip from its data, not the tooltip itself: that would carry what other
-            -- addons add to it
+            -- the lines from the item's data: the game's own tooltip would carry what other addons add to it
             local id = self.id or self.entry.ids[1]
             GameTooltip:SetText(fm.ItemName(id) or L(self.entry.name), 1, 1, 1)
             local data = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink("item:" .. id)
@@ -86,7 +83,7 @@ local function BuildButtons(content)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() fm.HideTooltip() end)
-        -- the click uses the item: counted when it has left the bags (what the session used up)
+        -- counted when it has left the bags
         b:HookScript("PostClick", function(self)
             if self.id then fm.steps.WhenUsed(self.id) end
         end)
@@ -94,7 +91,6 @@ local function BuildButtons(content)
     end
 end
 
--- icon, count and what a click does
 local function Draw(width)
     local column = width / #cells
     for i, b in ipairs(cells) do
@@ -110,15 +106,12 @@ local function Draw(width)
     end
 end
 
---------------------------------------------------------------------
--- The window: `holder` is its place among what hangs at the fish window (Notice.lua), `slot` cuts off what of the page is
--- still behind the fish window
---------------------------------------------------------------------
+-- `holder`: its place at the fish window (Notice.lua); `slot` cuts off what of the page is still behind the fish window
 
 local holder, slot, page, tab
 local progress, below = 0, true -- of the slide: 0 = closed, 1 = open
 
--- puts the page where it is at this point of the slide, slow at both ends
+-- slow at both ends
 local function Slide()
     local panel = holder:GetParent()
     local hidden = (1 - progress * progress * (3 - 2 * progress)) * (GAP + HEIGHT + MARGIN)
@@ -190,7 +183,7 @@ end
 
 fm.OnTick(function() if not holder then camp.Refresh() end end) -- the fish window is there
 fm.On("BAG_UPDATE_DELAYED", camp.Refresh)
-fm.On("PLAYER_REGEN_DISABLED", function() -- comes just before the buttons are locked: to the end of the slide at once
+fm.On("PLAYER_REGEN_DISABLED", function() -- comes just before the buttons are locked
     if not holder then return end
     progress = fm.db.campOpen and 1 or 0
     camp.Refresh()

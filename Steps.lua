@@ -3,19 +3,19 @@ local _, fm = ...
 local steps = {}
 fm.steps = steps
 steps.WALK_POTION = 8827
-steps.step = nil -- the step the buttons are loaded with and its item, set by Keys
+steps.step = nil -- what the buttons are loaded with, set by Keys
 steps.item = nil
 
 local RETRY = 12     -- seconds before the same lure or meal is tried again
-local SWAP_RETRY = 120 -- the same for a stronger lure over one that still works: the game may ask, and the player say no
-local LOW = 30       -- the draught with less time left than this is renewed
+local SWAP_RETRY = 120 -- the same for a stronger lure over one that still works: the game may ask
+local LOW = 30       -- seconds left below which the draught is renewed
 local USE_WINDOW = 15 -- seconds in which the bag count must drop for a use to count
 
-local lureAt         -- time of the last lure try
-local walkAt         -- time of the last water walking draught
-local waiting = {}   -- item id -> { kind, count, at }: uses that wait for the bag count to drop
+local lureAt
+local walkAt
+local waiting = {}   -- item id -> { kind, count, at }: uses waiting for the bag count to drop
 
--- id of the lure to apply, or nil
+-- its id, or nil
 local function lureStep()
     if fm.db.autoSupplies == false then return nil end
     local supply = fm.supply
@@ -42,7 +42,7 @@ local function foodStep()
     return nil
 end
 
--- id of the water walking draught when it is switched on (db.autoWalk) and due
+-- its id when switched on (db.autoWalk) and due
 local function walkStep()
     if fm.db.autoWalk ~= true or not steps.WalkDue(LOW) then return nil end
     if walkAt and GetTime() - walkAt <= RETRY then return nil end
@@ -56,7 +56,7 @@ function steps.Now()
         return nil
     end
     if not fm.mode.on then return nil end
-    local walk = walkStep() -- the water walking draught comes first: it is the first press of all
+    local walk = walkStep() -- the first press of all
     if walk then return "walk", walk end
     local lure = lureStep()
     if lure then return "lure", lure end
@@ -65,7 +65,7 @@ function steps.Now()
     return nil
 end
 
--- step and item id of the press after `current`, for the preview (nil current = a cast)
+-- step and item id of the press after `current` (nil: a cast)
 function steps.After(current)
     if not fm.mode.on then return nil end
     if current ~= "walk" then
@@ -95,7 +95,7 @@ local function checkEnchant()
     if not has or (expires and expires / 1000 < fm.supply.LURE_LOW) then forgetLure() end
 end
 
--- The same for a meal: walking still, or in the middle of something else. The second time in a row the key casts for now.
+-- The same for a meal. The second time in a row the key casts for now.
 local MEAL_CHECK = 2 -- seconds; the first of them it always counts as eating (Supplies.lua)
 local mealFailed = false
 local function checkMeal(id)
@@ -115,7 +115,7 @@ function steps.Pressed()
         lureAt = now
         fm.supply.lureID, fm.supply.triedLure, fm.char.lureID = item, item, item
         steps.WhenUsed(item)
-        -- soon: it can fail before this runs (walking still), and the next press would cast without it; later for a slow connection
+        -- it can fail before this runs, and the next press would cast without it; later for a slow connection
         C_Timer.After(0.25, checkEnchant)
         C_Timer.After(1, checkEnchant)
     elseif UnitCastingInfo("player") then return -- nothing else can be used while the lure is put on: not tried
@@ -130,7 +130,7 @@ function steps.Pressed()
     end
 end
 
--- what the session used up (a lure, food, a draught, a camp item): a use can be cancelled, so it only counts when the bags lose an item soon after
+-- a use can be cancelled: it only counts when the bags lose an item soon after
 function steps.WhenUsed(id)
     waiting[id] = { count = fm.ItemCount(id), at = GetTime() }
 end
@@ -155,7 +155,7 @@ for _, event in ipairs({ "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }
     end)
 end
 
--- `limit`: seconds left below which it is due (the gamepad key looks 60 s ahead, the auto-use LOW like lure and meal)
+-- the gamepad key looks 60 s ahead, the auto-use LOW
 function steps.WalkDue(limit)
     local left = fm.supply.WaterWalk()
     return left ~= nil and not fm.IsHidden(left) and left < (limit or 60) and fm.ItemCount(steps.WALK_POTION) > 0

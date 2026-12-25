@@ -1,6 +1,4 @@
--- Crafting costs in the Blizzard professions window: what one of each reagent costs (vendor or auction house,
--- whichever is cheaper) in its slot, and the sum for the recipe at the bottom.
--- Plan: docs/cooking-plan.md (steps 1 and 2 of 3).
+-- Crafting costs in the Blizzard professions window: the price of each reagent in its slot, the sum for the recipe at the bottom.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -13,7 +11,7 @@ local FISHING = Enum and Enum.Profession and Enum.Profession.Fishing or 10
 local ALCHEMY = Enum and Enum.Profession and Enum.Profession.Alchemy or 3
 local KINDS = { [COOKING] = "cooking", [ALCHEMY] = "alchemy" } -- the windows whose known recipes are kept
 
--- the Cooking and the Fishing window (the user's choice), nil for every other profession
+-- nil for every other profession
 local function Profession()
     local info = C_TradeSkillUI.GetBaseProfessionInfo()
     local profession = info and info.profession
@@ -26,8 +24,7 @@ local function Tsm(source, id)
     return ok and type(price) == "number" and price > 0 and price or nil
 end
 
--- What buying one costs: price, "vendor" or "ah", then both prices (nil = unknown). Not fm.worth.Auction: that is
--- what an item sells for, here it is the cheapest listing. ItemSellPrice is what a vendor pays, so it is not used.
+-- What buying one costs: price, "vendor" or "ah", then both prices (nil = unknown). The cheapest listing; fm.worth.Auction is what it sells for.
 function fm.MatPrice(id)
     local vendor = Tsm("VendorBuy", id) or fm.data.VENDOR_BUY[id]
     local auction = Tsm("first(DBMinBuyout, DBMarket)", id)
@@ -40,12 +37,11 @@ function fm.MatPrice(id)
     return nil
 end
 
--- The Legacy talent Master Chef: each rank is a 10 % chance of an extra result.
+-- Legacy talent, each rank a 10 % chance of an extra result
 local MASTER_CHEF, CHANCE_PER_RANK = 1225457, 0.1
 
--- The costs of a recipe schematic; nil without required reagents. A missing price leaves cost, perPiece and profit
--- nil. Sale and profit are for one craft, perPiece is the cost of one item. Recipes without an item (enchants) have
--- none of these.
+-- nil without required reagents. A missing price leaves cost, perPiece and profit nil, as does a recipe without an item. Sale and profit are
+-- for one craft, perPiece is the cost of one item.
 function fm.CraftCost(schematic, noBonus) -- noBonus: Master Chef is for cooking only
     if not schematic then return nil end
     local b = { lines = {}, cost = 0 }
@@ -63,8 +59,7 @@ function fm.CraftCost(schematic, noBonus) -- noBonus: Master Chef is for cooking
     if schematic.outputItemID then
         b.made = math.max(1, ((schematic.quantityMin or 1) + (schematic.quantityMax or 1)) / 2)
         b.chance = noBonus and 0 or fm.LegacyRank(MASTER_CHEF) * CHANCE_PER_RANK
-        -- shortcut: an extra result is taken as a second copy of what was made; if the game test shows +1 item,
-        -- the output is made + chance (the same for recipes that make one)
+        -- shortcut: an extra result counts as a second copy of what was made; if the game gives +1 item, this is made + chance
         b.output = b.made * (1 + b.chance)
         b.perPiece = b.cost and b.cost / b.output
         -- auction (its cut is off already) or vendor, whichever selling gets more
@@ -78,21 +73,19 @@ function fm.CraftCost(schematic, noBonus) -- noBonus: Master Chef is for cooking
     return b
 end
 
---------------------------------------------------------------------
--- Known recipes with fish or clam meat (cooking) or three fish (alchemy), for the tooltips of those items. Kept in
--- the account data per character: fm.db.knownRecipes[name-realm] = { name, recipes = { [recipeID] = { prof, out, name,
--- min, max, reagents = { { item, quantity }, ... } } } }, so a tooltip also shows what the other characters can make.
---------------------------------------------------------------------
+---------------- Known recipes
+
+-- With fish or clam meat (cooking) or three fish (alchemy), for the tooltips of those items. fm.db.knownRecipes[name-realm] = { name,
+-- recipes = { [recipeID] = { prof, out, name, min, max, reagents = { { item, quantity }, ... } } } }
 
 local function Relevant(id) return fm.data.IS_FISH[id] or fm.data.CLAM_MEAT[id] end
 
--- name-realm; the name alone where the realm is empty (Forever: GetRealmName() is "")
+-- the name alone where the realm is empty (Forever: GetRealmName() is "")
 local function CharKey()
     local name, realm = UnitName("player"), GetRealmName()
     return (realm and realm ~= "") and (name .. "-" .. realm) or name
 end
 
--- the record of this character
 local function Mine()
     fm.db.knownRecipes = fm.db.knownRecipes or {}
     local key = CharKey()
@@ -106,8 +99,7 @@ local function EachRecipe(fn)
     end
 end
 
--- Asks the game for the items the kept recipes make (their names and prices are needed for the tooltips), at login and
--- after every reading.
+-- the names and prices of what the recipes make are needed for the tooltips
 function fm.PreloadCooking()
     EachRecipe(function(_, r)
         if not fm.GetItemInfo(r.out) then fm.ItemLink(r.out) end -- ItemLink asks for the data
@@ -116,9 +108,7 @@ end
 
 fm.OnLogin(function() fm.PreloadCooking() end)
 
--- Reads the Cooking or Alchemy window (it must be open): every recipe the character knows with a fish or clam meat
--- (cooking) or one of the three alchemy fish among its reagents. `kind` is "cooking" or "alchemy"; the other kind and
--- the other characters keep what they have.
+-- Reads the open window; the other kind and the other characters keep what they have.
 local function Snapshot(kind)
     local ids = C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetAllRecipeIDs()
     if not ids or #ids == 0 then return end -- not loaded yet: keep what we have
@@ -147,7 +137,7 @@ local function Snapshot(kind)
     fm.PreloadCooking()
 end
 
--- The kept recipe as a schematic for fm.CraftCost.
+-- for fm.CraftCost
 local function Schematic(r)
     local slots = {}
     for _, reagent in ipairs(r.reagents) do
@@ -160,9 +150,8 @@ local function Gain(copper)
     return (copper < 0 and "|cffff4040-|r" or "|cff40ff40+|r") .. fm.Money(math.abs(copper))
 end
 
--- For a tooltip of a fish or clam meat: a heading and one { left, right } per known recipe of any character that uses
--- it (the result, profit per craft and per piece of this item, as in the Cooking window; the characters that know it
--- stand behind it when this one does not), and the best profit per craft. nil for other items or without a recipe.
+-- For a tooltip: a heading, one { left, right } per known recipe of any character that uses the item, and the best profit per craft. Who knows
+-- it stands behind it when this character does not. nil without a recipe.
 function fm.CookLines(itemID)
     if not (itemID and Relevant(itemID)) then return nil end
     local me = CharKey()
@@ -172,8 +161,7 @@ function fm.CookLines(itemID)
             if reagent[1] == itemID then
                 local e = byRecipe[recipeID]
                 if not e then
-                    -- the item may not be loaded yet: the name of the recipe stands in (kept at reading, else the
-                    -- spell of that name, which the game always knows), and the game is asked for the item
+                    -- not loaded yet: the name of the recipe, and the game is asked for the item
                     local name = fm.GetItemInfo(r.out)
                     if not name then fm.ItemLink(r.out) end
                     local spell = not name and not r.name and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(recipeID)
@@ -231,7 +219,6 @@ local function SlotTooltip(owner)
     GameTooltip:Show()
 end
 
--- The price under the reagent name, inside its slot.
 local function SetSlotPrices(form, b)
     local byId = {}
     for _, line in ipairs(b and b.lines or {}) do byId[line.id] = line end

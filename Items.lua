@@ -1,10 +1,4 @@
--- What comes out of containers (chests, crates, clams), recorded per session and for the account. Finding and opening
--- them is in Boxes.lua.
---
--- A container's loot window can be opened by the button, by a right click in the bags or by another
--- addon. Three signals identify the container: its bag slot stays locked while the window is open
--- (best), the click on our button or on a bag item (fallback), and the chat loot lines when a fast
--- looter takes the window before it can be read.
+-- What comes out of containers (chests, crates, clams), per session and for the account; finding and opening them: Boxes.lua.
 
 local _, fm = ...
 
@@ -12,11 +6,9 @@ local CLICK_MEMORY = 3     -- seconds a click on a container stays valid
 local AFTER_OPEN = 1.5     -- seconds after an open in which loot windows still count as container loot
 local CHAT_WAIT = 0.5      -- how long chat lines are collected after a click when no window came
 
--- clicks are a queue, not one value. Quick openings queue several (the addon itself and the
--- button both click), and each loot window answers the oldest one.
+-- a queue: quick openings click several times, each loot window answers the oldest one
 local clicks = {}  -- { { id, t, n }, ... }: containers just clicked (oldest first) and how many we had
 
--- The clicks that are still fresh.
 local function Fresh()
     local now = GetTime()
     while clicks[1] and now - clicks[1].t > CLICK_MEMORY do table.remove(clicks, 1) end
@@ -34,11 +26,11 @@ local awaitingChat -- { log, sess, t }: a window that listed nothing; chat lines
 local window       -- the loot window handled since the last LOOT_CLOSED: { kind = "container" | "other", id, time, coin, got, empty }
 local chatLines    -- loot lines that arrived before any window, after a click
 
--- True while a container's loot window is open or just was: its contents are no fishing catch.
+-- Is a container's loot window open, or was it just now? Its contents are no fishing catch.
 function fm.ContainerLootNow()
     local now = GetTime()
     if (window and window.kind == "container" and now - window.time < 5) or fm.boxes.Open() or (fm.containerAt and now - fm.containerAt < AFTER_OPEN) then return true end
-    -- clicked and nothing read yet; a window the game itself calls a fishing window still counts as a catch
+    -- a window the game itself calls a fishing window still counts as a catch
     return #Fresh() > 0 and not (IsFishingLoot and IsFishingLoot())
 end
 
@@ -52,13 +44,9 @@ local function Remember(id)
 end
 fm.RememberContainer = Remember -- those that open by themselves too (Boxes.lua)
 
---------------------------------------------------------------------
--- Recording what came out
---------------------------------------------------------------------
+---------------- Recording what came out
 
--- Counts `opens` openings of container `cid`. Returns the account log of that container and the session table of what
--- came out of it. every opening counts in the session, whether the container was caught
--- in it or came from the bags (it came from fishing too).
+-- Returns the account log of the container and the session's table of what came out of it. Those out of the bags count too: they were fished.
 local function CountOpen(cid, opens)
     opens = opens or 1
     local all = fm.db.boxContents
@@ -74,7 +62,7 @@ local function CountOpen(cid, opens)
     return log, s.opened[cid]
 end
 
--- Tells the rest of the addon that a container gave `items` ({ { id, qty }, ... }).
+-- items = { { id, qty }, ... }
 local function Opened(cid, items, opens)
     if #items == 0 then return end
     -- hits: in how many openings each item came out, for the chance shown in the journal
@@ -96,19 +84,14 @@ local function Add(log, sess, id, qty)
     if sess then sess[id] = (sess[id] or 0) + qty end
 end
 
---------------------------------------------------------------------
--- The loot window
---------------------------------------------------------------------
--- One loot window is one opening. It is read at LOOT_READY: the slots are there before auto loot empties them, and
--- LOOT_OPENED does not come at all with auto loot on. The window names its own source: for loot out of a bag item the
--- source is the item's GUID ("Item-..."), and C_Item.GetItemIDByGUID turns it into the container's id. That is exact
--- however fast the openings follow each other and whoever opened the container (button, cast key, right click, a
--- macro, another addon). Only when the game names no source do the locked bag slot and then the queue of clicks
--- name the container (ForeverItemFinder and Profit read loot sources the same way).
+---------------- The loot window
+
+-- Read at LOOT_READY: auto loot has not emptied it yet, and LOOT_OPENED does not come with it. The source of its loot is the GUID of the
+-- container, whoever opened it. Only without one do the locked bag slot and then the queue of clicks name it.
 
 function fm.LootWindowKind() return window and window.kind or nil end
 
--- "item", container id | "world" (creature, object, ...) | nil when the game names no readable source.
+-- "item", container id | "world" (creature, object, ...) | nil: the game names no readable source
 local function WindowSource()
     if not (GetLootSourceInfo and GetNumLootItems) then return nil end
     for slot = 1, GetNumLootItems() do
@@ -123,7 +106,7 @@ local function WindowSource()
     end
 end
 
--- { { id, qty }, ... } of the item slots of the open window (coins have no item link).
+-- { { id, qty }, ... }; coins have no item link
 local function WindowItems()
     local items = {}
     for slot = 1, GetNumLootItems and GetNumLootItems() or 0 do
@@ -134,7 +117,6 @@ local function WindowItems()
     return items
 end
 
--- true when the window lists coins (a money slot has no item link).
 local function WindowHasMoney()
     if not (GetLootSlotType and Enum and Enum.LootSlotType and GetNumLootItems) then return false end
     for slot = 1, GetNumLootItems() do
@@ -144,9 +126,7 @@ local function WindowHasMoney()
     return false
 end
 
--- The coins that came out of a container are counted from the money change while its window is open (and for a
--- moment after: the money event can come after the window closed). A money slot has no amount we could read
--- reliably, the change in GetMoney is exact.
+-- A money slot has no amount that can be read reliably: coins are the change of GetMoney while the window is open and just after.
 local lastMoney, closedWindow
 local function CountCopper(cid, copper)
     local log = fm.db.boxContents[cid]
@@ -175,10 +155,8 @@ end)
 local function OnLootWindow()
     local now = GetTime()
     local items = WindowItems()
-    -- One window is open at a time and LOOT_CLOSED ends it (seen in every window of the trace). Forever sends
-    -- LOOT_READY, LOOT_OPENED and LOOT_READY again for one window, 0.2 s apart (2026-12-12), and the later ones can list
-    -- items the first did not have yet (an item not loaded gives no link at first). So anything before the close is
-    -- the same window: no new opening, but items the window did not have are added.
+    -- LOOT_READY, LOOT_OPENED and LOOT_READY again come for one window, 0.2 s apart, and the later ones can list items not loaded at
+    -- first: before LOOT_CLOSED it is the same opening, only new items are added.
     if window and now - window.time < 2 then
         if window.kind == "container" and window.got and #items > 0 then
             local want, log, sess = {}, fm.db.boxContents[window.id], fm.session and fm.session.opened and fm.session.opened[window.id]
@@ -208,8 +186,7 @@ local function OnLootWindow()
     end
     if not id then window = { kind = "other", time = now }; return end
     window = { kind = "container", id = id, time = now, coin = WindowHasMoney() }
-    -- lastMoney is not reset here: the coins of the window before can arrive after this one began (quick openings),
-    -- and a reset would swallow them.
+    -- lastMoney stays: the coins of the window before can arrive after this one began
     if GetMoney and not lastMoney then lastMoney = GetMoney() end
     TakeClick(id) -- the click this window answers
     fm.containerAt = now
@@ -233,11 +210,8 @@ end
 fm.On("LOOT_READY", OnLootWindow)
 fm.On("LOOT_OPENED", OnLootWindow)
 
---------------------------------------------------------------------
--- Fallback: the chat lines (when no window is ever read)
---------------------------------------------------------------------
+---------------- Fallback: the chat lines (when no window is ever read)
 
--- Chat lines gathered after a click, when no window came.
 local function FlushChatLines()
     local lines = chatLines
     chatLines = nil
@@ -250,7 +224,7 @@ local function FlushChatLines()
     for _, c in ipairs(pending) do
         if c.id ~= cid then clicks = {}; return end -- of different containers: not attributed
     end
-    -- the bags say how many openings the lines hold; none means it did not open (bags full, combat): other loot
+    -- as many openings as are gone from the bags; none: it did not open, other loot
     local opens = before and (before - fm.ItemCount(cid)) or 1
     if before and opens <= 0 then return end
     opens = math.max(1, math.min(opens, #pending))
@@ -267,7 +241,6 @@ fm.On("CHAT_MSG_LOOT", function(msg)
     local filling = awaitingChat and now - awaitingChat.t < AFTER_OPEN
     if not filling then
         if #Fresh() == 0 then return end
-        -- a window just recorded this loot itself
         if fm.containerAt and now - fm.containerAt < AFTER_OPEN then return end
     end
     local id, qty = fm.tally.ReadChat(msg)
@@ -282,7 +255,7 @@ fm.On("CHAT_MSG_LOOT", function(msg)
         end
         if not current.announced then -- the lines of one window come together: announce them once
             current.announced = true
-            -- until the lines are no longer taken (a slow line at 1.2 s must be in the report too)
+            -- a slow line comes after 1.2 s
             C_Timer.After(math.max(0.05, current.t + AFTER_OPEN - now), function() Opened(current.cid, current.items, 1) end)
         end
     else

@@ -1,21 +1,18 @@
--- List.lua: the one list everything in the journal is made of. A pane shows lines under each other and scrolls by pixels;
--- only the lines in sight have frames, taken from a pool. A page (Book.lua) hands over plain tables, one per line:
---   row:      { name, icon, cells, indent, arrow = "open" | "closed", fold = click on that sign alone, on = chosen, dim, click, link = the item a shift-click puts into the chat, tip, water, bonus }
+-- The one list everything in the journal is made of. A pane shows lines and scrolls by pixels; only those in sight have frames.
+-- One plain table per line; an `id` is what it is known by in the next drawing, when lines fold:
+--   row:      { name, icon, cells, indent, arrow = "open" | "closed", fold = click on that sign alone, on = chosen, dim, click, link = item for a shift-click, tip, water, bonus }
 --   head:     { head = text, count = grey behind it, cells, arrow, click, sorted = "up" | "down" }
--- a line may have an id: what it is known by in the next drawing, when lines fold in or out;
 --   tiles:    { tiles = { { value, label, color, click = function, on = chosen, tip }, ... } }
 --   title:    { title, sub, icon }          cap:  { cap = small grey line }
 --   note:     { note = grey text, wraps }   advice: { advice = gold text with a bar at its left, wraps }
 --   gap:      { gap = height }
 --   switch:   { switch = { { name, on, click }, ... } }: buttons in a row
 --   prizes:   { prizes = { { id, reward, name, icon, got }, ... } }: icons, each with its name
---   panel:    { panel = { left, right }, top = a line that stays over the left, left = width of that side (without a right one it takes all), views = buttons over both { { name, on, click }, ... }, of = what they are of, color = its edge }: a box under a line of cards. That line
---             goes to the top, the box fills the rest, each side scrolls for itself;
---             the lines around it do not scroll until it is gone
---   host:     { host = frame, height, indent }: a frame of the caller, for lines with controls of their own (Settings.lua)
--- cells stand at the right end of a row, the last one outermost: { text, width, color, bar = 0..1 (a bar instead of a
--- text), click, sorted, arrow = true (an arrow behind it) }; `left = true` puts one before the name. `cells` may be a
--- function: it is asked only for rows in sight. Colors are { r, g, b }.
+--   panel:    { panel = { left, right }, top = a line that stays over the left, left = width of that side (alone it takes all), views = { { name, on, click }, ... } over both, of = what they are of, color = its edge }:
+--             a box under a line of cards, which goes to the top; each side scrolls for itself, the rest stands still
+--   host:     { host = frame, height, indent }: a frame of the caller (Settings.lua)
+-- cells at the right end of a row, the last one outermost, or a function asked only for rows in sight: { text, width, color,
+-- bar = 0..1 instead of a text, click, sorted, arrow = true, left = true (before the name) }. Colors are { r, g, b }.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local list = {}
@@ -26,7 +23,7 @@ local TILE, TILE_GAP = 46, 8
 local PAD, GAP = 6, 6     -- at both ends of a row; between two cells
 local PANEL = 10          -- from the edge of a panel to its lines, and between its sides
 local STRIP = 30          -- the buttons over both
-local BAR_ROOM = 14       -- right of the lines, for the scroll bar; always kept free, so nothing moves
+local BAR_ROOM = 14       -- right of the lines, always kept free: nothing moves when the scroll bar comes
 local WHEEL = 52          -- pixels per turn of the wheel
 local GLIDE = 0.22        -- seconds: lines fold in and out
 list.ROW, list.STRIP = ROW, STRIP
@@ -36,9 +33,7 @@ list.GOLD, list.GREY, list.GREEN = GOLD, GREY, { 0.25, 1, 0.25 }
 
 local HEIGHTS = { row = ROW, head = HEAD, tiles = TILE + 8, title = 52, cap = 20, switch = 32, prizes = 84, check = 54 }
 
---------------------------------------------------------------------
--- Drawing helpers
---------------------------------------------------------------------
+---------------- Drawing helpers
 
 local function Solid(frame, layer, sub, r, g, b, a)
     local t = frame:CreateTexture(nil, layer, nil, sub or 0)
@@ -56,7 +51,6 @@ end
 
 local function Tint(fs, color) fs:SetTextColor(color[1], color[2], color[3]) end
 
--- a flat dark box with a thin edge
 local function Box(frame)
     local edge = Solid(frame, "BACKGROUND", -2, 0.33, 0.31, 0.28)
     edge:SetAllPoints()
@@ -66,7 +60,7 @@ local function Box(frame)
     return edge, fill
 end
 
--- The game's red button, `b.Mark(true)` = the chosen one: lit, white text. As wide as its text.
+-- `b.Mark(true)` = the chosen one: lit, white text.
 function list.Button(parent, text, click)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     b:SetHeight(22)
@@ -87,8 +81,8 @@ function list.Button(parent, text, click)
     return b
 end
 
--- The game's own dropdown. Write(text, menu) sets what it shows; menu(): items = { { key, name, icon, note = grey text behind the
--- name }, ... }, the chosen key (or several, to tick: { [key] = true }), pick(item). A long list stands in columns, all of it in sight.
+-- Write(text, menu) sets what it shows; menu(): items = { { key, name, icon, note = grey text behind the name }, ... }, the
+-- chosen key (or several, to tick: { [key] = true }), pick(item). A long list stands in columns, all of it in sight.
 local IN_COLUMN = 16
 function list.Dropdown(parent)
     local b = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
@@ -110,9 +104,7 @@ function list.Dropdown(parent)
     return b
 end
 
---------------------------------------------------------------------
--- Rows and heads
---------------------------------------------------------------------
+---------------- Rows and heads
 
 local function CutTexts(row)
     local out = {}
@@ -124,8 +116,7 @@ local function CutTexts(row)
     return out
 end
 
--- the tooltip of a row: the game's own of an item (tip.item), a water (row.water), a title with lines, or the texts that
--- are cut off
+-- the game's own of an item (tip.item), a water (row.water), a title with lines, or the texts that are cut off
 local function RowTip(row)
     local line = row.line
     if not line then return end
@@ -177,7 +168,7 @@ local function MakeRow(pane)
     row.under:SetHeight(1)
     row:SetHighlightTexture("Interface/Buttons/WHITE8x8", "ADD")
     row.light = row:GetHighlightTexture()
-    row.strength = 0.07 -- of the light, set with SetAlpha: that replaces the alpha of a vertex color
+    row.strength = 0.07 -- of the light; SetAlpha replaces the alpha of a vertex color
     row.sign = row:CreateTexture(nil, "ARTWORK")
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(ICON, ICON)
@@ -187,7 +178,7 @@ local function MakeRow(pane)
     row:SetScript("OnClick", function(self)
         local line = self.line
         if not line or line.link and fm.ClickLink(line.link) or not line.click then return end
-        pane.smooth = line.arrow ~= nil and not line.fold -- what a fold changes glides: the pane is drawn again by the click
+        pane.smooth = line.arrow ~= nil and not line.fold -- what a fold changes glides
         line.click(self)
         pane.smooth = nil
     end)
@@ -201,7 +192,6 @@ local function MakeRow(pane)
     return row
 end
 
--- the bar of the game's lists (SkillsHeaderTemplate), as in the fish window; the art keeps its edges at any width
 local function MakeHead(pane)
     local row = MakeRow(pane)
     row.back:SetAtlas("common-button-list-collapseExpand")
@@ -213,7 +203,6 @@ local function MakeHead(pane)
     return row
 end
 
--- the arrow of a head the table is sorted by
 local function Sorted(tex, way)
     tex:SetAtlas("auctionhouse-ui-sortarrow")
     tex:SetTexCoord(0, 1, way == "up" and 1 or 0, way == "up" and 0 or 1)
@@ -281,7 +270,7 @@ local function DrawRow(row, line, w)
         cell:Show()
     end
     for i = #cells + 1, #row.cells do row.cells[i]:Hide() end
-    for k = #before, 1, -1 do -- from the left, in their order
+    for k = #before, 1, -1 do
         local i = before[k]
         row.cells[i]:SetPoint("LEFT", x, 0)
         x = x + cells[i].width + GAP
@@ -307,9 +296,7 @@ local function DrawRow(row, line, w)
     Tint(row.name, color)
 end
 
---------------------------------------------------------------------
--- The other lines
---------------------------------------------------------------------
+---------------- The other lines
 
 local MAKE, DRAW = { row = MakeRow, head = MakeHead }, { row = DrawRow, head = DrawRow }
 
@@ -413,7 +400,7 @@ function MAKE.switch(pane)
     return f
 end
 
--- buttons beside each other, the first `count` used; returns them (the tool row of the journal uses it too)
+-- buttons beside each other, the first ones of `parent.count` used
 function list.Buttons(parent, pool, specs)
     for i = 1, math.max(#pool, #specs) do
         local spec = specs[i]
@@ -438,7 +425,7 @@ end
 
 function DRAW.switch(f, line) RowOf(list.Buttons(f, f.buttons, line.switch), 0, 0) end
 
--- icons, grey until the item is had (the rare fish of the extravaganza), an equal part of the width each
+-- grey until the item is had, an equal part of the width each
 function MAKE.prizes(pane)
     local f = CreateFrame("Frame", nil, pane.canvas)
     f.prizes = {}
@@ -480,9 +467,7 @@ function DRAW.prizes(f, line, w)
     end
 end
 
---------------------------------------------------------------------
--- The pane
---------------------------------------------------------------------
+---------------- The pane
 
 local function Class(line)
     if line.head then return "head" end
@@ -494,7 +479,7 @@ local function Class(line)
     return line.gap and "gap" or "row"
 end
 
--- how high a text line is, measured with a text of its own that is never seen
+-- measured with a text of its own that is never seen
 local function TextHeight(pane, line, w)
     local x = line.advice and 13 or 2
     pane.ruler:SetWidth(w - x - 6)
@@ -531,7 +516,7 @@ function DRAW.panel(f, line, w)
     top:Draw({ line.top })
 end
 
--- the place of every line: { line, class, x, y, w, h }; returns the height of all
+-- places out = { { line, class, x, y, w, h }, ... }; returns the height of all
 local function Layout(pane, lines, x, w, y, out)
     for _, line in ipairs(lines) do
         if line.panel then
@@ -549,8 +534,7 @@ local function Layout(pane, lines, x, w, y, out)
     return y
 end
 
--- What a line is known by in two drawings of a pane: its id or text and the
--- line with an arrow it stands under.
+-- What a line is known by in two drawings: its id or text and the line with an arrow above it.
 local function Keys(places)
     local keys, seen, above = {}, {}, ""
     for i, at in ipairs(places) do
@@ -563,8 +547,8 @@ local function Keys(places)
     return keys
 end
 
--- The places between two layouts, t = 0: `a`, 1: `b`. A line of both goes from one place to the other, as `b` has it. Lines
--- of only one come out from under the line above them, or go back there: they stand in a slot { y, h } that cuts them.
+-- The places between two layouts, t = 0: `a`, 1: `b`. Lines of only one come out from under the line above them, or go back
+-- there: they stand in a slot { y, h } that cuts them.
 local function Blend(a, b, t)
     local out, was, stays, gone, keysA, keysB = {}, {}, {}, {}, Keys(a), Keys(b)
     local function Slot(run, above, open)
@@ -616,7 +600,7 @@ function Pane:Paint()
     if not blend then self.offset = self.locked or math.max(0, math.min(self.offset, self.max)) end
     self.painted, self.inner = self.offset, nil -- inner: the panes in the panel, when one is drawn
     local taken, hosts, slots, cuts = {}, {}, {}, 0
-    -- the frame a line stands in: the canvas, or the slot that cuts it
+    -- the canvas, or the slot that cuts the line
     local function Holder(slot)
         if not slot then return self.canvas end
         if not slots[slot] then
@@ -665,7 +649,7 @@ function Pane:Paint()
             self.shownLines[#self.shownLines + 1] = f
         end
     end
-    -- only the ones not used now are hidden: hiding the one under the mouse would blink its tooltip every second
+    -- only the ones not used now: hiding the one under the mouse would blink its tooltip every second
     for class, pool in pairs(self.pool) do
         for i = (taken[class] or 0) + 1, #pool do pool[i]:Hide() end
     end
@@ -683,14 +667,13 @@ function Pane:Paint()
     end
 end
 
--- Finds the places of these lines, without showing them.
 function Pane:Lay(lines)
     self.lines, self.places, self.blend, self.glide, self.locked = lines, {}, nil, nil, nil
     self:SetScript("OnUpdate", nil)
     self.total = Layout(self, lines, 0, self.wide - BAR_ROOM, 0, self.places)
 end
 
--- Shows the lines on their way from another layout, t = 0: still there, 1: in their places.
+-- t = 0: still in the old layout, 1: in their places
 function Pane:Between(places, total, t)
     self.blend = Blend(places, self.places, t)
     self.blend.total = total + (self.total - total) * t
@@ -708,8 +691,7 @@ local function Glide(self, elapsed)
     self:Paint()
 end
 
--- Shows these lines. `reveal`: scroll so far that the chosen one (line.on) can be seen. With pane.smooth set by the caller
--- lines that are new or gone since the last drawing glide in and out.
+-- `reveal`: scroll until the chosen line (line.on) is in sight. With pane.smooth set new and gone lines glide in and out.
 function Pane:Draw(lines, reveal)
     local g = self.smooth and #self.places > 0 and { time = 0, places = self.places, total = self.total, from = self.painted or self.offset } or nil
     self:Lay(lines)
@@ -776,16 +758,13 @@ end
 
 list.MAKE, list.DRAW, list.HEIGHTS, list.Text = MAKE, DRAW, HEIGHTS, Text -- further kinds of lines: BookParts.lua
 
---------------------------------------------------------------------
--- Searching
---------------------------------------------------------------------
+---------------- Searching
 
--- upper case to lower case, the umlauts and accents of UTF-8 too (string.lower leaves them)
+-- lower case, umlauts and accents of UTF-8 too (string.lower leaves them)
 function fm.Fold(text)
     return (text:lower():gsub("\195([\128-\158])", function(c) return "\195" .. string.char(c:byte() + 32) end))
 end
 
--- The items whose name(item) holds the text.
 function fm.Found(items, query, name)
     query = fm.Fold(query:match("^%s*(.-)%s*$"))
     if query == "" then return items end
@@ -794,9 +773,7 @@ function fm.Found(items, query, name)
     return out
 end
 
---------------------------------------------------------------------
--- Tables
---------------------------------------------------------------------
+---------------- Tables
 
 local function InOrder(items, columns, state)
     local by, order = columns[state.by] or columns[1], {}
@@ -813,10 +790,9 @@ local function InOrder(items, columns, state)
     return order
 end
 
--- A table that can be sorted by its heads. columns: { { name, width (nil: the one that takes the room left, the name of
--- the row), left, get = function(item) -> number or text to sort by (nil: always last), text = function(item) -> text,
--- color }, ... }; state = { by = number of the column, up }, kept by the caller; row(item) -> the line without its cells;
--- again(): draws the page. Returns the lines: the head and one per item. `items` is not changed.
+-- A table sorted by its heads. columns: { { name, width (nil: takes the room left, the name of the row), left, get =
+-- function(item) -> what to sort by (nil: always last), text = function(item) -> text, color }, ... }; state = { by = number of
+-- the column, up }, kept by the caller; row(item) -> the line without its cells; again(): draws the page.
 function list.Table(spec)
     local columns, state = spec.columns, spec.state
     local head = { head = "", cells = {} }

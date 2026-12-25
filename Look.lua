@@ -1,8 +1,7 @@
 -- The look all windows share, and the tooltip they use.
 local _, fm = ...
 
--- immersion mode hides UIParent and with it the game's tooltip: the addon's windows use
--- one of their own then
+-- immersion mode hides UIParent and the game's tooltip with it
 local ownTip
 function fm.Tooltip()
     if not fm.zenActive then return GameTooltip end
@@ -18,7 +17,7 @@ function fm.HideTooltip()
     if ownTip then ownTip:Hide() end
 end
 
--- Shows a tooltip at `owner`: lines = { title, { text, r, g, b, wrap, right text }, ... }; a string line is white.
+-- lines = { title, { text, r, g, b, wrap, right text }, ... }; a string line is white.
 function fm.ShowTip(owner, anchor, lines)
     local GameTooltip = fm.Tooltip()
     GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
@@ -35,9 +34,8 @@ function fm.ShowTip(owner, anchor, lines)
     GameTooltip:Show()
 end
 
--- Themes (three options: db.theme for the fish window and all small windows, db.themeCast, db.themeJournal): what is behind the content of every window. "blizzard": the stone and the dark art of
--- the game's own windows. "glass": the same frames, behind them only a dark, slightly see-through ground. Every window
--- gets its background from one of the three functions below, so a new one follows the theme by itself.
+-- What is behind the content of every window (db.theme, db.themeCast, db.themeJournal). "blizzard": the stone and dark art of
+-- the game's own windows, "glass": the same frames over a dark, slightly see-through ground.
 fm.THEMES = { { "blizzard", "Blizzard" }, { "glass", "Blizzard Glass" } }
 local GLASS = { 0.04, 0.04, 0.05, 0.75 }
 local grounds = {} -- { field of the option, art = { textures of "blizzard" }, glass = texture }
@@ -52,7 +50,7 @@ function fm.ApplyTheme()
     for _, ground in ipairs(grounds) do Paint(ground) end
 end
 
--- `art` lies between these offsets from the corners of `f`; so does the glass that takes its place
+-- `art` (or the glass in its place) lies between these offsets from the corners of `f`
 local function Themed(f, field, art, left, top, right, bottom)
     local glass = f:CreateTexture(nil, "BACKGROUND", nil, -5)
     glass:SetColorTexture(unpack(GLASS))
@@ -62,13 +60,11 @@ local function Themed(f, field, art, left, top, right, bottom)
     Paint(grounds[#grounds])
 end
 
--- size of the fish window and the cast timer, 0.6 to 1.5 as the player sees it; the real scale is 90% of that
--- (what used to look right at 90% is the new 100%). Saved positions are in
--- UIParent units, so a window keeps its corner when the size changes (SetPoint offsets count in the frame's own scale).
+-- 100 % for the player is a real scale of 0.9. Saved positions are in UIParent units: a window keeps its corner when
+-- the size changes.
 function fm.WindowScale() return 0.9 * math.max(0.6, math.min(1.5, (fm.db and fm.db.windowScale or 100) / 100)) end
 
--- the look of the game's Skills window, shared by the fish window and the journal:
--- its dark background on a portrait frame (without the streaks under the title)
+-- the dark background of the game's Skills window
 function fm.SkillsBackground(frame, field, plain) -- plain: without a portrait the left bar stands 5 px further in
     local left = plain and 7 or 2
     if frame.TopTileStreaks then frame.TopTileStreaks:Hide() end
@@ -81,12 +77,9 @@ function fm.SkillsBackground(frame, field, plain) -- plain: without a portrait t
     return bg
 end
 
--- The look of the fish window for a window without a title (the cast bar, the camping window, and by fm.ApplyWindowStyle all small ones): the same frame
--- layout as the fish window, so a frame with the same left and right edge has its bars exactly under those of the fish
--- window. The upper edge is the lower one turned over, as the game's own has the title bar in it; the corners keep the
--- CORNER px at the bend, the rest of them is side bar and would overlap on a low page. The metal is a frame of its own at
--- `level`, so what docks to the page (the tabs) ends under its edge as it does at the fish window. The bars take 5 px of
--- `f` on every side. Returns the metal.
+-- The frame of the fish window for one without a title. The upper edge is the lower one turned over (the game's own has the
+-- title bar in it); of the corners only CORNER px, the rest would overlap on a low page. The metal is a frame of its own at
+-- `level`, so the tabs end under its edge. The bars take 5 px of `f` on every side. Returns the metal.
 local CORNER = 30
 function fm.ApplyPanelStyle(f, level, field)
     local metal = CreateFrame("Frame", nil, f)
@@ -106,8 +99,7 @@ function fm.ApplyPanelStyle(f, level, field)
             tex:SetSize(w, CORNER)
         end
     end
-    -- as far out as the lower corners. Their offsets are read, not written here: Forever changes those of the standard
-    -- layout (Blizzard_SharedXML/Camelot/NineSliceLayoutOverrides.lua)
+    -- as far out as the lower corners; read, because Forever changes the offsets (NineSliceLayoutOverrides.lua)
     for _, side in ipairs({ "Left", "Right" }) do
         local _, _, _, x, y = metal["Bottom" .. side .. "Corner"]:GetPoint(1)
         metal["Top" .. side .. "Corner"]:SetPoint("TOP" .. side:upper(), x, -y)
@@ -122,8 +114,7 @@ function fm.ApplyPanelStyle(f, level, field)
     return metal
 end
 
--- The same look around a small window (the pool question, the news, the lists to pick from, the event): on a frame
--- (`f.fmBox`) `outset` px outside of `f`, 6 by default: so far in reach its bars, and the layout of `f` stays as it is.
+-- The same around a small window, on a frame (`f.fmBox`) `outset` px outside of `f` (6: as far as its bars reach).
 function fm.ApplyWindowStyle(f, outset)
     outset = outset or 6
     local box = CreateFrame("Frame", nil, f)
@@ -143,9 +134,8 @@ function fm.CloseButton(f, click)
     return close
 end
 
--- Frame art folded lower than its corners (Panel.lua, ExtraWindow.lua): the corners reach past each other and the side bars
--- stick out, so the corners are cut: the top ones keep `topKeep` pixels, the bottom ones their lowest `bottomKeep`; they
--- overlap a little, the top ones are drawn over the bottom ones, the side edges hide. Unfolded: the art as it was.
+-- Frame art folded lower than its corners: the top ones keep `topKeep` pixels, the bottom ones `bottomKeep`, drawn over each
+-- other; the side edges hide.
 local function CutCorner(tex, top, h)
     tex.pfAtlas = tex.pfAtlas or tex:GetAtlas()
     if not tex.pfAtlas then return end
@@ -195,7 +185,7 @@ function fm.StretchArt(header, keep)
     end
 end
 
--- A dialog frame in the common look: named, clamped to the screen, closes with Esc (rank: Window.lua).
+-- Clamped to the screen, closes with Esc (rank: Window.lua).
 function fm.NewDialog(name, rank)
     local dialog = CreateFrame("Frame", name, fm.Root(), -- stays visible in immersion mode
          BackdropTemplateMixin and "BackdropTemplate" or nil)

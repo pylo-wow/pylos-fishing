@@ -1,54 +1,52 @@
--- Cast bar: the window with what the cast key does now and next (Steps.lua), the running cast, a lure being put on, a
--- meal, an opened container, the chance to land a fish here, and what works under it: lure, food,
--- water walking and camping buffs. Its lower part belongs to the row of buttons (BuffIcons.lua).
--- ASCII text only: the game font draws squares for other characters.
+-- The cast window: what the cast key does now and next, the running cast, lure, meal or mount, the chance to land a fish here, and
+-- what works under it. ASCII only: the game font draws squares for other characters.
 
 local _, fm = ...
 local castBar = {}
 fm.castBar = castBar
 
-local USUAL_LENGTH = 22    -- seconds on the bar when the game does not tell how long the line stays out
-local KEEP = { cast = 4, lure = 2, food = 3, mount = 2 } -- seconds an outcome stays before the bar is idle again
+local USUAL_LENGTH = 22    -- seconds, when the game does not tell
+local KEEP = { cast = 4, lure = 2, food = 3, mount = 2 } -- seconds an outcome stays
 local FISHING_ICON = "Interface/Icons/Trade_Fishing"
 local ICON_SIZE = 36
-local ICON_MID = 8 + ICON_SIZE / 2 -- the big icon's middle, from the window's left and top
-local PAD = 6 -- the frame art reaches this far around the window
+local ICON_MID = 8 + ICON_SIZE / 2 -- from the window's left and top
+local PAD = 6 -- the frame art around the window
 local WIDTH = 224
 local ROW_Y = 52 -- the row of buttons starts here
 local HEIGHT = ROW_Y + 40
 local OLD_COLUMN = 56 -- the saved places still count a column on the left that is gone
 local BAR_WIDTH = 163
-local TEXT_END = 51 + BAR_WIDTH -- where the middle column ends, from the window's left
-local motion = fm.motion -- the rules of how things move
-local GROW = 0.22 -- seconds a due lure, meal or draught flies from its icon into the big one
+local TEXT_END = 51 + BAR_WIDTH -- from the window's left
+local motion = fm.motion
+local GROW = 0.22 -- seconds from its icon into the big one
 local ARC = 16    -- height of its flight
 local DEFAULT_POS = { "CENTER", "CENTER", 0, -160 }
 
-local cast        -- the cast on the bar, a record of Line.lua; nil when its outcome has been shown
-local act         -- lure cast, mount cast or meal shown on the bar: { kind, start, ends, result, ... }
+local cast        -- a record of Line.lua; nil when its outcome has been shown
+local act         -- lure, mount or meal: { kind, start, ends, result, ... }
 local hideAt      -- GetTime() at which the bar disappears
-local bigKey, grow, landed -- what the big icon shows, and the running animation
-local leaving, shade = nil, 1 -- a flight that was cut off fades where it is; how bright the old icon is under a flight
-local nextStep, nextID -- what the press after that does
-local burst, ring -- the light where the icon lands
-local want = {}  -- the bar as it should be now: about (cast or act), outcome, color, part or since and length, turn
-local seen = { w = 1, color = { 0.5, 0.5, 0.5 }, turn = 0, spark = 0, effect = 0, span = 0 } -- what is on the screen
+local bigKey, grow, landed -- what the big icon shows, its flight, when it landed
+local leaving, shade = nil, 1 -- a flight that was cut off; brightness of the old icon under a flight
+local nextStep, nextID -- the press after that
+local burst, ring
+local want = {}  -- as it should be: about (cast or act), outcome, color, part or since and length, turn
+local seen = { w = 1, color = { 0.5, 0.5, 0.5 }, turn = 0, spark = 0, effect = 0, span = 0 } -- as it is on the screen
 local blend      -- on the way from one to the other: { t0, w, color }
 local sheenAt, shakeAt, springAt, turnAt -- when they began
-local fresh      -- the window just opened: everything is in its place at once
-local open, closing = 0, nil -- how far the window has faded in, and whether it is on its way out
+local fresh      -- just opened: everything is in its place at once
+local open, closing = 0, nil -- how far it has faded in; on its way out
 local veil = 1   -- how much immersion mode lets it fade (Zen.lua)
 local elapsedSum = 0
-local function Soon() elapsedSum = 1 end -- something happened: drawn with the next picture, not up to 0.05 s later
+local function Soon() elapsedSum = 1 end -- drawn with the next picture, not up to 0.05 s later
 
 local frame, icon, iconEdge, keyText, ghost, bar, fill, recast, title, value, statusText
 local ghost2, spark, sheen, turnRing -- the flight that was cut off, the light at the bar's edge, the sheen, "your turn"
-local lines = {} -- text -> { old = its twin that shows what stood there and fades out, said, at, from }
-local iconTexture -- on the big icon
+local lines = {} -- text -> { old = its twin that fades out, said, at, from }
+local iconTexture
 local buffIcons    -- what works or is missing, under the bar
 local BUFF_SIZE, BUFF_GAP = 20, 12
-local MISSING_WIDTH = 46 -- room for the word under a missing one
-local buffTip      -- own tooltip: the game's one is hidden with the interface in immersion mode
+local MISSING_WIDTH = 46
+local buffTip      -- the game's one is hidden in immersion mode
 
 local function ShowBuffTip(self)
     if not self.tip then return end
@@ -57,7 +55,7 @@ local function ShowBuffTip(self)
         buffTip:SetFrameStrata("TOOLTIP")
     end
     buffTip:SetOwner(self, "ANCHOR_RIGHT")
-    if type(self.tip) == "table" then -- lure, food, draught: title and state
+    if type(self.tip) == "table" then
         buffTip:SetText(fm.L(self.tip[1]), 1, 1, 1)
         buffTip:AddLine(self.tip[2], 1, 1, 1, true)
         buffTip:Show()
@@ -75,22 +73,19 @@ local function HideBuffTip(self)
     if buffTip and buffTip:GetOwner() == self then buffTip:Hide() end
 end
 
-
 local COLORS = {
     blue = { 0.4, 0.7, 1 }, yellow = { 1, 0.82, 0.1 }, green = { 0.2, 0.9, 0.3 }, red = { 0.9, 0.3, 0.2 }, grey = { 0.5, 0.5, 0.5 },
-    -- blue: running, yellow: a press casts again, green: done, red: went wrong, grey: waiting for you
+    -- blue: running, yellow: a press casts again, grey: waiting for you
 }
 
---------------------------------------------------------------------
--- The frame
---------------------------------------------------------------------
+---------------- The frame
 
 local function Shift(point)
     if point:find("RIGHT") then return 0 end
     return point:find("LEFT") and OLD_COLUMN or OLD_COLUMN / 2
 end
 
--- char.timerPos (and its twin for immersion mode) = { point, point of the screen, x, y } in UIParent units
+-- char.timerPos and zenTimerPos = { point, point of the screen, x, y } in UIParent units
 local dragged
 local function KeepPlace()
     if not dragged then return end
@@ -101,20 +96,19 @@ local function KeepPlace()
     fm.char[fm.PosField("timerPos")] = { point, screenPoint, scale * (x - Shift(point)), scale * y }
 end
 
--- Also called by Zen.lua: immersion mode may have its own place.
 function castBar.Place()
-    if not frame or InCombatLockdown() then return end -- the row of buttons on it is locked in a fight: afterwards
+    if not frame or InCombatLockdown() then return end -- the row of buttons on it is locked in a fight
     local scale = fm.WindowScale()
     local point, screenPoint, x, y = unpack(fm.char[fm.PosField("timerPos")] or fm.char.timerPos or DEFAULT_POS)
     frame:SetScale(scale)
     frame:ClearAllPoints()
     frame:SetPoint(point, UIParent, screenPoint, x / scale + Shift(point), y / scale)
-    if fm.PlaceQuickBar then fm.PlaceQuickBar() end -- the row of buttons stands on it
+    if fm.PlaceQuickBar then fm.PlaceQuickBar() end
 end
 
 local function BuildFrame()
     frame = CreateFrame("Frame", "PylosFishingCastBar", fm.Root(), BackdropTemplateMixin and "BackdropTemplate" or nil)
-    -- above bags and the fish window; the journal is in the same strata on a higher level (Book.lua)
+    -- above bags and the fish window; the journal is in the same strata on a higher level
     frame:SetFrameStrata("HIGH")
     frame:SetSize(WIDTH, HEIGHT)
     frame:SetMovable(true)
@@ -127,18 +121,16 @@ local function BuildFrame()
     frame:EnableMouse(true)
     frame:SetClampedToScreen(true)
     frame:SetScript("OnDragStop", KeepPlace)
-    for _, script in ipairs({ "OnShow", "OnHide" }) do -- the row of buttons comes and goes with it
+    for _, script in ipairs({ "OnShow", "OnHide" }) do
         frame:SetScript(script, function() if fm.UpdateQuickBar then fm.UpdateQuickBar() end end)
     end
-    local art = CreateFrame("Frame", nil, frame) -- frame and background of the fish window
+    local art = CreateFrame("Frame", nil, frame)
     art:SetPoint("TOPLEFT", -PAD, PAD)
     art:SetPoint("BOTTOMRIGHT", PAD, -PAD)
     art:SetFrameLevel(math.max(0, (frame:GetFrameLevel() or 1) - 1))
     fm.ApplyPanelStyle(art, frame:GetFrameLevel() or 1, "themeCast")
 
-    -- every phase has the same parts and the same height: title, one value on the right,
-    -- the bar, one white line
-    -- the big icon is what the key does now
+    -- the same parts and height in every phase: big icon, title, a value on the right, the bar, one white line
     icon = frame:CreateTexture(nil, "ARTWORK")
     icon:SetSize(ICON_SIZE, ICON_SIZE)
     icon:SetPoint("CENTER", frame, "TOPLEFT", ICON_MID, -ICON_MID) -- by its middle: it springs
@@ -159,7 +151,7 @@ local function BuildFrame()
     turnRing:SetAlpha(0)
     bigKey, grow, landed, leaving, shade = nil, nil, nil, nil, 1
 
-    local function Line(font, place) -- a text and the twin behind it for the change
+    local function Line(font, place) -- with the twin behind it for the change
         local texts = {}
         for i = 1, 2 do
             texts[i] = frame:CreateFontString(nil, "OVERLAY", font)
@@ -214,7 +206,7 @@ local function BuildFrame()
         t:SetJustifyH("LEFT")
         t:SetWordWrap(false)
     end)
-    -- textures with a plain hover frame, no secure buttons: the bar is hidden in combat
+    -- no secure buttons: the bar is hidden in combat
     buffIcons = {}
     for i = 1, 7 do
         local icon = frame:CreateTexture(nil, "ARTWORK")
@@ -240,7 +232,7 @@ local function BuildFrame()
         local light, halo = motion.NewLight(frame, icon)
         buffIcons[i] = { icon = icon, edge = edge, left = left, hit = hit, count = count, none = none, burst = light, ring = halo, level = 0, x = 0 }
     end
-    local above = CreateFrame("Frame", nil, frame) -- over the row of buttons, where the flying icon starts
+    local above = CreateFrame("Frame", nil, frame) -- over the row of buttons
     above:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)
     local function Ghost(sublevel)
         local t = above:CreateTexture(nil, "OVERLAY", nil, sublevel)
@@ -253,16 +245,16 @@ local function BuildFrame()
     frame:Hide()
 end
 
--- The bar window (nil until it was built); Flight.lua anchors its effects to it.
+-- nil until it was built
 function castBar.Frame() return frame end
 
--- the window built without being shown, for the row of buttons that stands on it (BuffIcons.lua)
+-- not shown yet: the row of buttons stands on it
 function castBar.Build()
     if not frame then BuildFrame() end
     return frame
 end
 
--- The alpha of the window and of its row of buttons is set here alone.
+-- set here alone, with that of the row of buttons
 local function ShowAlpha()
     frame:SetAlpha(open * veil)
     local row = fm.QuickFrame and fm.QuickFrame()
@@ -275,7 +267,7 @@ castBar.veil = {
     SetAlpha = function(_, alpha) veil = alpha; if frame then ShowAlpha() end end,
 }
 
--- Opens the window if it may be seen: option on, fishing mode on, no fight.
+-- if it may be seen: option on, fishing mode on, no fight
 local function Open()
     if InCombatLockdown() or not (fm.mode.on and fm.db.castTimer) then return end
     if not frame then BuildFrame() end
@@ -284,19 +276,19 @@ local function Open()
     if not act and cast and cast.result then hideAt = GetTime() + KEEP.cast end -- its outcome came unseen
     Soon()
     if frame:IsShown() then return end -- on its way out: it comes back from where it is
-    open, fresh = 0, true -- no motion left over from the last time
+    open, fresh = 0, true
     blend, sheenAt, shakeAt, springAt, landed, grow, leaving, shade = nil, nil, nil, nil, nil, nil, nil, 1
     ShowAlpha()
     frame:Show()
 end
 
--- Forgets the lure, meal or outcome on the bar; a line that is still out stays.
+-- a line that is still out stays
 local function Clear()
     act, hideAt = nil, nil
     if cast and cast.result then cast = nil end
 end
 
--- It fades out as it stands; `now`: gone at once, for a fight.
+-- `now`: gone at once, for a fight
 local function Close(now)
     Clear()
     if not (frame and frame:IsShown()) then return end
@@ -304,18 +296,16 @@ local function Close(now)
     if now or open == 0 then open = 0; ShowAlpha(); frame:Hide() end -- open 0: closed again before its first picture
 end
 
---------------------------------------------------------------------
--- Drawing
---------------------------------------------------------------------
+---------------- Drawing
 
 local spanWidth
--- The pale yellow start of the bar, where the key casts again. None without `first`.
+-- the start of the bar, where the key casts again; none without `first`
 local function DrawSpan(first, duration)
     spanWidth = first and math.min(BAR_WIDTH, first / duration * BAR_WIDTH) or nil
     if spanWidth then recast:SetWidth(spanWidth) end
 end
 
-local odds = "" -- the chance to land a hooked fish here, as the bar is
+local odds = "" -- the chance to land a hooked fish here
 local function ReadOdds()
     local chance = fm.rod.Held() and fm.skill.Odds((fm.Whereabouts()))
     local color = chance and (chance == 1 and "|cff40ff40" or chance >= 0.5 and "|cffffd100" or "|cffff9933")
@@ -329,15 +319,14 @@ local function Say(t, text, quiet)
     line.said = text
     if was and was ~= text and not quiet and not fresh then
         line.old:SetText(was)
-        line.from = t:GetAlpha() or 1 -- cut off in the middle of a change: from what is there
+        line.from = t:GetAlpha() or 1
         line.at = GetTime()
         t:SetAlpha(0)
     end
     t:SetText(text)
 end
 
--- One picture of the window: title, the value on the right, bar color and how full (0 to 1), the line below.
--- `outcome`: "done", "failed" or nil while it runs; `since`, `length`: the bar grows by itself from picture to picture.
+-- part: how full, 0 to 1; outcome: "done", "failed" or nil while it runs; since, length: the bar grows by itself.
 local function Draw(name, right, color, part, text, outcome, since, length)
     local about, now = act or cast, GetTime()
     local other = about ~= want.about
@@ -360,7 +349,7 @@ end
 local function ItemIcon(id) return id and fm.ItemIcon(id) end
 local function ItemName(id) return id and fm.ItemName and fm.ItemName(id) end
 
--- what the key does now, as the line under the bar (Steps.lua)
+-- as the line under the bar
 local STEPS = { pole = "Equip %s", lure = "Apply %s", food = "Eat %s",
     walk = "Drink %s", eating = "Eating" }
 local function StepText()
@@ -370,13 +359,13 @@ local function StepText()
     return text:find("%s", 1, true) and fm.LF(text, ItemName(id) or fm.L("it")) or text
 end
 
--- what comes after what is running; `idle`: when that is just a cast
+-- `idle`: when that is just a cast
 local function NextText(idle)
     if nextStep and nextStep ~= "cast" then return fm.LF("Next: %s", ItemName(nextID) or fm.L("it")) end
     return idle or fm.LF("Next: %s", fm.L("Cast"))
 end
 
--- a lure being applied, a mount or the form chosen as mount being cast
+-- a lure, a mount or a form
 local function DrawCast(elapsed, duration, unit, title_, failed)
     DrawSpan()
     if act.result == "done" then return Draw(act.name or title_, "", "green", 1, StepText(), "done") end
@@ -384,8 +373,7 @@ local function DrawCast(elapsed, duration, unit, title_, failed)
     Draw(act.name or title_, unit:format(duration - elapsed), "blue", nil, NextText(), nil, act.start, duration)
 end
 
--- Meal: the whole bar is the time until the buff arrives, the rest of the meal does not matter; then the bar
--- goes back to idle.
+-- the whole bar is the time until the buff arrives, the rest of the meal does not matter
 local function DrawFood(elapsed, buffAt)
     DrawSpan()
     local name = ItemName(fm.supply.foodID) or "Food"
@@ -398,13 +386,12 @@ local function DrawFood(elapsed, buffAt)
     end
 end
 
--- between casts the window stays
 local function DrawIdle()
     DrawSpan()
     Draw("Ready", odds, "grey", 0, StepText())
 end
 
--- the first key, as short as action bars write it: the corner of the button is small
+-- as short as action bars write it
 local function ShortKey(key)
     return (key:gsub("MOUSEWHEELUP", "WU"):gsub("MOUSEWHEELDOWN", "WD"):gsub("BUTTON", "M"):gsub("NUMPAD", "N")
         :gsub("SHIFT%-", "s-"):gsub("CTRL%-", "c-"):gsub("ALT%-", "a-"))
@@ -415,7 +402,7 @@ local function StepIcon(step, id)
     return ItemIcon(id) or FISHING_ICON
 end
 
--- What the big icon stands for: a lure, meal or cast keeps it until it is over, else it is what the key does now.
+-- a lure, meal or cast keeps the icon until it is over, else it is what the key does now
 local function Current()
     if act and not act.result and act.kind == "lure" then return "lure", fm.supply.triedLure or fm.supply.lureID end
     if act and not act.result and act.kind == "food" then return "food", fm.supply.foodID end
@@ -426,7 +413,7 @@ local function Current()
     return step, id
 end
 
--- where the icon of a due lure or meal (under the window) or the button of the draught is, from the window's top left
+-- where the icon or button of a due step is, from the window's top left
 local function Origin(step)
     local from
     for _, b in ipairs(buffIcons) do if step and b.step == step then from = b.icon end end
@@ -438,15 +425,15 @@ local function Origin(step)
     if x and left and top then return { x = x - left, y = y - top, size = from:GetWidth() } end
 end
 
--- does the key use that lure, meal or draught now or with the next press
+-- now or with the next press
 function castBar.Due(step)
     return nextStep == step or bigKey ~= nil and bigKey:sub(1, #step + 1) == step .. ":"
 end
 
-local function DrawSteps(due) -- due: look again what comes next (it reads the bags; else only when the step changed)
+local function DrawSteps(due) -- due: look again what comes next (it reads the bags)
     local step, id = Current()
     local key = (step or "cast") .. ":" .. (id or "")
-    if leaving and key ~= bigKey then return end -- one change after the other: the last one is still fading
+    if leaving and key ~= bigKey then return end -- one change after the other
     local oldNext = nextStep
     local changed = key ~= bigKey
     if due or changed then nextStep, nextID = fm.steps.After(step) end
@@ -462,7 +449,7 @@ local function DrawSteps(due) -- due: look again what comes next (it reads the b
             ghost2:SetPoint("CENTER", frame, "TOPLEFT", ICON_MID + (grow.x or 0), -ICON_MID + (grow.y or 0))
             grow = nil
         end
-        -- without a place it comes from, the new icon grows out of the middle of the old one
+        -- with nowhere to come from it grows out of the middle of the old one
         if bigKey and not fresh and (from or texture ~= shownNow) and (from or texture ~= iconTexture) then
             grow = { t0 = GetTime(), texture = texture, from = from or { x = ICON_MID, y = -ICON_MID, size = ICON_SIZE * 0.5 }, flies = from ~= nil, shade = shade }
             ghost:SetTexture(texture)
@@ -475,7 +462,6 @@ local function DrawSteps(due) -- due: look again what comes next (it reads the b
     keyText:SetText(keys and ShortKey(keys:match("^(.-) / ") or keys) or "")
 end
 
--- The big icon: what is due flies into it, it springs when something begins, it breathes when it is your turn.
 local function StepIcons(now, dt)
     if grow then
         local p = motion.Clamp((now - grow.t0) / GROW)
@@ -488,7 +474,7 @@ local function StepIcons(now, dt)
             local from, rest = grow.from, 1 - motion.Out(p)
             grow.size = motion.Lerp(from.size, ICON_SIZE, motion.BackOut(p))
             grow.x, grow.y = (from.x - ICON_MID) * rest, (from.y + ICON_MID) * rest + (grow.flies and ARC * math.sin(math.pi * p) or 0)
-            shade = motion.Lerp(grow.shade, 0.3, p) -- the old icon sinks into the dark
+            shade = motion.Lerp(grow.shade, 0.3, p)
             ghost:SetAlpha(math.min(1, p * 4))
             ghost:SetSize(grow.size, grow.size)
             ghost:ClearAllPoints()
@@ -536,7 +522,7 @@ local function StepBar(now, dt)
     recast:SetAlpha(seen.span)
     recast:SetShown(seen.span > 0)
 
-    if not want.outcome then seen.effect = motion.Toward(seen.effect, 0, dt, motion.FADE) end -- the next thing runs: the last one's sheen or shake ends
+    if not want.outcome then seen.effect = motion.Toward(seen.effect, 0, dt, motion.FADE) end -- the next thing runs
     if seen.effect == 0 then shakeAt, sheenAt = nil, nil end
     local s = shakeAt and (now - shakeAt) / motion.SHAKE or 1
     if s >= 1 then shakeAt = nil end
@@ -567,7 +553,6 @@ local function StepTexts(now)
     end
 end
 
--- What works or is missing under the window: comes and goes softly, the others slide; what begins to work lights up.
 local function StepBuffs(now, dt)
     for _, b in ipairs(buffIcons) do
         if b.key then
@@ -593,7 +578,6 @@ local function StepBuffs(now, dt)
     end
 end
 
--- Every frame while the window is up.
 local function Animate(dt)
     local now = GetTime()
     if open ~= (closing and 0 or 1) then
@@ -601,8 +585,8 @@ local function Animate(dt)
         ShowAlpha()
         if open == 0 then frame:Hide() return end
     end
-    if closing then return end -- it goes as it stands
-    if fresh then -- opened just now: nothing slides to its place
+    if closing then return end
+    if fresh then
         seen.spark, seen.span, seen.turn = 0, spanWidth and 1 or 0, 0
         for t, line in pairs(lines) do line.at = nil; t:SetAlpha(1); line.old:SetText("") end
         fresh = nil
@@ -613,7 +597,7 @@ local function Animate(dt)
     StepBuffs(now, dt)
 end
 
-local RESULTS = { -- result of a fishing cast -> title, what to do, color
+local RESULTS = { -- title, what to do, color
     catch = { "Catch", "", "green" },
     missed = { "No catch", "", "red" },
     escape = { "Got away", "Skill too low", "red" },
@@ -632,9 +616,8 @@ local function DrawRunningCast(elapsed, duration)
     Draw("Line is out", odds, "blue", nil, NextText("Wait for the bite"), nil, cast.start, duration)
 end
 
--- the camping buffs "Uncommon Fishing" (Fishing Rack), "Rare Fishing" (Fishing Hut)
--- and their like, found by name since not every spell ID is known
-local campBuffs, campAt = {}, nil -- { icon, expires, spell id }, read again every second: the bar draws 20 times as often
+-- Camping buffs ("Uncommon Fishing", ...), found by name: not every spell ID is known.
+local campBuffs, campAt = {}, nil -- { icon, expires, spell id }, read every second
 local function ReadCampBuffs()
     campBuffs = {}
     if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return end
@@ -660,15 +643,15 @@ local function EachCampBuff(add)
     end
 end
 
--- the rule of the game's own buffs (SecondsToTimeAbbrev): seconds below 90, then rounded up
+-- as the game's own buffs (SecondsToTimeAbbrev)
 function castBar.ShortTime(seconds)
     if seconds >= 5400 then return ("%d h"):format(math.ceil(seconds / 3600)) end
     if seconds >= 90 then return ("%d m"):format(math.ceil(seconds / 60)) end
     return ("|cffffffff%d s|r"):format(math.floor(seconds))
 end
 
--- Lure, food and water walking: what works, with its time left, and with the automatic on what is needed and missing.
--- Each { step, texture, left = seconds or nil, count, missing, none = and none in the bags, tip = { title, state } }.
+-- What works, and with the automatic on what is missing: { { step, texture, left = seconds or nil, count, missing, none = and none in the
+-- bags, tip = { title, state } }, ... }.
 function castBar.Supplies()
     local L, LF, supply, db, list = fm.L, fm.LF, fm.supply, fm.db, {}
     local function Add(step, title, id, fallback, active, left, state)
@@ -713,7 +696,7 @@ local function DrawBuffs()
     EachCampBuff(function(texture, left, tip) list[#list + 1] = { texture = texture, left = left < math.huge and left or nil, tip = tip } end)
     local x, last, taken = TEXT_END - WIDTH, nil, {}
     local settled = not fresh
-    for i = math.min(#list, #buffIcons), 1, -1 do -- from the right: flush with the bar's end
+    for i = math.min(#list, #buffIcons), 1, -1 do -- from the right
         local s, b = list[i], nil
         local key = (s.step or tostring(s.tip)) .. ":" .. tostring(s.texture) -- another lure is another icon
         for _, one in ipairs(buffIcons) do if one.key == key and not taken[one] then b = one end end
@@ -742,11 +725,11 @@ local function DrawBuffs()
     end
     for _, b in ipairs(buffIcons) do
         if b.key and not taken[b] and not b.gone then b.gone, b.step, b.hit.tip = true, nil, nil; HideBuffTip(b.hit) end
-        if fresh and b.gone then b.level = 0 end -- left over from the last time
+        if fresh and b.gone then b.level = 0 end
     end
 end
 
-local buffsAt -- when the buff row was drawn last
+local buffsAt
 local function Update()
     if not frame or not frame:IsShown() or closing then return end
     local now = GetTime()
@@ -773,12 +756,12 @@ local function Update()
     if not cast then DrawIdle() return end
     local duration = cast.duration or USUAL_LENGTH
     DrawSpan(fm.line.FIRST, duration)
-    -- cast again: the old line ends a moment before the new one is out, that is no failure to show
+    -- the old line ends a moment before the new one is out: no failure to show
     local again = (cast.result == "early" or cast.result == "cut") and cast.seconds and now < cast.start + cast.seconds + 0.15
     if cast.result and not again then DrawFinishedCast(duration) else DrawRunningCast(now - cast.start, duration) end
 end
 
-local reported = false -- a drawing error is said once, not swallowed
+local reported = false
 local function Try(fn, ...)
     local ok, err = pcall(fn, ...)
     if not ok and not reported then reported = true; fm.Print("cast timer error: " .. tostring(err)) end
@@ -793,12 +776,10 @@ CreateFrame("Frame"):SetScript("OnUpdate", function(_, elapsed)
     Try(Animate, elapsed)
 end)
 
---------------------------------------------------------------------
--- What comes onto the bar
---------------------------------------------------------------------
+---------------- What comes onto the bar
 
 fm.Listen("LINE_OUT", function(record)
-    cast, act = record, nil -- fishing takes over the bar
+    cast, act = record, nil
     Open()
 end)
 
@@ -820,14 +801,14 @@ fm.On("UNIT_SPELLCAST_START", function(caster, guid, spell)
     if caster ~= "player" or fm.IsHidden(spell) then return end
     local lure = fm.data.LURE_SPELLS[spell]
     if not lure and (not (fm.mode.on and fm.db.castTimer) or InCombatLockdown() or cast and not cast.result or not IsMountSpell(spell)) then return end
-    local info = { UnitCastingInfo("player") } -- name first, texture third, begin and end in ms at 4 and 5
+    local info = { UnitCastingInfo("player") } -- name, texture third, begin and end in ms at 4 and 5
     local from, to = info[4], info[5]
     if fm.IsHidden(from) or fm.IsHidden(to) or not (from and to) then return end
     act = { kind = lure and "lure" or "mount", guid = Guid(guid), spell = spell, name = info[1], icon = info[3], start = from / 1000, ends = to / 1000 }
     Open()
 end)
 
--- the lure is on, the meal is eaten: fishing can go on (the sound of a recipe learned: short)
+-- the lure is on, the meal is eaten (the short sound of a recipe learned)
 local function ReadySound()
     if fm.mode.on and fm.db.alertSound ~= false and PlaySound then pcall(PlaySound, 73919) end
 end
@@ -837,7 +818,7 @@ for event, result in pairs({ UNIT_SPELLCAST_SUCCEEDED = "done", UNIT_SPELLCAST_I
     fm.On(event, function(caster, guid, spell)
         local running = act and (act.kind == "lure" or act.kind == "mount") and not act.result
         if caster == "player" and running and not fm.IsHidden(spell) and act.spell == spell
-            and (not act.guid or not Guid(guid) or act.guid == guid) then -- pressed again while it runs: that second one fails, not this one
+            and (not act.guid or not Guid(guid) or act.guid == guid) then -- pressed again while it runs: only that second one fails
             act.result, act.stopped, hideAt = result, GetTime(), GetTime() + KEEP[act.kind]
             if act.kind == "lure" and result == "done" then ReadySound() end
             Soon()
@@ -845,7 +826,7 @@ for event, result in pairs({ UNIT_SPELLCAST_SUCCEEDED = "done", UNIT_SPELLCAST_I
     end)
 end
 
--- The "Food" aura of fishing food carries the whole meal: its length is the bar.
+-- The "Food" aura carries the whole meal: its length is the bar.
 local function FoodAura()
     for _, food in pairs(fm.data.FOODS) do
         local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, food[3])
@@ -857,9 +838,9 @@ end
 
 fm.On("UNIT_AURA", function(unit)
     if unit ~= "player" or not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return end
-    if cast and not cast.result then return end -- a fishing cast in progress owns the bar
+    if cast and not cast.result then return end
     local left = fm.supply.FoodTimer()
-    if left and left >= 30 then -- the buff is there (an old one about to run out is being renewed): the meal is nothing to wait for any more
+    if left and left >= 30 then -- the buff is there (an old one about to run out is being renewed)
         if act and act.kind == "food" and not act.result then
             act.result, hideAt = "done", GetTime() + KEEP.food
             ReadySound()
@@ -879,16 +860,15 @@ fm.On("UNIT_AURA", function(unit)
     end
 end)
 
--- The option, the mode or a fight changed whether the window may be seen.
 function castBar.Apply()
     if fm.mode.on and fm.db.castTimer then Open() else Close() end
 end
 
 fm.WhenMode(castBar.Apply)
 fm.On("PLAYER_REGEN_ENABLED", function() castBar.Place(); castBar.Apply() end)
-fm.On("PLAYER_REGEN_DISABLED", function() KeepPlace(); Close(true) end) -- out of the way while fighting
+fm.On("PLAYER_REGEN_DISABLED", function() KeepPlace(); Close(true) end)
 
--- /pf meter switches the bar, /pf meter reset forgets where the bar stood
+-- /pf meter, /pf meter reset
 function castBar.Toggle(arg)
     if arg ~= "reset" then
         fm.db.castTimer = not fm.db.castTimer

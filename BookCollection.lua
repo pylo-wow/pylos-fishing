@@ -1,17 +1,15 @@
--- BookCollection.lua: the tab "Collection" of the journal: a card for each fish (Cards.lua), the rare ones (data.RARE) apart, and each container.
--- The open card is the entry of the route; its details stand in a box under it.
+-- The tab "Collection" of the journal: a card for each fish (Cards.lua), the rare ones (data.RARE) apart, and each container; the open
+-- one has its details in a box under it.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local parts, list, book = fm.parts, fm.list, fm.book
 local Money = parts.Money
 local GREY = list.GREY
 
-local level = {}             -- ["fish", "rare" or "boxes"] = the tile chosen over the cards: the key of a tier, or "all" caught; nil: every card
+local level = {}             -- ["fish", "rare" or "boxes"] = the tile chosen: the key of a tier, or "all" caught; nil: every card
 local opened = {}            -- [item/zone] = true: the zones that show their sub-zones
 
---------------------------------------------------------------------
--- Cards
---------------------------------------------------------------------
+---------------- Cards
 
 local function Card(id, n)
     local tier, stars = fm.CardTier(n, id)
@@ -19,7 +17,7 @@ local function Card(id, n)
         click = function() book.Toggle(id) end }
 end
 
--- the most caught first; the same count stays in the order it came in
+-- the most caught first, else as they came in
 local function InOrder(cards)
     for i, c in ipairs(cards) do c.order = i end
     table.sort(cards, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.order < b.order end)
@@ -35,7 +33,7 @@ local function Fish() -- the usual ones, the rare ones
     return InOrder(usual), InOrder(rare)
 end
 
-local function Boxes() -- only those that were fished: some clams come from creatures alone
+local function Boxes() -- some clams come from creatures alone
     local out = {}
     for _, c in ipairs(fm.JournalContainers()) do
         local n = fm.FishCaught(c.id)
@@ -55,7 +53,7 @@ end
 
 local Overview
 
--- Fills the page: under the row of the open card a box with its details fills the window.
+-- under the row of the open card a box with its details fills the window
 local function CardTable(page, cards, query, view, open)
     local got, by = 0, {}
     for _, c in ipairs(cards) do
@@ -87,11 +85,9 @@ local function CardTable(page, cards, query, view, open)
     page.full = lines
 end
 
---------------------------------------------------------------------
--- The details of a card
---------------------------------------------------------------------
+---------------- The details of a card
 
-local function CaughtIn(id) -- every zone it was caught in, the most first
+local function CaughtIn(id)
     local zones = {}
     for key, zone in pairs(fm.db.zoneStats or {}) do
         local n = zone.items and zone.items[id]
@@ -101,7 +97,7 @@ local function CaughtIn(id) -- every zone it was caught in, the most first
     return zones
 end
 
--- Zones the fish is known for and was not caught in yet, by name.
+-- zones the fish is known for, by name
 local function AlsoIn(id, zones)
     local seen, out = {}, {}
     for _, z in ipairs(zones) do seen[z.name], seen[z.id or 0] = true, true end
@@ -113,7 +109,6 @@ local function AlsoIn(id, zones)
     return out
 end
 
--- The columns of that box.
 local WIDE = { caught = 48, pools = 64, map = 44, inside = 190 }
 local LEFT_BOX = 470 -- the left side for a container with its contents
 local chosen = {} -- [fish] = the zone whose map is shown
@@ -126,18 +121,17 @@ local function Pools(id, map)
     return { text = n and LF(own and "%d own" or n == 1 and "%d place" or "%d places", n) or "-", width = WIDE.pools, color = not n and GREY or nil }
 end
 
--- the map of a zone with this container chosen; none where it could not show it
+-- none where the map could not show it
 local function MapCell(id, map, there)
     if not there then return { text = "", width = WIDE.map } end
     return { text = L("Map"), width = WIDE.map, arrow = true, color = list.GOLD, click = function() book.OpenMap(map, id) end }
 end
 
--- Every zone, first those it was caught in, then the others the fish is known for; the head of the list; the zone on the map. A click on a
--- zone of a fish shows its map, the sign before it folds out its sub-zones. A container has only the count and a link to the map.
--- secret: a fish not caught yet, only the names of the zones.
+-- Those it was caught in, then the others the fish is known for; and the zone on the map. A click on a zone of a fish shows its map, the
+-- sign before it folds out its sub-zones. secret: a fish not caught yet, only the names.
 local function Zones(id, zones, also, fish, secret)
-    local lines, shown, known = {}, nil, false -- known: some map can show where it is caught
-    local there = {} -- [zone] = its map can show where it is caught; asked once each, all its waters are looked through
+    local lines, shown, known = {}, nil, false
+    local there = {} -- [zone] = its map can show where it is caught; asked once each: all its waters are looked through
     for _, of in ipairs({ zones, also }) do for _, z in ipairs(of) do
         if z.id and there[z.id] == nil then there[z.id] = fm.spots.OnMap(z.id)[id] or false end
         known = known or there[z.id]
@@ -184,10 +178,10 @@ local function Inside(id)
     return lines, { head = L("Inside"), cells = { { text = LF("%d opened", inside.opens), width = WIDE.inside, color = GREY } } }
 end
 
--- The two sides of the box under a card, the line that stays over the left one and how wide that is. Name, level and count are on the card.
+-- the two sides of the box, the line that stays over the left one, how wide that is
 function Overview(card)
     local id = card.id
-    local secret = not card.tier -- a fish not caught yet: the same box, but only its zones and when it bites
+    local secret = not card.tier -- only its zones and when it bites
     local fish, box, zones = fm.data.IS_FISH[id], fm.boxes.Is(id), CaughtIn(id)
     local also = fish and AlsoIn(id, zones) or {}
     if secret and #also == 0 then return { { { note = L("Catch this fish once to unlock its card.") } }, {} }, nil, LEFT_BOX end
@@ -222,9 +216,7 @@ function Overview(card)
     return sides, head, width
 end
 
---------------------------------------------------------------------
--- The tab
---------------------------------------------------------------------
+---------------- The tab
 
 local function Page(route, query)
     local cards = { boxes = Boxes() }

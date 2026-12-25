@@ -1,4 +1,4 @@
--- Worth.lua: what items are worth (vendor or auction house), session totals, money spent, income per hour.
+-- What items are worth (vendor or auction house), session totals, money spent, income per hour.
 local _, fm = ...
 local worth = {}
 fm.worth = worth
@@ -74,7 +74,7 @@ function worth.Note(id, qty, price)
     day[1], day[2] = day[1] + qty, day[2] + price * qty
 end
 
--- The average price of an item when it was caught in these days and of how many pieces, nil without one.
+-- the average price when caught in these days and of how many pieces, or nil
 function worth.Average(id)
     local n, sum, first = 0, 0, Today() - PRICE_DAYS + 1
     for day, e in pairs(fm.db.catchPrices and fm.db.catchPrices[id] or {}) do
@@ -83,15 +83,14 @@ function worth.Average(id)
     if n > 0 then return fm.data.RARE[id] and worth.Of(id) or sum / n, n end -- a trophy: what was noted may be an auction price
 end
 
--- What makes a catch special is no fixed sum but how much more it is worth than usual (Flight.lua): a catch, and a line of it, than the
--- usual one of the zone, the median of its last catches (one treasure does not move it); a line out of a container than what
--- that kind of container gives on average. Until enough are known only the quality counts.
+-- A catch is special by how much more it is worth than usual (Flight.lua): than the median of the zone's last catches, a line out of a
+-- container than what that kind gives on average. Until enough are known only the quality counts.
 local CATCH_STEPS, BOX_STEPS = { 2, 10, 30 }, { 1, 2, 4 } -- so many times the usual
 local CATCHES, OPENINGS_MIN = 100, 5
 worth.CATCHES_MIN = 10
 local LEAST = 100 -- below 1 silver nothing is special, however little is usual
 
--- db.catchValues[map] = { { value, day }, ... }: its last catches, without containers, the oldest first
+-- db.catchValues[map] = { { value, day }, ... }, without containers, the oldest first
 local function Trim(list) -- the last 100, none older than the prices may be
     local first = Today() - PRICE_DAYS + 1
     while list[1] and (#list > CATCHES or list[1][2] < first) do table.remove(list, 1) end
@@ -106,7 +105,7 @@ function worth.NoteCatch(map, value)
     Trim(list)
 end
 
--- What a catch in the zone is usually worth and from how many catches, nil without one.
+-- what a catch in the zone is usually worth and from how many catches, or nil
 function worth.UsualCatch(map)
     local sorted = {}
     for i, e in ipairs(map and fm.db.catchValues[map] or {}) do sorted[i] = e[1] end
@@ -114,7 +113,7 @@ function worth.UsualCatch(map)
     return sorted[math.ceil(#sorted / 2)], #sorted
 end
 
--- The copper from which a line is of the second, third and fourth step: out of container `boxID`, else caught on `map`.
+-- the copper from which a line is of the second, third and fourth step: out of container `boxID`, else caught on `map`
 function worth.Marks(map, boxID)
     local usual, steps
     if boxID then
@@ -142,7 +141,7 @@ fm.OnLogin(function() -- older days go, and the averages without a date of versi
     end
 end)
 
--- What came out of a container is worth, on average of all its openings, at the prices now: coins and items; nil: never opened, or no price known.
+-- the average of all its openings at the prices now, coins too; nil: never opened, or no price known
 function worth.PerOpening(id)
     local loot = fm.db.boxContents and fm.db.boxContents[id]
     if not loot or (loot.opened or 0) == 0 then return nil end
@@ -153,12 +152,12 @@ function worth.PerOpening(id)
     return sum > 0 and sum / loot.opened or nil, loot.opened
 end
 
--- the price now; of a container not opened yet what is in it on average (its vendor price before the first one was opened)
+-- the price now; a container: what is in it on average, before the first was opened its vendor price
 function worth.Each(id)
     return fm.boxes.Is(id) and worth.PerOpening(id) or worth.Of(id)
 end
 
--- what one is worth: a container what is in it, else the average when it was caught lately, else the price now; nil without one
+-- a container: what is in it; else the average when caught lately, else the price now, or nil
 function worth.Usual(id)
     local price = fm.boxes.Is(id) and worth.PerOpening(id) or worth.Average(id) or worth.Of(id)
     return price and price > 0 and price or nil
@@ -196,8 +195,7 @@ local function AddCost(s, id, value)
     s.costs[id] = cost
 end
 
--- What buying one costs: the cheaper of vendor and auction house (fm.MatPrice, Cooking.lua); without either price
--- the auction value, else the vendor's sell price times four (a quarter of what the lure or the meal cost). 0: not known.
+-- The cheaper of vendor and auction house (fm.MatPrice); without either the auction value, else four times what a vendor pays. 0: not known.
 function worth.Cost(id)
     if fm.data.FREE[id] then return 0 end
     local value = fm.MatPrice and fm.MatPrice(id)
@@ -215,7 +213,7 @@ function worth.Spend(id)
     early[#early + 1] = { id = id, at = now, value = value }
 end
 
--- A session begins to run (its first cast): the uses of the last 3 minutes before it count as its own.
+-- the first cast of a session: the uses of the last 3 minutes before it count as its own
 function worth.Claim(s)
     if not early[1] then return end
     local now = GetTime()
@@ -231,7 +229,7 @@ function worth.Spent(s)
     return total
 end
 
--- Value of the session, per hour since its first cast, per hour of fishing.
+-- value of the session, per hour since its first cast, per hour of fishing
 function worth.PerHour()
     local s = fm.session
     if not s then return 0, 0, 0 end

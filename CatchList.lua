@@ -1,16 +1,13 @@
--- The rows of the caught list in the fish window. fm.CatchRows makes the rows (group heads, items, what came out of
--- opened containers) and fm.CatchCells the three texts of a row (name with icon, value, count). All rows are
--- returned; the fish window scrolls.
+-- The rows of the caught list (fm.CatchRows) and the three texts of a row (fm.CatchCells).
 
 local _, fm = ...
 local GROUPS = { { "fish", "Fish" }, { "box", "Containers" }, { "other", "Other" } }
-
 
 function fm.ItemIcon(id)
     return id and C_Item.GetItemIconByID(id) or nil
 end
 
--- Short money text: 12g 5s, 5s 3c. Empty for nothing unless showZero.
+-- 12g 5s, 5s 3c; empty for nothing unless showZero.
 function fm.ShortMoney(copper, showZero)
     copper = math.floor((copper or 0) + 0.5)
     if copper <= 0 then return showZero and "0|cffeda55fc|r" or "" end
@@ -20,19 +17,17 @@ function fm.ShortMoney(copper, showZero)
     return ("%d|cffeda55fc|r"):format(c)
 end
 
--- What one opening of container `id` was worth on average in this session: the value of everything that came out of it
--- (opened[id] = { [item] = amount }) divided by the openings counted (openedN[id]). nil before an opening was counted or
--- when no price is known.
+-- What one opening of container `id` was worth on average in this session: opened[id] = { [item] = amount } over openedN[id]. nil
+-- without an opening or a price.
 local function ChestValue(id, opened, openedN, copper)
     local n, items = openedN and openedN[id], opened and opened[id]
     if not n or n == 0 or not items then return nil end
-    local total = copper and copper[id] or 0 -- the coins that came out of it (money change while it was open)
+    local total = copper and copper[id] or 0
     for item, amount in pairs(items) do total = total + (fm.worth.Each(item) or 0) * amount end
     return total > 0 and total / n or nil
 end
 
--- `list` ordered by the setting `catchSort`: "price" (the value shown, highest first, the default),
--- "count" (most first), "name" (A to Z; names not loaded yet come last). Ties fall back to count, then id.
+-- by db.catchSort; names not loaded yet come last, ties fall back to count, then id
 local function Sorted(list)
     local mode = fm.db and fm.db.catchSort
     if mode == "name" then
@@ -54,9 +49,8 @@ local function Sorted(list)
     return list
 end
 
--- One entry of the list with its value: a container is worth what came out of it (items and coins) plus the ones not
--- opened yet, so that all entries add up to the session value (Worth.lua). shown = what the list says: this value, or with
--- `single` the price of one (of an container what one opening brought on average, in this session, else in all).
+-- A container is worth what came out of it plus the ones not opened yet, so all entries add up to the session value. shown =
+-- what the list says: this value, or with `single` the price of one (of a container what one opening brought on average).
 local function Entry(id, count, opened, openedN, copper, single)
     local each = fm.worth.Each(id) or 0
     local e = { id = id, count = count, each = each, value = each * count }
@@ -79,11 +73,10 @@ local function Entry(id, count, opened, openedN, copper, single)
     return e
 end
 
--- items = { [itemID] = count }, opened[chestID][itemID] = count and openedN[chestID] = openings counted, copper[chestID]
--- = coins. view = { groups = bool, each = bool (the price of one, not of the pile), collapsed = { ["g:fish"] = true, [chestID] = true } }: with groups the entries
--- stand under the heads Fish, Containers and Other; a collapsed head or container hides its lines. Returns rows,
--- rowOf = { [itemID] = index of its own row, else of the first under a container } for Flight.lua, the value of everything, and the biggest value shown
--- in an item row (for the bars). A row is { kind = "group" | "item" | "inner" | "coins", id, count, value, each, shown, ... }.
+-- items = { [itemID] = count }, opened[chestID][itemID] = count, openedN[chestID] = openings, copper[chestID] = coins.
+-- view = { groups, each = the price of one, collapsed = { ["g:fish"] = true, [chestID] = true } }.
+-- Returns rows, rowOf = { [itemID] = index of its own row, else of the first under a container }, the value of everything and the
+-- biggest one shown. A row is { kind = "group" | "item" | "inner" | "coins", id, count, value, each, shown, ... }.
 function fm.CatchRows(items, opened, openedN, copper, view)
     view = view or {}
     local collapsed = view.collapsed or {}
@@ -134,7 +127,7 @@ function fm.CatchRows(items, opened, openedN, copper, view)
     return rows, rowOf, total, biggest
 end
 
--- The three texts of a row: name (icon, colour, a +/- of a head or container), value (of the pile or of one, a head and coins always all), count.
+-- name (icon, colour, +/-), value, count; a head and coins always show all
 function fm.CatchCells(row)
     if row.kind == "group" then
         return "|cffffd100" .. (row.folded and "+" or "-") .. "|r  |cffffe9a8" .. fm.L(row.label) .. "|r",

@@ -1,16 +1,12 @@
--- The long-term records: when which fish bites, how the casts ended, what a catch was worth.
--- The counting itself is in Tally.lua.
+-- The long-term records: when which fish bites, how the casts ended, what a catch was worth. Counted in Tally.lua.
 
 local _, fm = ...
 
---------------------------------------------------------------------
--- The hour of a catch
---------------------------------------------------------------------
+---------------- The hour of a catch
 
 local function Bump(tbl, key) tbl[key] = (tbl[key] or 0) + 1 end
 
--- Per zone: the casts and the fish and clams caught by server hour (and by month), shown nowhere, kept to check
--- data.BITES. Small by design: zones times fish times 24 hours, no log.
+-- the casts and the fish and clams caught by server hour (and by month), shown nowhere, kept to check data.BITES
 local function ZoneBites(mapID)
     if not mapID or fm.IsHidden(mapID) then return nil end
     local all = fm.db.zoneBites
@@ -26,7 +22,6 @@ local function ServerHourNow()
     return hour
 end
 
--- a cast begins (Tally.lua)
 function fm.NoteBiteCast()
     local hour = ServerHourNow()
     local zb = hour and ZoneBites((fm.Whereabouts()))
@@ -44,10 +39,8 @@ end
 
 local function Counted(id) return fm.data.IS_FISH[id] or (fm.data.CLAMS or {})[id] end
 
--- Once: the casts the cast log already holds (written before the logs were switched off) count into zoneBites, so the
--- Journal block has numbers from the start. A line: time|server hour|minute|mapID|sub-zone|x|y|skill|rank|lure|food|
--- result|seconds|items id:amount,...|...; the server month is field 28 (older lines lack it). `counts`: the items to
--- count; `withCasts`: the casts too (not on the second pass, which only adds the clams).
+-- Once: the casts of the old cast log. A line: time|server hour|minute|mapID|sub-zone|x|y|skill|rank|lure|food|result|seconds|items
+-- id:amount,...|...; the server month is field 28 (older lines lack it). `counts`: the items to count; `withCasts`: the casts too.
 local function FillFromLog(db, counts, withCasts)
     for _, line in ipairs(db.castLog or {}) do
         local parts, n = {}, 0
@@ -78,7 +71,6 @@ end
 fm.OnLogin(fm.FillBitesFromLog)
 fm.OnLogin(function() fm.db.catchHours, fm.db.biteTimes = nil, nil end) -- of versions up to 1.3, read by nothing
 
--- the fish and clams of one catch
 fm.Listen("CATCH", function(caught, record)
     local hour = ServerHourNow()
     local calendar = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime()
@@ -95,22 +87,19 @@ fm.Listen("CATCH", function(caught, record)
     end
 end)
 
---------------------------------------------------------------------
--- How the casts ended
---------------------------------------------------------------------
+---------------- How the casts ended
 
--- db.outcomes[mapID][sub-zone][effective skill] = { catches, escapes, too early, missed }: how many casts ended which way
--- at that skill; from it the base skill of a zone shows (nothing escapes from base + 95 on)
+-- db.outcomes[mapID][sub-zone][effective skill] = { catches, escapes, too early, missed }; nothing escapes from the base skill of a
+-- zone + 95 on, so it shows here
 local RESULT_SLOT = { catch = 1, escape = 2, early = 3, missed = 4 }
 local lastContext -- the latest cast: a catch that arrives belongs to it
 local SETTLE = 5 -- seconds before a finished cast is counted
-local waiting = {} -- finished casts that may still get their items (a catch read from the chat comes a moment later)
+local waiting = {} -- a catch read from the chat comes a moment later
 
 local function Number(value)
     if type(value) == "number" and not fm.IsHidden(value) then return value end
 end
 
--- The ids of the player's buffs.
 local function Buffs()
     local ids, seen = {}, {}
     if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return ids end
@@ -123,10 +112,9 @@ local function Buffs()
     return ids
 end
 
--- The latest cast's context (Pools.lua asks about it after a catch).
 function fm.LastCast() return lastContext end
 
--- Where the player stands on a map, 0 to 1, or nil.
+-- 0 to 1, or nil
 function fm.MapPosition(mapID)
     if not (mapID and C_Map and C_Map.GetPlayerMapPosition) then return nil end
     local ok, position = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
@@ -135,7 +123,7 @@ function fm.MapPosition(mapID)
     if ok2 then return Number(px), Number(py) end
 end
 
--- What is known when a cast starts; Line.lua keeps it with the cast and hands it back with the result.
+-- kept with the cast by Line.lua, which hands it back with the result
 function fm.CastContext()
     local mapID = fm.Whereabouts()
     local x, y = fm.MapPosition(mapID)
@@ -146,7 +134,6 @@ function fm.CastContext()
     return lastContext
 end
 
--- The unit price at the time of every catch, and what the catch was worth (Worth.lua).
 local function NotePrices(ctx)
     local value = 0
     for _, drop in ipairs(ctx.items) do
@@ -183,8 +170,7 @@ local function Outcome(ctx)
     at[slot] = at[slot] + 1
 end
 
--- Up to 1.1.0 the skill of worn gear counted twice (the game's bonus has it already). Puts the casts right that the log
--- still has, in the log and in db.outcomes; without this a zone showed getaways above its safe skill. Once.
+-- Once: up to 1.1.0 the skill of worn gear counted twice. Puts right what the log still has, in it and in db.outcomes.
 function fm.FixGearSkill()
     local db = fm.db
     if db.gearSkillFixed or not (db.castLog and db.outcomes) then return end
@@ -225,7 +211,7 @@ end
 fm.Listen("CATCH", AddItems)
 fm.Listen("CATCH_MORE", AddItems) -- more items of the window that was counted already (Tally.lua): they belong to the same cast
 
--- The loot window named what the loot came from: kept with the cast; Pools.lua decides what it means.
+-- Pools.lua decides what it means
 function fm.NoteLootSource(guid)
     local ctx = lastContext
     local entry, spawn = guid:match("^GameObject%-%d+%-%d+%-%d+%-%d+%-(%d+)%-(%w+)")

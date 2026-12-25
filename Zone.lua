@@ -1,6 +1,5 @@
--- Zone block of the fish window: does a fish get away here, and what helps? A bar from 5 to 100 % filled up to the skill
--- you reach with what you carry, the four things that make it up, the advice of the skill check (SkillCheck.lua), and until 300
--- how far the fishing skill is.
+-- Zone block of the fish window: does a fish get away here, and what helps? A bar filled up to the skill you reach with what you carry, what
+-- makes it up, the advice of the skill check, and until 300 the fishing skill.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -8,14 +7,12 @@ local L, LF = fm.L, fm.LF
 local GREY, GOLD, GREEN, ORANGE = "|cff999999", "|cffffd100", "|cff40ff40", "|cffff9933"
 local SKILL_H = 6
 local GAP, AIR = 6, 8 -- under a bar; around the line between the two parts
---------------------------------------------------------------------
--- Numbers and texts
---------------------------------------------------------------------
+---------------- Numbers and texts
 
--- check.Look for where you stand, and: title, maxRank, next = what the next rank takes (skill.NextRank), per = catches for a skill point (nil at
--- the cap); live = your skill with the best gear and the lure and food that are on now (lureOn, foodOn), have = the same with
--- those from the bags where they are needed (haveLure, haveFood), percent = the chance with that: the key puts them on anyway.
--- top = the most you could have, only when `have` is not enough and it is more. No percent without a pole or numbers for the water.
+-- check.Look for where you stand, and: title, maxRank, next (skill.NextRank), per = catches for a skill point (nil at the cap); live = your
+-- skill with the best gear and the lure and food that are on (lureOn, foodOn), have = the same with those from the bags where they are
+-- needed (haveLure, haveFood), percent = the chance with that; top = the most you could have, when `have` is not enough and it is more.
+-- No percent without a pole or numbers for the water.
 function fm.ZoneInfo()
     local _, mapID, zoneName = fm.tally.Zone(true)
     local info = fm.check.Look()
@@ -39,14 +36,13 @@ function fm.ZoneInfo()
     return info
 end
 
--- the chance for the heading, "" when it is not known
+-- "" when it is not known
 function fm.ZonePercent(info)
     if not info.percent then return "" end
     local color = info.percent == 100 and GREEN or info.percent >= 50 and GOLD or ORANGE
     return color .. info.percent .. "%|r"
 end
 
--- the advice of the skill check
 function fm.ZoneAdvice(info)
     if info.live and info.live >= info.need and (info.state ~= "plain" or info.lureOn > 0) then return L("No fish gets away.") end -- it is on
     if info.state == "part" and info.have and info.have >= info.need then -- the last lure or meal is on: it counts here
@@ -69,9 +65,7 @@ local function Tip(owner)
     fm.ShowTip(owner, "ANCHOR_RIGHT", lines)
 end
 
---------------------------------------------------------------------
--- The block
---------------------------------------------------------------------
+---------------- The block
 
 local function Colour(parent, layer, level, r, g, b)
     local tex = parent:CreateTexture(nil, layer, nil, level)
@@ -79,7 +73,7 @@ local function Colour(parent, layer, level, r, g, b)
     return tex
 end
 
--- An empty bar with a light metal frame round a dark inner edge, like the skill-up bars of the crafting window.
+-- like the skill-up bars of the crafting window
 local function Bar(parent, width, height)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetSize(width, height)
@@ -92,7 +86,6 @@ local function Bar(parent, width, height)
     return bar
 end
 
--- a coloured piece of `bar` from x to x
 local function Band(tex, from, to)
     tex:SetPoint("TOPLEFT", from, 0)
     tex:SetPoint("BOTTOMLEFT", from, 0)
@@ -124,21 +117,18 @@ local function Row(block, left, right, y)
     return Height(left)
 end
 
---------------------------------------------------------------------
--- The gauge: the chance with what you carry, what makes up your skill, and the bar filled up to it
---------------------------------------------------------------------
+---------------- The gauge: the chance with what you carry, what makes up your skill, and the bar filled up to it
 
 local GLOSS = "Interface/TargetingFrame/UI-StatusBar"
 local GAUGE_H, BAR_Y, BAR_H = 102, 71, 16
 local SLOT, SLOT_GAP, EDGE = 28, 8, 2 -- EDGE: room for the frames of icons and bar
 local LURE_ICON, FOOD_ICON = 6532, 13930 -- shown grey while there is none: Bright Baubles, Filet of Redgill
 
--- The parts of the bar: the chance to land a fish, and the colour. A third of the bar each; where nothing gets away the first
--- two are only as wide as their text.
+-- The chance to land a fish, and the colour. A third of the bar each; where nothing gets away the first two are only as wide as their text.
 local BANDS = { { "5-50%", 0.80, 0.34, 0.17 }, { "50-100%", 0.86, 0.66, 0.12 }, { "100%", 0.25, 0.64, 0.25 } }
 local MORE, MISSING = 0.55, 0.22 -- how bright a part is that better things would fill, and one out of reach
 
--- An arrow pointing down at the bar, drawn row by row: no art needed.
+-- drawn row by row: no art needed
 local function Arrow(bar, r, g, b)
     local arrow = CreateFrame("Frame", nil, bar)
     arrow:SetSize(9, 5)
@@ -150,8 +140,8 @@ local function Arrow(bar, r, g, b)
     return arrow
 end
 
--- Where skill `value` stands on the bar in a water that asks for `need`: 5 % at 95 points under it, 50 % at 50 under it. In
--- the green part 40 points over it are half way, 120 three quarters: far above it the arrow still keeps off the end.
+-- Where skill `value` stands on the bar: 5 % at 95 points under `need`, 50 % at 50 under it. In the green part 40 points over it are half
+-- way, 120 three quarters.
 local function X(gauge, need, value)
     local over = value - need
     local i, share = 1, (over + 95) / 45
@@ -165,7 +155,6 @@ local function Half(fs)
     return type(w) == "number" and w / 2 or 0
 end
 
--- divides the bar into its three parts
 local function Divide(gauge, short)
     local width, bands = gauge.bar.width, gauge.bands
     local red, yellow = width / 3, width / 3
@@ -181,7 +170,7 @@ local function Divide(gauge, short)
     gauge.need:SetPoint("TOP", gauge.bar, "BOTTOMLEFT", red + yellow, -4)
 end
 
--- the arrows and the numbers over them; two numbers that would overlap move apart, both stay inside the bar
+-- two numbers that would overlap move apart, both stay inside the bar
 local function Point(gauge, have, top)
     local bar, value, best = gauge.bar, gauge.value, gauge.best
     local half, bestHalf = Half(value), Half(best)
@@ -299,11 +288,9 @@ local function Gauge(parent, width)
     return gauge
 end
 
---------------------------------------------------------------------
--- The fishing skill
---------------------------------------------------------------------
+---------------- The fishing skill
 
--- A skill point comes in: the bar slides to it and a green "+1" rises. The OnUpdate script only runs while it moves.
+-- A skill point: the bar slides to it and a green "+1" rises. The OnUpdate script only runs while it moves.
 local SLIDE, RISE = 0.45, 1.1
 
 local function DrawSkill(block, rank, maxRank)
@@ -332,7 +319,7 @@ local function Step(bar, dt)
     end
 end
 
--- With `animate`, a rise of up to 10 points slides; the first draw, a new rank, a fall and bigger jumps snap.
+-- `animate`: a rise of up to 10 points slides; the first draw, a new rank, a fall and bigger jumps snap.
 local function ShowSkill(block, rank, maxRank, animate)
     local bar = block.skill
     local a = bar.anim
@@ -352,7 +339,7 @@ local function ShowSkill(block, rank, maxRank, animate)
     DrawSkill(block, rank, maxRank)
 end
 
--- Draws `info` (fm.ZoneInfo) and sets the height of the block.
+-- info: fm.ZoneInfo; sets the height of the block
 local function Fill(block, info, animate)
     block.click.info = info
     local y = 2
@@ -394,7 +381,7 @@ local function Fill(block, info, animate)
     block.height = y
 end
 
--- The block, `width` wide, in `parent`; block.Fill(info, animate) fills it, block.height is its height then.
+-- block.Fill(info, animate) fills it, block.height is its height then
 function fm.CreateZoneBlock(parent, width)
     local block = CreateFrame("Frame", nil, parent)
     block:SetSize(width, 1)

@@ -69,8 +69,8 @@ local initFns, loginFns, tickFns, modeFns = {}, {}, {}, {}
 
 function fm.On(event, fn)
     if not handlers[event] then
-        -- an event the client does not know makes RegisterEvent throw. Every unit event here is about the player: the
-        -- other units (raids, nameplates: hundreds a second in a city) are not delivered at all.
+        -- RegisterEvent throws for an event the client does not know. Unit events only for the player: raids and
+        -- nameplates bring hundreds a second.
         local ok
         if event:find("^UNIT_") and frame.RegisterUnitEvent then ok = pcall(frame.RegisterUnitEvent, frame, event, "player")
         else ok = pcall(frame.RegisterEvent, frame, event) end
@@ -137,7 +137,7 @@ fm.On("ADDON_LOADED", function(name)
         if PylosFishingDB.keyPrepares == false then PylosFishingDB.autoOpen = false end
         PylosFishingDB.openApart = true
     end
-    -- up to 1.2.0 "prepare before casting" was a switch of its own: off meant no lure, food or draught unasked
+    -- up to 1.2.0 a switch of its own: off meant no lure, food or draught unasked
     if PylosFishingDB.keyPrepares == false then PylosFishingDB.autoSupplies, PylosFishingDB.autoWalk = false, false end
     PylosFishingDB.keyPrepares, PylosFishingDB.keyReels, PylosFishingDB.recastEarly = nil, nil, nil
     fill(PylosFishingDB, defaults.account)
@@ -227,7 +227,7 @@ function fm.ItemLink(id)
     return name and ("[" .. name .. "]") or "[...]"
 end
 
--- Shift-click: puts the item into the open chat line. True where shift was held, so the click does nothing else.
+-- Shift-click: puts the item into the open chat line; true when it did.
 function fm.ClickLink(id)
     if not (id and IsShiftKeyDown and IsShiftKeyDown()) then return false end
     local insert = ChatFrameUtil and ChatFrameUtil.InsertLink or ChatEdit_InsertLink

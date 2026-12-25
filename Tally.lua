@@ -11,8 +11,6 @@ local chatLines  -- loot lines being collected for a catch the window did not sh
 local chatStop   -- the stop those lines belong to (a quick recast clears stopTime)
 local castSession -- the session the running cast was counted in (the mode may go off before the fish lands)
 
----------------------------------------------------------------- counting
-
 function tally.Zone(readOnly)
     local mapID, name = fm.Whereabouts()
     local key = tostring(mapID or name)
@@ -68,8 +66,6 @@ local function addMore(items, record, session)
     if session then addItems(session, items) end
     fm.Fire("CATCH_MORE", items, record, session)
 end
-
----------------------------------------------------------------- is it fishing?
 
 local function gameSaysFishing()
     if not IsFishingLoot then return false end
@@ -145,7 +141,7 @@ local function onLootWindow(byGame)
     end
     if not tally.IsFishingLoot() then return end
     if not gameSaysFishing() and fm.ContainerLootNow() then return end
-    -- a herb, an ore or a chest right after a lost fish is no catch: only the bobber (or no source) may follow the cast
+    -- a herb, an ore or a chest right after a lost fish is no catch
     if source and not gameSaysFishing() and source:find("^GameObject%-") and not source:find("%-" .. ((fm.data and fm.data.BOBBER_ENTRY) or "35591") .. "%-") then return end
 
     local now = GetTime()

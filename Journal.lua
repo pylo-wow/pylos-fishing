@@ -1,26 +1,23 @@
--- Journal.lua: the numbers behind the journal: every finished session is kept (db.journal), and the averages of zones,
--- pools and containers come from there and from the counters. The pages that show them are the Book*.lua files.
+-- The numbers behind the journal: the finished sessions (db.journal), and the averages of zones, pools and containers.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 
 local MAX_ENTRIES = 500        -- the oldest sessions go first
 local MIN_POOLS = 10           -- fished of a kind before it has a value
-local MIN_RATE_SECONDS = 300   -- session time in a zone before its gold per hour is shown
+local MIN_RATE_SECONDS = 300   -- in a zone before its gold per hour is shown
 
---------------------------------------------------------------------
--- Saving sessions
---------------------------------------------------------------------
+---------------- Saving sessions
 
--- Name of a zone by its map id, for sessions that were started before they stored the name.
+-- for sessions begun before they stored the name
 local function ZoneName(mapID)
     local info = mapID and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
     return info and info.name or nil
 end
 
--- The numbers of a session as a journal entry (a copy: the session goes on without it).
+-- the numbers of a session as a journal entry (a copy)
 local function Entry(s)
     local items = {}
-    for id, count in pairs(s.items or {}) do items[id] = count end -- a copy, Current() takes the parts off it
+    for id, count in pairs(s.items or {}) do items[id] = count end -- Current() takes the parts off it
     local costs = {}
     for id, c in pairs(s.costs or {}) do costs[id] = { n = c.n, spent = c.spent } end
     local opened = {} -- { [container] = { n = openings, copper, items = { [id] = n } } }
@@ -32,17 +29,16 @@ local function Entry(s)
     return {
         opened = opened, costs = costs, cost = fm.worth and fm.worth.Spent(s) or 0,
         id = s.id, date = s.date, zone = s.zone or ZoneName(s.mapID), mapID = s.mapID, seconds = fm.FishingTime(s), real = fm.RealSeconds(s),
-        contest = s.contest, -- fished while the tournament ran: its pools say nothing about pools
+        contest = s.contest, -- its pools say nothing about pools
         walked = s.walked, -- nil: older than this number
         poolSecs = not s.unsplit and s.poolSecs or nil, openSecs = not s.unsplit and s.openSecs or nil, -- the time its catches took, from pools and from open water (Rates.lua)
         casts = s.casts or 0, catches = s.catches or 0, escapes = s.escapes or 0,
         value = math.max(fm.worth and fm.worth.Session(s) or 0, s.savedValue or 0), items = items,
-        places = s.places, -- no copy: the last catch may still come in after the zone changed or the session ended
+        places = s.places, -- no copy: the last catch may still come in after the end
     }
 end
 
--- a session over several zones is one line per zone. What was fished since the last zone
--- change = the session's numbers minus the parts already closed.
+-- A session over several zones is one line per zone: since the last change = its numbers minus the parts already closed.
 local SUMS = { "seconds", "real", "walked", "casts", "catches", "escapes", "value", "cost", "poolSecs", "openSecs" }
 
 local function Current(s)
@@ -73,14 +69,12 @@ local function Current(s)
         end
     end
     if not next(e.opened) then e.opened = nil end
-    -- the total is priced now, the closed parts at their close; prices that fell since
-    -- must not make this part worth less than nothing
+    -- the parts are priced at their close: with prices fallen since it could be less than nothing
     e.value = math.max(0, e.value)
     return e
 end
 
--- The session goes on in another zone: what was fished so far keeps the old one. The walk since the last cast
--- belongs to the new zone.
+-- The session goes on in another zone; the walk since the last cast belongs to that one.
 function fm.ClosePart(s)
     local e = Current(s)
     e.real = e.real - (fm.RealSeconds(s) - (s.realAtCast or 0))
@@ -91,13 +85,11 @@ function fm.ClosePart(s)
     s.places, s.contest = nil, nil
 end
 
---------------------------------------------------------------------
--- Where a session fished
---------------------------------------------------------------------
+---------------- Where a session fished
 
--- s.places, of the zone it is in: { { x, y = where you stood, casts, open = { [id] = n }, pools = { [name] = { [id] = n } }, items =
--- what is in neither, not known whether from a pool, poolCatches, openCatches = how many catches }, ... }. Older sessions have none.
-local PLACE_YARDS = 15 -- casts this close are one place, as with the pools (PoolMap.lua)
+-- s.places, of the zone it is in: { { x, y = where you stood, casts, open = { [id] = n }, pools = { [name] = { [id] = n } }, items = not known
+-- whether from a pool, poolCatches, openCatches = how many catches }, ... }. Older sessions have none.
+local PLACE_YARDS = 15 -- casts this close are one place (PoolMap.lua too)
 
 fm.Listen("LINE_OUT", function(cast, again)
     local s, ctx = again and fm.session or fm.RunningSession(), cast.ctx
@@ -130,8 +122,7 @@ local function PutItems(place, from, items, sign) -- from: the name of a pool, f
     end
 end
 
--- A finished cast with all its items (Stats.lua, without from), and where its catch came from once that is decided (Pools.lua):
--- before or after.
+-- A finished cast with all its items (Stats.lua, without from), and where its catch came from once decided (Pools.lua), before or after.
 function fm.CountPlace(ctx, from)
     if not ctx.place then return end
     if from == nil then
@@ -150,11 +141,11 @@ function fm.CountPlace(ctx, from)
     end
 end
 
--- The share of a session spent at pools, 0 to 1 (of its catches where the time was not kept yet), and its catches from pools and from open
+-- The share of a session spent at pools, 0 to 1 (of its catches where the time was not kept yet), its catches from pools and from open
 -- water. nil: too few whose origin is known, or the tournament.
 local KNOWN = 10
 function fm.SessionPools(e)
-    local pool, open = e.poolCatches or 0, e.openCatches or 0 -- of an old session, from the log it had then (Rates.lua)
+    local pool, open = e.poolCatches or 0, e.openCatches or 0 -- of an old session (Rates.lua)
     for _, p in ipairs(e.places or {}) do pool, open = pool + (p.poolCatches or 0), open + (p.openCatches or 0) end
     local known = pool + open
     if e.contest or known < KNOWN or known * 2 < e.catches then return nil, pool, open end
@@ -162,7 +153,7 @@ function fm.SessionPools(e)
     return secs > 0 and (e.poolSecs or 0) / secs or pool / known, pool, open
 end
 
--- What a session caught at pools and in open water: { n = catches, secs, perHour = copper }, twice; perHour is nil without enough time.
+-- { n = catches, secs, perHour = copper } of pools and of open water; perHour is nil without enough time.
 function fm.SessionSplit(e)
     local pool, open = { n = 0, secs = e.poolSecs or 0, value = 0 }, { n = 0, secs = e.openSecs or 0, value = 0 }
     for _, p in ipairs(e.places or {}) do
@@ -178,7 +169,6 @@ end
 
 local function Fished(e) return e.casts > 0 or e.catches > 0 end
 
--- Called when a session ends. A session without a cast or catch is not worth a line.
 function fm.ArchiveSession(s)
     if type(s) ~= "table" or type(s.items) ~= "table" then return end
     if (s.casts or 0) == 0 and (s.catches or 0) == 0 then return end
@@ -190,7 +180,7 @@ function fm.ArchiveSession(s)
     while #list > MAX_ENTRIES do table.remove(list, 1) end
 end
 
--- All sessions, newest first; the running one (if any) on top.
+-- newest first, the running one on top
 function fm.JournalEntries()
     local list, saved = {}, fm.db.journal or {}
     local s = fm.session
@@ -203,28 +193,22 @@ function fm.JournalEntries()
     return list
 end
 
---------------------------------------------------------------------
--- Averages
---------------------------------------------------------------------
+---------------- Averages
 
--- gold per hour is per real time; entries from before it was measured only count for
--- the rate per fishing time (and stand in while there is nothing else).
+-- Gold per hour is per real time; entries from before it was measured only count for the rate per fishing time.
 local function AddReal(t, e)
     if e.real then t.real, t.realValue = (t.real or 0) + e.real, (t.realValue or 0) + e.value end
 end
 
 local function GoldRates(t)
     t.fishGoldPerHour = t.value / t.seconds * 3600
-    -- a few minutes of real time (a session just begun) must not replace hours of history
+    -- a session just begun must not replace hours of history
     t.goldPerHour = (t.real or 0) >= MIN_RATE_SECONDS and t.realValue / t.real * 3600 or t.fishGoldPerHour
 end
 
---------------------------------------------------------------------
--- Zones: one entry for each zone there is data from
---------------------------------------------------------------------
+---------------- Zones: one entry for each zone there is data from
 
--- { { name, mapID, n, seconds, casts, catches, value, goldPerHour }, ... }, the zone
--- fished longest first.
+-- { { name, mapID, n, seconds, casts, catches, value, goldPerHour }, ... }, the zone fished longest first.
 function fm.JournalZones()
     local by, list = {}, {}
     for _, e in ipairs(fm.JournalEntries()) do -- newest first: the newest name wins
@@ -252,9 +236,8 @@ function fm.JournalZones()
     return list
 end
 
--- What came out of container `cid` so far: { opens, list = { { id, text }, ... } }, the likeliest first. The chance is
--- the share of the openings the item was in (counted since the journal exists); containers opened before have only
--- the average amount per opening.
+-- { opens, list = { { id, text }, ... } }, the likeliest first. The chance is the share of the openings the item was in; containers
+-- opened before that was counted have only the average amount.
 function fm.ContainerContents(cid)
     local hits = fm.db.containerHits and fm.db.containerHits[cid]
     local loot = fm.db.boxContents and fm.db.boxContents[cid]
@@ -276,7 +259,7 @@ function fm.ContainerContents(cid)
     end
     for id in pairs(hits or {}) do if type(id) == "number" then Add(id) end end
     for id in pairs(loot or {}) do if type(id) == "number" then Add(id) end end
-    table.sort(out.list, function(a, b) -- the ones with a counted chance first, then those with only an average
+    table.sort(out.list, function(a, b) -- counted chances first, then averages
         if a.exact ~= b.exact then return a.exact end
         if a.key ~= b.key then return a.key > b.key end
         return a.id < b.id
@@ -304,10 +287,9 @@ function fm.JournalContainers()
     return out
 end
 
--- Every pool with data but those of the tournament: { name, catches, visits, zones = { [map id] = how many were fished }, loot = { { id, n, amount } }, perPool =
--- catches of one, worth = copper of one, inside = { { id, n = pieces in one, worth } }, goldPerHour, sure (Rates.lua) }, most caught first.
--- Catches and zones come from the saved spots (a spot carries the pool name and how often it was fished), the loot
--- from what answered and trusted pool catches gave (db.poolLoot).
+-- Every pool but those of the tournament: { name, catches, visits, zones = { [map id] = how many were fished }, loot = { { id, n, amount } },
+-- perPool = catches of one, worth = copper of one, inside = { { id, n = pieces in one, worth } }, goldPerHour, sure (Rates.lua) }, most caught
+-- first. Catches and zones come from db.poolSpots, the loot from db.poolLoot.
 function fm.JournalPools()
     local byName = {}
     local function Pool(name)
@@ -322,7 +304,7 @@ function fm.JournalPools()
                 local p = Pool(spot.name)
                 p.catches = p.catches + spot.n
                 if map and spot.n > 0 then p.zones[map] = (p.zones[map] or 0) + (spot.visits or 0) end
-                if (spot.visits or 0) > 0 then p.visits, p.visited = p.visits + spot.visits, p.visited + spot.n end -- spots from before visits were counted have none
+                if (spot.visits or 0) > 0 then p.visits, p.visited = p.visits + spot.visits, p.visited + spot.n end -- older spots have none
             end
         end
     end
@@ -330,14 +312,14 @@ function fm.JournalPools()
         local p = Pool(name)
         local amounts = fm.db.poolQty and fm.db.poolQty[name] or {}
         for id, n in pairs(items) do
-            -- n catches had the item; amount items in all (older data has no amount: one per catch)
+            -- n catches had the item; amount: items in all (older data: one per catch)
             p.loot[#p.loot + 1] = { id = id, n = n, amount = math.max(amounts[id] or 0, n) }
         end
     end
     local out = {}
     for name, p in pairs(byName) do if not fm.poolMap.Tournament(name) then
-        if p.visits > 0 then p.perPool = p.visited / p.visits end -- catches one pool gives on average
-        local counted, pieces, share = fm.rates.Pool(p.name), {}, nil -- counted with their time; before there are enough: all there ever were
+        if p.visits > 0 then p.perPool = p.visited / p.visits end
+        local counted, pieces, share = fm.rates.Pool(p.name), {}, nil -- before there are enough counted with their time: all there ever were
         if counted and counted.perPool then
             p.perPool, pieces, share = counted.n / counted.pools, counted.items, 1 / counted.pools
         elseif p.visits >= MIN_POOLS then
@@ -361,13 +343,9 @@ function fm.JournalPools()
     return out
 end
 
---------------------------------------------------------------------
--- Camping buffs: what was fished while "Uncommon Fishing" (Fishing Rack) or "Rare
--- Fishing" (Fishing Hut) was on, per zone. db.campFishing[buff][mapID] = { casts, catches, items = { [id] = n } };
--- a cast with both buffs counts for both.
---------------------------------------------------------------------
+---------------- camping buffs: db.campFishing[buff][mapID] = { casts, catches, items = { [id] = n } }; a cast with both buffs counts for both
 
--- One cast: its map, buff spell ids, whether it caught something, and { { id, qty }, ... }.
+-- items: { { id, qty }, ... }
 function fm.CountCamp(mapID, buffs, caught, items)
     local all = fm.db.campFishing
     if not (all and mapID) then return end
@@ -383,19 +361,18 @@ function fm.CountCamp(mapID, buffs, caught, items)
     end
 end
 
--- casts per sub-zone for the zones tab: db.subFishing[mapID][sub-zone] =
--- { casts, catches, escapes, early, missed, items = { [id] = n }, recent = text }.
+-- db.subFishing[mapID][sub-zone] = { casts, catches, escapes, early, missed, items = { [id] = n }, recent = text }
 local RESULT_FIELD = { catch = "catches", escape = "escapes", early = "early", missed = "missed" }
 
--- How the last 100 casts ended, of a zone (db.zoneStats) and of a sub-zone: `recent`, a letter for each, the newest last.
--- All casts ever would say how it was with the skill of back then. Cancelled casts do not count.
+-- How the last 100 casts ended, of a zone or sub-zone: `recent`, a letter for each, the newest last. All casts ever would say how it was
+-- with the skill of back then.
 local RECENT = 100
 
 local function NoteRecent(record, result)
     if record and RESULT_FIELD[result] then record.recent = ((record.recent or "") .. (result == "escape" and "x" or "o")):sub(-RECENT) end
 end
 
--- How many of the last casts there lost a fish, and how many casts that are (up to 100).
+-- how many of them lost a fish, and how many they are
 function fm.RecentEscapes(record)
     local recent = record and record.recent or ""
     return select(2, recent:gsub("x", "")), #recent
@@ -415,16 +392,12 @@ function fm.CountSubZone(mapID, sub, result, items)
     for _, drop in ipairs(items) do z.items[drop.id] = (z.items[drop.id] or 0) + drop.qty end
 end
 
---------------------------------------------------------------------
--- The skill a water asks for
---------------------------------------------------------------------
+---------------- The skill a water asks for
 
 local RED, ORANGE, GREEN = "|cffff4040", "|cffff9933", "|cff40ff40"
-local DOUBT_ESCAPES = 3 -- getaways at or above the safe skill before it is doubted (one could be a stray count)
+local DOUBT_ESCAPES = 3 -- getaways at or above the safe skill before it is doubted
 
--- Whether hooked fish got away here at the safe skill or more (db.outcomes, Stats.lua): then the classic "no getaways
--- from base + 95" does not hold for this water (seen in Deadwind Pass). A sub-zone with a base of its own
--- (data.SUBZONE_BASE) is measured against its own safe skill.
+-- Whether fish got away at the safe skill or more: then "no getaways from base + 95" does not hold here (seen in Deadwind Pass).
 local function GotAwayAbove(mapID, sub, safe)
     local escapes = 0
     for name, bySkill in pairs(mapID and fm.db.outcomes and fm.db.outcomes[mapID] or {}) do
@@ -438,9 +411,8 @@ local function GotAwayAbove(mapID, sub, safe)
     return escapes >= DOUBT_ESCAPES
 end
 
--- The tile of the fishing skill a water asks for: "130 / 225" (to catch / no getaways; data.ZONE_BASE, base + 95; a
--- base under 1 is 1), "225?" when a fish got away above it here. Its colour is your skill with pole and gear (not lure
--- or food: they run out): red under the base, orange while fish can get away, green from there.
+-- "130 / 225" (to catch / no getaways: data.ZONE_BASE, base + 95), "225?" when a fish got away above it. Its colour is your skill with pole
+-- and gear, not lure or food: red under the base, orange while fish can get away, green from there.
 local SKILL_LABEL = "skill: catch / safe"
 
 local function SkillTile(mapID, sub)
@@ -457,4 +429,4 @@ local function SkillTile(mapID, sub)
     end
     return { text, SKILL_LABEL, color }
 end
-fm.SkillTile = SkillTile -- a tile as in the pages, and for the waters of the map (WaterMap.lua)
+fm.SkillTile = SkillTile -- also for the waters of the map (WaterMap.lua)

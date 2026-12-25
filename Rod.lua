@@ -1,4 +1,4 @@
--- Rod.lua: finds the fishing pole with the most skill, swaps it in and out of the hands, sums the fishing bonus of worn gear.
+-- Finds the best fishing pole, swaps it in and out of the hands, sums the fishing bonus of worn gear.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local rod = {}
@@ -9,7 +9,7 @@ local MAIN, OFF = fm.MAIN_HAND, fm.OFF_HAND
 local STAT = "ITEM_MOD_FISHING_SHORT"
 local CHECKS, CHECK_GAP = 4, 0.5 -- look again every half second for two seconds
 
-local generation = 0 -- a newer swap raises it, which retires the timers of the older one
+local generation = 0 -- a newer swap retires the timers of the older one
 
 local function isPole(id)
     local class, subclass = fm.ItemClass(id)
@@ -25,7 +25,7 @@ local function statOf(link)
     return ok and type(stats) == "table" and stats[STAT] or 0
 end
 
-local itemsAt = -1000 -- when rod.FishingItems last looked; a bag or equipment change resets it
+local itemsAt = -1000 -- reset by a bag or equipment change
 fm.On("BAG_UPDATE_DELAYED", function() itemsAt = -1000 end)
 fm.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
     itemsAt = -1000
@@ -39,7 +39,6 @@ function rod.Held()
     return id ~= nil and isPole(id)
 end
 
--- Whether your fishing skill and level are enough to wear it.
 function rod.Usable(id)
     local needs = fm.data.GEAR_NEEDS[id]
     if not needs then return true end
@@ -61,7 +60,7 @@ function rod.TryWear(id, slot)
     return (pcall(C_Item.EquipItemByName, id, slot))
 end
 
--- wants = { { slot =, id = }, ... } in the order they are to be worn
+-- wants = { { slot =, id = }, ... } in the order to be worn
 local function pending(wants)
     local open = {}
     for _, want in ipairs(wants) do
@@ -97,8 +96,7 @@ local function swap(wants)
     C_Timer.After(CHECK_GAP, look)
 end
 
--- fishing gear from the bags goes on with the pole, the usual pieces come back afterwards
--- shortcut: rings and trinkets (two slots each) are left alone, and an empty slot is not emptied again
+-- shortcut: rings and trinkets (two slots each) are left alone, an empty slot is not emptied again
 local GEAR_SLOT = {
     INVTYPE_HEAD = 1, INVTYPE_NECK = 2, INVTYPE_SHOULDER = 3, INVTYPE_CHEST = 5, INVTYPE_ROBE = 5, INVTYPE_WAIST = 6,
     INVTYPE_LEGS = 7, INVTYPE_FEET = 8, INVTYPE_WRIST = 9, INVTYPE_HAND = 10, INVTYPE_CLOAK = 15,
@@ -129,7 +127,7 @@ local function gearOn()
     return fm.mode and fm.mode.on and fm.db and fm.db.autoGear and true or false
 end
 
--- the better fishing piece per slot, in the order they are to be worn; the piece taken off is noted
+-- per slot, in the order to be worn; the piece taken off is noted
 function rod.GearWants(keepPole)
     local wants = {}
     if not gearOn() or InCombatLockdown() then return wants end
@@ -163,11 +161,9 @@ function rod.GearWants(keepPole)
     return wants
 end
 
--- Every pole and every piece of gear with fishing skill, worn and in the bags: { { id, bonus, worn, kind = "pole" | "gear",
--- slot (nil: a ring or trinket), line = true (the Eternium line is on this pole), total = bonus with the line } }.
--- Gloves with the fishing enchant count with its skill.
--- The two always-worn pieces and the hook count even when the game gives no skill for them. Looked up again after a change of
--- the bags or the equipment, and every 30 s (an item the game had not loaded yet).
+-- Every pole and piece of gear with fishing skill, worn and in the bags: { { id, bonus, worn, kind = "pole" | "gear", slot (nil: a ring
+-- or trinket), line = the Eternium line is on this pole, total = bonus with the line } }. Gloves count with their fishing
+-- enchant, ALWAYS and HOOK even without a skill. Also looked up every 30 s: an item may not have been loaded.
 local fishingItems = {}
 function rod.FishingItems()
     local now = GetTime()
@@ -176,7 +172,7 @@ function rod.FishingItems()
     local list, seen = {}, {}
     local function add(id, isWorn, link)
         if not id or seen[id] or not (isWorn or rod.Usable(id)) then return end
-        local bonus = statOf(fm.ItemLink(id)) -- of the plain item, without what is on it
+        local bonus = statOf(fm.ItemLink(id)) -- without what is on it
         local pole = isPole(id)
         local on = enchantOf(link)
         local line = pole and on == fm.data.LINE.enchant
@@ -193,7 +189,7 @@ function rod.FishingItems()
     return list
 end
 
--- With the best piece for every slot from the bags: the skill that adds, and the pole of that choice (nil without one).
+-- the best piece for every slot: the skill that adds, and its pole (nil without one)
 function rod.Plan()
     local now, best = {}, {}
     for _, item in ipairs(rod.FishingItems()) do
@@ -208,7 +204,7 @@ function rod.Plan()
     return sum, best[MAIN]
 end
 
-function rod.Best() -- id of the pole with the most skill, the one in hand before an equal one; nil without one
+function rod.Best() -- the one in hand before an equal one; nil without one
     local _, best = rod.Plan()
     return best and best.id
 end
@@ -229,8 +225,8 @@ function rod.Wear(id)
     return true
 end
 
--- A usual armor piece is noted until it is on again: the game may refuse the order (casting, dead, a fight that begins), then it
--- is tried again after the next fight. Also done: after fishing another piece without fishing skill went on, the player's own choice.
+-- A usual armor piece is noted until it is on again: the game may refuse the order, then it is tried after the next fight. Also
+-- done: another piece without fishing skill went on, the player's own choice.
 function rod.Settle(slot)
     local armor = fm.char and fm.char.usualArmor
     if not (armor and armor[slot]) then return end
@@ -240,7 +236,7 @@ function rod.Settle(slot)
     if own or id == armor[slot] then armor[slot] = nil end
 end
 
--- the usual armor pieces join `wants`; not in combat (the game refuses armor there, they wait for the end of the fight)
+-- not in combat: the game refuses armor there
 local function armorBack(wants)
     local armor = fm.char.usualArmor
     if armor and not InCombatLockdown() then
@@ -282,8 +278,7 @@ function rod.PutOn() -- true: the pole is on its way
     fm.Print("You carry no fishing pole.")
 end
 
--- fishing stopped in a fight: the weapons came back, the armor waited; it comes back now unless the pole is in hand
--- again (the mode may start once more)
+-- stopped in a fight: the armor comes back now, unless the pole is in hand again
 fm.On("PLAYER_REGEN_ENABLED", function()
     if fm.mode.on or rod.Held() or not next(fm.char.usualArmor or {}) then return end
     local wants = armorBack({})

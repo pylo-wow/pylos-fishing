@@ -1,14 +1,8 @@
--- Pools: tells whether you fish in a pool right now and learns where pools are. Written for this addon
---.
---
--- The signal is the loot window: GetLootSourceInfo names the game object the loot came from. The bobber is
--- game object 35591; anything else is a pool (or a wreck, a school, a swarm). Forever names the bobber for pools too
--- (2077 of 2077 catches until 2026-12-22, and neither the spell target nor soft interact ever named a pool), so a
--- missing signal only means "unknown", never "no pool".
---
--- A saved pool is a possible spawn spot, not a pool that is there now: pools give a few catches and then move.
--- Spots are kept by position, not by the game's spawn id (it changes with every respawn): the bobber lands about
--- REACH_YARDS in front of the player, catches of one entry within MERGE_YARDS are one spot, positions averaged.
+-- Tells whether you fish in a pool right now and learns where pools are.
+-- The game object the loot came from would name a pool, but Forever names the bobber (35591) for pools too: a missing signal means
+-- "unknown", never "no pool".
+-- A saved spot is where a pool can appear. It is kept by position, not by spawn id, which changes with every respawn: catches of one entry
+-- within MERGE_YARDS are one spot, positions averaged.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -25,7 +19,6 @@ local TRUNKS = { [20708] = true, [21113] = true, [21150] = true, [21228] = true 
 
 local state -- the pool being fished: { entry, spawn, map, x, y, facing, count, time, name }
 
--- Size of a map in yards.
 local function MapYards(mapID)
     if not (mapID and C_Map and C_Map.GetMapWorldSize) then return nil end
     local ok, w, h = pcall(C_Map.GetMapWorldSize, mapID)
@@ -40,7 +33,7 @@ end
 
 fm.MapYards, fm.Facing = MapYards, Facing -- (PoolMap.lua)
 
--- Map position where a cast from (x, y) looking along facing lands. Without a facing the player's own spot.
+-- where a cast from (x, y) looking along facing lands; without a facing the player's own spot
 local function Landing(x, y, facing, w, h)
     if not facing then return x, y end
     return x - math.sin(facing) * REACH_YARDS / w, y - math.cos(facing) * REACH_YARDS / h
@@ -52,7 +45,6 @@ local function SpotCount()
     return n
 end
 
--- Adds a catch from a pool to the saved spots.
 local function Learn(ctx, entry)
     if ctx.contest or not (ctx.map and ctx.x and ctx.y) then return end
     local w, h = MapYards(ctx.map)
@@ -75,7 +67,7 @@ local function Learn(ctx, entry)
     return spot, list, x, y
 end
 
--- Counts the trunks of a catch at its spot (by: 1), or takes them back (-1).
+-- by: 1, or -1 to take them back
 local function CountTrunks(spot, ctx, by)
     for _, drop in ipairs(ctx.items or {}) do
         if TRUNKS[drop.id] then
@@ -86,9 +78,8 @@ local function CountTrunks(spot, ctx, by)
     end
 end
 
--- A catch from a pool: the pool is being fished, the spot is saved.
 local function Enter(ctx, entry, hover)
-    -- a hover pool has no spawn id of its own (the bobber's changes with every cast): same name and place is the same pool
+    -- a hover pool has no spawn id of its own: same name and place is the same pool
     local same = state and state.map == ctx.map and (hover and state.hover and state.entry == entry or (not hover and state.spawn == ctx.lootSpawn))
     fm.poolRev = (fm.poolRev or 0) + 1 -- the pins of an open map are drawn again (PoolMap.lua)
     state = { entry = entry, spawn = ctx.lootSpawn, map = ctx.map, x = ctx.x, y = ctx.y, facing = ctx.facing,
@@ -102,7 +93,7 @@ local function Enter(ctx, entry, hover)
     CountTrunks(spot, ctx, 1)
 end
 
--- The player said it was not that pool: its spot loses this catch, and goes away when it was the only one.
+-- It was not that pool: its spot loses this catch, and goes away when it was the only one.
 local function Unlearn(ctx)
     local l = ctx.learned
     if not l then return end
@@ -119,19 +110,16 @@ local function Unlearn(ctx)
     end
 end
 
---------------------------------------------------------------------
--- Pool detection by hover (beta,)
---------------------------------------------------------------------
--- Forever names the bobber as the loot source for pool catches too and soft interact never targets a pool, so the
--- one sign is the tooltip of the pool while the mouse was over it (what Fishing Buddy and GatherMate2 read). Every
--- object tooltip is kept for a moment with where the player stood; a catch near that spot shortly after counts as
--- a pool catch. The player is asked only when hover and loot leave it open (Ask).
+---------------- Pool detection by hover
+
+-- The one sign of a pool is its tooltip while the mouse was over it. Every object tooltip is kept for a moment with where the player stood;
+-- a catch near there shortly after counts as a pool catch. The player is asked only when hover and loot leave it open (Ask).
 
 local HOVER_AGE, HOVER_YARDS, MAX_HOVERS = 90, 10, 20
 local LOOT_KNOWN = 5     -- items seen from a pool (answers the player confirmed) before its loot may rule it out
 local POOL_WORDS = { "school", "swarm", "wreckage", "debris", "oil spill", "elemental water", "pure water",
     "churning water", "flotsam", "pool of fire", "tastyfish" }
--- shortcut: guessed from the German pool names, not seen in game; "lfleck" is Ölfleck (lower() leaves the umlaut)
+-- shortcut: guessed from the German pool names, not seen in game; "lfleck": lower() leaves the umlaut of Ölfleck
 local POOL_WORDS_DE = { "schwarm", "wrack", "trümmer", "treibgut", "lfleck", "elementarwasser", "reines wasser", "aufgewühltes wasser" }
 local hovers = {} -- { name, time (last seen), map, x, y, pool }, oldest first
 
@@ -174,8 +162,7 @@ local function Hook()
 end
 Hook()
 
--- How often the items of this catch came out of pool `name` in answers the player confirmed, and how many items
--- were seen from it in all.
+-- how often the items of this catch came out of pool `name` in confirmed catches, and how many items were seen from it in all
 local function LootHits(name, ctx)
     local known = fm.db.poolLoot and fm.db.poolLoot[name]
     if not known then return 0, 0 end
@@ -185,10 +172,8 @@ local function LootHits(name, ctx)
     return hit, total
 end
 
--- The pool tooltips seen near here shortly before, one per name, best first: { hv, hit, total }.
--- Two pools side by side were taken for one (the wreck hovered last, the school fished). Now the loot decides first:
--- a pool whose confirmed loot holds an item of this catch beats one that does not, a pool whose loot is known (at
--- least LOOT_KNOWN items) and holds none of it comes last, then the newest hover.
+-- The pool tooltips seen near here shortly before, one per name, best first: { hv, hit, total }. A pool whose confirmed loot holds an item of
+-- this catch comes first, one whose loot is known and holds none of it last, then the newest hover.
 local function Candidates(ctx)
     local now = GetTime()
     local w, h = MapYards(ctx.map)
@@ -221,8 +206,8 @@ local function Candidates(ctx)
     return out
 end
 
--- the pool this catch's loot points to although no pool was seen: an item the pool gave at
--- least GUESS_MIN times and in at least GUESS_SHARE of its catches, and a saved spot of that pool on this map.
+-- The pool this loot points to although none was seen: it gave an item at least GUESS_MIN times and in GUESS_SHARE of its catches, and has a
+-- saved spot on this map.
 local GUESS_MIN, GUESS_SHARE = 3, 0.25
 local function LootGuess(ctx)
     local best, bestN
@@ -243,9 +228,8 @@ local function LootGuess(ctx)
     return best
 end
 
--- what open water gives: db.openFish[mapID][item id] = catches. An open-water fish was caught there
--- OPEN_MIN times, OPEN_RATIO times as often as in any pool, and is not what a pool mainly gives (Firefin Snapper bites
--- in both). A catch with such a fish did not come from a pool that is not known for it: no need to ask.
+-- db.openFish[mapID][item id] = catches in open water. An open-water fish was caught there OPEN_MIN times, OPEN_RATIO times as often as in
+-- any pool, and is not what a pool mainly gives: a catch with it came from no pool that is not known for it.
 local OPEN_MIN, OPEN_RATIO = 3, 10
 local function OpenCount(id, map) -- without a map: everywhere
     local n = 0
@@ -276,9 +260,8 @@ local function CountOpen(map, id)
     counts[id] = (counts[id] or 0) + 1
 end
 
--- The loot of this catch points to a pool nobody hovered: taken, unless an open-water fish bit around here a moment ago (a
--- single Firefin Snapper is nothing special then; two such catches in a row are a pool). Second value: true when it may as
--- well be open water (the first such catch here, of something that bites in open water on this map too).
+-- The loot points to a pool nobody hovered: taken, unless an open-water fish bit around here a moment ago (two such catches in a row are a
+-- pool). Second value: true when it may as well be open water.
 local lastOpen, lastFit -- { map, x, y, time }: the last catch with an open-water fish, the last that fitted a pool
 local function TakeGuess(ctx)
     local w, h = MapYards(ctx.map)
@@ -298,16 +281,15 @@ local function TakeGuess(ctx)
     return not Near(lastOpen, 30, 600), both
 end
 
--- A pool was named but its known loot holds nothing of this catch.
+-- a pool was named but its known loot holds nothing of this catch
 local function Mismatch(ctx)
     if not (ctx.hoverPool and ctx.items and #ctx.items > 0) then return false end
     local hit, total = LootHits(ctx.hoverPool, ctx)
     return total >= LOOT_KNOWN and hit == 0
 end
 
--- places where the player said "no pool" (fishing open water next to a pool): for
--- OPEN_SECONDS no pool is assumed within OPEN_YARDS of them and nothing is asked there, unless the loot of a hovered pool
--- fits the catch. Each catch there keeps the place alive.
+-- Where the player said "no pool": within OPEN_YARDS none is assumed and nothing asked for OPEN_SECONDS, unless the loot of a hovered pool
+-- fits. Each catch there keeps the place alive.
 local OPEN_YARDS, OPEN_SECONDS, openSpots = 30, 600, {}
 local function InOpenSpot(ctx)
     if not (ctx.map and ctx.x and ctx.y) then return false end
@@ -332,7 +314,7 @@ local function NoteOpenSpot(ctx)
     if #openSpots > 8 then table.remove(openSpots, 1) end
 end
 
--- Decides once per catch whether it came from a pool and sets the pool state.
+-- once per catch
 local function Decide(ctx)
     if not fm.db.poolSpots or ctx.decided then return end
     ctx.decided = true
@@ -364,7 +346,7 @@ end
 
 fm.Listen("LOOT_SOURCE", Decide)
 
--- A cast from somewhere else (other place, other direction) is not the same pool any more.
+-- cast from another place or in another direction: not the same pool any more
 fm.Listen("CAST_RESULT", function(result, _, ctx)
     if not (state and ctx and result ~= "recast") then return end
     if ctx.map ~= state.map then state = nil; return end
@@ -376,21 +358,17 @@ fm.Listen("CAST_RESULT", function(result, _, ctx)
     if dx * dx + dy * dy > MOVE_YARDS * MOVE_YARDS or turned then state = nil end
 end)
 
--- The pool you fish in now (confirmed by the loot window), or nil.
 function fm.CurrentPool()
     if state and (GetTime() - state.time > STALE or state.map ~= fm.Whereabouts()) then state = nil end
     return state
 end
 
---------------------------------------------------------------------
--- The question after a catch that may have come from a pool
---------------------------------------------------------------------
+---------------- The question after a catch that may have come from a pool
 
 local ASK_SECONDS = 25
 local popup
 
--- The items of a confirmed pool catch are what that pool gives: kept per pool name, so two pools side by side
--- can be told apart by the loot next time.
+-- kept per pool name, so two pools side by side can be told apart by the loot next time
 local function LearnLoot(name, ctx)
     if not name or ctx.contest then return end
     local all = fm.db.poolLoot
@@ -408,7 +386,7 @@ local function LearnLoot(name, ctx)
     end
 end
 
--- where a catch came from is decided: a pool by its name, or open water (nil)
+-- the origin of a catch is decided: a pool by its name, or open water (nil)
 local function Track(ctx, name)
     if ctx.tracked then return end
     ctx.tracked = true
@@ -418,7 +396,7 @@ local function Track(ctx, name)
     if not name and fm.db.openFish then for _, drop in ipairs(ctx.items or {}) do CountOpen(ctx.map, drop.id) end end
 end
 
--- answer: "yes", "no" or "none"; pick: the name of the pool the player chose among several candidates.
+-- answer: "yes", "no" or "none"; pick: the pool chosen among several candidates
 local function Answer(answer, pick)
     local ctx = popup.ctx
     if not ctx then return end
@@ -461,8 +439,7 @@ end
 
 local MAX_BUTTONS = 6
 
--- with a controller the D-pad answers while the question is on screen. Three answers
--- side by side: left, down, right. A list of pools: up and down choose, right answers.
+-- With a controller the D-pad answers: three answers side by side are left, down, right; in a list up and down choose, right answers.
 local PAD_ROW = { "PADDLEFT", "PADDDOWN", "PADDRIGHT" }
 local helpers = {}
 
@@ -524,8 +501,7 @@ local function BuildPopup()
     fm.On("PLAYER_REGEN_DISABLED", PadClear)
 end
 
--- Shows the question: specs = { { label, answer, pick }, ... }. Yes / No / Don't know sit side by side, a list of
--- pools one under the other. `why` = what makes it ask.
+-- specs = { { label, answer, pick }, ... }: Yes / No / Don't know side by side, a list of pools one under the other. why = what makes it ask.
 local function Layout(question, why, specs, vertical)
     local pad, top = fm.NOTICE_PAD, popup.Write(question, why) + 10
     popup:SetHeight(top + 24 * (vertical and #specs or 1) + pad - 2)
@@ -549,7 +525,7 @@ local function Layout(question, why, specs, vertical)
     end
 end
 
--- The pool of this catch is certain enough to learn its loot: what it is known for, and no other hovered pool is as likely.
+-- certain enough to learn its loot: it is known for it, and no other hovered pool is as likely
 local CLEAR = 5 -- times as large a share of its loot as of the next candidate's
 local function Sure(ctx)
     local list = ctx.hoverCandidates or {}
@@ -557,8 +533,7 @@ local function Sure(ctx)
     return ctx.hoverPool and not Mismatch(ctx) and not tie
 end
 
--- A short moment after a catch (the loot source and the items have arrived by then): hover and loot decide; asked is only
--- what they leave open, once per pool (the answer holds while it is fished).
+-- A moment after a catch, when source and items have arrived: hover and loot decide, only what they leave open is asked, once per pool.
 local function Ask(ctx)
     if not (ctx and not ctx.asked) then return end
     ctx.asked = true
@@ -577,7 +552,6 @@ local function Ask(ctx)
         ask = fm.db.poolAsk and (not state or state.count == 1)
     end
     if not ask then
-        -- a sure catch is a pool catch, so its loot counts for the pool too
         if Sure(ctx) then LearnLoot(ctx.hoverPool, ctx) end
         if ctx.hoverPool or not fm.CurrentPool() or (state and not state.hover) then Track(ctx, ctx.hoverPool or (state and state.name)) end
         return

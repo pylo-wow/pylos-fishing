@@ -1,4 +1,4 @@
--- Slash commands: /pf and /pylosfishing.
+-- /pf and /pylosfishing
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -16,13 +16,13 @@ local HELP = { -- also in the settings, under Help
 }
 fm.HELP = HELP
 
--- Key and controller commands change protected bindings: not in combat.
+-- these change protected bindings
 local function OutOfCombat()
     if InCombatLockdown() then fm.Print(L("Keys cannot be changed during a fight.")) return false end
     return true
 end
 
--- /pf pad and /pf padexit: no argument waits for a button press, "off" clears, a name assigns it.
+-- No argument waits for a button press, "off" clears, a name assigns it.
 local function PadCommand(field, rest, label)
     if rest == "" then
         fm.Print(L(label) .. ": " .. (fm.db[field] and fm.keys.Label(fm.db[field]) or L("not bound")) ..
@@ -70,7 +70,7 @@ local function KeyCommand(rest)
     fm.Redraw()
 end
 
--- records of earlier versions that nothing writes any more
+-- of earlier versions; nothing writes them any more
 local OLD_LOGS = { "castLog", "castLogFormat", "catchLog", "catchLogFormat", "openLog", "openTrace", "skillLog", "auraCatches", "itemInfo",
     "priceLog", "history", "poolAnswers", "poolAnswersFormat", "itemUses", "poolStats" }
 
@@ -96,7 +96,6 @@ local function Wipe()
     fm.Redraw()
 end
 
--- `anchor`: the button that asks for it
 function fm.AskWipe(anchor)
     local casts = 0
     for _, zone in pairs(fm.db.zoneStats) do casts = casts + (zone.casts or 0) end

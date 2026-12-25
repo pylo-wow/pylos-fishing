@@ -1,36 +1,27 @@
--- Immersion mode: the game's own "hide the interface" (Alt+Z, SetUIVisibility).
---
--- No alpha tricks, no cover frames, no frame lists: everything the game draws sits under UIParent, and a hidden
--- UIParent shows nothing, shows no tooltips, takes no mouse (the world gets every click, so the double
--- right-click works anywhere) and cannot be undone by the game putting a bar back (its Show calls run under a
--- hidden parent). Nameplates and other in-world UI follow the same switch, as with Alt+Z.
--- What has to stay (cast timer, fish window, catch effects) hangs on fm.Root() instead of on UIParent.
--- The state is read from UIParent, not guessed: Alt+Z, Esc, a cinematic or the game's own code showing UIParent
--- ends zen here as well.
--- The names of other players are switched off with game settings (Tuning.lua), nothing else is hidden by hand.
+-- Immersion mode: the game's own "hide the interface" (Alt+Z). A hidden UIParent shows nothing, takes no mouse and cannot be
+-- undone by the game showing a bar again. What stays hangs on fm.Root(). The state is read from UIParent: Alt+Z, Esc or a
+-- cinematic end it here as well. The names of other players go by game settings (Tuning.lua).
 
 local _, fm = ...
 
 local FADE_ALPHA = 0.35 -- the fish window while the mouse is elsewhere
 local CATCH_ALPHA = 0.6 -- the catch display, only slightly
 
---------------------------------------------------------------------
--- The root: a copy of UIParent that is not under it
---------------------------------------------------------------------
+---------------- the root: a copy of UIParent that is not under it
 
 local root
 local onWorld, homePending = false, false
 local rootPending = false -- scale or showing asked for in combat: the root holds protected buttons, it waits
 
--- Same rectangle and same scale as UIParent, so numbers (positions, offsets, sizes) mean the same under both.
+-- same rectangle and scale as UIParent: numbers mean the same under both
 local function FitRoot()
     if not root then return end
     if InCombatLockdown() then rootPending = true; return end
     root:SetScale(onWorld and UIParent:GetEffectiveScale() / WorldFrame:GetEffectiveScale() or 1)
 end
 
--- the root hangs on UIParent and moves to WorldFrame only for immersion mode. Under
--- WorldFrame the whole interface is drawn over it, whatever its frame strata. Not in combat (protected buttons).
+-- Under WorldFrame the whole interface is drawn over the root, whatever its strata: there only in immersion mode. Not in
+-- combat (protected buttons).
 local function HomeRoot()
     if not root then return end
     local world = fm.zenActive and true or false
@@ -48,11 +39,11 @@ local function FollowUIParent()
     root:SetShown(UIParent:IsShown() or fm.zenActive and true or false)
 end
 
--- Parent for the windows that stay in immersion mode. Follows UIParent (cinematics, Alt+Z) except in immersion mode.
+-- Parent for the windows that stay in immersion mode.
 function fm.Root()
     if root then return root end
     root = CreateFrame("Frame", "PylosFishingRoot", UIParent)
-    -- keeps its layer when it changes its parent (HomeRoot), and with it every frame under it
+    -- keeps its layer, and that of every frame under it, when the parent changes
     if root.SetFixedFrameStrata then root:SetFixedFrameStrata(true) end
     root:SetAllPoints(UIParent)
     FitRoot()
@@ -67,12 +58,7 @@ function fm.Root()
     return root
 end
 
---------------------------------------------------------------------
--- Own positions in immersion mode
---------------------------------------------------------------------
--- With the option zenOwnPos the windows (fish window, cast timer) are moved to positions of their own while zen
--- mode runs and back to the normal ones when it ends. A window moved in immersion mode saves to the zen position, the
--- normal one is not touched. Without a zen position the window stays where it is.
+---------------- own positions in immersion mode (zenOwnPos)
 
 -- Name of the saved position for the current mode: "windowPos" or "zenWindowPos".
 function fm.PosField(field)
@@ -82,7 +68,7 @@ end
 
 local placePending = false
 
--- Puts the windows where the current mode wants them (later when in combat: the fish window holds protected buttons).
+-- Puts the windows where the current mode wants them; in combat later: the fish window holds protected buttons.
 function fm.PlaceWindows()
     if InCombatLockdown() then placePending = true; return end
     placePending = false
@@ -111,12 +97,9 @@ fm.On("PLAYER_REGEN_ENABLED", function() -- what had to wait for the end of comb
     if placePending then fm.PlaceWindows() end
 end)
 
---------------------------------------------------------------------
--- Fading the fish window and the cast timer
---------------------------------------------------------------------
+---------------- Fading the fish window and the cast timer
 
--- The fish window with what hangs at it (Notice.lua), the journal and its small windows: one to the eye, so they fade together
--- and the mouse over one keeps all clear. frame(): the window or nil; over(): without it the frame's own rectangle counts.
+-- Fade together, and the mouse over one keeps all clear. frame(): the window or nil; over(): without it its own rectangle.
 local together = { { frame = function() return fm.PanelFrame and fm.PanelFrame() end,
     over = function(panel) return panel:IsMouseOver() or fm.OverHung ~= nil and fm.OverHung() end } }
 function fm.FadeTogether(frame, over) together[#together + 1] = { frame = frame, over = over } end
@@ -125,7 +108,7 @@ local fader
 local FADE_TIME = 0.15 -- seconds from clear to faint and back
 local goal = {} -- frame -> the alpha it is heading for
 
--- Looks where the mouse is (ten times a second) and says what every window should be heading for.
+-- ten times a second: what every window should be heading for
 local function Aim()
     local fading = fm.db.zenFade ~= false
     local onOne = false
@@ -146,7 +129,7 @@ local function Aim()
     if catches then goal[catches] = fading and CATCH_ALPHA or 1 end
 end
 
--- Every frame: a change of alpha runs over FADE_TIME instead of jumping (the whole range in that time).
+-- every frame: the whole range in FADE_TIME
 local function Approach(elapsed)
     local step = elapsed / FADE_TIME * (1 - FADE_ALPHA)
     for frame, target in pairs(goal) do
@@ -184,20 +167,11 @@ local function StopFade()
     if catches then catches:SetAlpha(1) end
 end
 
---------------------------------------------------------------------
--- On and off
---------------------------------------------------------------------
+---------------- On and off
 
--- Esc ends zen first (before the casting step of the game takes the key while the line is out). Not with
--- RegisterGameMenuEscHandler: registering from an addon taints the game's list of Esc handlers, and the game menu
--- then ran tainted ("PylosFishing has been blocked from an action only available to the Blizzard UI"). A frame that
--- listens to the keyboard only while immersion mode runs does the same without touching the game's code.
--- Every key goes on to the game: passing a key on is set before keys come, set in OnKeyDown it only counts for the
--- next key (in game, dev doc), and the first key after the start was swallowed (the cast key, W).
--- Esc is taken by an override binding on a button of our own while immersion runs. Should this client not let ESCAPE
--- be bound, the key frame ends immersion a moment later (then the game sees Esc too). Bindings change only out of
--- combat: one left in a fight is cleared after it. An open window of ours closes first (Window.lua), one for each press:
--- so the key frame stays quiet while the binding works.
+-- Esc ends immersion first. Not with RegisterGameMenuEscHandler: it taints the game menu ("blocked from an action only
+-- available to the Blizzard UI"). An override binding takes Esc; should this client not let it be bound, the key frame does it
+-- a moment later. Passing keys on has to be set before they come: set in OnKeyDown it counts for the next key only.
 local function EscBound()
     local action = GetBindingAction and GetBindingAction("ESCAPE", true)
     return type(action) == "string" and action:find("PylosFishingZenEsc", 1, true) ~= nil
@@ -279,20 +253,16 @@ end
 
 function fm.SwitchImmersion() fm.Immerse(not fm.zenActive) end
 
---------------------------------------------------------------------
--- What ends immersion mode
---------------------------------------------------------------------
+---------------- What ends immersion mode
 
--- Combat: the bars are needed. Whether an addon may show the interface in combat is not known; if it does not
--- work Alt+Z or Esc (the game's own keys) do.
+-- The bars are needed. If an addon may not show the interface in combat, Alt+Z or Esc do.
 fm.On("PLAYER_REGEN_DISABLED", function()
     if not fm.zenActive then return end
     Show()
     if UIParent:IsShown() then fm.ZenEnded() else fm.Print("immersion mode is still on: press Alt+Z or Esc.") end
 end)
 
--- Windows that nobody can see in immersion mode: a loot window that did not close (full bags, auto loot off), a
--- confirmation (bind on equip, summon, resurrect).
+-- Windows nobody can see: a loot window that did not close, a confirmation (bind on equip, summon, resurrect).
 fm.On("LOOT_OPENED", function()
     C_Timer.After(0.5, function()
         if fm.zenActive and LootFrame and LootFrame:IsShown() then fm.Immerse(false) end
@@ -302,7 +272,7 @@ fm.OnLogin(function()
     if type(StaticPopup_Show) == "function" then
         hooksecurefunc("StaticPopup_Show", function() if fm.zenActive then fm.Immerse(false) end end)
     end
-    -- reloaded or logged out during zen: the game comes back with the interface, the in-world part may not
+    -- reloaded or logged out in immersion mode: the names in the world may still be off
     if fm.char and fm.char.zenOn then
         fm.char.zenOn = nil
         pcall(SetUIVisibility, true)

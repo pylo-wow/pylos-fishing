@@ -1,5 +1,4 @@
--- BookParts.lua: what several pages of the journal show the same way: names, icons and prices of items, the items of a
--- zone or a session in their groups.
+-- What several pages of the journal show the same way: names, icons and prices, item groups, the box with details, cards.
 local _, fm = ...
 local L, LF = fm.L, fm.LF
 local parts = {}
@@ -43,14 +42,11 @@ function parts.Tip(id)
         or L("None caught with a price in the last 14 days: the price now"), L("Shift-click: link in the chat.") }
 end
 
--- a row of the item without cells
 function parts.Item(id) return { name = parts.Label(id), icon = parts.Icon(id), link = id, tip = parts.Tip(id) } end
 
---------------------------------------------------------------------
--- The box with the details
---------------------------------------------------------------------
+---------------- The box with the details
 
--- the small map: one made already (spots.DrawMap), or a zone with the waters and pools of this fish, `width` wide; without one, or if none are known for it (the trophy fish), with all of them
+-- One made already (spots.DrawMap), or a zone with the waters and pools of this fish; all of them when none are known for it.
 local small
 local function SmallMap(map, id, width)
     if not small then
@@ -61,11 +57,11 @@ local function SmallMap(map, id, width)
     return { host = small, height = fm.spots.Height(width) }
 end
 
--- what the edges, the space between the sides and the room of the scroll bars take of the box: in height, in width
+-- what edges and scroll bars take of the box, in height and in width
 local AROUND, BESIDE = 20, 50
 
--- The two sides of a box this high: lines at the left; at the right tiles (nil: none) and under them the map of a zone, as large as the
--- room is high. Second value: how wide the left side is. Without tiles and map there is only one side.
+-- The two sides of a box this high: lines at the left; tiles (nil: none) and the map of a zone at the right, as large as the room is
+-- high. Second value: the width of the left side.
 function parts.Sides(high, lines, tiles, map, item)
     high = high - AROUND - (tiles and list.HEIGHTS.tiles or 0)
     local width, right = math.floor(high * 1.5), {}
@@ -74,12 +70,9 @@ function parts.Sides(high, lines, tiles, map, item)
     return { lines, #right > 0 and right or nil }, fm.book.WIDTH - BESIDE - width
 end
 
---------------------------------------------------------------------
--- Items in groups
---------------------------------------------------------------------
+---------------- Items in groups
 
--- The head an item stands under, as in the fish window (CatchList.lua): fish, containers, the rest, and grey junk (a
--- cast below the skill of the water). What came out of containers is not listed: the containers are.
+-- As in the fish window (CatchList.lua), and grey junk apart. What came out of containers is not listed.
 local GROUPS = { { "fish", "Fish" }, { "box", "Containers" }, { "other", "Other" }, { "junk", "Junk" } }
 
 function parts.Group(id)
@@ -93,7 +86,7 @@ end
 local folded = {} -- [group] = true, for all pages, not saved
 local unfolded = {} -- [container] = true, the same
 
--- what an opened container ({ n, copper, items } of a journal entry) gave: its lines, and what it is worth
+-- its lines, and what it is worth; o = { n, copper, items }
 local function Contents(cid, o)
     local lines, value = {}, o.copper
     local function Line(id, row, n, worth)
@@ -110,9 +103,8 @@ local function Contents(cid, o)
     return lines, value
 end
 
--- All items under the heads of their groups, each group with its sums; a click on a head folds it. narrow: without the bars
--- and the price of one, which is in the tooltip too. opened: of a journal entry (Journal.lua), what came out of its containers is
--- under them; the opened ones are worth that, as in the value of the session (Worth.lua).
+-- The items under the heads of their groups with their sums; a click folds a group. narrow: without the bars and the price of one.
+-- opened: of a journal entry; opened containers are worth what came out, as in the value of the session (Worth.lua).
 function parts.Loot(items, narrow, opened)
     local all, groups = 0, {}
     for _, item in ipairs(parts.Sorted(items)) do
@@ -142,7 +134,7 @@ function parts.Loot(items, narrow, opened)
     for _, def in ipairs(GROUPS) do
         local key, g = def[1], groups[def[1]]
         if g then
-            local first = #lines == 0 -- the titles of the columns stand in the first head only
+            local first = #lines == 0 -- the titles of the columns stand there only
             if first then
                 lines[1] = { head = "", cells = Cells({ text = L("Count"), width = 44, color = list.GREY }, { text = L("Share"), width = 44, color = list.GREY },
                     { text = L("Each"), width = 66, color = list.GREY }, { text = L("Total"), width = 76, color = list.GREY }) }
@@ -174,7 +166,7 @@ function parts.Loot(items, narrow, opened)
     return lines
 end
 
--- The items caught most (no junk), at most `count`; the head leads to all of them (`all`: what a click does).
+-- the ones caught most (no junk), at most `count`; `all`: what a click on the head does
 function parts.Most(items, count, all)
     local rows, kinds, total = {}, 0, parts.Sum(items)
     for _, item in ipairs(parts.Sorted(items)) do
@@ -191,12 +183,9 @@ function parts.Most(items, count, all)
     return rows
 end
 
---------------------------------------------------------------------
--- Collector cards
---------------------------------------------------------------------
+---------------- Collector cards
 
--- a line { cards = { { id, n, tier, stars, name, icon, click, on = open }, ... } }: up to PER_ROW beside each other, the edge in the
--- colour of the tier, grey while locked, the open one tied to the box under it
+-- a line { cards = { { id, n, tier, stars, name, icon, click, on = open }, ... } }, up to PER_ROW; the open one is tied to its box
 local CARD_W, CARD_H, CARD_GAP, CARD_ICON = 126, 126, 9, 44
 local STAR = 12
 local LOCKED = { 0.30, 0.30, 0.30 }
@@ -221,8 +210,8 @@ local function CardTip(frame)
     GameTooltip:Show()
 end
 
--- From gold up: faint rays in the colour of the tier behind the icon, two stars turning slowly against each other, that breathe, the
--- higher the tier the brighter. By the clock, so a page drawn again does not disturb them, and on every card at another time.
+-- From gold up: rays that turn and breathe behind the icon. By the clock, so a page drawn again does not disturb them, and on every
+-- card at another time.
 local BREATH, FAINT, BRIGHT = 5, 0.12, 0.30 -- seconds from bright to bright, how bright
 local STARS = { { size = 2.5, turn = 50 }, { size = 2.0, turn = -70 } } -- in icons; seconds for a turn
 local function MakeRays(f)
@@ -232,7 +221,7 @@ local function MakeRays(f)
     mask:SetPoint("BOTTOMRIGHT", -2, 2)
     local rays = {}
     for i, star in ipairs(STARS) do
-        local t = f:CreateTexture(nil, "BORDER") -- over the ground, under the icon
+        local t = f:CreateTexture(nil, "BORDER")
         t:SetTexture("Interface/Cooldown/star4")
         t:SetBlendMode("ADD")
         t:SetSize(CARD_ICON * star.size, CARD_ICON * star.size)
@@ -252,7 +241,6 @@ local function Breathe(f)
     end
 end
 
--- the stars of a tier: `on` of three are reached
 function parts.Star(t, on) t:SetAtlas(on and "auctionhouse-icon-favorite" or "auctionhouse-icon-favorite-off") end
 
 local function MakeCard(row)
@@ -275,14 +263,14 @@ local function MakeCard(row)
     f.name:SetWidth(CARD_W - 10)
     f.tier = list.Text(f, "GameFontNormalSmall", "CENTER")
     f.tier:SetPoint("TOP", 0, -77)
-    f.stars, f.holes = {}, {} -- holes: dark ground of the empty ones, else they are lost on the lit card
+    f.stars, f.holes = {}, {} -- the empty ones, else they are lost on the lit card
     for i = 1, 3 do
         f.holes[i] = f:CreateTexture(nil, "ARTWORK", nil, 1)
         f.stars[i] = f:CreateTexture(nil, "ARTWORK", nil, 2)
         parts.Star(f.holes[i], true)
         f.holes[i]:SetVertexColor(0, 0, 0, 0.7)
         f.holes[i]:SetAllPoints(f.stars[i])
-        f.stars[i]:SetSize(STAR, STAR * 0.9) -- as wide as its picture
+        f.stars[i]:SetSize(STAR, STAR * 0.9)
         f.stars[i]:SetPoint("TOP", (i - 2) * (STAR + 2), -91)
     end
     f.count = list.Text(f, "GameFontHighlightSmall", "CENTER")
@@ -346,9 +334,7 @@ list.DRAW.cards = function(row, line)
     end
 end
 
---------------------------------------------------------------------
--- The skill check (SkillCheck.lua): { check = the big number, text = beside it }
---------------------------------------------------------------------
+---------------- the skill check: { check = the big number, text = beside it }
 
 list.MAKE.check = function(pane)
     local f = CreateFrame("Frame", nil, pane.canvas)

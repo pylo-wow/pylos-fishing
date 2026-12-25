@@ -1,12 +1,9 @@
--- Notice.lua: the small windows that come by themselves while you fish: an icon, a title, a line of text, an X, and what
--- the module puts under it. Two places: hanging at the fish window (fm.Hang: the camping window of Camping.lua, the event of
--- ExtraWindow.lua), or at the top of the screen (the pool question of Pools.lua, the news of News.lua).
+-- The small windows that come by themselves: hanging at the fish window (fm.Hang), or at the top of the screen.
 local _, fm = ...
 local WIDTH, PAD, ICON, GAP = 300, 12, 34, 12
 fm.NOTICE_W, fm.NOTICE_PAD, fm.NOTICE_GAP = WIDTH, PAD, GAP
 
--- Gives a frame these parts; f.Write(title, text) fills them and returns how high they are. Without an icon the texts
--- begin at the left edge.
+-- Gives a frame icon, title, text and X; f.Write(title, text) fills them and returns their height.
 function fm.DressNotice(f, icon, close)
     f:SetWidth(WIDTH)
     local x = icon and PAD + ICON + 10 or PAD
@@ -33,11 +30,9 @@ function fm.DressNotice(f, icon, close)
     end
 end
 
---------------------------------------------------------------------
--- What hangs at the fish window: under it, over it when the screen has no room there. The frames are children of the fish
--- window, so they come, go, fade and scale with it. A frame with a look and a slide of its own (Camping.lua) has:
--- full = its height when it is open, Placed(below) = called when it was placed, tab = its button at the fish window.
---------------------------------------------------------------------
+---------------- what hangs at the fish window
+-- Under it, or over it when the screen has no room. A frame with a slide of its own (Camping.lua) has: full = its height when
+-- open, Placed(below) = called when placed, tab = its button at the fish window.
 
 local hung = {} -- { frame, order, secure = holds protected buttons: not moved in a fight }, the nearest one first
 local below = true
@@ -73,7 +68,7 @@ function fm.PlaceHung()
     end
 end
 
-function fm.OverHung() -- the mouse is on one of them (Zen.lua)
+function fm.OverHung()
     for _, h in ipairs(hung) do 
         local tab = h.frame.tab
         if h.frame:IsVisible() and h.frame:IsMouseOver() or tab and tab:IsVisible() and tab:IsMouseOver() then return true end

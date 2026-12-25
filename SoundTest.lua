@@ -1,11 +1,10 @@
--- Example sounds for the volume sliders (Settings.lua): play until stopped, at the volumes fishing mode has.
+-- Example sounds for the volume sliders: play until stopped, at the volumes fishing mode has.
 local _, fm = ...
 local soundTest = {}
 fm.soundTest = soundTest
 
 local GAP = 1 -- seconds between two examples
--- sound kits (SoundKit table of the game): splash of the bobber, reeling in, coins / music of a forest, a jungle, plains /
--- the sea, a lake, a jungle / greetings of townspeople
+-- splash, reeling in, coins / music of a forest, a jungle, plains / the sea, a lake, a jungle / townspeople
 local KITS = {
     SFX = { 3355, 3407, 120 },
     Music = { 2523, 5494, 2528 },
@@ -17,9 +16,9 @@ local CHANNELS = { volumeSFX = { "SFX" }, volumeMusic = { "Music" }, volumeAmbie
     volumeMaster = { "SFX", "Music", "Ambience", "Dialog" } } -- all together, like fishing
 
 local playing          -- option field whose examples play, nil: none
-local serial = 0       -- counts up with every start and stop: older timers do nothing
+local serial = 0       -- older timers do nothing
 local handles = {}     -- channel -> handle of the running sound
-local at = {}          -- channel -> place in its list, so that the next start brings another example
+local at = {}          -- place in its list: the next start brings another example
 local music = false    -- PlayMusic is on
 
 local function Next(channel, mine)
@@ -61,7 +60,7 @@ function soundTest.Toggle(field)
     for _, channel in ipairs(CHANNELS[field]) do Next(channel, serial) end
 end
 
--- The music was silent and is not any more: the game does not take it up on its own.
+-- The game does not take the music up again on its own.
 function soundTest.MusicAgain()
     if not music then return end
     local mine = serial

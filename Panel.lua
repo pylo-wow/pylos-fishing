@@ -1,9 +1,5 @@
--- The fish window: start/stop button, zone with skill bar, session, caught items.
--- Every block can be folded.
---
--- Layout: one pass (Layout) stacks the blocks from the top with a running y. Everything is anchored to the
--- window frame by offset, because protected buttons (the use-icons, the container button) refuse anchors on
--- frames that are not part of the window. Layout is skipped in combat; texts still update.
+-- The fish window. Layout stacks its blocks from the top. Everything is anchored to the window frame by offset: protected
+-- buttons refuse anchors on frames that are not part of it. No layout in combat; texts still update.
 
 local _, fm = ...
 local L, LF = fm.L, fm.LF
@@ -11,38 +7,35 @@ local L, LF = fm.L, fm.LF
 local WIDTH, PAD = 300, 14
 local INNER = WIDTH - 2 * PAD
 local INSET = 3-- the art of the heading bars ends inside their width
-local BODY = INNER - 2 * INSET     -- what stands under a bar
-local BAR_INSET = 5                -- the zone block stands this much further in on both sides, in line with the heading bars
-local HEAD_H = 24                  -- height of a block heading (a category bar)
-local GAP = 6                      -- space between two blocks
+local BODY = INNER - 2 * INSET
+local BAR_INSET = 5                -- the zone block, in line with the heading bars
+local HEAD_H = 24                  -- of a block heading
+local GAP = 6
 local TOP = 62                     -- the blocks start under the portrait
 local BUTTON_X = 64                -- the mode and immersion buttons start beside it
 local HALF = math.floor((WIDTH - BUTTON_X - PAD - 4) / 2)
 local GREY = "|cff999999"
 local PLUS, MINUS = "Interface/Buttons/UI-PlusButton-Up", "Interface/Buttons/UI-MinusButton-Up"
-local SORT_W, GROUPS_W, EACH_W = 47, 62, 50 -- the row above the list: three joined chips, two check boxes at the right end
-local SESSION_H = 76                 -- the session figures: two rows of three columns (label over figure)
-local STAT_W = math.floor(BODY / 3)           -- the three figures share the width evenly, each centred in its third
-local CHIP_H = 16                    -- height of the chips above the caught list
-local ROW_H = 18                     -- height of a line in the caught list (a 14 px icon plus air)
-local MIN_LINES, MAX_LINES = 5, 20     -- lines of the caught list shown at once (setting catchLines); more rows scroll with the mouse wheel
+local SORT_W, GROUPS_W, EACH_W = 47, 62, 50 -- three joined chips, two check boxes
+local SESSION_H = 76                 -- two rows of three figures
+local STAT_W = math.floor(BODY / 3)
+local CHIP_H = 16
+local ROW_H = 18                     -- a 14 px icon plus air
+local MIN_LINES, MAX_LINES = 5, 20     -- setting catchLines; more rows scroll
 local function Lines()
     local n = tonumber(fm.db and fm.db.catchLines) or MIN_LINES
     return math.max(MIN_LINES, math.min(MAX_LINES, math.floor(n + 0.5)))
 end
-local PER_HOUR_SECONDS = 60        -- gold and catches per hour only change this often (they jump with every catch) ...
+local PER_HOUR_SECONDS = 60        -- gold and catches per hour change this often (they jump with every catch) ...
 local PER_HOUR_FRESH = 10 * 60     -- ... but in the first minutes since the first cast with every catch
 
 local panel
 local parts = {}                   -- the pieces of the window by name
 local pendingMode                  -- mode changed in combat: handled when it ends
 
---------------------------------------------------------------------
--- Building
---------------------------------------------------------------------
+---------------- Building
 
--- A heading like a category of the Skills window; a click folds the block (db[flag]), not in combat (the icons
--- are protected).
+-- A click folds the block (db[flag]), not in combat (protected icons).
 local function FoldHead(label, flag, what)
     local h = CreateFrame("Button", nil, panel, "SkillsHeaderTemplate") -- its click acts on your skills: replaced
     h:SetSize(INNER, HEAD_H)
@@ -73,7 +66,7 @@ local function Text(width, justify, spacing, parent)
     return fs
 end
 
--- Where the window sits: the saved position of the current mode (immersion mode may have its own), else the normal one.
+-- the saved position of the current mode, else the normal one
 function fm.PlacePanel()
     if not panel then return end
     local pos = fm.char[fm.PosField("windowPos")] or fm.char.windowPos
@@ -85,9 +78,7 @@ function fm.PlacePanel()
     if fm.PlaceHung then fm.PlaceHung() end
 end
 
--- The window hangs by its top edge: when its height changes only the bottom moves. Anchors the window to its top
--- left corner where it stands and saves that (a position saved by the game after a drag, or an older one, may be
--- anchored at the middle or the bottom).
+-- Hangs the window by its top left corner where it stands, and saves that: when its height changes only the bottom moves.
 function fm.AnchorPanelTop()
     local left, top = panel:GetLeft(), panel:GetTop()
     if not left or not top then return end
@@ -97,17 +88,15 @@ function fm.AnchorPanelTop()
     fm.char[fm.PosField("windowPos")] = { "TOPLEFT", "BOTTOMLEFT", left * k, top * k }
 end
 
--- The hover light of a row or chip: a flat, faint white (the glow texture of the game looks like a blue smear when
--- it is stretched over a row).
+-- flat, faint white: the game's glow looks like a blue smear when stretched
 local function FlatHighlight(button)
     button:SetHighlightTexture("Interface/Buttons/WHITE8x8", "ADD")
     local tex = button:GetHighlightTexture()
     if tex and tex.SetVertexColor then tex:SetVertexColor(1, 1, 1, 0.1) end
 end
 
--- The portrait is a button with a life of its own. The icon sits in a round window the size of the ring and never
--- leaves it: under the mouse it zooms in, turns over like a card from the fishing icon to a book and lights up gold; pressed, it
--- sinks and dims; on release it springs back with a flash. A left click opens the journal, a right click the options; a drag on it still moves the window.
+-- The portrait button: under the mouse it zooms in, turns over from the fishing icon to a book and lights up; pressed it sinks,
+-- released it springs back. Left click: journal, right click: options, a drag moves the window.
 local function Portrait()
     local WINDOW = 56 -- the round window: what the template's portrait showed
     local portrait = CreateFrame("Button", nil, panel)
@@ -117,12 +106,12 @@ local function Portrait()
     portrait:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     portrait:RegisterForDrag("LeftButton")
     local template = type(panel.PortraitContainer) == "table" and panel.PortraitContainer.portrait
-    if template then template:SetAlpha(0) end -- the button draws the icon itself
+    if template then template:SetAlpha(0) end
     local mask = portrait:CreateMaskTexture()
     mask:SetTexture("Interface/CharacterFrame/TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetPoint("CENTER")
     mask:SetSize(WINDOW, WINDOW)
-    local disc = portrait:CreateTexture(nil, "ARTWORK", nil, -1) -- one even dark ground under the icon, also while it turns
+    local disc = portrait:CreateTexture(nil, "ARTWORK", nil, -1) -- one even ground, also while it turns
     disc:SetAllPoints(portrait)
     disc:SetColorTexture(0.07, 0.06, 0.05, 1)
     disc:AddMaskTexture(mask)
@@ -131,20 +120,20 @@ local function Portrait()
     icon:SetTexture("Interface/Icons/Trade_Fishing")
     icon:SetTexCoord(0.04, 0.96, 0.04, 0.96) -- without the icon's own edge
     icon:AddMaskTexture(mask)
-    local round = portrait:CreateMaskTexture() -- the icon is round itself: no square corners, however far it is zoomed out
+    local round = portrait:CreateMaskTexture() -- no square corners, however far it is zoomed out
     round:SetTexture("Interface/CharacterFrame/TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     round:SetAllPoints(icon)
     icon:AddMaskTexture(round)
-    local light = portrait:CreateTexture(nil, "OVERLAY") -- gold light over the icon, and the flash of a click
+    local light = portrait:CreateTexture(nil, "OVERLAY")
     light:SetAllPoints(portrait)
     light:SetTexture("Interface/Buttons/WHITE8x8")
     light:SetBlendMode("ADD")
     light:SetVertexColor(1, 0.78, 0.3)
     light:SetAlpha(0)
     light:AddMaskTexture(mask)
-    local IDLE, HOT, PRESSED = 0.78, 0.9, 0.7 -- zoom of the icon in its window: zoomed out, so the whole picture is seen
+    local IDLE, HOT, PRESSED = 0.78, 0.9, 0.7 -- zoomed out, so the whole picture is seen
     local FISH, BOOK = "Interface/Icons/Trade_Fishing", "Interface/Icons/INV_Misc_Book_09"
-    local zoom, speed, shade, shine, flash, turn = IDLE, 0, 1, 0, 0, 0 -- zoom and its speed; brightness; gold light; flash; 0 fishing icon .. 1 book
+    local zoom, speed, shade, shine, flash, turn = IDLE, 0, 1, 0, 0, 0 -- turn: 0 fishing icon .. 1 book
     local hover, down, face = false, false, FISH
     local function Draw()
         local width = math.max(0.03, math.abs(math.cos(math.pi * turn))) -- the card seen edge-on halfway
@@ -195,15 +184,14 @@ end
 local function BuildWindow()
     panel = CreateFrame("Frame", "PylosFishingPanel", fm.Root(), "PortraitFrameTemplate")
     panel:SetSize(WIDTH, 400)
-    -- the layer of the bags (MEDIUM). A click raises the
-    -- window above a bag, a click on the bag raises the bag (both top level). Tried in game with Baganator.
+    -- the layer of the bags, top level like them: the one clicked comes up
     panel:SetFrameStrata("MEDIUM")
     panel:SetToplevel(true)
     panel:SetClampedToScreen(true)
     panel:SetMovable(true)
     panel:EnableMouse(true)
     panel:RegisterForDrag("LeftButton")
-    panel:HookScript("OnSizeChanged", function() fm.PlaceHung() end) -- folded or longer: what hangs under it may need the other side
+    panel:HookScript("OnSizeChanged", function() fm.PlaceHung() end) -- what hangs under it may need the other side
     -- the window holds protected buttons: not movable or hideable in combat
     panel:SetScript("OnDragStart", function(self)
         if InCombatLockdown() then return end
@@ -215,7 +203,7 @@ local function BuildWindow()
         panel.dragged = nil
         panel:StopMovingOrSizing()
         fm.AnchorPanelTop()
-        fm.PlaceHung() -- under it or over it, where there is room
+        fm.PlaceHung()
     end
     panel:SetScript("OnDragStop", Drop)
     fm.On("PLAYER_REGEN_DISABLED", Drop) -- comes just before the fight locks it
@@ -223,7 +211,7 @@ local function BuildWindow()
     panel:SetPortraitToAsset("Interface/Icons/Trade_Fishing")
     Portrait()
     fm.SkillsBackground(panel)
-    -- positioned first: a window without an anchor is invisible, so a later error must not leave it that way
+    -- first: a window without an anchor is invisible, a later error must not leave it that way
     fm.PlacePanel()
 
     local close = panel.CloseButton
@@ -231,7 +219,6 @@ local function BuildWindow()
         if InCombatLockdown() then fm.Print(L("The window has to stay open until the fight is over.")) return end
         panel:Hide()
     end)
-    -- folds the window to the mode and immersion buttons (db.windowFolded)
     parts.fold = CreateFrame("Button", nil, panel)
     local cw, ch = close:GetWidth(), close:GetHeight() -- exactly as big as the close button
     parts.fold:SetSize(type(cw) == "number" and cw > 0 and cw or 24, type(ch) == "number" and ch > 0 and ch or 24)
@@ -263,7 +250,6 @@ local function BuildWindow()
         fm.ShowTip(self, "ANCHOR_TOP", { "Fishing mode", { "Click: start or stop. Shift-click: end the session and start a new one.", 1, 0.82, 0, true } })
     end)
     parts.mode:SetScript("OnLeave", function() fm.HideTooltip() end)
-    -- immersion mode (the game interface hidden, see Zen.lua) next to it
     parts.immersion = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     parts.immersion:SetSize(HALF, 22)
     parts.immersion:SetPoint("TOPLEFT", BUTTON_X + HALF + 4, -30)
@@ -280,19 +266,18 @@ local function BuildWindow()
     parts.zonePercent:SetPoint("RIGHT", parts.zoneHead, "RIGHT", -26, 0) -- left of the +/-
     parts.zoneTitle = Text(INNER - 116, "LEFT", nil, parts.zoneHead) -- on the bar, so its child
     parts.zoneTitle:SetPoint("LEFT", parts.zoneHead.Name, "RIGHT", 8, 0)
-    parts.zoneTitle:SetWordWrap(false) -- one line, the bar is not higher
+    parts.zoneTitle:SetWordWrap(false)
     parts.zone = fm.CreateZoneBlock(panel, BODY - 2 * BAR_INSET)
 
     parts.sessionHead = FoldHead("Session", "sessionCollapsed", "session")
-    parts.sessionHead:SetScript("OnEnter", function(self) -- the bar holds the times: the tooltip explains them
+    parts.sessionHead:SetScript("OnEnter", function(self)
         fm.ShowTip(self, "ANCHOR_RIGHT", fm.SessionTip(fm.session))
     end)
     parts.sessionTime = Text(150, "LEFT", nil, parts.sessionHead)
     parts.sessionTime:SetPoint("LEFT", parts.sessionHead.Name, "RIGHT", 8, 0)
-    parts.sessionTime:SetPoint("RIGHT", parts.sessionHead, "RIGHT", -26, 0) -- up to the +/-
+    parts.sessionTime:SetPoint("RIGHT", parts.sessionHead, "RIGHT", -26, 0)
     parts.sessionTime:SetWordWrap(false) -- one line, the bar is not higher
-    -- the figures of the session: caught, misses and their share of both; under them the catches per hour of
-    -- fishing, what a catch was worth on average and what the supplies cost
+    -- caught, misses and their share; catches per hour, what one was worth on average, what the supplies cost
     for i, label in ipairs({ "Caught", "Misses", "Miss rate", "Catches/h", "Value/catch", "Used up" }) do
         parts["statLabel" .. i] = Text(STAT_W, "CENTER")
         parts["statLabel" .. i]:SetText(GREY .. L(label) .. "|r")
@@ -308,18 +293,16 @@ local function BuildWindow()
     parts.caughtValue:SetPoint("LEFT", parts.caughtHead.Name, "RIGHT", 8, 0)
     parts.caughtValue:SetWordWrap(false)
 
-    -- every line of the list is a cell of its own at a fixed pitch: three texts with several lines would drift apart
-    -- as soon as the name lines (with icons) are taller than the others
+    -- a cell for every line: three texts with several lines would drift apart, as the lines with icons are taller
     parts.cells = {}
     parts.collapsed = {}                 -- heads ("g:fish") and containers (item id) folded in the list
-    -- the bar behind a row: its length is the share of the biggest row
+    -- its length is the share of the biggest row
     local function NewBar()
         local bar = panel:CreateTexture(nil, "ARTWORK")
         bar:SetHeight(ROW_H - 2)
         bar:SetColorTexture(0, 0, 0, 0)
         return bar
     end
-    -- the area of a row: click folds a head or container, shift-click links the item, hover shows the tooltip
     local function NewHit()
         local hit = CreateFrame("Button", nil, panel)
         hit:SetSize(BODY, ROW_H)
@@ -337,7 +320,7 @@ local function BuildWindow()
         return fs
     end
     parts.scroll, parts.total = 0, 0     -- rows scrolled off the top, rows in all
-    parts.listBox = CreateFrame("Frame", "PylosFishingCaughtList", panel) -- the area of the list, for the mouse wheel
+    parts.listBox = CreateFrame("Frame", "PylosFishingCaughtList", panel)
     parts.listBox:SetSize(BODY, Lines() * ROW_H)
     parts.track = panel:CreateTexture(nil, "ARTWORK")
     parts.track:SetColorTexture(1, 1, 1, 0.08)
@@ -350,7 +333,7 @@ local function BuildWindow()
         local scroll = math.max(0, math.min(maxScroll, parts.scroll - delta))
         if scroll ~= parts.scroll then parts.scroll = scroll; fm.Redraw() end
     end)
-    -- the cells follow the setting: more are made when it grows, the extra ones wait hidden in a pool
+    -- the extra ones wait hidden when the setting shrinks
     parts.cellPool = {}
     function parts.FitCells()
         local want = Lines()
@@ -367,25 +350,24 @@ local function BuildWindow()
     end
     parts.FitCells()
     parts.open = fm.boxes.CreateButton(panel, 0, 0, BODY) -- only shown when there is something to open
-    -- the chips above the list: the order (value, amount, name), the groups, and the price of one
     parts.chips = {}
-    parts.rule = panel:CreateTexture(nil, "ARTWORK") -- a hairline between the chips and the list
+    parts.rule = panel:CreateTexture(nil, "ARTWORK")
     parts.rule:SetSize(BODY, 1)
     parts.rule:SetColorTexture(1, 0.82, 0, 0.18)
     local function Chip(label, tip, isOn, onClick, x, toggle) -- toggle: the width of a check box
         local b = CreateFrame("Button", nil, panel)
         b.toggle, b.x = toggle, x
         b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        if toggle then -- a check box with its text: it is no sort order
+        if toggle then
             b:SetSize(toggle, CHIP_H)
             b.back = b:CreateTexture(nil, "BACKGROUND") -- the frame of the box
             b.back:SetSize(12, 12)
             b.back:SetPoint("LEFT")
-            b.hollow = b:CreateTexture(nil, "ARTWORK", nil, 0) -- dark inside
+            b.hollow = b:CreateTexture(nil, "ARTWORK", nil, 0)
             b.hollow:SetSize(10, 10)
             b.hollow:SetPoint("CENTER", b.back, "CENTER")
             b.hollow:SetColorTexture(0.05, 0.05, 0.05, 1)
-            b.fill = b:CreateTexture(nil, "ARTWORK", nil, 1) -- its tick
+            b.fill = b:CreateTexture(nil, "ARTWORK", nil, 1)
             b.fill:SetSize(6, 6)
             b.fill:SetPoint("CENTER", b.back, "CENTER")
             b.label:SetPoint("LEFT", b.back, "RIGHT", 4, 0)
@@ -420,16 +402,13 @@ local function BuildWindow()
     parts.built = true
 end
 
---------------------------------------------------------------------
--- Layout
---------------------------------------------------------------------
+---------------- Layout
 
 local function Place(frame, y, x)
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", panel, "TOPLEFT", x or PAD + INSET, -y)
 end
 
--- The slim bar right of the caught list: shows how far the list is scrolled; only when it scrolls at all.
 local function PlaceScrollbar()
     local show = parts.listTop and not fm.db.windowFolded and not fm.db.caughtCollapsed and parts.total > Lines()
     parts.track:SetShown(show and true or false)
@@ -448,8 +427,8 @@ local function PlaceScrollbar()
     parts.thumb:SetHeight(size)
 end
 
--- Folding hides everything below the mode and immersion buttons (what was shown, to show it again) and cuts the
--- window short. Not in combat (the open button is protected). fm.panelFolded keeps the open button hidden too.
+-- Folding hides everything below the mode and immersion buttons and notes what was shown. Not in combat (the open button is
+-- protected). fm.panelFolded keeps the open button hidden too.
 local KEEP = { mode = true, immersion = true, fold = true }
 local function Collect(list, obj, depth)
     if type(obj) ~= "table" or depth > 2 then return end
@@ -472,7 +451,7 @@ local function SetBodyHidden(hide)
             for _, part in pairs(cell) do part:Hide() end
         end
         parts.folded = nil
-        fm.boxes.Update() -- it shows itself only when there is something to open
+        fm.boxes.Update()
     end
 end
 
@@ -480,17 +459,14 @@ local function Arrow(head, folded)
     head.StateIcon:SetAtlas(folded and "common-button-list-plus" or "common-button-list-minus", true)
 end
 
--- folded, the window is lower than the corners of its frame art (95 high at the top,
--- 100 at the bottom, 16 above and 3 below the window, measured in game): they reach past each other and their side
--- bars stick out. So the corners are cut: the top ones keep TOP_KEEP pixels (the portrait ring), the bottom ones their
--- lowest BOTTOM_KEEP; they overlap a little (cut to meet, the side bar had a gap under the ring in game) and the top
--- ones are drawn over the bottom ones. The side edges between them hide. As NineSlice.lua does it, the texture
--- coordinates are set before the atlas and count inside it (0..1 is the whole corner).
+-- Folded, the window is lower than the corners of its frame art (95 px at the top, 100 at the bottom, 16 above and 3 below the
+-- window): cut, overlapping a little (cut to meet, a gap showed under the ring), the top ones over the bottom ones. The
+-- texture coordinates are set before the atlas and count inside it, as in NineSlice.lua.
 local FOLDED_H, TOP_KEEP, BOTTOM_KEEP = 62, 71, 40
 
 local function FitCorners(folding) fm.FoldCorners(panel, folding, TOP_KEEP, BOTTOM_KEEP) end
 
--- Stacks the blocks; sets the window height. Not in combat.
+-- Not in combat.
 local function Layout(session)
     local db = fm.db
     Place(parts.mode, 30, BUTTON_X)
@@ -521,7 +497,7 @@ local function Layout(session)
     end
     NextBlock(bottom)
 
-    -- session: no session means only the heading row
+    -- without a session only the heading
     local folded = (db.sessionCollapsed or not session) and true or false
     Arrow(parts.sessionHead, folded and session ~= nil)
     Place(parts.sessionHead, y, PAD)
@@ -541,8 +517,7 @@ local function Layout(session)
     end
     NextBlock(bottom)
 
-    -- caught, only with a session: the Open button (right under the heading, so it stays where it is when the list
-    -- grows; also while the list is folded), the chips and the list
+    -- the open button stands right under the heading: it stays there when the list grows, and while it is folded
     folded = (db.caughtCollapsed or not session) and true or false
     parts.caughtHead:SetShown(session ~= nil)
     if session then
@@ -557,7 +532,6 @@ local function Layout(session)
         bottom = top + 22
         top = bottom + 4
     end
-    -- the chips sit under the Open button, only for a list with items
     local chips = not folded and parts.hasItems and true or false
     for _, chip in ipairs(parts.chips) do
         chip:SetShown(chips)
@@ -592,9 +566,7 @@ local function Layout(session)
     if not (panel:GetPoint() or ""):find("TOP", 1, true) then fm.AnchorPanelTop() end -- an older position at the middle
 end
 
---------------------------------------------------------------------
--- Content
---------------------------------------------------------------------
+---------------- Content
 
 local function Clock(seconds)
     seconds = math.max(0, math.floor(seconds))
@@ -603,8 +575,7 @@ local function Clock(seconds)
     return ("%d:%02d"):format(m, sec)
 end
 
--- Tooltip of the session bar: the fold hint, and what the times mean; the share of the fishing time with a line in
--- the water ("utilization") tells how much of it was spent waiting for a bite instead of looting and recasting.
+-- the fold hint, and what the times mean
 function fm.SessionTip(s)
     local lines = { LF(fm.db.sessionCollapsed and "Click to show %s" or "Click to fold %s", L("session")) }
     if not s then return lines end
@@ -635,25 +606,25 @@ local function UpdateSession(s)
             parts.catchHour = math.floor((s.catches or 0) * 3600 / math.max(60, fm.FishingTime(s)) + 0.5) -- effective time, like the journal
             parts.perHourFor, parts.perHourAt, parts.perHour = s, now, perHour
         end
-        -- the bar of the list: the gold caught in the session (containers by what was inside), in brackets per hour
+        -- the gold caught (containers by what was inside), in brackets per hour
         parts.caughtValue:SetText(("%s (%s/h)"):format(fm.ShortMoney(value, true), fm.ShortMoney(parts.perHour, true)))
         local cost = fm.worth and fm.worth.Spent(s) or 0
         local caught, misses = s.catches or 0, (s.escapes or 0) + (s.missed or 0) -- reeled in too early or cancelled is none
         parts.statValue1:SetText(caught)
         parts.statValue2:SetText(misses)
         parts.statValue3:SetText(caught + misses > 0 and math.floor(misses / (caught + misses) * 100 + 0.5) .. "%" or "-")
-        parts.statValue6:SetText(cost > 0 and fm.ShortMoney(cost, true) or "-") -- costs of lures, food, potions
-        local total, fishing = fm.RealSeconds(s), fm.FishingTime(s) -- fishing: casts and the gaps between them (Session.lua)
+        parts.statValue6:SetText(cost > 0 and fm.ShortMoney(cost, true) or "-")
+        local total, fishing = fm.RealSeconds(s), fm.FishingTime(s)
         parts.statValue4:SetText(parts.catchHour)
         parts.statValue5:SetText(caught > 0 and fm.ShortMoney(value / caught, true) or "-")
         local active = total > 0 and math.min(100, math.floor(fishing / total * 100 + 0.5)) .. "%" or "-"
-        -- the bar of the session: effective time / total time (active), and whether it is paused
+        -- effective time / total time (active)
         parts.sessionTime:SetText(("%s/%s (%s)"):format(Clock(fishing), Clock(total), active) .. (s.realSince and "" or (" |cffff9933" .. L("paused") .. "|r")))
     end
 end
 
--- A row of a new catch stays invisible while its icon flies in (Flight.lua), then fades in. held[id] = latest time
--- the row stays hidden anyway (a lost flight must not hide it for good); fading[id] = start of its fade-in.
+-- A row of a new catch stays invisible while its icon flies in (Flight.lua). held[id] = latest time it stays hidden (a lost
+-- flight must not hide it for good); fading[id] = start of its fade-in.
 local HOLD_MAX, FADE = 6, 0.3
 local held, fading = {}, {}
 local watcher
@@ -685,7 +656,7 @@ local function WatchRows()
     if not next(held) and not next(fading) then watcher:Hide() end
 end
 
--- Flight.lua: the row of item `id` stays invisible until ReleaseCatchRow (the icon is nearly there).
+-- until ReleaseCatchRow
 function fm.HoldCatchRow(id)
     watcher = watcher or CreateFrame("Frame")
     watcher:SetScript("OnUpdate", WatchRows)
@@ -697,7 +668,7 @@ function fm.ReleaseCatchRow(id)
     if held[id] then held[id] = nil; fading[id] = GetTime() end
 end
 
--- A bar fading out to the right (a plain colour where the client has no gradient); alpha 0 hides it.
+-- Fades out to the right; alpha 0 hides it.
 local function Paint(bar, r, g, b, a1, a2)
     bar:SetColorTexture(r, g, b, a1)
     if a1 > 0 and bar.SetGradient and CreateColor then
@@ -758,10 +729,9 @@ local function UpdateCaught(s)
     ApplyRowAlpha(GetTime())
 end
 
--- What the row `idx` of the list shows (a head, an item, what came out of a container).
 local function RowAt(idx) return parts.rowData and parts.rowData[parts.scroll + idx] end
 
--- A click on a row: a head or container folds, shift-click links the item in the chat.
+-- a head or container folds, a shift-click links the item
 function fm.CatchRowClick(idx)
     local row = RowAt(idx)
     if not row then return end
@@ -777,7 +747,7 @@ function fm.CatchRowClick(idx)
     fm.Redraw()
 end
 
--- The tooltip of a row: the price and where it comes from, the value of the pile and its share of the session.
+-- the price and its source, the value of the pile and its share of the session
 function fm.CatchRowTip(owner, idx)
     local row = RowAt(idx)
     if not row then return end
@@ -805,12 +775,11 @@ function fm.CatchRowTip(owner, idx)
         lines[#lines + 1] = grey(L("Shift-click: link in the chat."))
         local head, cook
         if fm.CookLines then head, cook = fm.CookLines(row.id) end -- (an "and" would keep only the first value)
-        if head then -- what cooking it would bring
+        if head then
             lines[#lines + 1] = { head, 1, 0.82, 0, true }
             for _, c in ipairs(cook) do lines[#lines + 1] = { c[1], 1, 1, 1, false, c[2] } end
         end
     end
-    -- on the side of the screen where there is room
     local x = panel:GetCenter()
     local left = x and UIParent:GetWidth() and x * panel:GetEffectiveScale() < UIParent:GetWidth() * UIParent:GetEffectiveScale() / 2
     fm.ShowTip(owner, left and "ANCHOR_RIGHT" or "ANCHOR_LEFT", lines)
@@ -818,7 +787,7 @@ end
 
 function fm.Redraw()
     if fm.settings and fm.settings.Refresh then fm.settings.Refresh() end -- an option changed by command or icon
-    -- parts.built: the window is only filled once BuildWindow ran through (a half built window has no buttons yet)
+    -- parts.built: a half built window has no buttons yet
     if not panel or not parts.built or not panel:IsShown() then return end
     parts.mode:SetText(fm.mode.on and ("|cff33ff33" .. L("Fishing") .. "|r") or L("Start fishing"))
     parts.immersion:SetText(fm.zenActive and (L("Immersion") .. ": |cff33ff33" .. L("on") .. "|r") or (L("Immersion") .. ": " .. L("off")))
@@ -835,17 +804,14 @@ function fm.Redraw()
     end
 end
 
---------------------------------------------------------------------
--- Targets for Flight.lua
---------------------------------------------------------------------
+---------------- Targets for Flight.lua
 
--- Where the icon of item `id` sits in the caught list, in UIParent coordinates; the list heading when the row is
--- scrolled out of sight. nil while the window is hidden or the list folded (the icon then just fades out).
+-- Where the icon of `id` sits in the list, in UIParent coordinates, else the heading; nil while hidden or folded.
 function fm.CaughtTarget(id)
     if not (panel and parts.built and panel:IsShown()) or fm.db.caughtCollapsed then return nil end
     local k = panel:GetEffectiveScale() / UIParent:GetEffectiveScale()
     local row = parts.rowOf and parts.rowOf[id]
-    local cell = row and parts.cells[row - parts.scroll] -- a row scrolled out of sight lands on the heading
+    local cell = row and parts.cells[row - parts.scroll] -- scrolled out of sight
     if cell and cell.name:IsShown() and cell.name:GetLeft() then
         return (cell.name:GetLeft() + 7) * k, (cell.name:GetTop() - ROW_H / 2) * k
     end
@@ -853,26 +819,24 @@ function fm.CaughtTarget(id)
     if x then return x * k, y * k end
 end
 
--- The skill bar of the zone block when it can be seen, else nil.
+-- nil when it cannot be seen
 function fm.SkillBarTarget()
     local bar = parts.zone and parts.zone.skill
     if panel and parts.built and panel:IsShown() and parts.zone:IsShown() and bar:IsShown() then return bar end
 end
 
---------------------------------------------------------------------
--- Showing and hiding
---------------------------------------------------------------------
+---------------- Showing and hiding
 
 local function ApplyModeNow()
     if InCombatLockdown() then pendingMode = true; return end
     pendingMode = false
-    if fm.mode.on and panel and not panel:IsShown() then panel:Show() end -- fishing mode on opens the window
+    if fm.mode.on and panel and not panel:IsShown() then panel:Show() end
     fm.Redraw()
 end
 fm.WhenMode(function() C_Timer.After(0, ApplyModeNow) end)
 fm.On("PLAYER_REGEN_ENABLED", function() if pendingMode then ApplyModeNow() end end)
 
--- Returns false when the window could not be changed (no window yet, or combat).
+-- False when the window could not be changed (none yet, or combat).
 function fm.ShowWindow(shown)
     if panel == nil then return false end
     if InCombatLockdown() then
@@ -890,13 +854,11 @@ function fm.SwitchWindow()
 end
 
 fm.OnLogin(function()
-    -- a failing build is shown at once with its line (a half built window stays black otherwise)
+    -- said at once with its line: a half built window stays black otherwise
     local ok, err = xpcall(BuildWindow, function(e) return tostring(e) .. " " .. (debugstack and debugstack(2, 2, 0) or "") end)
     if not ok then fm.Print("|cffff0000window build failed: " .. err .. "|r") return end
-    -- the window comes up at login only when the setting says so (default off), and not
-    -- on characters without Fishing
     local show = fm.db.showOnLogin and fm.ProfessionName() and true or false
-    panel:SetShown(show) -- a new frame is shown at once: hide it when it should not come up
+    panel:SetShown(show) -- a new frame is shown at once
 end)
 
 fm.OnTick(function() fm.Redraw() end)
