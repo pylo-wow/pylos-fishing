@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.1
+
+### Better
+- Less work for the game while you fish and on the maps.
+- The German texts are reworked and use the terms of the German game.
+
+### Fixes
+- Your weapons come back also when you put the fishing pole on by hand.
+- Fishing mode ended with a weapon in hand: your usual armor comes back at once, not after the next fight.
+- Containers opened from the bags have a row of their own in the fish window, so the rows add up to the value of the session.
+- A container with nothing but coins counts as an opening in the chances of its items.
+- Pools of the Stranglethorn Extravaganza no longer count at their place on the map and in their loot either.
+- Another player's linked recipes are no longer taken for your own.
+- A purchase in the Extravaganza counts only when you really got the item.
+- A shaman's Water Walking is recognized in every language, floating wreckage also in the German game.
+- An open pool map shows the right pool after you picked another one in the question.
+- The cast timer no longer shows an old lure as active when fishing mode starts, and the mount button shows its cooldown.
+- The caught list leaves no old rows behind when you show fewer, and a catch flies to its own row.
+
 ## 1.4.0
 
 ### Journal
