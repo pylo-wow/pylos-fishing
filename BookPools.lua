@@ -35,11 +35,11 @@ local function PoolBox(p)
     table.sort(zones, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
     for _, z in ipairs(zones) do if shownZone[p.name] == z.id then shown = z end end
     shown = shown or zones[1]
-    local lines = { { head = L("Zones") .. " " .. #zones, cells = { { text = L("per pool"), width = 70 }, { text = L("Pools"), width = 70 } } } }
+    local lines = { { head = L("Zones") .. " " .. #zones, cells = { { text = L("per pool"), width = 80 }, { text = L("Pools"), width = 70 } } } }
     for _, z in ipairs(zones) do
         local rate = fm.rates.Pool(p.name, z.id)
         lines[#lines + 1] = { name = z.name, on = z == shown, click = function() shownZone[p.name] = z.id; book.Refresh() end,
-            cells = { { text = rate and rate.perPool and Money(rate.perPool) or "-", width = 70 }, { text = tostring(z.n), width = 70 } } }
+            cells = { { text = rate and rate.perPool and Money(rate.perPool) or "-", width = 80 }, { text = tostring(z.n), width = 70 } } }
     end
     lines[#lines + 1] = { head = L("In one pool"), cells = { { text = L("Value"), width = 70 }, { text = L("on average"), width = 70 } } }
     for _, item in ipairs(p.inside) do

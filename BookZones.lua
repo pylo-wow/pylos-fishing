@@ -182,12 +182,12 @@ end
 
 -- open water and pools apart, and from how many pools an hour they are the better choice
 local function Rates(z)
-    local lines = { { head = L("Water"), cells = { { text = L("Gold/h"), width = 64 }, { text = L("rare finds"), width = 88 }, { text = L("counted"), width = 70 } } } }
+    local lines = { { head = L("Water"), cells = { { text = L("Gold/h"), width = 64 }, { text = L("rare finds"), width = 88 }, { text = L("counted"), width = 84 } } } }
     for _, side in ipairs({ { "Open water", z.open }, { "Pools", z.pools } }) do
         local rate, text, color = side[2], PerHour(side[2])
         lines[#lines + 1] = { name = L(side[1]), cells = { { text = text or "-", width = 64, color = color },
             { text = text and rate.rarePerHour > 0 and Money(rate.rarePerHour) or "-", width = 88, color = GREY },
-            { text = rate and (rate.pools > 0 and LF(rate.pools == 1 and "%d pool" or "%d pools", rate.pools) or fm.Duration(rate.secs)) or "-", width = 70, color = GREY } },
+            { text = rate and (rate.pools > 0 and LF(rate.pools == 1 and "%d pool" or "%d pools", rate.pools) or fm.Duration(rate.secs)) or "-", width = 84, color = GREY } },
             tip = { title = L(side[1]), L("With the way between the pools. A container counts with what is in it on average."),
                 L("Rare finds are in fewer than 1 of 50 catches. Grey: less than an hour, still mostly luck.") } }
     end
