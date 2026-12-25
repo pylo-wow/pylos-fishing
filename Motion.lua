@@ -47,7 +47,11 @@ end
 -- Draws them for an icon of `size`, lit at `at` (nil: dark); false when it is over.
 function motion.StepLight(burst, ring, size, at)
     local f = at and (GetTime() - at) / motion.LIGHT or 1
-    if f >= 1 then burst:Hide(); ring:Hide() return false end
+    if f >= 1 then
+        if burst.lit then burst.lit = nil; burst:Hide(); ring:Hide() end
+        return false
+    end
+    burst.lit = true
     local out = motion.Out(f)
     burst:SetSize(size * 1.4 * (1 + out), size * 1.4 * (1 + out))
     burst:SetRotation(out * 1.2)

@@ -265,7 +265,7 @@ function check.Groups(place)
     Group("Gear", gear, worth)
 
     -- lures and food: all there are. `auto`: what the cast key would take (check.Auto)
-    local function Used(name, set, bonusOf, auto, reach)
+    local function Used(name, set, bonusOf, auto)
         local items = {}
         for id, value in pairs(set) do
             local bonus, count = bonusOf(value), fm.ItemCount(id)
@@ -275,13 +275,12 @@ function check.Groups(place)
                     auto = bonus == auto.bonus }
             end
         end
-        Group(name, items, reach)
+        Group(name, items, auto.bonus)
         groups[#groups].auto = auto
     end
     local lure, food = check.Auto(place)
-    local info = check.Look(place)
-    Used("Lure", data.LURES, LureBonus, lure, info.lure)
-    Used("Food", data.FOODS, FoodBonus, food, info.food)
+    Used("Lure", data.LURES, LureBonus, lure)
+    Used("Food", data.FOODS, FoodBonus, food)
     return groups
 end
 

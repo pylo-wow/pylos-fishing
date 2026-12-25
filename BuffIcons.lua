@@ -278,28 +278,30 @@ local function AnimateQuick(strip, dt)
     local now = GetTime()
     for _, key in ipairs(ORDER) do
         local b = strip[key]
-        b.greyLevel = motion.Toward(b.greyLevel or 0, b.grey and 1 or 0, dt, motion.MOVE)
-        b.alpha = 1 - 0.4 * b.greyLevel
-        if b.icon.SetDesaturation then b.icon:SetDesaturation(b.greyLevel) else b.icon:SetDesaturated(b.grey) end
-        if not b.popAt then b.icon:SetAlpha(b.alpha) end
-        b.rim = motion.Toward(b.rim or 0, b.rimOn and 1 or 0, dt, motion.MOVE)
-        b.active:SetAlpha(b.rim)
-        b.active:SetShown(b.rim > 0)
-        if b.popAt then
-            local q = (now - b.popAt) / POP
-            if q <= 0 then
-                b.icon:SetAlpha(0)
-            elseif q < 1 then
-                local size = SIZE * q * (1.6 - 0.6 * q)
-                b.icon:SetAlpha(b.alpha)
-                b.icon:ClearAllPoints(); b.icon:SetPoint("CENTER"); b.icon:SetSize(size, size)
-            else
-                b.icon:ClearAllPoints(); b.icon:SetAllPoints()
-                b.popAt = nil
-                b.icon:SetAlpha(b.alpha)
+        if b.popAt or b.flashAt or b.greyLevel ~= (b.grey and 1 or 0) or b.rim ~= (b.rimOn and 1 or 0) then -- else it stands as it was drawn
+            b.greyLevel = motion.Toward(b.greyLevel or 0, b.grey and 1 or 0, dt, motion.MOVE)
+            b.alpha = 1 - 0.4 * b.greyLevel
+            if b.icon.SetDesaturation then b.icon:SetDesaturation(b.greyLevel) else b.icon:SetDesaturated(b.grey) end
+            if not b.popAt then b.icon:SetAlpha(b.alpha) end
+            b.rim = motion.Toward(b.rim or 0, b.rimOn and 1 or 0, dt, motion.MOVE)
+            b.active:SetAlpha(b.rim)
+            b.active:SetShown(b.rim > 0)
+            if b.popAt then
+                local q = (now - b.popAt) / POP
+                if q <= 0 then
+                    b.icon:SetAlpha(0)
+                elseif q < 1 then
+                    local size = SIZE * q * (1.6 - 0.6 * q)
+                    b.icon:SetAlpha(b.alpha)
+                    b.icon:ClearAllPoints(); b.icon:SetPoint("CENTER"); b.icon:SetSize(size, size)
+                else
+                    b.icon:ClearAllPoints(); b.icon:SetAllPoints()
+                    b.popAt = nil
+                    b.icon:SetAlpha(b.alpha)
+                end
             end
+            if not motion.StepLight(b.burst, b.ring, SIZE, b.flashAt) then b.flashAt = nil end
         end
-        if not motion.StepLight(b.burst, b.ring, SIZE, b.flashAt) then b.flashAt = nil end
     end
 end
 

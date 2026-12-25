@@ -575,11 +575,15 @@ local function StepBuffs(now, dt)
             b.x = motion.Glide(b.x, b.goalX, dt)
             b.grey = motion.Toward(b.grey, b.missing and 1 or 0, dt, motion.MOVE)
             b.low = motion.Toward(b.low, b.lowAt and now > b.lowAt and motion.Breath(now - b.lowAt, 1.2) or 0, dt, motion.MOVE) -- a lure about to run out breathes
-            b.icon:SetAlpha(b.level * (1 - 0.4 * b.grey) * (1 - 0.7 * b.low))
-            if b.icon.SetDesaturation then b.icon:SetDesaturation(b.grey) else b.icon:SetDesaturated(b.missing or false) end
-            for _, part in ipairs({ b.edge, b.left, b.hit }) do part:SetAlpha(b.level) end
-            b.icon:ClearAllPoints()
-            b.icon:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", b.x, -PAD - 8)
+            local still = b.level == 1 and b.x == b.goalX and b.grey == (b.missing and 1 or 0) and b.low == 0
+            if not (still and b.still) then
+                b.icon:SetAlpha(b.level * (1 - 0.4 * b.grey) * (1 - 0.7 * b.low))
+                if b.icon.SetDesaturation then b.icon:SetDesaturation(b.grey) else b.icon:SetDesaturated(b.missing or false) end
+                b.edge:SetAlpha(b.level); b.left:SetAlpha(b.level); b.hit:SetAlpha(b.level)
+                b.icon:ClearAllPoints()
+                b.icon:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", b.x, -PAD - 8)
+            end
+            b.still = still
             if not motion.StepLight(b.burst, b.ring, BUFF_SIZE, b.litAt) then b.litAt = nil end
             if b.gone and b.level == 0 then
                 b.key, b.gone, b.litAt = nil, nil, nil
@@ -724,6 +728,7 @@ local function DrawBuffs()
             local new = b.key ~= key
             if new then b.low = 0; b.level, b.x, b.grey, b.litAt = settled and 0 or 1, x, s.missing and 1 or 0, nil end
             if fresh then b.level, b.x, b.grey = 1, x, s.missing and 1 or 0 end
+            if new or fresh then b.still = nil end
             if settled and not s.missing and (new or b.missing) then b.litAt = GetTime() end
             b.key, b.gone, b.goalX, b.step, b.missing = key, nil, x, s.step, s.missing
             b.icon:SetTexture(s.texture)

@@ -260,7 +260,6 @@ function fm.ContainerContents(cid)
     local loot = fm.db.boxContents and fm.db.boxContents[cid]
     local opens = hits and hits.opens or 0
     local out, seen = { opens = opens, list = {} }, {}
-    if loot and (loot.copper or 0) > 0 and (loot.opened or 0) > 0 then out.copper = loot.copper / loot.opened end -- coins per opening
     local function Add(id)
         if seen[id] then return end
         seen[id] = true
@@ -285,7 +284,7 @@ function fm.ContainerContents(cid)
     return out
 end
 
--- Every container with data (opened by the addon or seen in the catches): { id, opens, list }, most opened first.
+-- Every container with data (opened by the addon or seen in the catches): { id, opens }, most opened first.
 function fm.JournalContainers()
     local ids, out = {}, {}
     for id in pairs(fm.db.containerHits or {}) do if fm.boxes.Is(id) then ids[id] = true end end
@@ -294,9 +293,9 @@ function fm.JournalContainers()
         for id in pairs(zone.items or {}) do if fm.boxes and fm.boxes.Is and fm.boxes.Is(id) then ids[id] = true end end
     end
     for id in pairs(ids) do
-        local inside = fm.ContainerContents(id)
+        local hits = fm.db.containerHits and fm.db.containerHits[id]
         local loot = fm.db.boxContents and fm.db.boxContents[id]
-        out[#out + 1] = { id = id, opens = math.max(inside.opens, loot and loot.opened or 0), list = inside.list, copper = inside.copper }
+        out[#out + 1] = { id = id, opens = math.max(hits and hits.opens or 0, loot and loot.opened or 0) }
     end
     table.sort(out, function(a, b)
         if a.opens ~= b.opens then return a.opens > b.opens end

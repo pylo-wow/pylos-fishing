@@ -68,7 +68,7 @@ local read = {} -- [map id] = its waters: { { map, key, name, pieces, layers, se
 function water.Of(mapID)
     local raw = mapID and fm.waters[mapID]
     if not raw or read[mapID] then return raw and read[mapID] end
-    local zone = { cols = raw.cols, rows = raw.rows, wide = raw.wide, tall = raw.tall, height = raw.height, byKey = {} }
+    local zone = { cols = raw.cols, rows = raw.rows, wide = raw.wide, tall = raw.tall, height = raw.height, byKey = {}, moved = {} }
     local tile = 0
     for i = 1, #raw, 3 do
         local area = math.abs(raw[i])
@@ -155,8 +155,11 @@ function water.Fished(mapID)
     local zone, by, out = water.Of(mapID), {}, {}
     if not zone then return out end
     for key, c in pairs(Saved(mapID, zone)) do
-        local one = zone.byKey[key]
-            or water.Near(zone, (key % zone.cols + 0.5) / zone.cols, (math.floor(key / zone.cols) + 0.5) / zone.rows, REACH)
+        local one = zone.byKey[key] or zone.moved[key]
+        if one == nil then -- a key from older shapes: the water that lies there now
+            one = water.Near(zone, (key % zone.cols + 0.5) / zone.cols, (math.floor(key / zone.cols) + 0.5) / zone.rows, REACH) or false
+            zone.moved[key] = one
+        end
         if one then
             for _, into in ipairs({ "items", "pool", "open" }) do
                 for id, qty in pairs(c[into]) do Add(by, one, into, id, qty) end

@@ -110,9 +110,13 @@ end
 fm.poolMap.Clusters = Clusters
 
 -- the kinds of pools that can appear at a place
+local kindsOf = {} -- [letters] = the answer
 local function KindsOf(letters)
-    local out = {}
+    local out = kindsOf[letters or ""]
+    if out then return out end
+    out = {}
     for letter in (letters or ""):gmatch("%a") do out[#out + 1] = KINDS[letter:byte() - 96] end
+    kindsOf[letters or ""] = out
     return out
 end
 
@@ -249,7 +253,10 @@ end
 
 -- [fish] = at how many places of a map its pools can appear. Second value true: a zone the addon has no places for, these are
 -- the ones fished so far.
+local fishOf = {} -- [the kinds of a zone] = the answer
 function fm.poolMap.Fish(mapID)
+    local all = fm.poolKinds[mapID]
+    if fishOf[all] then return fishOf[all], false end
     local out = {}
     local function Add(kinds)
         local seen = {}
@@ -258,8 +265,9 @@ function fm.poolMap.Fish(mapID)
             if fish and not seen[fish] then seen[fish], out[fish] = true, (out[fish] or 0) + 1 end
         end
     end
-    if fm.poolKinds[mapID] then
-        for letters in fm.poolKinds[mapID]:gmatch("%S+") do Add(KindsOf(letters)) end
+    if all then
+        for letters in all:gmatch("%S+") do Add(KindsOf(letters)) end
+        fishOf[all] = out
         return out, false
     end
     for _, c in ipairs(Clusters(mapID)) do
@@ -535,12 +543,21 @@ function fm.poolMap.ToMini(v, x, y) -- a place of the map: right and up of you, 
     return (east * v.cos + north * v.sin) / v.radius, (north * v.cos - east * v.sin) / v.radius
 end
 
+local VIEW = { "x", "y", "radius", "square", "sin", "cos", "halfW" }
+local drawn = {} -- the view the icons stand for
 local function UpdateMini() -- true while an icon is in sight
-    local any = false
     local mapID = fm.Whereabouts()
     local list = mapID and MiniPlaces(mapID) or {}
     local v = #list > 0 and fm.poolMap.View(mapID)
     if not v then list = {} end
+    local same = v and drawn.list == list
+    for _, key in ipairs(VIEW) do
+        same = same and drawn[key] == v[key]
+        drawn[key] = v and v[key]
+    end
+    drawn.list = list
+    if same then return drawn.any end -- you stand still
+    local any = false
     local size, alpha = fm.db.poolMiniSize, fm.db.poolMiniOpacity / 100
     for i = 1, math.max(#list, #near) do -- an icon keeps its place while it is in sight, so its tooltip stays
         local c, pin = list[i], near[i]
@@ -564,6 +581,7 @@ local function UpdateMini() -- true while an icon is in sight
         near[i] = pin or false
         any = any or inside
     end
+    drawn.any = any
     return any
 end
 
