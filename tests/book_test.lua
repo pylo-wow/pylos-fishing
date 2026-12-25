@@ -195,6 +195,7 @@ Row("All catches").buttons[1].scripts.OnClick(Row("All catches").buttons[1]); Ha
 eq(tip[1], nil, "no tooltip yet"); local r = Row("item10"); r.scripts.OnEnter(r); eq(tip[1], "item10", "tooltip")
 
 -- places: three counters, one at a time, a line opens
+do local at = book.Route(); book.Go({ tab = "zones", view = "zones", entry = at.entry }); Part("Places"); eq(book.Route().view, "zones", "a part leaves the table as it is"); book.Go(at) end
 Part("Places"); Has("[Waters 0] | <Sub-zones 2> | [Pools 1]", "the first with something in it")
 Has("Port | 60 | 67% | 225"); Click("Port"); Has("25% got away in the last 40 casts"); Has("item10 | 40 | 100%"); Click("Port"); HasNot("got away")
 Row("Waters 0").buttons[3].scripts.OnClick(Row("Waters 0").buttons[3]); Has("Big Wreckage | 7 | 100%"); HasNot("Bobber")

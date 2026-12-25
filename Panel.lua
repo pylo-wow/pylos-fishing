@@ -468,6 +468,9 @@ local function SetBodyHidden(hide)
         end
     elseif not hide and parts.folded then
         for _, obj in ipairs(parts.folded) do obj:Show() end
+        for _, cell in ipairs(parts.cellPool) do -- fewer lines chosen meanwhile
+            for _, part in pairs(cell) do part:Hide() end
+        end
         parts.folded = nil
         fm.boxes.Update() -- it shows itself only when there is something to open
     end

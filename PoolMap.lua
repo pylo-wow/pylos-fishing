@@ -436,7 +436,7 @@ function fm.DrawPoolPins(row, mapID, width, height, item, places)
         count = count + (spot.n or 0) + (spot.visits or 0)
         if spot.name then named = named + 1 end
     end
-    local shows = table.concat({ mapID, width, item or 0, #spots, count, named, fm.db.poolMapSize, fm.db.poolMapOpacity, tostring(fm.db.poolKnown), tostring(fm.db.poolMap) }, ":")
+    local shows = table.concat({ mapID, width, item or 0, #spots, count, named, fm.poolRev or 0, fm.db.poolMapSize, fm.db.poolMapOpacity, tostring(fm.db.poolKnown), tostring(fm.db.poolMap) }, ":")
     if places then
         shows = { "session", mapID, width, fm.db.poolMapSize, fm.db.poolMapOpacity }
         for _, p in ipairs(places) do

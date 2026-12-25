@@ -82,7 +82,7 @@ end
 -- items = { [itemID] = count }, opened[chestID][itemID] = count and openedN[chestID] = openings counted, copper[chestID]
 -- = coins. view = { groups = bool, each = bool (the price of one, not of the pile), collapsed = { ["g:fish"] = true, [chestID] = true } }: with groups the entries
 -- stand under the heads Fish, Containers and Other; a collapsed head or container hides its lines. Returns rows,
--- rowOf = { [itemID] = index of its first row } for Flight.lua, the value of everything, and the biggest value shown
+-- rowOf = { [itemID] = index of its own row, else of the first under a container } for Flight.lua, the value of everything, and the biggest value shown
 -- in an item row (for the bars). A row is { kind = "group" | "item" | "inner" | "coins", id, count, value, each, shown, ... }.
 function fm.CatchRows(items, opened, openedN, copper, view)
     view = view or {}
@@ -100,7 +100,7 @@ function fm.CatchRows(items, opened, openedN, copper, view)
     local rows, rowOf = {}, {}
     local function Add(row)
         rows[#rows + 1] = row
-        if row.id and not rowOf[row.id] then rowOf[row.id] = #rows end
+        if row.id and (row.kind == "item" or not rowOf[row.id]) then rowOf[row.id] = #rows end
     end
     local function Emit(list)
         for _, e in ipairs(Sorted(list)) do

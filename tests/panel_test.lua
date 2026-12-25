@@ -217,6 +217,12 @@ local folded = Shown()
 ns.Redraw()
 assert(Shown() == folded, "folded: nothing reappears: " .. Shown() - folded)
 ns.db.windowFolded = false; ns.Redraw()
+-- fewer lines chosen while it is folded: the extra cells stay hidden when it opens
+do
+    local open5 = Shown(); ns.db.catchLines = 12; ns.Redraw(); ns.db.windowFolded = true; ns.Redraw()
+    ns.db.catchLines = nil; ns.Redraw(); ns.db.windowFolded = false; ns.Redraw()
+    assert(Shown() == open5, "no rows left over: " .. Shown() - open5)
+end
 ns.session = { catches = 3, casts = 9, items = { [6291] = 2 }, segSince = 90 }
 ns.Redraw()
 

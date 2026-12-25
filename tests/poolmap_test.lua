@@ -85,6 +85,11 @@ assert(math.abs(at[row.poolPins[1]][1] - 450) < 1e-6 and math.abs(at[row.poolPin
 local first = row.poolPins[1].cluster
 ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolPins[1].cluster == first, "not again")
 ns.db.poolSpots[7][1].n = 9; ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolPins[1].cluster.pools["Sagefish School"].n == 9, "a new catch"); ns.db.poolSpots[7][1].n = 3
+do -- the player said it was another pool: as many catches, another name
+    ns.DrawPoolPins(row, 7, 900, 600); local spot = ns.db.poolSpots[7][1]; local name = spot.name
+    spot.name, ns.poolRev = "Floating Wreckage", 1; ns.DrawPoolPins(row, 7, 900, 600); assert(row.poolPins[1].cluster.pools["Floating Wreckage"], "the new name")
+    spot.name, ns.poolRev = name, 2; ns.DrawPoolPins(row, 7, 900, 600)
+end
 ns.DrawPoolPins(row, 7, 1800, 1200); assert(#row.poolPins == 2 and at[row.poolPins[1]][1] == 900, "zoomed: moved, not more")
 local tip = {}
 ns.Tooltip = function() return { SetOwner = function() end, SetText = function() end, AddLine = function(_, s) tip[#tip + 1] = s end, Show = function() end } end

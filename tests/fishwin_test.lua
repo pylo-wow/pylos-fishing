@@ -90,6 +90,8 @@ ns.mountButtons = { btn }
 UnitClassBase = function() return "SHAMAN" end; IsPlayerSpell = function(id) return id == 2645 end
 C_Spell = { GetSpellCooldown = function() end, GetSpellName = function() return "Ghost Wolf" end, GetSpellTexture = function() return "wolficon" end }
 db.mountChoice = "wolf"; ns.UpdateQuickBar(quick)
+C_Spell.GetSpellCooldown = function() return { startTime = 5, duration = 20 } end; ns.UpdateQuickBar(quick)
+assert(quick.mount.cooldown.set and quick.mount.cooldown.set[2] == 20, "a form on cooldown: the sweep runs"); C_Spell.GetSpellCooldown = function() end
 assert(quick.mount.icon.vals.tex == "wolficon", "form: its icon")
 assert(attrs.type1 == "macro" and attrs.macrotext1:find("/cast [noform] Ghost Wolf", 1, true) and attrs.type == nil, "form: macro on the left click")
 db.mountChoice = "travel"; ns.UpdateQuickBar(quick)
@@ -108,6 +110,10 @@ assert(#rows == 3 and rows[1].id == 13758 and rows[2].id == 6291 and rows[3].id 
 assert(rows[1].value == 37035 and rows[1].each == 12345 and rows[1].count == 3, "value of the pile")
 assert(total == 40035 and biggest == 37035, "total and biggest pile: " .. total .. " " .. biggest)
 assert(rowOf[13758] == 1 and rowOf[999] == 3, "row of an item")
+do -- a fish that also came out of a container above it: the flight goes to its own row
+    local list, at = rowsOf({ [13758] = 3, [6291] = 1 }, { [13758] = { [6291] = 2 } }, { [13758] = 1 })
+    assert(list[at[6291]].kind == "item", "its own row")
+end
 local name, value, count = ns.CatchCells(rows[2])
 assert(name:find("Brilliant") and count == 12 and value:find("^30") and value:find("s"), "cells: name, value of the pile, count: " .. value)
 assert(select(1, ns.CatchCells(rows[3])):find("%.%.%."), "uncached item shows ...")

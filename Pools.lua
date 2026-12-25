@@ -54,7 +54,7 @@ end
 
 -- Adds a catch from a pool to the saved spots.
 local function Learn(ctx, entry)
-    if not (ctx.map and ctx.x and ctx.y) then return end
+    if ctx.contest or not (ctx.map and ctx.x and ctx.y) then return end
     local w, h = MapYards(ctx.map)
     if not w then return end
     local x, y = Landing(ctx.x, ctx.y, ctx.facing, w, h)
@@ -90,6 +90,7 @@ end
 local function Enter(ctx, entry, hover)
     -- a hover pool has no spawn id of its own (the bobber's changes with every cast): same name and place is the same pool
     local same = state and state.map == ctx.map and (hover and state.hover and state.entry == entry or (not hover and state.spawn == ctx.lootSpawn))
+    fm.poolRev = (fm.poolRev or 0) + 1 -- the pins of an open map are drawn again (PoolMap.lua)
     state = { entry = entry, spawn = ctx.lootSpawn, map = ctx.map, x = ctx.x, y = ctx.y, facing = ctx.facing,
         count = same and state.count + 1 or 1, time = GetTime(), name = ctx.hoverPool, hover = hover }
     ctx.newPool = state.count == 1
@@ -131,7 +132,7 @@ local LOOT_KNOWN = 5     -- items seen from a pool (answers the player confirmed
 local POOL_WORDS = { "school", "swarm", "wreckage", "debris", "oil spill", "elemental water", "pure water",
     "churning water", "flotsam", "pool of fire", "tastyfish" }
 -- shortcut: guessed from the German pool names, not seen in game; "lfleck" is Ölfleck (lower() leaves the umlaut)
-local POOL_WORDS_DE = { "schwarm", "wrack", "treibgut", "lfleck", "elementarwasser", "reines wasser", "aufgewühltes wasser" }
+local POOL_WORDS_DE = { "schwarm", "wrack", "trümmer", "treibgut", "lfleck", "elementarwasser", "reines wasser", "aufgewühltes wasser" }
 local hovers = {} -- { name, time (last seen), map, x, y, pool }, oldest first
 
 local function PoolName(text)
@@ -335,6 +336,7 @@ end
 local function Decide(ctx)
     if not fm.db.poolSpots or ctx.decided then return end
     ctx.decided = true
+    ctx.contest = fm.extra.Running(ctx.map, time()) -- the tournament counts in no pool statistic
     if ctx.lootEntry and ctx.lootEntry ~= data.BOBBER_ENTRY then Enter(ctx, ctx.lootEntry); return end
     local list = Candidates(ctx)
     if InOpenSpot(ctx) and not (list[1] and list[1].hit > 0) then ctx.openSpot = true; state = nil; return end
@@ -390,7 +392,7 @@ local popup
 -- The items of a confirmed pool catch are what that pool gives: kept per pool name, so two pools side by side
 -- can be told apart by the loot next time.
 local function LearnLoot(name, ctx)
-    if not name then return end
+    if not name or ctx.contest then return end
     local all = fm.db.poolLoot
     if not all then all = {}; fm.db.poolLoot = all end
     local known = all[name]

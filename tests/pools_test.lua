@@ -10,12 +10,12 @@ C_Map = { GetMapWorldSize = function() return 1000, 1000 end } -- 1 yard = 0.001
 dofile(dir .. "/tests/frame_stub.lua")()
 local timers = {}
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
-local last
+local last, contest
 local ns = { pad = { Active = function() return false end },
     keys = {},
     LastCast = function() return last end, NewDialog = function() return CreateFrame("Frame") end, On = function() end, IsHidden = function() end, Print = function(s) printed[#printed + 1] = s end,
     Listen = function(ev, fn) handlers[ev] = fn end, OnInit = function(fn) local before = handlers.INIT; handlers.INIT = function() if before then before() end; fn() end end,
-    rates = { Skip = function() end }, data = { BOBBER_ENTRY = "35591" }, db = { poolSpots = {}, poolAsk = true },
+    rates = { Skip = function() end }, extra = { Running = function() return contest end }, data = { BOBBER_ENTRY = "35591" }, db = { poolSpots = {}, poolAsk = true },
     Whereabouts = function() return map end,
     MapPosition = function() return px, py end,
 }
@@ -258,6 +258,19 @@ now = now + 700; px = 0.5; Hover("Oily Blackmouth School")
 local r1, r2 = Bobber(0.5, 0.5), Bobber(0.5, 0.5, {})
 last = r1; handlers.CATCH({}); last = r2; timers[#timers]()
 assert(r1.asked and not r2.asked and not r2.decided, "the catch belongs to its own cast")
+-- while the tournament runs a pool is recognized, but neither its spot nor its loot is kept; "no" takes nothing back
+do
+    local function Kept() local n = 0
+        for _, spot in ipairs(ns.db.poolSpots[1]) do n = n + spot.n + spot.visits end
+        for _, items in pairs(ns.db.poolLoot) do for _, c in pairs(items) do n = n + c end end
+        return n
+    end
+    local kept = Kept()
+    contest = true; ns.db.poolAsk = false; now = now + 700; px = 0.5; Hover("Oily Blackmouth School"); Catch(Bobber(0.5, 0.5))
+    assert(ns.CurrentPool().entry == "Oily Blackmouth School" and Kept() == kept, "tournament: " .. Kept() - kept .. " counted")
+    contest = nil; Catch(Bobber(0.5, 0.5)); assert(Kept() > kept, "counted again after it"); ns.db.poolAsk = true
+end
+assert(ns.IsPoolName("Schwimmende Trümmer"), "the German name of Floating Debris")
 -- with a controller the D-pad is bound while the question is up, and given back with it
 local bound = {}
 InCombatLockdown = function() return false end

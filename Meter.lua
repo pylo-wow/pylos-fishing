@@ -280,6 +280,7 @@ local function Open()
     if InCombatLockdown() or not (fm.mode.on and fm.db.castTimer) then return end
     if not frame then BuildFrame() end
     hideAt, closing = nil, nil
+    if act and act.result and not frame:IsShown() then act = nil end -- it ended while the window was closed
     if not act and cast and cast.result then hideAt = GetTime() + KEEP.cast end -- its outcome came unseen
     Soon()
     if frame:IsShown() then return end -- on its way out: it comes back from where it is

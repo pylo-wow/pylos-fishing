@@ -110,7 +110,7 @@ end
 
 -- the game action a key already covers, nil when none or when it is ours
 function keys.Taken(key)
-    local ok, action = pcall(GetBindingAction, key, true)
+    local ok, action = pcall(GetBindingAction, key) -- without the overrides: ours stand there already
     if not ok or not action or action == "" or action:lower():find("pylosfishing", 1, true) then return nil end
     return action
 end

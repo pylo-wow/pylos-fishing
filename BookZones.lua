@@ -113,7 +113,7 @@ end
 -- The table
 --------------------------------------------------------------------
 
-local function Go(entry, part) book.Go({ tab = "zones", entry = entry, part = part }) end
+local function Go(entry, part) book.Go({ tab = "zones", view = book.Route().view, entry = entry, part = part }) end
 
 -- the gold per hour of Rates.lua, grey while it is still mostly luck
 local function PerHour(rate)

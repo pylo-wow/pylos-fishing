@@ -211,6 +211,10 @@ fire("UNIT_SPELLCAST_START", "player", "g", 8087)
 now = now + 5; tick()
 assert(has("Shiny Bauble"), "the lure stays on the bar")
 assert(drawn["Interface/Icons/Trade_Fishing"], "a plain cast has the fishing icon")
+-- a lure that ended while the window was closed is not shown when it opens again
+ns.mode.on = false; ns.castBar.Apply(); for _ = 1, 9 do tick() end
+casting = { name = "Bright Baubles", s = now, e = now + 5 }; fire("UNIT_SPELLCAST_START", "player", "h", 8088); fire("UNIT_SPELLCAST_SUCCEEDED", "player", "h", 8088)
+now = now + 60; ns.mode.on = true; ns.castBar.Apply(); texts = {}; tick(); assert(not has("Bright Baubles"), "an old lure"); casting = nil
 print("meter tests ok")
 -- a line that ran out has no catch; one that was cut off says so
 for _, case in ipairs({ { 30, "No catch", "Cast interrupted", "missed" }, { 4, "Cast interrupted", "No catch", "cut" } }) do

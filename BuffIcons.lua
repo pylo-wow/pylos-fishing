@@ -346,7 +346,7 @@ function fm.UpdateQuickBar(strip) -- `strip`: only for the tests
     local choice = fm.db.mountChoice
     local _, spellID, mountIcon = fm.MountInfo(choice or -1)
     Dress(mount, mountIcon or MOUNT_FALLBACK, not fm.CanMount(), 0, choice ~= nil and mountIcon == nil) -- crossed out: a choice that is gone
-    Sweep(mount, spellID and SpellCooldown(spellID))
+    if spellID then Sweep(mount, SpellCooldown(spellID)) else Sweep(mount) end -- (an "and" would keep only the first value)
     fm.UpdateQuickRims(strip)
 end
 
