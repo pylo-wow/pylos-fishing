@@ -46,6 +46,14 @@ fm.RememberContainer = Remember -- those that open by themselves too (Boxes.lua)
 
 ---------------- Recording what came out
 
+-- hits: in how many openings each item came out, for the chance shown in the journal
+local function Hits(cid)
+    local all = fm.db.containerHits
+    if not all then all = {}; fm.db.containerHits = all end
+    all[cid] = all[cid] or { opens = 0 }
+    return all[cid]
+end
+
 -- Returns the account log of the container and the session's table of what came out of it. Those out of the bags count too: they were fished.
 local function CountOpen(cid, opens)
     opens = opens or 1
@@ -53,6 +61,8 @@ local function CountOpen(cid, opens)
     local log = all[cid] or { opened = 0 }
     all[cid] = log
     log.opened = opens + (log.opened or 0)
+    local hits = Hits(cid) -- here and not in Opened: an opening with nothing but coins counts too
+    hits.opens = hits.opens + opens
     local s = fm.session
     if not s then return log, nil end
     s.opened = s.opened or {}
@@ -63,15 +73,9 @@ local function CountOpen(cid, opens)
 end
 
 -- items = { { id, qty }, ... }
-local function Opened(cid, items, opens)
+local function Opened(cid, items)
     if #items == 0 then return end
-    -- hits: in how many openings each item came out, for the chance shown in the journal
-    local all = fm.db.containerHits
-    if not all then all = {}; fm.db.containerHits = all end
-    local hits = all[cid] or { opens = 0 }
-    all[cid] = hits
-    hits.opens = hits.opens + (opens or 1)
-    local seen = {}
+    local hits, seen = Hits(cid), {}
     for _, item in ipairs(items) do
         if not seen[item.id] then seen[item.id] = true; hits[item.id] = (hits[item.id] or 0) + 1 end
     end
@@ -175,7 +179,7 @@ local function OnLootWindow()
             if #more > 0 then
                 awaitingChat = nil
                 -- the first report was empty, so this is the opening's first loot
-                if window.empty then window.empty = nil; Opened(window.id, more, 1) end
+                if window.empty then window.empty = nil; Opened(window.id, more) end
             end
         end
         return
@@ -204,7 +208,7 @@ local function OnLootWindow()
         Add(log, sess, item.id, item.qty)
         window.got[item.id] = (window.got[item.id] or 0) + item.qty
     end
-    Opened(id, items, 1)
+    Opened(id, items)
 end
 
 fm.On("LOOT_READY", OnLootWindow)
@@ -232,7 +236,7 @@ local function FlushChatLines()
     fm.containerAt = GetTime()
     local log, sess = CountOpen(cid, opens)
     for _, line in ipairs(lines) do Add(log, sess, line.id, line.qty) end
-    Opened(cid, lines, opens)
+    Opened(cid, lines)
 end
 
 fm.On("CHAT_MSG_LOOT", function(msg)
@@ -256,7 +260,7 @@ fm.On("CHAT_MSG_LOOT", function(msg)
         if not current.announced then -- the lines of one window come together: announce them once
             current.announced = true
             -- a slow line comes after 1.2 s
-            C_Timer.After(math.max(0.05, current.t + AFTER_OPEN - now), function() Opened(current.cid, current.items, 1) end)
+            C_Timer.After(math.max(0.05, current.t + AFTER_OPEN - now), function() Opened(current.cid, current.items) end)
         end
     else
         if not chatLines then chatLines = { t0 = now }; C_Timer.After(CHAT_WAIT, FlushChatLines) end

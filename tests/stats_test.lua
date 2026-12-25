@@ -95,49 +95,10 @@ rank = 103; handlers.SKILL_LINES_CHANGED[1]()
 local per, own = ns.skill.CatchesFor(110)
 assert(own == true and per == 1.5, "3 catches for 2 points: 1.5 per point, measured")
 assert(fired[#fired][1] == "SKILL_UP" and fired[#fired][2] == 103 and fired[#fired][3] == 101, "SKILL_UP fired")
--- the hour of every catch: server clock, computer clock, month; id 0 counts all catches
-GetGameTime = function() return 14, 30 end
-date = function(fmt) assert(fmt == "*t"); return { hour = 9, month = 3 } end
-C_DateAndTime = { GetCurrentCalendarTime = function() return { month = 4 } end }
 IsFishingLoot = function() return true end
 now = 1300; loot = { { link = "item:5", qty = 1 }, { link = "item:6", qty = 1 } }; handlers.LOOT_OPENED[1](); handlers["bus:CATCH"](fired[#fired][2])
-GetGameTime, date, C_DateAndTime = nil, nil, nil
 IsFishingLoot = function() return true end
 now = 1400; loot = { { link = "item:5", qty = 1 } }; handlers.LOOT_OPENED[1](); handlers["bus:CATCH"](fired[#fired][2])
-GetGameTime = function() return 14, 30 end
-C_DateAndTime = { GetCurrentCalendarTime = function() return { month = 4 } end }
--- per zone: casts and fish by server hour, fish by month
-ns.data.IS_FISH = { [5] = true }
-ns.NoteBiteCast(); ns.NoteBiteCast()
-handlers["bus:CATCH"](fired[#fired][2], { mapID = 1 })
-local zb = ns.db.zoneBites[1]
-assert(zb.casts[14] == 2 and zb.fish[5][14] == 1 and zb.months[5][4] == 1, "casts and the fish of the zone by hour and month")
-assert(zb.fish[6] == nil, "an item that is no fish is not counted")
-ns.data.CLAMS = { [6] = true }
-handlers["bus:CATCH"]({ { id = 6, qty = 1 } }, { mapID = 1 })
-assert(zb.fish[6][14] == 1 and zb.months[6][4] == 1 and zb.casts[14] == 2, "a clam is counted like a fish")
-ns.data.CLAMS = nil; zb.fish[6], zb.months[6] = nil, nil
-GetGameTime = function() return (function() end)() end -- hidden clock: nothing counted
-handlers["bus:CATCH"](fired[#fired][2], { mapID = 1 }); ns.NoteBiteCast()
-assert(zb.casts[14] == 2 and zb.fish[5][14] == 1, "no clock: nothing counted")
-GetGameTime, C_DateAndTime = nil, nil
--- the cast log counts into zoneBites once, at login
-ns.db.zoneBites, ns.db.zoneBitesFromLog = {}, false
-ns.db.castLog = { "1|3|10|9|Pond|0|0|1|2||0|catch|5.0|5:1,6:2|1", "1|3|10|9|Pond|0|0|1|2||0|missed|5.0||1",
-    (function() local t = {}; for i = 1, 30 do t[i] = "" end; t[2], t[4], t[12], t[14], t[28] = 15, 9, "catch", "5:1", 7; return table.concat(t, "|") end)() }
-ns.FillBitesFromLog()
-local from = ns.db.zoneBites[9]
-assert(from.casts[3] == 2 and from.casts[15] == 1 and from.fish[5][3] == 1 and from.fish[5][15] == 1 and from.fish[6] == nil, "casts and fish of the log lines")
-assert(from.months[5][7] == 1 and from.months[5][4] == nil, "the month of the newer lines")
-ns.FillBitesFromLog(); assert(from.casts[3] == 2, "only once")
--- the clams came later: one more pass over the log adds them, without counting the casts again
-ns.db.zoneBitesClams, ns.data.CLAMS = false, { [6] = true }
-ns.FillBitesFromLog()
-assert(from.fish[6][3] == 1 and from.casts[3] == 2 and from.fish[5][3] == 1 and ns.db.zoneBitesClams, "clams of the log, casts and fish not twice")
-ns.FillBitesFromLog(); assert(from.fish[6][3] == 1, "the clams only once")
-ns.data.CLAMS = nil
-ns.db.zoneBites = {}; ns.db.castLog = nil
-
 -- the outcome counts
 GetSubZoneText = function() return "Jaguero Isle" end
 C_Map = { GetPlayerMapPosition = function() return { GetXY = function() return 0.4567, 0.1234 end } end }

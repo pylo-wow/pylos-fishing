@@ -54,10 +54,14 @@ wall = sunday.time + 3 * 86400 -- Wednesday after it
 GetMerchantItemCostInfo = function(i) return 1 end
 GetMerchantItemCostItem = function(i, k) return "icon", 1, "|cff0070dd|Hitem:274026::::|h[Extravagant Extravaganza Coin]|h|r" end
 GetMerchantItemLink = function(i) return "|cff0070dd|Hitem:19979::::|h[Hook of the Master Angler]|h|r" end
-ex.Purchase(3, 1)
+local hooks = 0
+fm.ItemCount = function(id) return id == 19979 and hooks or 0 end
+ex.Purchase(3); H.advance(3)
+eq(sunday.bought, nil, "the bags were full: nothing bought")
+ex.Purchase(3); ex.Purchase(3); hooks = 1; H.advance(3) -- clicked twice, one coin
 eq(sunday.bought and sunday.bought[19979], 1, "the Hook was bought with the coin this week")
 GetMerchantItemCostItem = function(i, k) return "icon", 5, "|Hitem:6358::::|h[Oily Blackmouth]|h" end
-ex.Purchase(4, 1)
+ex.Purchase(4); hooks = 2; H.advance(3)
 eq(sunday.bought[19979], 1, "a purchase paid with something else is not noted"); eq(next(sunday.bought, 19979), nil, "only the coin purchase")
 H.emit(fm, "QUEST_TURNED_IN", 8224)
 eq(sunday.bought[19971], 1, "the first hand-in of a rare fish notes its reward"); eq(fm.db.extraDone[19806], true, "and marks the fish")

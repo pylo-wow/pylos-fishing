@@ -40,7 +40,7 @@ fm.Whereabouts = function() return whereID, whereName end
 GetSubZoneText = function() return subText end
 date = function() return "20.12." end
 time = function() return 5000 end
-fm.data = { TROPHY = {}, RARE = { [203] = true }, MORE_IN = { [99] = { 4 } }, FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, BITES = { [10] = "6:00 - 24:00" }, CLAMS = {},
+fm.data = { TROPHY = {}, RARE = { [203] = true }, MORE_IN = { [99] = { 4 } }, FISH = { 10, 99, 88 }, IS_FISH = { [10] = true, [99] = true, [88] = true }, BITES = { [10] = "6:00 - 24:00" },
     ZONE_BASE = { [1] = 130, [2] = 205, [3] = 205, [4] = 330, [1413] = -20 }, SUBZONE_BASE = { [3] = { [1227] = 330 } }, NEXT_RANK = {},
     CAMP_BUFFS = { { 1280341, "Uncommon Fishing" }, { 1280342, "Rare Fishing" } } }
 assert(loadfile(dir .. "/Worth.lua"))("PylosFishing", fm)
@@ -63,7 +63,7 @@ fm.db = { reopen = true, firstCatch = { [10] = { 5, 1 } }, zoneStats = {
     poolLoot = { ["Big Wreckage"] = { [10] = 6, [12] = 2 } }, fishRates = { [1] = { ["~open"] = { n = 60, secs = 3600, pools = 0, items = { [10] = 60, [12] = 1 } }, ["Big Wreckage"] = { n = 40, secs = 1800, pools = 20, items = { [10] = 80, [12] = 4 } } }, [2] = { ["~open"] = { n = 5, secs = 600, pools = 0, items = {} } } }, fishRatesFilled = true,
     catchSpots = { [1] = { [5] = { sub = "Port", items = { [10] = 30 } }, [9] = { sub = "", items = { [10] = 10 } } }, [2] = { [5] = { sub = "Coast", items = { [10] = 9 } } } },
     waterCatches = {},
-    zoneBites = { [1] = { casts = { [2] = 40 }, fish = { [10] = { [2] = 8 } } } }, containerHits = { [50] = { opens = 4, [500] = 3 }, [51] = { opens = 2, [500] = 2 } } } -- 51: opened, never fished, no card
+    containerHits = { [50] = { opens = 4, [500] = 3 }, [51] = { opens = 2, [500] = 2 } } } -- 51: opened, never fished, no card
 local rank = 200
 GetProfessions = function() return nil, nil, nil, 1 end
 GetProfessionInfo = function() return "Fishing", nil, rank, 300, nil, nil, nil, 0 end

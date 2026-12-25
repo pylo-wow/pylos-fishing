@@ -95,9 +95,6 @@ fm.DEFAULTS.account = {
     poolSpots = {},                -- [mapID] = { { entry, x, y, n catches, visits, last, name, trunks = { [item id] = n } }, ... } (Pools.lua)
     fishRates = {},            -- [mapID][pool name or "~open"] = { n catches, secs with the way, pools fished, items = { [id] = pieces } } (Rates.lua)
     fishRatesFilled = false,   -- what was fished before was counted into it once
-    zoneBites = {},            -- [mapID] = { casts = { [hour] = n }, fish = { [item id] = { [hour] = n } }, months = { [item id] = { [month] = n } } }, server hours (Stats.lua); shown nowhere
-    zoneBitesFromLog = false,  -- the cast log was counted into zoneBites once (Stats.lua)
-    zoneBitesClams = false,    -- the clams of the cast log were counted into zoneBites once (Stats.lua)
     catchSpots = {},           -- [mapID][field] = { sub, items = { [id] = n }, pool = { of these from a pool }, open = { ... }, at = { casts, x, y } } (CatchMap.lua)
     waterCatches = {},         -- [mapID][water] = { items = { [id] = n }, pool = { of these from a pool }, open = { ... } } (WaterMap.lua)
     catchSpotsFromLog = false, -- the cast log was counted into catchSpots once

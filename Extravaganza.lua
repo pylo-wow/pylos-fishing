@@ -142,19 +142,29 @@ function ex.Bought(item, qty)
     w.bought[item] = (w.bought[item] or 0) + (qty or 1)
 end
 
-function ex.Purchase(index, qty)
+local ARRIVES = 2 -- seconds a purchase may take; one the game refuses (bags full) never comes
+local buying = {} -- [item] = how many there were before the click
+
+function ex.Purchase(index)
     if not (GetMerchantItemCostInfo and GetMerchantItemCostItem and GetMerchantItemLink) then return end
     for i = 1, GetMerchantItemCostInfo(index) or 0 do
         local _, _, link = GetMerchantItemCostItem(index, i)
         if fm.LinkID(link) == COIN or (link and link:find("Extravaganza Coin", 1, true)) then
             local item = fm.LinkID(GetMerchantItemLink(index))
-            if item then ex.Bought(item, qty or 1) end
+            if item and not buying[item] then
+                buying[item] = fm.ItemCount(item)
+                C_Timer.After(ARRIVES, function()
+                    local got = fm.ItemCount(item) - buying[item]
+                    buying[item] = nil
+                    if got > 0 then ex.Bought(item, got) end
+                end)
+            end
             return
         end
     end
 end
 
-if hooksecurefunc then pcall(hooksecurefunc, "BuyMerchantItem", function(index, qty) ex.Purchase(index, qty) end) end
+if hooksecurefunc then pcall(hooksecurefunc, "BuyMerchantItem", function(index) ex.Purchase(index) end) end
 
 -- { { fish, reward, caught, done } ... }
 function ex.Rares()

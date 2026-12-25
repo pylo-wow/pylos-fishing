@@ -72,7 +72,8 @@ end
 
 -- of earlier versions; nothing writes them any more
 local OLD_LOGS = { "castLog", "castLogFormat", "catchLog", "catchLogFormat", "openLog", "openTrace", "skillLog", "auraCatches", "itemInfo",
-    "priceLog", "history", "poolAnswers", "poolAnswersFormat", "itemUses", "poolStats" }
+    "priceLog", "history", "poolAnswers", "poolAnswersFormat", "itemUses", "poolStats",
+    "zoneBites", "zoneBitesFromLog", "zoneBitesClams" }
 
 local function Wipe()
     wipe(fm.db.zoneStats)
@@ -80,7 +81,6 @@ local function Wipe()
     fm.db.journal = {}
     wipe(fm.db.boxContents)
     fm.db.containerHits = {}
-    fm.db.zoneBites = {}
     fm.db.catchSpots, fm.db.waterCatches = {}, {}
     fm.db.catchPrices, fm.db.catchValues = {}, {}
     fm.db.firstCatch = {}

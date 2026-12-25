@@ -191,8 +191,8 @@ end
 
 function supply.WaterWalk()
     local data, known = lookup("GetPlayerAuraBySpellID", WATER_WALKING)
-    if known and not data and C_UnitAuras.GetAuraDataBySpellName then
-        data, known = lookup("GetAuraDataBySpellName", "player", "Water Walking")
+    if known and not data and C_UnitAuras.GetAuraDataBySpellName then -- the one of a shaman: another id, the same name
+        data, known = lookup("GetAuraDataBySpellName", "player", C_Spell.GetSpellName(WATER_WALKING) or "Water Walking")
     end
     if not known then return end
     if not data then return 0 end

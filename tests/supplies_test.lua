@@ -88,8 +88,9 @@ auras[11319] = { expirationTime = now + 30 }; is(supply.WaterWalk(), 30, "second
 auras[11319] = { expirationTime = 0 }; is(supply.WaterWalk(), math.huge, "no end")
 auras[11319] = { expirationTime = SECRET }; is(supply.WaterWalk(), nil, "hidden end")
 auras[11319] = SECRET; is(supply.WaterWalk(), nil, "hidden aura")
+C_Spell = { GetSpellName = function(id) return id == 11319 and "Wasserwandeln" or nil end }
 auras = {}; C_UnitAuras.GetAuraDataBySpellName = function(unit, name)
-    assert(unit == "player" and name == "Water Walking", "lookup by name"); return { expirationTime = now + 9 }
+    assert(unit == "player" and name == "Wasserwandeln", "lookup by the name in the language of the client: " .. tostring(name)); return { expirationTime = now + 9 }
 end
 is(supply.WaterWalk(), 9, "found by name when the id finds nothing")
 auraThrows = true; is(supply.WaterWalk(), nil, "error"); auraThrows = false

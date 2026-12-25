@@ -87,7 +87,6 @@ fm.On("UNIT_SPELLCAST_CHANNEL_START", function(unit)
     if not fm.line.IsOut() then castStart = nil return end -- another channel: its end says nothing about fish
     castStart, stopTime = GetTime(), nil
     count("casts")
-    if fm.NoteBiteCast then fm.NoteBiteCast() end
     castSession = fm.RunningSession()
 end)
 

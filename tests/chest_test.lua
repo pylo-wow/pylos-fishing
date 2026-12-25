@@ -297,5 +297,12 @@ assert(db.boxContents[7100].copper == 800 + 250, "coins of quick openings: " .. 
 slotKinds = {}
 source = "Item-1-0-B"; now = 6010; ready(); money = 5100; handlers.PLAYER_MONEY(); closed()
 assert(not db.boxContents[7101].copper, "no money slot: no coins")
+-- nothing but coins: an opening like any other, for the chances too
+opens = db.containerHits[7101].opens
+loot, slotKinds, GetNumLootItems = {}, { [1] = 1 }, function() return 1 end
+GetLootSlotLink = function(i) return loot[i] and loot[i].link end
+local opened = db.boxContents[7101].opened
+now = 6020; ready(); closed()
+assert(db.boxContents[7101].opened == opened + 1 and db.containerHits[7101].opens == opens + 1, "only coins: counted for the chances")
 GetLootSourceInfo, C_Item = nil, nil
 print("chest tests ok")

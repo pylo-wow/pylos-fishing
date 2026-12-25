@@ -51,7 +51,7 @@ function spots.Water(ctx, pool)
     Count(ctx.map, ctx.sub, ctx.x, ctx.y, ctx.items or {}, pool and "pool" or "open")
 end
 
--- Once: the catches of the cast log (Stats.lua FillFromLog). Places came later: a save that has the catches gets only those.
+-- Once: the catches of the cast log (up to 1.2.0 one line per cast: 4 map, 5 sub-zone, 6 and 7 place, 14 items id:amount,...). Places came later: a save that has the catches gets only those.
 function spots.FillFromLog()
     local db = fm.db
     local into = not db.catchSpotsFromLog and "items" or not db.catchSpotsPlaced and "at"

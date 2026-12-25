@@ -269,7 +269,8 @@ local function Attach(form)
         local profession = recipeInfo and Profession()
         local base = recipeInfo and C_TradeSkillUI.GetBaseProfessionInfo()
         local kind = base and KINDS[base.profession]
-        if kind and not scanned[kind] then scanned[kind] = true; pcall(Snapshot, kind) end -- once per opening
+        -- once per opening; not the recipes of somebody else (linked, guild)
+        if kind and not scanned[kind] and Professions.InLocalCraftingMode() then scanned[kind] = true; pcall(Snapshot, kind) end
         local b = profession and fm.CraftCost(form.recipeSchematic, profession ~= COOKING)
         SetSlotPrices(form, b)
         if not b then panel:Hide() return end

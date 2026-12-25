@@ -172,8 +172,6 @@ data.BITES = {
 }
 -- the clam meat of the clams (cooking reagents, checked in the client data)
 data.CLAM_MEAT = Set({ 4655, 5503, 5504, 7974, 15924, 8959 }) -- and Raw Spinefin Halibut: cooked, but never fished
--- the clams (Small Barnacled, Thick-shelled, Big-mouth Clam): counted by hour like the fish (Stats.lua)
-data.CLAMS = Set({ 5523, 5524, 7973 })
 -- the fish an alchemy recipe is read for (Oily Blackmouth, Firefin Snapper, Stonescale Eel): oils
 data.ALCHEMY_FISH = Set({ 6358, 13754, 13422 })
 

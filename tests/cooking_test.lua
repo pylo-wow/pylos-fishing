@@ -75,6 +75,8 @@ form.reagentSlotPool = { EnumerateActive = function() return pairs({ [slot] = tr
 ProfessionsFrame = { CraftingPage = { SchematicForm = form } }
 local profession = 5
 C_TradeSkillUI = { GetBaseProfessionInfo = function() return { profession = profession } end }
+local mine = true -- the open window is the one of this character
+Professions = { InLocalCraftingMode = function() return mine end }
 attach()
 hook(form, { recipeID = 1 })
 local shown = table.concat(texts, "|")
@@ -106,8 +108,11 @@ C_TradeSkillUI.GetAllRecipeIDs = function() return { 100, 101, 102 } end
 C_TradeSkillUI.GetRecipeInfo = function(id) return { learned = known[id] or false, name = "Recipe " .. id } end
 C_TradeSkillUI.GetRecipeSchematic = function(id) return schematics[id] end
 attach(); profession = 5
-hide()
+hide(); mine = false
 hook(form, { recipeID = 1 })
+assert(not fm.db.knownRecipes, "the window of somebody else, by a link in the chat: not read")
+mine = true
+hook(form, { recipeID = 1 }) -- in the same opening: still read
 local kept = fm.db.knownRecipes["Pylo-Realm"].recipes
 assert(kept and kept[100] and not kept[101] and not kept[102], "only learned recipes with a fish are kept")
 -- 1 craft: 1.2 pieces (Master Chef 2/5) x 1000 = 1200; mats 2 x 400 + 35 = 835
@@ -146,6 +151,10 @@ hook(form, { recipeID = 1 })
 assert(kept[200] and kept[200].prof == "alchemy" and not kept[201] and kept[100], "alchemy: only the three fish, cooking stays")
 local head3, rows3 = fm.CookLines(3)
 assert(head3 == "Alchemy: profit per craft" and #rows3 == 1 and rows3[1][1] == "Recipe 200 x2", "alchemy heading and row: " .. tostring(head3))
+hide(); mine = false
+C_TradeSkillUI.GetAllRecipeIDs = function() return { 201 } end
+hook(form, { recipeID = 1 }); mine = true
+assert(kept[200] and kept[100], "somebody else's recipes do not replace the own ones")
 profession = 5
 kept[300] = { prof = "alchemy", out = 8, name = "Oil", min = 1, max = 1, reagents = { { 1, 1 } } }
 head3 = fm.CookLines(1)
