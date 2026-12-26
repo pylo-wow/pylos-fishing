@@ -64,7 +64,7 @@ end
 -- the size changes.
 local function RealScale(percent) return 0.9 * math.max(0.6, math.min(1.5, (percent or 100) / 100)) end
 function fm.WindowScale() return RealScale(fm.db and fm.db.windowScale) end
--- of the cast timer as a window, and in both looks of the catches at it
+-- of the cast window in its window look, and in both looks of the catches at it
 function fm.CastScale() return RealScale(fm.db and fm.db[fm.db.castLook == "arcs" and "arcScale" or "castScale"]) end
 
 -- the dark background of the game's Skills window

@@ -869,7 +869,7 @@ end
 local reported = false
 local function Try(fn, ...)
     local ok, err = pcall(fn, ...)
-    if not ok and not reported then reported = true; fm.Print("cast timer error: " .. tostring(err)) end
+    if not ok and not reported then reported = true; fm.Print("cast window error: " .. tostring(err)) end
 end
 CreateFrame("Frame"):SetScript("OnUpdate", function(_, elapsed)
     if not (frame and frame:IsShown()) then return end
@@ -978,11 +978,11 @@ function castBar.Toggle(arg)
     if arg ~= "reset" then
         fm.db.castTimer = not fm.db.castTimer
         castBar.Apply()
-        fm.Print(fm.db.castTimer and "The cast timer is shown while you fish." or "The cast timer stays hidden.")
+        fm.Print(fm.db.castTimer and "The cast window is shown while you fish." or "The cast window stays hidden.")
         return
     end
     fm.char.timerPos, fm.char.zenTimerPos, fm.char.arcPos, fm.char.zenArcPos = nil, nil, nil, nil
     castBar.Place()
-    fm.Print("The cast timer is back in its place.")
+    fm.Print("The cast window is back in its place.")
 end
 

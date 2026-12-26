@@ -160,7 +160,7 @@ local function fishing()
 end
 
 local function placeCast() fm.castBar.Place() end
--- dim what the other look of the cast timer does not use
+-- dim what the other look of the cast window does not use
 local function onlyWindow() return fm.db.castLook == "arcs" and "" or nil end
 local function onlyArcs() return fm.db.castLook ~= "arcs" and "" or nil end
 
@@ -189,16 +189,16 @@ local function display()
             { kind = "check", field = "minimapButton", label = "Minimap button", changed = function() fm.mapButton.Refresh() end,
               tip = "Left: fish window. Middle: fishing mode. Right: settings." },
         } },
-        { name = "Cast timer", options = {
-            { kind = "check", field = "castTimer", label = "Show the cast timer", changed = function() fm.castBar.Apply() end,
+        { name = "Cast window", options = {
+            { kind = "check", field = "castTimer", label = "Show the cast window", changed = function() fm.castBar.Apply() end,
               tip = "Shows what the key does now and next, the chance to land a fish, what works or is missing, and buttons for lure and food, draught and mount." },
-            { kind = "choice", field = "castLook", label = "Look of the cast timer", changed = placeCast,
+            { kind = "choice", field = "castLook", label = "Look of the cast window", changed = placeCast,
               options = { { "window", "Window" }, { "arcs", "Arcs around the character" } },
               tip = "Window: a bar in a small window. Arcs: the cast on the left of your character, what is left of lure and food on the right. Drag them by the big icon. The game does not tell where your character is on the screen, so they stand still when the camera moves. A change waits in a fight." },
             { kind = "choice", field = "themeCast", label = "Window: theme", idle = onlyWindow, changed = fm.ApplyTheme, options = fm.THEMES,
-              tip = "Background of the cast timer. The arcs have none." },
+              tip = "Background of the cast window. The arcs have none." },
             { kind = "slider", field = "castScale", label = "Window: size", min = 60, max = 150, unit = "%", idle = onlyWindow, changed = placeCast, deferred = true,
-              tip = "Scales the cast timer as a window and the catches above it. Waits in a fight." },
+              tip = "Scales the cast window and the catches above it. Waits in a fight." },
             { kind = "slider", field = "arcScale", label = "Arcs: size", min = 50, max = 250, unit = "%", idle = onlyArcs, changed = placeCast, deferred = true,
               tip = "Scales the arcs around the character and the catches beside them. Waits in a fight." },
             { kind = "slider", field = "arcOpacity", label = "Arcs: opacity", min = 10, max = 100, unit = "%", idle = onlyArcs,
@@ -234,7 +234,7 @@ local function display()
             { kind = "check", field = "hideChat", label = "Hide the chat", changed = retune,
               tip = "The chat windows, so whispers and messages of this addon too. Writing still works." },
             { kind = "check", field = "hideCastBar", label = "Hide the game's cast bar", changed = retune,
-              tip = "The game's own cast bar, for all casts. The cast timer of this addon stays." },
+              tip = "The game's own cast bar, for all casts. The cast window of this addon stays." },
             { kind = "check", field = "hidePadHelp", label = "Hide the controller button help", changed = retune,
               tip = "The game's list of controller buttons at the upper left." },
             { kind = "check", field = "hideSmall", label = "Hide small displays", changed = retune,
@@ -252,7 +252,7 @@ local function display()
         } },
         { name = "Effects", options = {
             { kind = "check", field = "catchEffects", label = "Catch display and skill-up light",
-              tip = "Name, value and total of a catch at the cast timer, then the icons fly into the window; a fish that gets away dives back. A skill-up lights the cast timer." },
+              tip = "Name, value and total of a catch at the cast window, then the icons fly into the window; a fish that gets away dives back. A skill-up lights the cast window." },
             { kind = "check", field = "catchSound", label = "Sound of valuable catches", dep = "catchEffects",
               tip = "For a green item or a catch worth much more than usual in the zone, in three steps: the more it is worth, the bigger the sound." },
             { kind = "check", field = "cardReveal", label = "Collector card reveal",
@@ -277,7 +277,7 @@ local function help()
         { name = "Chat commands", lines = commandLines },
         { name = "Reset", options = {
             { kind = "buttons", label = "Addon windows", buttons = { { "Reset window places", 170, resetPlaces } },
-              tip = "Fish window, cast timer and journal back to their standard places, also in immersion mode." },
+              tip = "Fish window, cast window and journal back to their standard places, also in immersion mode." },
             { kind = "buttons", label = "Options", buttons = { { "Reset all options", 170, askOptions } },
               tip = "All options back to standard. Keys, controller buttons, picked mount, the order of the caught list and records stay." },
             { kind = "buttons", label = "Everything", buttons = { { "Erase all records", 170, fm.AskWipe } },
@@ -294,7 +294,7 @@ local function controller()
               tip = "While fishing, the game's controller targeting skips mobs and players. In a fight it is back." },
             slot("padCast", "Fish", "Fish button", "Does what the cast key does, while fishing mode is on."),
             slot("padStop", "Reel in", "Reel-in button", "Gives up a cast: pulls the line in without a catch. Only while the line is out or a lure goes on."),
-            slot("padMount", "Mount", "Mount button", "Mounts and dismounts. Right click the mount button in the cast timer to pick a mount."),
+            slot("padMount", "Mount", "Mount button", "Mounts and dismounts. Right click the mount button in the cast window to pick a mount."),
             slot("padWalk", "Water walking", "Water walking button", "Drinks the draught when it is due; otherwise the game keeps the button."),
             { kind = "buttons", label = "All buttons", buttons = {
                 { "Use A, B, X, Y", 160, function() fm.pad.Defaults() end, tip = "A fishes, B gives up the cast, X drinks the draught, Y mounts." },

@@ -409,7 +409,7 @@ fm.OnLogin(function()
     fm.UpdateQuickBar()
 end)
 
--- for Zen.lua: it fades with the cast timer
+-- for Zen.lua: it fades with the cast window
 function fm.QuickFrame() return quick end
 fm.OnTick(function() fm.UpdateQuickBar() end)
 fm.On("UPDATE_SHAPESHIFT_FORM", function() fm.UpdateQuickRims() end)

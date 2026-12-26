@@ -68,7 +68,7 @@ local fader
 for _, f in ipairs(ALL_FRAMES) do if f.scripts.OnUpdate then fader = f end end
 assert(fader, "fader running")
 fader.scripts.OnUpdate(nil, 1); assert(panel.alpha == 0.35, "faded while the mouse is elsewhere")
-assert(meter.alpha == 0.35, "the cast timer fades too")
+assert(meter.alpha == 0.35, "the cast window fades too")
 quickWin = CreateFrame("Frame", "q"); quickWin:SetAlpha(meter.alpha)
 quickWin.IsMouseOver = function() return false end
 ns.QuickFrame = function() return quickWin end

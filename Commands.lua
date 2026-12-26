@@ -9,7 +9,7 @@ local HELP = { -- also in the settings, under Help
     "key F (or SHIFT-F, BUTTON4, off): the key that casts and reels in.",
     "pad, padexit, padmount, padwalk: controller buttons to fish, give up a cast, mount, drink the water walking draught. Alone: press the button next; or a name like PAD1, or off.",
     "reset: a new session.",
-    "meter: cast timer on or off. meter reset: back to its place.",
+    "meter: cast window on or off. meter reset: back to its place.",
     "minimap: the button on the minimap.",
     "news: what the last update brought.",
     "wipe: erase every record, after a question.",

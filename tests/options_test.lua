@@ -67,8 +67,8 @@ assert(select(2, option("hideChat")).name == "Game UI" and select(3, option("hid
 for _, field in ipairs({ "zenOwnPos", "zenFade" }) do assert(select(2, option(field)).name == "Game UI" and option(field).section == "Immersion mode", field) end
 assert(select(3, option("noSoftEnemy")).name == "Controller", "the controller setting is on the controller page")
 
--- everything of the cast timer is one entry; what the other look does not use is dim
-for _, field in ipairs({ "castTimer", "castLook", "themeCast", "castScale", "arcScale", "arcOpacity", "arcFadeButtons" }) do assert(select(2, option(field)).name == "Cast timer", field) end
+-- everything of the cast window is one entry; what the other look does not use is dim
+for _, field in ipairs({ "castTimer", "castLook", "themeCast", "castScale", "arcScale", "arcOpacity", "arcFadeButtons" }) do assert(select(2, option(field)).name == "Cast window", field) end
 assert(option("arcScale").idle() and not option("castScale").idle(), "the window is the standard")
 fm.db.castLook = "arcs"; assert(not option("arcFadeButtons").idle() and option("themeCast").idle()); fm.db.castLook = "window"
 
@@ -98,7 +98,7 @@ local reset = option(nil, "Options").buttons[1]
 reset[3](); assert(asked.title and asked.text and fm.db.windowScale == 130, "a question first"); asked.run()
 assert(fm.db.cardReveal == true and fm.db.windowScale == 100, "options back to the standard")
 assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
-assert(fm.db.castTimer == true, "the cast timer is back on")
+assert(fm.db.castTimer == true, "the cast window is back on")
 assert(fm.db.hideBar3 == true, "the choice of bars too")
 assert(fm.db.volumeMusic == nil, "the volume follows the player's own again")
 assert(fm.db.poolMapSize == 24 and calls.pins == 1, "pool icons too, the pins once")

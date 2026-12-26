@@ -1,4 +1,4 @@
--- The arc look of the cast timer (db.castLook): the cast on the left of the character, what is left of lure and food on the right,
+-- The arc look of the cast window (db.castLook): the cast on the left of the character, what is left of lure and food on the right,
 -- texts and buttons below. Meter.lua owns the parts and decides what they show, here is where they stand and what the arcs do.
 
 local _, fm = ...

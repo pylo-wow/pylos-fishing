@@ -97,7 +97,7 @@ fm.On("PLAYER_REGEN_ENABLED", function() -- what had to wait for the end of comb
     if placePending then fm.PlaceWindows() end
 end)
 
----------------- Fading the fish window and the cast timer
+---------------- Fading the fish window and the cast window
 
 -- Fade together, and the mouse over one keeps all clear. frame(): the window or nil; over(): without it its own rectangle.
 local together = { { frame = function() return fm.PanelFrame and fm.PanelFrame() end,
@@ -120,7 +120,7 @@ local function Aim()
         local frame = w.frame()
         if frame then goal[frame] = (fading and not onOne) and FADE_ALPHA or 1 end
     end
-    local meter = fm.castBar and fm.castBar.Frame() -- the cast timer fades the same way
+    local meter = fm.castBar and fm.castBar.Frame() -- the cast window fades the same way
     local quick = fm.QuickFrame and fm.QuickFrame() -- and the quick buttons beside it: one window to the eye
     local over = (meter and fm.castBar.IsOver()) or (quick and quick:IsMouseOver())
     if meter then goal[fm.castBar.veil] = (fading and not over) and FADE_ALPHA or 1 end -- it dims both

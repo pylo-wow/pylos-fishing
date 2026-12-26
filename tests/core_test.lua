@@ -50,7 +50,7 @@ assert(PylosFishingDB.autoSupplies == false and PylosFishingDB.keyPrepares == ni
 assert(PylosFishingDB.rightClickCast == false and PylosFishingDB.zoneStats, "live keys kept")
 assert(PylosFishingDB.rightClickCast == false and PylosFishingDB.zoneStats.zone == 1, "saved values kept")
 assert(PylosFishingDB.castTimer == true and PylosFishingDB.minimapButton == true, "defaults filled")
-assert(PylosFishingDB.castScale == 120, "the cast timer keeps the size it had with the fish window")
+assert(PylosFishingDB.castScale == 120, "the cast window keeps the size it had with the fish window")
 assert(PylosFishingDB.boxContents ~= nil and ns.db == PylosFishingDB and ns.char == PylosFishingCharDB)
 frameScripts.OnUpdate(nil, 5); assert(ticks == 0, "no ticks before login")
 frameScripts.OnEvent(nil, "PLAYER_LOGIN")
@@ -149,7 +149,7 @@ do
     for _, how in ipairs(kinds) do Build(how)(true, "built later") end
     ns.db.theme = "blizzard"; ns.ApplyTheme()
     for _, check in ipairs(checks) do check(false, "and back") end
-    do -- the journal and the cast timer have a theme of their own
+    do -- the journal and the cast window have a theme of their own
         made = {}; ns.SkillsBackground(Host({ Bg = Tex() }), "themeJournal", true); local glass
         for _, tex in ipairs(made) do if rawget(tex, "color") then glass = tex end end
         assert(glass.shown == true, "glass while the fish window has the stone"); ns.db.themeJournal = "blizzard"; ns.ApplyTheme(); assert(glass.shown == false, "changed for itself")
