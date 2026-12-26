@@ -74,6 +74,17 @@ local FADE_AND_SPARKS = 1.5
 local function Frame() stage.OnUpdate() end
 local function Run(seconds) for _ = 1, math.ceil(seconds / 0.05) do now = now + 0.05; Frame() end end
 
+-- the catch beside the options: stays, no sound, nothing is counted; follows the size, gone with the options
+do
+    local rang = 0; PlaySound = function() rang = rang + 1 end
+    local function Card(id) for _, fr in ipairs(made) do if fr.icon and fr.icon.tex == "icon" .. id and fr.shown then return fr end end end
+    ns.db.catchEffects = false; ns.flight.Demo(true); assert(not stage.shown, "not when the catches are off")
+    ns.db.catchEffects = true; ns.flight.Demo(true); ns.flight.Demo(true); Run(30)
+    assert(Card(13759) and Card(13759).name.text == "2x item13759" and Card(21150) and rang == 0 and not next(waits), "it stays")
+    ns.CastScale = function() return 1.5 end; Run(0.1); assert(Card(13759).scale == 1.5, "another size at once"); ns.CastScale = function() return 1 end
+    ns.flight.Demo(false); Run(2); assert(not Card(13759) and not stage.shown and not next(waits), "gone"); PlaySound = nil
+end
+
 -- catch: one card per kind above the cast bar (top at 100 + 26), with a total under them
 local function Card(tex) for _, fr in ipairs(made) do if fr.icon and fr.icon.tex == tex and fr.shown then return fr end end end
 local function Sums() -- the totals on screen, the newest (lowest) first

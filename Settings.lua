@@ -2,7 +2,8 @@
 --   page = { name, groups = { { name, options, note = grey text under them, empty = { last section, text while none of its options is shown },
 --            notes = { [section] = grey text under its title }, lines = function() return lines of List.lua end (in place of options) } } }
 --   option = { kind, field, label, tip, changed = function(value), visible = function, dep = field it hangs under (dim while that is off),
---              idle = function (why the option does nothing now, "" = only dim) }, and what its kind needs (see builders).
+--              idle = function (why the option does nothing now, "" = only dim), more = options its button leads to }, and what its kind
+--              needs (see builders).
 -- Every option has a row of its own, made when it is first shown.
 local _, fm = ...
 
@@ -32,12 +33,14 @@ end
 -- at a fixed place that covers no option: right of the journal, or left of it
 local function attachTip(frame, label, tip)
     frame:HookScript("OnEnter", function(self)
-        local tooltip, book = fm.Tooltip(), fm.book.Frame()
+        local tooltip, book, room = fm.Tooltip(), fm.book.Frame(), TAB_ROOM
+        local small = fm.castOptions and fm.castOptions.Frame()
+        if small and small:IsShown() and small:IsMouseOver() then book, room = small, 4 end
         local right = book:GetRight()
-        local fits = not right or (right + TAB_ROOM) * book:GetScale() + TIP_ROOM <= fm.Root():GetWidth()
+        local fits = not right or (right + room) * book:GetScale() + TIP_ROOM <= fm.Root():GetWidth()
         tooltip:SetOwner(self, "ANCHOR_NONE")
         tooltip:ClearAllPoints()
-        if fits then tooltip:SetPoint("TOPLEFT", book, "TOPRIGHT", TAB_ROOM, -30)
+        if fits then tooltip:SetPoint("TOPLEFT", book, "TOPRIGHT", room, -30)
         else tooltip:SetPoint("TOPRIGHT", book, "TOPLEFT", -4, -30) end
         tooltip:SetText(L(label or ""), 1, 1, 1)
         if tip then tooltip:AddLine(L(tip), 1, 0.82, 0, true) end
@@ -217,7 +220,7 @@ function builders.color(option, row)
         fill:SetColorTexture(color[1], color[2], color[3], 1)
         undo:SetShown(fm.barColors.Changed(option.color))
     end
-    swatch:SetScript("OnClick", function() fm.barColors.Pick(option.color, refresh) end)
+    swatch:SetScript("OnClick", function() fm.barColors.Pick(option.color, refresh, row:GetParent()) end)
     undo:SetScript("OnClick", function() fm.barColors.Set(option.color); refresh() end)
     attachTip(undo, "Reset")
     return refresh
@@ -391,11 +394,13 @@ end
 
 local HEIGHT = 34
 
-local function Row(option)
+-- parent and height: for the small window of the cast window (CastOptions.lua), as wide as that
+local function Row(option, parent, height)
     local row = rows[option]
     if row then return row end
-    local frame = CreateFrame("Frame", nil, fm.book.Frame())
-    frame:SetHeight(HEIGHT)
+    local frame = CreateFrame("Frame", nil, parent or fm.book.Frame())
+    frame:SetHeight(height or HEIGHT)
+    if parent then frame:SetWidth(parent:GetWidth() - 20) end
     frame:EnableMouse(true)
     local line = frame:CreateTexture(nil, "BACKGROUND")
     line:SetColorTexture(1, 1, 1, 0.06)
@@ -412,6 +417,9 @@ end
 
 local function shown(option) return not option.visible or option.visible() end
 local function dim(option) return option.dep and not fm.db[option.dep] or option.idle and option.idle() end
+settings.Row = Row
+settings.Shown = shown
+settings.Dim = dim
 
 local function Host(option, indent)
     local row = Row(option)
@@ -468,6 +476,7 @@ end
 local function Words(page, group, option)
     local parts = { L(option.label or ""), L(option.title or ""), L(option.tip or ""), L(option.section or ""), L(group.name), L(page.name) }
     for _, spec in ipairs(option.buttons or {}) do parts[#parts + 1] = L(spec[1]) end
+    for _, one in ipairs(option.more or {}) do parts[#parts + 1] = L(one.section or "") .. " " .. L(one.label) end
     return table.concat(parts, "\n")
 end
 
@@ -519,7 +528,10 @@ fm.book.Add({ key = "settings", name = "Settings", icon = "Interface/Icons/INV_M
 
 local function IsOpen() return fm.book.IsShown() and fm.book.Route().tab == "settings" end
 
-function settings.Refresh() if IsOpen() then fm.book.Refresh() end end
+function settings.Refresh()
+    if IsOpen() then fm.book.Refresh() end
+    if fm.castOptions then fm.castOptions.Refresh() end
+end
 
 function settings.Toggle()
     if IsOpen() then fm.book.Close() else fm.book.OpenTab("settings") end

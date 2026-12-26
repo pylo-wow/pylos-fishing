@@ -478,6 +478,7 @@ local function StepCard(c, now)
         if now < c.born then f:SetAlpha(0) return true end
         local age = now - c.born
         local e = Clamp(age / POP)
+        if f.k ~= Scale() then f.k = Scale(); f.pic.k = f.k; f:SetScale(f.k) end
         local x, y = Home(c)
         c.iconX = x - (WIDTH - ICON_SIZE) / 2 * f.k
         if not c.named then Describe(c) end
@@ -599,7 +600,7 @@ local function ShowItems(items, fx, session, append, boxID)
     local b = batch
     if not (append and b and not b.gone and not b.box) then
         -- older catches slide up; they do not end when a new one comes
-        b = { cards = {}, total = 0, more = 0, fx = fx, marks = fm.worth.Marks((fm.Whereabouts()), boxID), born = now, countAt = now, countFrom = 0, shown = 0, lift = MissRoom(), live = 0, dim = 1 }
+        b = { cards = {}, total = 0, more = 0, fx = fx, marks = fx.marks or fm.worth.Marks((fm.Whereabouts()), boxID), rang = fx.rang, born = now, countAt = now, countFrom = 0, shown = 0, lift = MissRoom(), live = 0, dim = 1 }
         batch = b
         batches[#batches + 1] = b
         if boxID then -- the lines and the total wait until the container goes off
@@ -835,6 +836,21 @@ function fm.FlightStage() return stage end
 -- for CardReveal.lua
 fm.flight = { Smooth = Smooth, ScaleOf = ScaleOf, CenterOf = CenterOf, PlaceAt = PlaceAt, ScreenFallback = ScreenFallback,
     Round = Round, Emit = Emit, IconOf = IconOf, RAYS = RAYS, DOT = DOT, WHITE = WHITE }
+
+-- a catch that stays, while the options stand beside the cast window (CastOptions.lua): no sound, nothing is counted
+local DEMO_ITEMS = { { id = 21150, qty = 1 }, { id = 13422, qty = 1 }, { id = 6358, qty = 1 }, { id = 13759, qty = 2 } }
+local DEMO_FX = { max = 5, appear = 0.06, hold = math.huge, fly = 0.001, stagger = 0, marks = {}, rang = #TIERS }
+local demo
+function fm.flight.Demo(on)
+    on = on and fm.db.catchEffects
+    if on and not demo then
+        ShowItems(DEMO_ITEMS, DEMO_FX)
+        demo = batch
+    elseif demo and not on then
+        for _, c in ipairs(demo.cards) do c.leaveAt = GetTime() end
+        demo = nil
+    end
+end
 
 local function Build()
     stage = CreateFrame("Frame", "PylosFishingFlight", fm.Root())

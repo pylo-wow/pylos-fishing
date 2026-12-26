@@ -21,15 +21,17 @@ colors.picking = "lure"; assert(colors.OfItem("lure", 5)[1] == 0.75); colors.pic
 
 -- the picker, as the game's: its step function runs already while it is set up
 local now, info, hidden, hooks = { 1, 1, 1 }, nil, nil, 0
-ColorPickerFrame = { HookScript = function(_, script, fn) assert(script == "OnHide"); hooks = hooks + 1; hidden = fn end,
+local at = { "LEFT", nil, "LEFT", 3, 4 }
+ColorPickerFrame = { GetPoint = function() return unpack(at, 1, 5) end, ClearAllPoints = function() at = {} end, SetPoint = function(_, ...) at = { ... } end, HookScript = function(_, script, fn) assert(script == "OnHide"); hooks = hooks + 1; hidden = fn end,
     GetColorRGB = function() return now[1], now[2], now[3] end,
     SetupColorPickerAndShow = function(_, i) info = i; now = { i.r, i.g, i.b }; i.swatchFunc() end }
 local steps = 0
 local function Changed() steps = steps + 1 end
-colors.Pick("mount", Changed); assert(colors.picking == "mount" and fm.db.barColors == nil, "opened: nothing has changed")
+colors.Pick("mount", Changed, "window"); assert(colors.picking == "mount" and fm.db.barColors == nil, "opened: nothing has changed")
 now = { 0, 1, 1 }; info.swatchFunc(); Is("mount", 0, 1, 1); assert(steps == 2)
 info.cancelFunc({ r = 1, g = 0.55, b = 0.15 }); hidden(); Is("mount", 1, 0.55, 0.15); assert(fm.db.barColors == nil and colors.picking == nil and steps == 3, "cancelled")
-colors.Pick("mount", Changed); now = { 0, 1, 1 }; info.swatchFunc(); hidden(); Is("mount", 0, 1, 1)
-colors.Pick("mount", Changed); now = { 1, 0, 1 }; info.swatchFunc(); info.cancelFunc({}); hidden(); Is("mount", 0, 1, 1)
+colors.Pick("mount", Changed, "window"); now = { 0, 1, 1 }; info.swatchFunc(); hidden(); Is("mount", 0, 1, 1)
+colors.Pick("mount", Changed, "window"); now = { 1, 0, 1 }; info.swatchFunc(); info.cancelFunc({}); hidden(); Is("mount", 0, 1, 1)
 assert(hooks == 1, "hooked once")
+assert(at[1] == "LEFT" and at[4] == 3, "back at its place"); colors.Pick("mount", Changed, "window"); assert(at[1] == "TOP" and at[2] == "window", "beside the arcs"); hidden(); assert(at[1] == "LEFT" and at[5] == 4)
 print("bar colors ok")

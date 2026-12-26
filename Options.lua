@@ -36,7 +36,6 @@ settings.POOL_ICONS = {
 local function resetPlaces()
     local char = fm.char
     char.windowPos, char.zenWindowPos, char.timerPos, char.zenTimerPos, char.journalPos, char.zenJournalPos = nil, nil, nil, nil, nil, nil
-    char.arcPos, char.zenArcPos = nil, nil
     fm.PlaceWindows()
     if InCombatLockdown() then
         fm.Print("Window places are reset after the fight.")
@@ -47,19 +46,17 @@ end
 
 -- the options that go back to the standard; keys and controller buttons have buttons of their own
 local VALUE_KINDS = { check = true, slider = true, choice = true, step = true }
-local function resetOptions()
+local function reset(groups)
     local callbacks, seen = {}, {}
     fm.db.barColors = nil
-    for _, page in ipairs(settings.Pages()) do
-        for _, group in ipairs(page.groups) do
-            for _, option in ipairs(group.options or {}) do
-                for _, toggle in ipairs(option.toggles or {}) do fm.db[toggle[1]] = fm.DEFAULTS.account[toggle[1]] end
-                if VALUE_KINDS[option.kind] and option.field or option.toggles then
-                    if option.field then fm.db[option.field] = fm.DEFAULTS.account[option.field] end
-                    if option.changed and not seen[option.changed] then
-                        seen[option.changed] = true
-                        callbacks[#callbacks + 1] = { option.changed, fm.db[option.field] }
-                    end
+    for _, options in ipairs(groups) do
+        for _, option in ipairs(options) do
+            for _, toggle in ipairs(option.toggles or {}) do fm.db[toggle[1]] = fm.DEFAULTS.account[toggle[1]] end
+            if VALUE_KINDS[option.kind] and option.field or option.toggles then
+                if option.field then fm.db[option.field] = fm.DEFAULTS.account[option.field] end
+                if option.changed and not seen[option.changed] then
+                    seen[option.changed] = true
+                    callbacks[#callbacks + 1] = { option.changed, fm.db[option.field] }
                 end
             end
         end
@@ -72,6 +69,19 @@ local function resetOptions()
     if fm.settings.Refresh then fm.settings.Refresh() end
     redraw()
     fm.Print("Options reset.")
+end
+
+local function resetOptions()
+    local groups = { settings.CAST }
+    for _, page in ipairs(settings.Pages()) do
+        for _, group in ipairs(page.groups) do groups[#groups + 1] = group.options end
+    end
+    reset(groups)
+end
+
+function settings.AskCast(button)
+    fm.Ask({ title = L("Cast window"), text = L("Look, size and colors back to the standard. This cannot be undone."), yes = L("Reset"), anchor = button,
+        run = function() reset({ settings.CAST }) end })
 end
 
 local function askOptions(button)
@@ -182,6 +192,38 @@ local function inArcs() return fm.db.castLook == "arcs" end
 local function inWindow() return not inArcs() end
 local function byIcon() return fm.db.arcIconColors and "" end
 
+-- in a small window beside the cast window (CastOptions.lua)
+settings.CAST = {
+    { kind = "choice", field = "castLook", label = "Look", changed = placeCast,
+      options = { { "window", "Window" }, { "arcs", "Arcs" } },
+      tip = "Arcs around the character: cast on the left, lure and food on the right. They do not follow the camera. Waits in a fight." },
+    { kind = "choice", field = "arcStyle", label = "Arc style", visible = inArcs,
+      options = { { "liquid", "Vial" }, { "line", "Current" }, { "clean", "Still water" }, { "simple", "Simple" } } },
+    { kind = "choice", field = "themeCast", label = "Theme", visible = inWindow, changed = fm.ApplyTheme, options = fm.THEMES },
+    { kind = "slider", field = "castScale", narrow = true, label = "Size", min = 60, max = 150, unit = "%", visible = inWindow, changed = placeCast,
+      tip = "Also the catch display. Waits in a fight." },
+    { kind = "slider", field = "arcScale", narrow = true, label = "Size", min = 50, max = 250, unit = "%", visible = inArcs, changed = placeCast,
+      tip = "Also the catch display. Waits in a fight." },
+    { kind = "slider", field = "arcOpacity", narrow = true, label = "Opacity", min = 10, max = 100, unit = "%", visible = inArcs,
+      changed = function() local veil = fm.castBar.veil; veil:SetAlpha(veil:GetAlpha()) end,
+      tip = "Arcs, icons and texts." },
+    { kind = "check", field = "arcFadeButtons", label = "Fade buttons", visible = inArcs,
+      tip = "Clear under the mouse." },
+    { kind = "check", field = "catchEffects", label = "Show", section = "Catch display",
+      tip = "Also the light at a skill-up." },
+    { kind = "slider", field = "catchOpacity", label = "Opacity", section = "Catch display", narrow = true, min = 10, max = 100, unit = "%", dep = "catchEffects" },
+    { kind = "choice", field = "catchSide", label = "Side", section = "Catch display", visible = inArcs, dep = "catchEffects",
+      options = { { "left", "Left" }, { "right", "Right" } } },
+    { kind = "color", color = "cast", label = "Cast", section = "Bar colors" },
+    { kind = "color", color = "mount", label = "Mount", section = "Bar colors" },
+    { kind = "check", field = "arcIconColors", label = "Lure and food in icon colors", section = "Bar colors" },
+    { kind = "color", color = "lure", label = "Lure", section = "Bar colors", idle = byIcon },
+    { kind = "color", color = "food", label = "Food", section = "Bar colors", idle = byIcon },
+    { kind = "color", color = "early", label = "Too early for a bite", section = "Bar colors" },
+    { kind = "color", color = "good", label = "Catch, done", section = "Bar colors" },
+    { kind = "color", color = "bad", label = "Failed, runs out", section = "Bar colors" },
+}
+
 local function display()
     return { name = "Display", groups = {
         { name = "Fish window", options = {
@@ -204,34 +246,8 @@ local function display()
         { name = "Cast window", options = {
             { kind = "check", field = "castTimer", label = "Show cast window", changed = function() fm.castBar.Apply() end,
               tip = "Next step, catch chance, buffs, buttons. Click on the fishing icon: same as the cast key." },
-            { kind = "choice", field = "castLook", label = "Look", changed = placeCast,
-              options = { { "window", "Window" }, { "arcs", "Arcs" } },
-              tip = "Arcs around the character: cast on the left, lure and food on the right. Move: Shift and drag the icon. They do not follow the camera. Waits in a fight." },
-            { kind = "choice", field = "arcStyle", label = "Arc style", visible = inArcs,
-              options = { { "liquid", "Vial" }, { "line", "Current" }, { "clean", "Still water" }, { "simple", "Simple" } } },
-            { kind = "choice", field = "themeCast", label = "Theme", visible = inWindow, changed = fm.ApplyTheme, options = fm.THEMES },
-            { kind = "slider", field = "castScale", label = "Size", min = 60, max = 150, unit = "%", visible = inWindow, changed = placeCast,
-              tip = "Also the catch display. Waits in a fight." },
-            { kind = "slider", field = "arcScale", label = "Size", min = 50, max = 250, unit = "%", visible = inArcs, changed = placeCast,
-              tip = "Also the catch display. Waits in a fight." },
-            { kind = "slider", field = "arcOpacity", label = "Opacity", min = 10, max = 100, unit = "%", visible = inArcs,
-              changed = function() local veil = fm.castBar.veil; veil:SetAlpha(veil:GetAlpha()) end,
-              tip = "Arcs, icons and texts." },
-            { kind = "check", field = "arcFadeButtons", label = "Fade buttons", visible = inArcs,
-              tip = "Clear under the mouse." },
-            { kind = "check", field = "catchEffects", label = "Catch display",
-              tip = "Also the light at a skill-up." },
-            { kind = "slider", field = "catchOpacity", label = "Opacity of the catch display", min = 10, max = 100, unit = "%", dep = "catchEffects" },
-            { kind = "choice", field = "catchSide", label = "Side of the catch display", visible = inArcs, dep = "catchEffects",
-              options = { { "left", "Left" }, { "right", "Right" } } },
-            { kind = "color", color = "cast", label = "Cast", section = "Bar colors" },
-            { kind = "color", color = "mount", label = "Mount", section = "Bar colors" },
-            { kind = "check", field = "arcIconColors", label = "Lure and food in icon colors", section = "Bar colors" },
-            { kind = "color", color = "lure", label = "Lure", section = "Bar colors", idle = byIcon },
-            { kind = "color", color = "food", label = "Food", section = "Bar colors", idle = byIcon },
-            { kind = "color", color = "early", label = "Too early for a bite", section = "Bar colors" },
-            { kind = "color", color = "good", label = "Catch, done", section = "Bar colors" },
-            { kind = "color", color = "bad", label = "Failed, runs out", section = "Bar colors" },
+            { kind = "buttons", label = "Look, size, colors", more = settings.CAST, buttons = {
+                { "Customize", 120, function() fm.castOptions.Open() end } } },
         } },
         { name = "Journal", options = {
             { kind = "choice", field = "themeJournal", label = "Theme", changed = fm.ApplyTheme, options = fm.THEMES },

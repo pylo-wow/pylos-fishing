@@ -37,16 +37,25 @@ function barColors.Set(name, r, g, b)
     fm.db.barColors = next(own) and own or nil
 end
 
--- the game's own color picker; `changed` after every step. Escape, Cancel and a click beside it bring the old color back.
-local hooked
-function barColors.Pick(name, changed)
+-- The game's own color picker, on top of `at` (in the middle of the screen it would cover the arcs); `changed` after every step.
+-- Escape, Cancel and a click beside it bring the old color back.
+local hooked, place
+function barColors.Pick(name, changed, at)
     local picker, was = ColorPickerFrame, barColors.Get(name)
     if not hooked then
         hooked = true
-        picker:HookScript("OnHide", function() barColors.picking = nil end)
+        picker:HookScript("OnHide", function()
+            if not barColors.picking then return end
+            barColors.picking = nil
+            picker:ClearAllPoints()
+            picker:SetPoint(place[1] or "CENTER", place[2], place[3] or "CENTER", place[4] or 0, place[5] or 0) -- other addons use it too
+        end)
     end
     picker:SetupColorPickerAndShow({ r = was[1], g = was[2], b = was[3],
         swatchFunc = function() barColors.Set(name, picker:GetColorRGB()); changed() end,
         cancelFunc = function() barColors.Set(name, was[1], was[2], was[3]); changed() end })
+    if not barColors.picking then place = { picker:GetPoint(1) } end
     barColors.picking = name
+    picker:ClearAllPoints()
+    picker:SetPoint("TOP", at, "TOP")
 end

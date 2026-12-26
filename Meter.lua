@@ -25,6 +25,7 @@ local DEFAULT_POS = { window = { "CENTER", "CENTER", 0, -160 }, arcs = { "CENTER
 
 local cast        -- a record of Line.lua; nil when its outcome has been shown
 local act         -- lure, mount or meal: { kind, start, ends, result, ... }
+local demo        -- all there is at once and no bar goes on, while the options stand beside it (CastOptions.lua)
 local hideAt      -- GetTime() at which the bar disappears
 local bigKey, grow, landed -- what the big icon shows, its flight, when it landed
 local leaving, shade = nil, 1 -- a flight that was cut off; brightness of the old icon under a flight
@@ -95,19 +96,13 @@ local dragged
 -- Clicks on the icon go on to the world, where Keys.lua has them do what the cast key does. With Shift it takes them, to be dragged.
 -- Not while it is dragged: letting go of Shift first would leave it hanging on the mouse.
 local function Catch()
-    if not dragged and not InCombatLockdown() then press:SetMouseClickEnabled(IsShiftKeyDown() and true or false) end
+    if not dragged and not InCombatLockdown() then press:SetMouseClickEnabled(look == "window" and IsShiftKeyDown() and true or false) end
 end
 local function KeepPlace()
     if not dragged then return end
     dragged = nil
     frame:StopMovingOrSizing()
     Catch()
-    if look == "arcs" then
-        local scale, x, y = frame:GetScale(), frame:GetCenter()
-        local midX, midY = UIParent:GetCenter() -- by its middle: another size keeps it
-        fm.char[fm.PosField("arcPos")] = { "CENTER", "CENTER", x * scale - midX, y * scale - midY }
-        return
-    end
     local point, _, screenPoint, x, y = frame:GetPoint()
     local scale = fm.CastScale()
     fm.char[fm.PosField("timerPos")] = { point, screenPoint, scale * (x - Shift(point)), scale * y }
@@ -176,6 +171,7 @@ function castBar.CatchSide() if look == "arcs" then return arcLook.CatchSide() e
 
 -- is the mouse on it; the arcs themselves let it through
 function castBar.IsOver()
+    if demo then return true end -- it stays clear
     if look ~= "arcs" then return frame:IsMouseOver() end
     if press:IsMouseOver() then return true end
     for _, b in ipairs(buffIcons) do if b.hit:IsShown() and b.hit:IsMouseOver() then return true end end
@@ -186,8 +182,8 @@ function castBar.Place()
     if not frame or InCombatLockdown() then return end -- the row of buttons on it is locked in a fight
     Arrange()
     local arcs = look == "arcs"
-    local field, scale = arcs and "arcPos" or "timerPos", arcs and (fm.db.arcScale or 100) / 100 or fm.CastScale()
-    local point, screenPoint, x, y = unpack(fm.char[fm.PosField(field)] or fm.char[field] or DEFAULT_POS[look])
+    local scale = arcs and (fm.db.arcScale or 100) / 100 or fm.CastScale()
+    local point, screenPoint, x, y = unpack(not arcs and (fm.char[fm.PosField("timerPos")] or fm.char.timerPos) or DEFAULT_POS[look]) -- the arcs always stand around the character
     frame:SetScale(scale)
     frame:ClearAllPoints()
     frame:SetPoint(point, UIParent, screenPoint, x / scale + (arcs and 0 or Shift(point)), y / scale)
@@ -372,7 +368,7 @@ castBar.veil = {
 
 -- if it may be seen: option on, fishing mode on, no fight
 local function Open()
-    if InCombatLockdown() or not (fm.mode.on and fm.db.castTimer) then return end
+    if InCombatLockdown() or not (demo or fm.mode.on and fm.db.castTimer) then return end
     if not frame then BuildFrame() end
     hideAt, closing = nil, nil
     if act and act.result and not frame:IsShown() then act = nil end -- it ended while the window was closed
@@ -430,11 +426,11 @@ local function Say(t, text, quiet)
 end
 
 -- in the arc look a lure and a meal have an arc and an icon of their own at the right: "lure", "food" or nil
-local function OwnArc() return look == "arcs" and act and (act.kind == "lure" or act.kind == "food") and act.kind or nil end
+local function OwnArc() return look == "arcs" and not demo and act and (act.kind == "lure" or act.kind == "food") and act.kind or nil end
 
 -- part: how full, 0 to 1; outcome: "done", "failed" or nil while it runs; since, length: the bar grows by itself.
 local function Draw(name, right, color, part, text, outcome, since, length)
-    local about, now = act or cast, GetTime()
+    local about, now = demo or act or cast, GetTime()
     local own = OwnArc()
     want.own, want.ownPart, want.ownSince, want.ownLength = own, part, since, length -- it fills its own arc, that of the cast stays empty
     if own then right, color, part, since, length = odds, "grey", 0, nil, nil end -- the seconds stand at its icon (Working)
@@ -512,6 +508,7 @@ end
 
 -- a lure, meal or cast keeps the icon until it is over, else it is what the key does now
 local function Current()
+    if demo then return nil end
     if act and not act.result and act.kind == "lure" then return "lure", fm.supply.triedLure or fm.supply.lureID end
     if act and not act.result and act.kind == "food" then return "food", fm.supply.foodID end
     if act and not act.result and act.kind == "mount" then return "mount" end
@@ -667,7 +664,7 @@ local function StepBar(now, dt)
         for i = 1, 3 do seen.color[i], seen.ground[i] = color[i], ground[i] end
     end
     seen.w = w
-    seen.spark = motion.Toward(seen.spark, want.since and part < 1 and 1 or 0, dt, motion.FADE)
+    seen.spark = motion.Toward(seen.spark, (want.since or demo) and part < 1 and 1 or 0, dt, motion.FADE)
     seen.span = motion.Toward(seen.span, spanWidth and 1 or 0, dt, motion.FADE)
 
     if not want.outcome then seen.effect = motion.Toward(seen.effect, 0, dt, motion.FADE) end -- the next thing runs
@@ -872,9 +869,11 @@ local function Working(list)
 end
 
 local function DrawBuffs()
-    local list = castBar.Supplies()
-    Working(list)
-    EachCampBuff(function(texture, left, tip) list[#list + 1] = { texture = texture, left = left < math.huge and left or nil, tip = tip } end)
+    local list = demo and demo.buffs or castBar.Supplies()
+    if not demo then
+        Working(list)
+        EachCampBuff(function(texture, left, tip) list[#list + 1] = { texture = texture, left = left < math.huge and left or nil, tip = tip } end)
+    end
     local x, last, taken = TEXT_END - WIDTH, nil, {}
     local settled = not fresh
     local shown = math.min(#list, #buffIcons)
@@ -927,6 +926,12 @@ local buffsAt, buffsOf
 local function Update()
     if not frame or not frame:IsShown() or closing then return end
     local now = GetTime()
+    if demo then
+        if fresh or buffsOf ~= demo or now - buffsAt >= 0.2 then buffsAt, buffsOf = now, demo; DrawBuffs() end
+        DrawSteps()
+        DrawSpan(fm.line.FIRST, USUAL_LENGTH)
+        return Draw("Line is out", "|cff40ff40100%|r", "cast", 0.62, "Wait for the bite")
+    end
     if act and not act.result and (act.kind == "lure" or act.kind == "mount") and now > act.ends + 1 and not UnitCastingInfo("player") then
         Clear() -- its end was never told
         fm.keys.Refresh()
@@ -1056,12 +1061,27 @@ fm.On("UNIT_AURA", function(unit)
 end)
 
 function castBar.Apply()
-    if fm.mode.on and fm.db.castTimer then Open() else Close() end
+    if demo or fm.mode.on and fm.db.castTimer then Open() else Close() end
+end
+
+function castBar.Demo(on)
+    if on == (demo ~= nil) then return end
+    if act and act.result then act = nil end
+    demo = on and { buffs = {
+        { step = "lure", id = 6532, texture = ItemIcon(6532), left = 400, count = 7 },
+        { step = "food", id = 13930, texture = ItemIcon(13930), left = 720, count = 12 },
+        { step = "walk", texture = ItemIcon(fm.steps.WALK_POTION), left = 540, count = 4 },
+    } } or nil
+    for i, buff in ipairs(demo and fm.data.CAMP_BUFFS or {}) do
+        table.insert(demo.buffs, { texture = C_Spell.GetSpellTexture(buff[1]), left = 3600 * i, tip = buff[1] })
+    end
+    castBar.Apply()
+    Soon()
 end
 
 fm.WhenMode(castBar.Apply)
 fm.On("PLAYER_REGEN_ENABLED", function() castBar.Place(); castBar.Apply() end)
-fm.On("PLAYER_REGEN_DISABLED", function() KeepPlace(); Close(true) end)
+fm.On("PLAYER_REGEN_DISABLED", function() demo = nil; KeepPlace(); Close(true) end)
 
 -- /pf meter, /pf meter reset
 function castBar.Toggle(arg)
@@ -1071,7 +1091,7 @@ function castBar.Toggle(arg)
         fm.Print(fm.db.castTimer and "The cast window is shown while you fish." or "The cast window stays hidden.")
         return
     end
-    fm.char.timerPos, fm.char.zenTimerPos, fm.char.arcPos, fm.char.zenArcPos = nil, nil, nil, nil
+    fm.char.timerPos, fm.char.zenTimerPos = nil, nil
     castBar.Place()
     fm.Print("The cast window is back in its place.")
 end

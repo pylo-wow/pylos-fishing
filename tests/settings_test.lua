@@ -105,7 +105,7 @@ H.eq(dep.alpha, 0.45, "dim while the other is off"); H.eq(quick.alpha, 1, "not d
 group("Colors")
 do
     local row, info = hosts()[1], nil
-    ColorPickerFrame = { HookScript = function() end, GetColorRGB = function() return 1, 0, 0 end, SetupColorPickerAndShow = function(_, i) info = i end }
+    ColorPickerFrame = { HookScript = function() end, GetColorRGB = function() return 1, 0, 0 end, GetPoint = function() end, SetPoint = function() end, ClearAllPoints = function() end, SetupColorPickerAndShow = function(_, i) info = i end }
     local undo = ofRow(row, function(f) return f.atlas == "common-icon-undo" end)
     local swatch = ofRow(row, function(f) return f.ftype == "Button" and f ~= undo end)
     H.eq(undo.shown, false, "nothing to bring back"); click(swatch); H.eq(info.g, 0.7, "it begins with the color of now")

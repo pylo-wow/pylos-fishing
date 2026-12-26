@@ -17,7 +17,7 @@ fm.mapButton = { Refresh = function() end }
 fm.boxes = { Update = function() end }
 fm.UpdateQuickBar = function() end
 fm.ShowWindow = function() end
-fm.char = { windowPos = { 1 }, zenWindowPos = { 1 }, timerPos = { 1 }, zenTimerPos = { 1 }, arcPos = { 1 }, zenArcPos = { 1 } }
+fm.char = { windowPos = { 1 }, zenWindowPos = { 1 }, timerPos = { 1 }, zenTimerPos = { 1 } }
 fm.db = {}
 for k, v in pairs(fm.DEFAULTS.account) do fm.db[k] = v end
 fm.news = { Lines = function() return { { note = "x" } } end }
@@ -26,8 +26,13 @@ local asked
 fm.Ask = function(spec) asked = spec end
 loadfile(dir .. "/Options.lua")("PylosFishing", fm)
 local pages = fm.settings.Pages()
+local function All(group) -- with those a button leads to
+    local out = {}
+    for _, o in ipairs(group.options or {}) do out[#out + 1] = o; for _, one in ipairs(o.more or {}) do out[#out + 1] = one end end
+    return out
+end
 local function option(field, label)
-    for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(group.options or {}) do
+    for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(All(group)) do
         if (field and o.field == field) or (label and o.label == label) then return o, group, page end
     end end end
 end
@@ -36,7 +41,7 @@ end
 local kinds = { check = true, slider = true, choice = true, step = true, key = true, pad = true, buttons = true, text = true, toggles = true, color = true }
 local VALUE = { check = true, slider = true, choice = true, step = true }
 local count, fields = 0, {}
-for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(group.options or {}) do
+for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(All(group)) do
     count = count + 1
     assert(kinds[o.kind], "known kind: " .. tostring(o.kind))
     assert(o.label or o.title, "named")
@@ -129,6 +134,6 @@ InCombatLockdown = function() return true end
 option(nil, "Window places").buttons[1][3]()
 InCombatLockdown = function() return false end
 option(nil, "Window places").buttons[1][3]()
-assert(fm.char.windowPos == nil and fm.char.zenWindowPos == nil and fm.char.timerPos == nil and fm.char.zenTimerPos == nil and not fm.char.arcPos and not fm.char.zenArcPos, "places forgotten")
+assert(fm.char.windowPos == nil and fm.char.zenWindowPos == nil and fm.char.timerPos == nil and fm.char.zenTimerPos == nil, "places forgotten")
 assert(calls.place == before + 2, "windows placed again (also in combat: it waits there)")
 print("options tests ok")

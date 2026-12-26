@@ -304,6 +304,24 @@ do
     colors.picking = nil; Run(3, "picked")
     colors.Set("cast", 1, 0, 1); LineOut(); Run(5, "cast"); assert(Bar().color[1] == 1 and Bar().color[2] == 0, "the cast"); Result("cut"); Run(4, "cast cut off"); colors.Set("cast")
 end
+-- the options stand beside it: all there is at once, no bar goes on, also without the fishing mode; then it is as before
+do
+    C_Spell = { GetSpellTexture = function(id) return "spell" .. id end }
+    ns.mode.on = false; ns.modeCb(); Run(2, "mode off"); assert(not Part("frame").shown)
+    last = nil; ns.castBar.Demo(true); Run(2, "demo"); last = nil
+    local w = Bar().w
+    assert(Part("frame").shown and Part("title").text == "Line is out" and math.abs(w - 0.62 * 163) < 0.01 and Bar().spark > 0.2, "a line that is out: " .. Bar().spark)
+    local icons = 0; for _, b in ipairs(Part("buffIcons")) do if b.icon.shown then icons = icons + 1 end end
+    assert(icons == 5, "all icons: " .. icons)
+    local lure = LOOK == "arcs" and Part("arcs").lure.fill
+    Run(20, "demo"); assert(Bar().w == w and (not lure or math.abs(Part("arcs").lure.fill - lure) < 0.001), "nothing goes on")
+    if LOOK == "arcs" then assert(Part("arcs").lure.level == 1 and Part("arcs").food.level == 1) end
+    assert(ns.castBar.IsOver(), "it does not fade in immersion mode")
+    ns.castBar.Demo(false); Run(2, "demo over"); assert(not Part("frame").shown, "gone again"); last = nil
+    ns.mode.on = true; ns.modeCb(); Run(2, "mode on"); last = nil; ns.castBar.Demo(true); Run(2, "demo"); last = nil
+    fire("PLAYER_REGEN_DISABLED"); assert(not Part("frame").shown, "a fight"); ns.castBar.Demo(false); fire("PLAYER_REGEN_ENABLED"); last = nil
+    Run(2, "after it"); assert(Part("frame").shown and Part("title").text ~= "Line is out"); last = nil
+end
 -- a mount has a color of its own
 do
     Cast("Horse", MOUNT, 1.5); Run(0.5, "mount"); local w = Bar().w; Run(0.5, "mount"); local c = Bar().color
@@ -347,7 +365,7 @@ do
         function() auras[1249521] = not auras[1249521] and { expirationTime = now + 900 } or nil; fire("UNIT_AURA", "player") end,
         function() lureEnds = not lureEnds and now + 31 or nil end,
         function() plan.noLure = not plan.noLure and "none needed here" or nil end,
-        function() ns.mode.on = not ns.mode.on; ns.modeCb() end,
+        function() ns.mode.on = not ns.mode.on; ns.modeCb(); Run(0.3, "anything after anything") end, -- nobody is faster
     }
     for _ = 1, 3000 do acts[math.random(#acts)](); Run(math.random() ^ 3 * 1.2, "anything after anything"); assert(Part("frame").shown == ns.mode.on or Part("closing"), "up or gone") end
 end
@@ -395,19 +413,17 @@ do
     rawset(press.glow, "IsShown", function(self) return self.shown end)
     rawset(press, "SetMouseClickEnabled", function(_, on) takes = on end); IsShiftKeyDown = function() return shift end
     press.OnEnter(press); assert(HOVER == true and takes == false, "the mouse is on it")
-    shift = true; press.OnEvent(press); assert(takes == true, "Shift: it can be dragged"); shift = false; press.OnEvent(press); assert(takes == false)
+    shift = true; press.OnEvent(press); assert(takes == (other == "window"), "Shift: it can be dragged, the arcs not"); shift = false; press.OnEvent(press); assert(takes == false)
     press.OnLeave(press); assert(HOVER == false, "left"); shift = true; press.OnEvent(press); assert(takes == false, "elsewhere Shift does nothing"); shift = false; press.OnEnter(press); press.OnHide(press); assert(HOVER == false, "or gone under the mouse")
     assert((ns.castBar.Path(0) ~= nil) == (other == "arcs")); Run(1, "the other look"); last = nil
     ns.db.castLook = LOOK; ns.castBar.Place(); assert(State() == own, "back: " .. State() .. " / " .. own); Run(1, "back")
     if LOOK == "arcs" then
-        rawset(frame, "GetCenter", function() return 520, 380 end); rawset(UIParent, "GetCenter", function() return 500, 400 end)
-        press.OnEnter(press); shift = true; press.OnEvent(press); press.OnDragStart(press); shift = false; press.OnEvent(press)
-        assert(takes == true, "Shift let go first: still dragged"); press.OnDragStop(press); assert(takes == false, "put down"); press.OnLeave(press)
-        assert(table.concat(ns.char.arcPos, " ") == "CENTER CENTER 20 -20" and ns.char.timerPos[3] == 1, "a place of their own")
+        press.OnEnter(press); shift = true; press.OnEvent(press); assert(takes == false, "the arcs are not dragged"); shift = false; press.OnLeave(press)
+        ns.char.arcPos = { "CENTER", "CENTER", 20, -20 } -- of an older version
         local function Middle(percent) -- of the arcs, in units of the screen
             ns.db.arcScale = percent; ns.castBar.Place(); return frame.points[1][5] * percent / 100
         end
-        assert(Middle(200) == -20 and Middle(100) == -20, "another size keeps the middle of the arcs")
+        assert(Middle(200) == 20 and Middle(100) == 20, "another size keeps the middle of the arcs")
         -- more buffs than icons: those that are shown stand evenly around their middle
         local camps; C_UnitAuras.GetAuraDataByIndex = function(_, i) if i <= camps then return { name = "Rare Fishing", expirationTime = now + 2800, icon = "camp" .. i, spellId = i } end end
         local function Column(n)

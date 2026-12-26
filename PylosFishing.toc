@@ -77,3 +77,4 @@ Cooking.lua
 Commands.lua
 Options.lua
 Settings.lua
+CastOptions.lua
