@@ -208,8 +208,6 @@ local function display()
             { kind = "choice", field = "arcStyle", label = "Arc style", visible = inArcs,
               options = { { "liquid", "Liquid" }, { "glass", "Glass" }, { "line", "Line" }, { "clean", "Clean" }, { "simple", "Simple" } } },
             { kind = "choice", field = "themeCast", label = "Theme", visible = inWindow, changed = fm.ApplyTheme, options = fm.THEMES },
-            { kind = "check", field = "castDrain", label = "Cast bar runs down",
-              tip = "Off: fills up. Lure, food and mount always fill up." },
             { kind = "slider", field = "castScale", label = "Size", min = 60, max = 150, unit = "%", visible = inWindow, changed = placeCast,
               tip = "Also the catch display. Waits in a fight." },
             { kind = "slider", field = "arcScale", label = "Size", min = 50, max = 250, unit = "%", visible = inArcs, changed = placeCast,
