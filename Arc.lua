@@ -81,6 +81,8 @@ function arc.New(parent, spec)
     a.length = 2 * arc.Reach(a)
     a.energy, a.sway, a.swing, a.rate = 0, 0, 0, 0
     a.veins, a.top = CreateFrame("Frame", nil, a.f), CreateFrame("Frame", nil, a.f) -- above it, one over the other
+    a.veins:SetAllPoints(a.f)
+    a.top:SetAllPoints(a.f)
     a.top:SetFrameLevel(a.f:GetFrameLevel() + 2)
     for i = 1, N do
         a.pieces[i] = { track = Piece(a, a.f, i, N, "arcband.tga", 0, "BLEND", 1), halo = Piece(a, a.f, i, N, "arcsoft.tga", 1, "ADD", 11),
@@ -257,8 +259,6 @@ local function DrawDrops(a, now)
             t.goX, t.goY = (a.right and 1 or -1) * (10 + 45 * math.random()), 15 + 45 * math.random()
             t.life = 0.5 + 0.7 * math.random()
         end
-    elseif not a.sheen and a.thrown and now - a.thrown > 1.3 then
-        a.thrown = nil
     end
     if not a.thrown then return end
     for _, t in ipairs(a.drops) do
@@ -267,6 +267,7 @@ local function DrawDrops(a, now)
         t:SetVertexColor(Light(a.color[1], 0.3), Light(a.color[2], 0.3), Light(a.color[3], 0.3))
         Fade(t, 1 - p)
     end
+    if not a.sheen and now - a.thrown > 1.3 then a.thrown = nil end -- all have faded by now
 end
 
 -- each drifts outwards and up, or up inside, then begins at another place in the color the arc has by then

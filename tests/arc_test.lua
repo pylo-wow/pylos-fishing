@@ -80,4 +80,7 @@ local most = 0; for _ = 1, 300 do Flow(1 / 60); most = math.max(most, math.abs(a
 assert(most <= 1 and math.abs(a.sway) < 0.02, "it settles")
 a.sheen = 0; Flow(0.1); assert(a.energy == 1 and a.drops[1].setalpha[1] > 0, "worked: lively, drops fly"); a.sheen = nil
 Flow(2); assert(a.drops[1].setalpha[1] == 0 and not a.thrown, "and are gone")
+a.sheen = 0; Flow(0.3); a.sheen = nil; clock = clock + 5; fm.arc.Draw(a, clock)
+for _, t in ipairs(a.drops) do assert(t.setalpha[1] == 0, "none stays when it was not drawn for a while") end
+assert(not a.thrown)
 print("arc tests ok")
