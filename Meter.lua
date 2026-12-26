@@ -436,11 +436,14 @@ end
 -- part: how full, 0 to 1; outcome: "done", "failed" or nil while it runs; since, length: the bar grows by itself.
 local function Draw(name, right, color, part, text, outcome, since, length)
     local about, now = act or cast, GetTime()
+    local own = look == "arcs" and act and (act.kind == "lure" or act.kind == "food") and act.kind or nil
+    want.own, want.ownPart, want.ownSince, want.ownLength = own, part, since, length -- it fills its own arc, that of the cast stays empty
+    if own then color, part, since, length = "grey", 0, nil, nil end
     local other = about ~= want.about
     if other or outcome ~= want.outcome then
         if fresh or not about then -- nothing began and nothing ended
-        elseif outcome == "done" then sheenAt, shakeAt, seen.effect = sheenAt or now, nil, 1
-        elseif outcome == "failed" then shakeAt, sheenAt, seen.effect = now, nil, 1
+        elseif outcome == "done" then sheenAt, shakeAt, seen.effect, seen.at = sheenAt or now, nil, 1, own
+        elseif outcome == "failed" then shakeAt, sheenAt, seen.effect, seen.at = now, nil, 1, own
         else springAt = springAt or now end
     end
     Say(title, fm.L(name))
@@ -622,8 +625,10 @@ local function DrawBar(shift, g)
     end
 end
 
+local function PartOf(now, since, length, part) return since and motion.Clamp((now - since) / length) or part or 0 end
+
 local function StepBar(now, dt)
-    local part = want.since and motion.Clamp((now - want.since) / want.length) or want.part or 0
+    local part = PartOf(now, want.since, want.length, want.part)
     local w, color = math.max(1, part * BAR_WIDTH), COLORS[want.color] or COLORS.grey
     if blend and not blend.length then -- the further it has to empty, the longer it takes
         blend.drop = math.max(0, blend.w - w) / BAR_WIDTH
@@ -652,6 +657,7 @@ local function StepBar(now, dt)
     if look ~= "arcs" then DrawBar(shift, g) return end
     seen.part, seen.over = w > 1 and w / BAR_WIDTH or 0, want.outcome ~= nil
     seen.zone, seen.shift, seen.sheen = spanWidth and spanWidth / BAR_WIDTH, shift, g < 1 and g or nil
+    seen.own, seen.ownPart, seen.outcome = want.own, want.own and PartOf(now, want.ownSince, want.ownLength, want.ownPart), want.outcome
     arcLook.Step(now, dt, seen, fresh)
 end
 

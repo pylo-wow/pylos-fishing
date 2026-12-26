@@ -99,27 +99,37 @@ function arcLook.BuffPlace(step)
     return OUTER_X, (placed - (outside + 1) / 2) * OUTER_STEP
 end
 
--- seen: how the cast stands on the screen (StepBar of Meter.lua); fresh: just opened, everything is in its place at once
+-- what the end of something does to its arc: a sheen runs up, or it shakes
+local function Effects(a, seen, mine)
+    a.sheen, a.flash = mine and seen.sheen or nil, mine and seen.sheen and 0.6 * seen.effect * (1 - seen.sheen) or 0
+    local shift = mine and seen.shift or 0
+    if a.shift ~= shift then -- all its pictures hang on it
+        a.shift = shift
+        a.f:SetPoint("CENTER", a.f:GetParent(), "CENTER", shift, 0)
+    end
+end
+
+-- seen: how the cast stands on the screen (StepBar of Meter.lua); own = "lure" or "food" while that is put on or eaten, how far
+-- (ownPart) and its outcome; at = the arc of the last effect, nil: that of the cast. fresh: just opened, everything is in its place at once
 function arcLook.Step(now, dt, seen, fresh)
     local a = arcs.cast
     a.fill, a.color = seen.part, seen.color
     a.zone = seen.zone or a.zone
     a.lit = motion.Toward(a.lit, seen.zone and not seen.over and 1 or 0, dt, motion.MOVE)
     a.spark, a.sparks = seen.spark, seen.spark
-    a.sheen, a.flash = seen.sheen, seen.sheen and 0.6 * seen.effect * (1 - seen.sheen) or 0
-    if a.shift ~= seen.shift then -- all its pictures hang on it
-        a.shift = seen.shift
-        a.f:SetPoint("CENTER", a.f:GetParent(), "CENTER", a.shift, 0)
-    end
+    Effects(a, seen, seen.at == nil)
     fm.arc.Draw(a, now)
     for step in pairs(OWN) do
         a = arcs[step]
         local goalColor = ColorOf(step, a.id)
         a.own = a.own or { unpack(goalColor) }
         local left = a.here and a.ends and a.ends - now
-        local low = a.here and a.ending and 1 or 0
+        local low = a.here and a.ending
         local goal = a.here and not a.missing and (left and motion.Clamp(left / a.total) or 1) or 0
         local here = a.here and 1 or 0
+        local works = seen.own == step
+        if works then goal, here, low = seen.ownPart, 1, seen.outcome == "failed" end -- full when it begins to work: from there it runs down
+        low = low and 1 or 0
         a.level = fresh and here or motion.Toward(a.level or 0, here, dt, motion.MOVE)
         a.fill = fresh and goal or motion.Toward(a.fill, goal, dt, 0.6)
         a.heat = fresh and low or motion.Toward(a.heat or 0, low, dt, motion.MOVE)
@@ -127,7 +137,9 @@ function arcLook.Step(now, dt, seen, fresh)
             a.own[i] = fresh and goalColor[i] or motion.Toward(a.own[i], goalColor[i], dt, motion.MOVE)
             a.color[i] = motion.Lerp(a.own[i], EMBER[i], a.heat)
         end
-        a.flash, a.alarm = 0.4 * a.heat, a.heat -- steady, it does not blink; hardly anything is left of the arc, so its empty part glows
+        Effects(a, seen, seen.at == step)
+        a.spark = motion.Toward(a.spark, works and not seen.outcome and 1 or 0, dt, motion.FADE)
+        a.flash, a.alarm = math.max(a.flash, 0.4 * a.heat), a.heat -- steady, it does not blink; hardly anything is left of the arc, so its empty part glows
         a.sparks = 0.6
         a.f:SetAlpha(a.level)
         a.f:SetShown(a.level > 0)

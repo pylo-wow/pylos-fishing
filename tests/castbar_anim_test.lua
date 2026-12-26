@@ -108,6 +108,8 @@ local function Bar()
     return { w = fill.w, x = Part("bar").points[1][4], color = fill.color or { 0, 0, 0 }, spark = Part("spark").alpha }
 end
 
+local BarOf = Bar
+
 -- one picture of the window
 local function Look()
     local bar, frame = Bar(), Part("frame")
@@ -251,7 +253,12 @@ do
 end
 -- the same kind of event always looks the same: what works turns green with a sheen, what does not stops red and shakes
 do
-    local function Outcome(what, begin, finish, good)
+    local function Outcome(what, begin, finish, good, step) -- step: in the arc look it has an arc of its own
+        local own = LOOK == "arcs" and step and Part("arcs")[step]
+        local function Bar()
+            if not own then return BarOf() end
+            return { w = own.fill * 163, x = 51 + own.f.points[1][4], spark = own.edge.alpha, color = own.heat == 1 and { 0.9, 0 } or { 0, 0.9 } }
+        end
         begin(); Run(0.9, what); local w = Bar().w
         assert(Part("want").outcome == nil and Bar().spark > 0, what .. ": runs with a light at its edge")
         finish(); Run(0.22, what)
@@ -259,19 +266,19 @@ do
         Run(0.6, what); local c = Bar().color
         assert(good and c[2] == 0.9 or not good and c[1] == 0.9, what .. ": color")
         assert(good or math.abs(Bar().w - w) < 4, what .. ": stays where it stopped"); assert(Bar().spark == 0 and Bar().x == 51)
-        Run(5, what); assert(Bar().w == 1 and Part("title").text == "Ready", what .. ": idle again")
+        Run(5, what); assert(BarOf().w == 1 and Part("title").text == "Ready", what .. ": idle again")
     end
     local buff, food = auras[1249521], auras[1127]; auras[1249521], auras[1127] = nil, nil
     local function Meal() auras[1127] = { expirationTime = now + 27, duration = 27 }; fire("UNIT_AURA", "player") end
     Outcome("catch", LineOut, function() Result("catch") end, true)
     for _, r in ipairs({ "missed", "escape", "early", "cut" }) do Outcome(r, LineOut, function() Result(r) end, false) end
     local played = {}; PlaySound = function(id) played[#played + 1] = id end
-    Outcome("lure on", function() Cast("Bauble", LURE, 1) end, function() End("SUCCEEDED", LURE) end, true)
-    Outcome("lure cut", function() Cast("Bauble", LURE, 5) end, function() End("INTERRUPTED", LURE) end, false)
+    Outcome("lure on", function() Cast("Bauble", LURE, 1) end, function() End("SUCCEEDED", LURE) end, true, "lure")
+    Outcome("lure cut", function() Cast("Bauble", LURE, 5) end, function() End("INTERRUPTED", LURE) end, false, "lure")
     Outcome("mounted", function() Cast("Horse", MOUNT, 1) end, function() End("SUCCEEDED", MOUNT) end, true)
     Outcome("mount cut", function() Cast("Horse", MOUNT, 1.5) end, function() End("INTERRUPTED", MOUNT) end, false)
-    Outcome("meal cut", Meal, function() auras[1127] = nil; fire("UNIT_AURA", "player") end, false)
-    Outcome("meal", Meal, function() auras[1249521] = { expirationTime = now + 900 }; auras[1127] = nil; fire("UNIT_AURA", "player") end, true)
+    Outcome("meal cut", Meal, function() auras[1127] = nil; fire("UNIT_AURA", "player") end, false, "food")
+    Outcome("meal", Meal, function() auras[1249521] = { expirationTime = now + 900 }; auras[1127] = nil; fire("UNIT_AURA", "player") end, true, "food")
     PlaySound = nil; assert(table.concat(played, " ") == "73919 73919", "one sound when the lure is on, one when the buff is there; none for a mount or what is cut off")
     C_Timer.After = function() end
 end
@@ -417,6 +424,34 @@ do
         assert(math.abs(lx + rx) < 1e-9 and ly == ry and lx < 0, "from the left arc to the right one")
         ns.db.autoSupplies = true
     end
+end
+-- a lure being put on and a meal fill their own arc, that of the cast stays empty; in the window it is the one bar
+do
+    ns.mode.on = true; ns.modeCb(); ns.db.autoSupplies = true; plan.noLure, plan.noFood = nil, nil
+    lureEnds, auras[1249521], auras[1127] = nil, nil, nil; LineOut(); Result("cut"); Run(6, "nothing on"); last, worst = nil, {}
+    local function Arc(step) return Part("arcs")[step] end
+    Cast("Bauble", LURE, 5); Run(2.5, "lure put on")
+    if LOOK == "window" then assert(Bar().w > 70 and Bar().w < 95, "half of the bar: " .. Bar().w)
+    else
+        assert(Bar().w == 1 and math.abs(Arc("lure").fill - 0.5) < 0.05 and Arc("food").fill == 0, "its own arc: " .. Arc("lure").fill)
+        assert(Arc("lure").spark > 0.9 and Arc("lure").heat == 0)
+        Run(2.5, "lure put on"); End("SUCCEEDED", LURE); lureEnds = now + 600; supply.lureID = 5
+        Run(0.2, "lure on"); assert(Arc("lure").sheen and not Arc("cast").sheen, "the sheen runs over it")
+        Run(6, "lure on", function() assert(Arc("lure").fill > 0.95 and Bar().w == 1, "full, then it runs down: " .. Arc("lure").fill) end)
+        assert(Arc("lure").spark == 0)
+        -- cut off: red where it stopped, then back to what is left of the old one
+        lureEnds = now + 300; Run(1, "half left"); Cast("Bauble", LURE, 5); Run(1, "another one"); End("INTERRUPTED", LURE); Run(0.3, "cut off")
+        assert(Arc("lure").heat == 1 and math.abs(Arc("lure").fill - 0.2) < 0.05, "red: " .. Arc("lure").fill)
+        Run(6, "cut off"); assert(Arc("lure").heat == 0 and math.abs(Arc("lure").fill - 0.49) < 0.02, "the old one: " .. Arc("lure").fill)
+        -- shown also when nothing had to be put on, and the cast right after it is on the left again
+        plan.noLure, lureEnds = "none needed here", nil; Run(1, "none needed"); assert(Arc("lure").level == 0)
+        Cast("Bauble", LURE, 5); Run(1, "one all the same"); assert(Arc("lure").level == 1); End("INTERRUPTED", LURE); LineOut(); Run(1, "a cast at once")
+        assert(Arc("lure").level == 0 and Bar().w > 1); Result("cut"); Run(5, "cast cut off")
+        auras[1127] = { expirationTime = now + 27, duration = 27 }; fire("UNIT_AURA", "player"); Run(5, "meal")
+        assert(Arc("food").fill > 0.3 and Bar().w == 1, "the meal too: " .. Arc("food").fill)
+        auras[1249521] = { expirationTime = now + 900 }; fire("UNIT_AURA", "player"); Run(5, "meal: buff there"); assert(Arc("food").fill > 0.95)
+    end
+    for what, size in pairs(worst) do error(what .. " " .. size) end
 end
 if LOOK == "window" then
     arg[2] = "arcs"
