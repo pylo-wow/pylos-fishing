@@ -259,7 +259,12 @@ do -- a known kind: its count goes up when the icon lands, and the rows slide to
     local info = ns.GetItemInfo
     ns.GetItemInfo = function(id) return "item" .. id end
     ns.session.items = { [6291] = 3, [6292] = 1 }
+    local each, perHour = ns.worth.Each, ns.worth.PerHour
+    ns.worth.Each = function() return 10 end
+    ns.worth.PerHour = function() local n = 0 for _, k in pairs(ns.session.items) do n = n + k end return n * 10, n * 100, 0 end
+    local function Sum(text) for _, f in ipairs(ALL_FRAMES) do if type(f.text) == "string" and f.text:find("^" .. text .. "|.*/h%)$") then return true end end end
     ns.Redraw()
+    assert(Sum(40))
     local tops, SetPoint = {}, nil
     local first, second = Cell(6291), Cell(6292)
     assert(first and second and first ~= second)
@@ -267,14 +272,22 @@ do -- a known kind: its count goes up when the icon lands, and the rows slide to
     ns.Redraw()
     local up, down = tops[first], tops[second]
     ns.session.items[6292] = 5; ns.WaitCatchRow(6292, 4); ns.Redraw()
-    assert(Cell(6291) == first, "caught: the order stays")
+    assert(Cell(6291) == first and Sum(40), "caught: the order and the sum stay")
     assert(not ns.OpenCatchRow(6292, 4), "it has its row")
     ns.LandCatchRow(6292, 4)
     assert(Cell(6292) == first and tops[first] == down and tops[second] == up, "landed: first now, but both still stand where they were")
     now = now + 0.15; watcher.scripts.OnUpdate()
-    assert(tops[first] > down and tops[first] < up, "on the way")
+    assert(tops[first] > down and tops[first] < up and Sum(60), "on the way, the sum counts up")
     now = now + 0.2; watcher.scripts.OnUpdate()
-    assert(tops[first] == up and tops[second] == down and not watcher.shown, "at their places")
+    assert(tops[first] == up and tops[second] == down and not watcher.shown and Sum(80), "at their places")
+    ns.session.items[6293] = 2; ns.WaitCatchRow(6293, 2); ns.Redraw(); assert(Sum(80))
+    assert(ns.OpenCatchRow(6293, 2)); now = now + 0.4; watcher.scripts.OnUpdate(); ns.Redraw()
+    assert(Sum(80), "a new kind on its way: its row is open, the sum waits")
+    ns.LandCatchRow(6293, 0); now = now + 0.4; watcher.scripts.OnUpdate(); watcher.scripts.OnUpdate(); ns.Redraw()
+    assert(Sum(1), "landed: 1 silver")
+    ns.session.items[6293] = nil; ns.WaitCatchRow(6293, 2); ns.Redraw(); assert(Sum(80), "a new session: nothing to wait for")
+    ns.LandCatchRow(6293, 2); now = now + 0.4; watcher.scripts.OnUpdate()
+    ns.worth.Each, ns.worth.PerHour = each, perHour
     first.SetPoint, second.SetPoint, ns.GetItemInfo = nil, nil, info
 end
 ns.session.items = { [6291] = 1 }
