@@ -8,7 +8,7 @@ fm.arcLook = arcLook
 local motion = fm.motion
 -- The middle of the frame is where the character stands; all places are told from there.
 local WIDTH, HEIGHT = 480, 336
-local ICON_X, ICON_SIZE = -138, 20 -- as large as those of lure and food
+local ICON_X, ICON_SIZE = -138, 24 -- a little larger than those of lure and food (20)
 local TEXTS = { -- name in Meter.lua -> place of its upper edge, width (between the lower ends of the arcs), how much larger
     value = { x = ICON_X, y = -ICON_SIZE / 2 - 5, larger = 1 },
     title = { x = 0, y = -98, width = 250, larger = 2 },
