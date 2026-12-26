@@ -6,7 +6,7 @@ local castBar = {}
 fm.castBar = castBar
 
 local USUAL_LENGTH = 22    -- seconds, when the game does not tell
-local KEEP = { cast = 4, lure = 2, food = 3, mount = 2 } -- seconds an outcome stays
+local KEEP = { cast = 2, lure = 2, food = 3, mount = 2 } -- seconds an outcome stays
 local FISHING_ICON = "Interface/Icons/Trade_Fishing"
 local ICON_SIZE = 36
 local ICON_MID = 8 + ICON_SIZE / 2 -- from the window's left and top
@@ -984,7 +984,7 @@ fm.Listen("LINE_OUT", function(record)
 end)
 
 fm.Listen("CAST_RESULT", function(_, _, _, record)
-    if record == cast and frame and frame:IsShown() then hideAt = GetTime() + KEEP.cast; Soon() end
+    if record == cast and not act and frame and frame:IsShown() then hideAt = GetTime() + KEEP.cast; Soon() end -- what came after it goes on
 end)
 
 local function Guid(id) return not fm.IsHidden(id) and id or nil end
@@ -1000,7 +1000,7 @@ end
 fm.On("UNIT_SPELLCAST_START", function(caster, guid, spell)
     if caster ~= "player" or fm.IsHidden(spell) then return end
     local lure = fm.data.LURE_SPELLS[spell]
-    if not lure and (not (fm.mode.on and fm.db.castTimer) or InCombatLockdown() or cast and not cast.result or not IsMountSpell(spell)) then return end
+    if not lure and (not (fm.mode.on and fm.db.castTimer) or InCombatLockdown() or not IsMountSpell(spell)) then return end
     local info = { UnitCastingInfo("player") } -- name, texture third, begin and end in ms at 4 and 5
     local from, to = info[4], info[5]
     if fm.IsHidden(from) or fm.IsHidden(to) or not (from and to) then return end
@@ -1038,7 +1038,7 @@ end
 
 fm.On("UNIT_AURA", function(unit)
     if unit ~= "player" or not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return end
-    if cast and not cast.result then return end
+    if cast and not cast.result and not cast.stopped then return end
     local left = fm.supply.FoodTimer()
     if left and left >= 30 then -- the buff is there (an old one about to run out is being renewed)
         if act and act.kind == "food" and not act.result then

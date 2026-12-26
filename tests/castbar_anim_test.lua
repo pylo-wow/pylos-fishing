@@ -175,7 +175,7 @@ local function Picture(what)
             end
             local under = Ghost(last, p.tex) -- the flying icon covers the big one when it takes its place
             if p.tex ~= last.tex then Note(what, "big icon swapped hard", under and p.full - under.w or p.full, 6)
-            elseif not (under and under.w > p.full * 0.83) then Note(what, "big icon's light jumps", math.abs(p.shade - last.shade), 0.15) end
+            elseif not (under and under.w > p.full * 0.83) then Note(what, "big icon's light jumps", math.abs(p.shade - last.shade) * last.alpha, 0.15) end
             Note(what, "big icon's size jumps", math.abs(p.size - last.size), 3)
             for _, g in ipairs(last.ghosts) do
                 local n = Ghost(p, g.tex, g)
@@ -304,6 +304,16 @@ do
     Result("cut"); Run(5, "cast cut off"); assert(Bar().w == 1)
     Cast("Horse", MOUNT, 1.5); Run(0.5, "mount"); w = Bar().w; Run(0.5, "mount"); local c = Bar().color
     assert(Bar().w > w + 40 and c[1] == 1 and c[2] == 0.55, "a mount"); End("INTERRUPTED", MOUNT); Run(5, "mount cut off")
+end
+-- mounting or eating right out of a cast: its bar comes at once, the result of the cast told a moment later does not end it
+do
+    LineOut(); Run(4, "cast"); Cast("Horse", MOUNT, 3); record.stopped = now; Run(0.2, "mount out of a cast"); assert(Part("title").text == "Horse", "at once")
+    Run(1, "mount out of a cast"); Result("cut"); Run(1.7, "mount out of a cast"); assert(Part("title").text == "Horse" and Part("want").outcome == nil, "it goes on")
+    Run(0.1, "mount out of a cast"); End("SUCCEEDED", MOUNT); Run(1, "mounted"); assert(Part("want").outcome == "done"); Run(1.3, "mounted"); assert(Part("title").text == "Ready", "then idle")
+    local buff = auras[1249521]; auras[1249521] = nil; LineOut(); Run(4, "cast"); record.stopped = now
+    auras[1127] = { expirationTime = now + 27, duration = 27 }; fire("UNIT_AURA", "player"); Run(1.2, "meal out of a cast"); assert(Part("act").kind == "food"); Result("cut"); Run(3, "meal out of a cast")
+    assert(Part("act") and Part("act").kind == "food", "the meal goes on"); auras[1127] = nil; fire("UNIT_AURA", "player"); Run(4, "meal cut off"); auras[1249521] = buff; fire("UNIT_AURA", "player"); Run(1, "idle")
+    LineOut(); Run(4, "cast"); Result("catch"); Run(1.8, "catch"); assert(Part("title").text == "Catch"); Run(0.5, "catch"); assert(Part("title").text == "Ready", "a result stays 2 s"); Run(1, "idle")
 end
 -- the catch and the next cast in the same moment: the catch never shows
 LineOut(); Run(4, "cast"); Result("catch"); LineOut(); Run(0.3, "cast in the same moment"); assert(not Part("sheenAt") and Part("want").outcome == nil); Result("cut"); Run(5, "cast cut off")
