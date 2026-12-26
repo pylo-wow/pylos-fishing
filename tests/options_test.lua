@@ -65,10 +65,10 @@ end
 assert(not option("windowOpen") and not option("resumeMode") and not option("keyPrepares") and not option("keyReels") and not option("recastEarly"), "state and always-on things are no options")
 assert(select(2, option("hideChat")).name == "Game UI" and select(3, option("hideQuests")).name == "Display", "what hides the game's own things is one group")
 for _, field in ipairs({ "zenOwnPos", "zenFade" }) do assert(select(2, option(field)).name == "Game UI" and option(field).section == "Immersion mode", field) end
-assert(select(3, option("noSoftEnemy")).name == "Controller", "the controller setting is on the controller page")
+assert(select(2, option("noSoftEnemy")).name == "Keybinds" and option("padCast").section == "Controller" and option("castKey").section == "Keyboard and mouse", "keys and controller buttons in one place")
 
 -- everything of the cast window is one entry; each look shows only its own
-for _, field in ipairs({ "castTimer", "castLook", "themeCast", "castScale", "arcScale", "arcOpacity", "arcIconColors", "arcFadeButtons" }) do assert(select(2, option(field)).name == "Cast window", field) end
+for _, field in ipairs({ "castTimer", "castLook", "themeCast", "castScale", "arcScale", "arcOpacity", "arcIconColors", "arcFadeButtons", "catchEffects" }) do assert(select(2, option(field)).name == "Cast window", field) end
 assert(not option("arcScale").visible() and option("castScale").visible(), "the window is the standard")
 fm.db.castLook = "arcs"; assert(option("arcFadeButtons").visible() and not option("themeCast").visible()); fm.db.castLook = "window"
 
@@ -86,6 +86,22 @@ local open = option("autoOpen")
 assert(open.idle() == nil, "loots without asking: fine")
 fm.db.quickLoot = false; assert(open.idle() == "needs auto loot", "no auto loot at all"); loot = "1"; assert(open.idle() == nil, "the game's own auto loot will do")
 loot = "0"; fm.db.autoOpen = false; assert(open.idle() == nil, "off: nothing to say"); fm.db.autoOpen, fm.db.quickLoot = true, true
+
+-- all sounds in one place; one that comes with something switched off says so
+for _, field in ipairs({ "alertSound", "catchSound", "cardSound", "loudSplash", "volumeMusic" }) do assert(select(2, option(field)).name == "Sound", field) end
+assert(option("catchSound").idle() == nil); fm.db.catchEffects = false; assert(option("catchSound").idle() == "needs the catch display")
+fm.db.catchSound = false; assert(option("catchSound").idle() == nil, "off: nothing to say"); fm.db.catchEffects, fm.db.catchSound = true, true
+local places = {}
+for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do
+    places[#places + 1] = group.name
+    local over, last = {}, nil
+    for _, o in ipairs(group.options or {}) do
+        assert(type(o) == "table", "only options are left")
+        if o.section ~= last then assert(o.section and not over[o.section], "a section stands once: " .. group.name); over[o.section] = true; last = o.section end
+    end
+    for name in pairs(group.notes or {}) do assert(over[name], "a note has its section: " .. name) end
+end end
+assert(table.concat(places, ",") == "Keybinds,Automatic,Sound,Session and data,Fish window,Cast window,Journal,Pools,Game UI,New in this version,Chat commands,Reset", table.concat(places, ","))
 
 -- the follow-ups of a shared function run once on reset
 local runs = 0

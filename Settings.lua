@@ -396,6 +396,11 @@ local function Pages()
     return pages
 end
 
+local function Section(out, name)
+    if #out > 1 then out[#out + 1] = { gap = 14 } end
+    out[#out + 1] = { cap = GOLD .. L(name) .. "|r" }
+end
+
 local function GroupLines(group)
     local out = { { title = L(group.name) } }
     if group.lines then
@@ -410,8 +415,7 @@ local function GroupLines(group)
     for _, option in ipairs(group.options) do
         if shown(option) and option.section ~= section then -- options with the same section stand under its title
             section = option.section
-            out[#out + 1] = { gap = 14 }
-            out[#out + 1] = { title = L(section) }
+            Section(out, section)
             if group.notes and group.notes[section] then
                 out[#out + 1] = { note = L(group.notes[section]) }
                 out[#out + 1] = { gap = 6 }
@@ -420,8 +424,7 @@ local function GroupLines(group)
         if shown(option) then out[#out + 1] = Host(option, option.dep and INDENT) end
     end
     if group.empty and section ~= group.empty[1] then -- the last section has no option now: its title and why
-        out[#out + 1] = { gap = 14 }
-        out[#out + 1] = { title = L(group.empty[1]) }
+        Section(out, group.empty[1])
         out[#out + 1] = { note = L(group.empty[2]) }
     end
     return out
