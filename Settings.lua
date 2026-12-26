@@ -456,7 +456,8 @@ local function FoundLines(query)
     out[1] = { cap = #found == 0 and L("Nothing found.") or LF("%d found", #found) }
     for _, item in ipairs(found) do
         out[#out + 1] = { gap = 6 }
-        out[#out + 1] = { cap = L(item.page.name) .. " > " .. L(item.group.name) }
+        local section = item.option and item.option.section
+        out[#out + 1] = { cap = L(item.page.name) .. " > " .. L(item.group.name) .. (section and " > " .. L(section) or "") }
         out[#out + 1] = item.option and Host(item.option) or { name = L(item.group.name), click = function() Choose(item.group) end }
     end
     return out

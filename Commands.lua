@@ -4,15 +4,15 @@ local _, fm = ...
 local L, LF = fm.L, fm.LF
 
 local HELP = { -- also in the settings, under Help
-    "/pf opens or closes the fish window. With a word behind it:",
-    "mode: start or stop fishing. config: all settings. journal: your sessions. immersion: nothing but water.",
-    "key F (or SHIFT-F, BUTTON4, off): the key that casts and reels in.",
-    "pad, padexit, padmount, padwalk: controller buttons to fish, give up a cast, mount, drink the water walking draught. Alone: press the button next; or a name like PAD1, or off.",
-    "reset: a new session.",
-    "meter: cast window on or off. meter reset: back to its place.",
-    "minimap: the button on the minimap.",
-    "news: what the last update brought.",
-    "wipe: erase every record, after a question.",
+    "/pf: fish window. Or with a word:",
+    "mode: fishing on or off. config: settings. journal: sessions. immersion: hide all.",
+    "key F (or SHIFT-F, BUTTON4, off): cast key.",
+    "pad, padexit, padmount, padwalk: controller buttons for fish, reel in, mount, draught. Then press the button, or add PAD1 or off.",
+    "reset: new session.",
+    "meter: cast window on or off. meter reset: standard place.",
+    "minimap: minimap button on or off.",
+    "news: last update.",
+    "wipe: erase all records.",
 }
 fm.HELP = HELP
 

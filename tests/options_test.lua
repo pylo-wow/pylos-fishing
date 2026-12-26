@@ -32,7 +32,7 @@ local function option(field, label)
     end end end
 end
 
--- the kinds Settings.lua builds, a label or a title and a tip for the tooltip
+-- the kinds Settings.lua builds, a label or a title; a tip only where the name does not say it all
 local kinds = { check = true, slider = true, choice = true, step = true, key = true, pad = true, buttons = true, text = true, toggles = true }
 local VALUE = { check = true, slider = true, choice = true, step = true }
 local count, fields = 0, {}
@@ -41,9 +41,7 @@ for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o 
     assert(kinds[o.kind], "known kind: " .. tostring(o.kind))
     assert(o.label or o.title, "named")
     if o.kind == "key" or o.kind == "pad" then assert(o.field, "a key needs its field: " .. (o.label or o.title)) end
-    local tip = o.tip
-    if not tip and o.buttons then tip = true; for _, spec in ipairs(o.buttons) do tip = tip and spec.tip end end -- tips on the buttons
-    assert(tip, "tip: " .. tostring(o.label or o.title))
+    assert(#(o.label or o.title) <= 40 and (not o.tip or #o.tip <= 160), "short: " .. (o.label or o.title))
     if o.field then fields[o.field] = (fields[o.field] or 0) + 1 end
     for _, t in ipairs(o.toggles or {}) do assert(fm.DEFAULTS.account[t[1]] ~= nil and t[2], "a default for " .. t[1]) end
     if o.field and VALUE[o.kind] then assert(fm.DEFAULTS.account[o.field] ~= nil or o.value, "a default for " .. o.field) end
@@ -89,7 +87,7 @@ loot = "0"; fm.db.autoOpen = false; assert(open.idle() == nil, "off: nothing to 
 
 -- all sounds in one place; one that comes with something switched off says so
 for _, field in ipairs({ "alertSound", "catchSound", "cardSound", "loudSplash", "volumeMusic" }) do assert(select(2, option(field)).name == "Sound", field) end
-assert(option("catchSound").idle() == nil); fm.db.catchEffects = false; assert(option("catchSound").idle() == "needs the catch display")
+assert(option("catchSound").idle() == nil); fm.db.catchEffects = false; assert(option("catchSound").idle() == "needs catch display")
 fm.db.catchSound = false; assert(option("catchSound").idle() == nil, "off: nothing to say"); fm.db.catchEffects, fm.db.catchSound = true, true
 local places = {}
 for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do
@@ -110,7 +108,7 @@ fm.db.castTimer = false
 -- reset: options back to the standard, keys and records stay, changed runs
 fm.db.poolMapSize, fm.db.volumeMusic, fm.db.hideBar3 = 40, 80, false
 fm.db.cardReveal, fm.db.windowScale, fm.db.castKey, fm.db.zoneStats = false, 130, "F", { a = 1 }
-local reset = option(nil, "Options").buttons[1]
+local reset = option(nil, "All options").buttons[1]
 reset[3](); assert(asked.title and asked.text and fm.db.windowScale == 130, "a question first"); asked.run()
 assert(fm.db.cardReveal == true and fm.db.windowScale == 100, "options back to the standard")
 assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
@@ -124,9 +122,9 @@ assert(calls.place >= 1 and calls.redraw >= 1, "the changed functions ran")
 -- reset places: the saved places are gone and the windows are put again
 local before = calls.place
 InCombatLockdown = function() return true end
-option(nil, "Addon windows").buttons[1][3]()
+option(nil, "Window places").buttons[1][3]()
 InCombatLockdown = function() return false end
-option(nil, "Addon windows").buttons[1][3]()
+option(nil, "Window places").buttons[1][3]()
 assert(fm.char.windowPos == nil and fm.char.zenWindowPos == nil and fm.char.timerPos == nil and fm.char.zenTimerPos == nil and not fm.char.arcPos and not fm.char.zenArcPos, "places forgotten")
 assert(calls.place == before + 2, "windows placed again (also in combat: it waits there)")
 print("options tests ok")
