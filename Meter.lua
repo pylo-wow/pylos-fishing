@@ -433,12 +433,15 @@ local function Say(t, text, quiet)
     t:SetText(text)
 end
 
+-- in the arc look a lure and a meal have an arc and an icon of their own at the right: "lure", "food" or nil
+local function OwnArc() return look == "arcs" and act and (act.kind == "lure" or act.kind == "food") and act.kind or nil end
+
 -- part: how full, 0 to 1; outcome: "done", "failed" or nil while it runs; since, length: the bar grows by itself.
 local function Draw(name, right, color, part, text, outcome, since, length)
     local about, now = act or cast, GetTime()
-    local own = look == "arcs" and act and (act.kind == "lure" or act.kind == "food") and act.kind or nil
+    local own = OwnArc()
     want.own, want.ownPart, want.ownSince, want.ownLength = own, part, since, length -- it fills its own arc, that of the cast stays empty
-    if own then color, part, since, length = "grey", 0, nil, nil end
+    if own then right, color, part, since, length = odds, "grey", 0, nil, nil end -- the seconds stand at its icon (Working)
     local other = about ~= want.about
     if other or outcome ~= want.outcome then
         if fresh or not about then -- nothing began and nothing ended
@@ -536,11 +539,16 @@ end
 
 local function DrawSteps(due) -- due: look again what comes next (it reads the bags)
     local step, id = Current()
+    local oldNext = nextStep
+    local own = OwnArc() and not act.result
+    if own then -- its icon is at the right, here is what the key does then
+        if due then nextStep, nextID = fm.steps.After(step) end
+        step, id = nextStep, nextID
+    end
     local key = (step or "cast") .. ":" .. (id or "")
     if leaving and key ~= bigKey then return end -- one change after the other
-    local oldNext = nextStep
     local changed = key ~= bigKey
-    if due or changed then nextStep, nextID = fm.steps.After(step) end
+    if not own and (due or changed) then nextStep, nextID = fm.steps.After(step) end
     local texture = StepIcon(step, id)
     if changed then
         local from = bigKey and Origin(step)
@@ -828,8 +836,29 @@ function castBar.Supplies()
     return list
 end
 
+-- The icon of the lure being put on or the meal being eaten: in color, with the seconds until it works.
+local function Working(list)
+    local kind, at = OwnArc(), nil
+    if not kind or act.result == "failed" then return end
+    for i, s in ipairs(list) do if s.step == kind then at = i end end
+    local s = list[at]
+    if act.result then
+        if s then s.missing, s.none = false, false end -- on already, the game tells it a moment later
+        return
+    end
+    if not s then
+        s = { step = kind }
+        table.insert(list, kind == "food" and list[1] and list[1].step == "lure" and 2 or 1, s)
+    end
+    local _, id = Current()
+    s.id, s.texture = id or s.id, ItemIcon(id) or s.texture or act.icon or FISHING_ICON
+    s.missing, s.none, s.ending = false, false, false
+    s.work = math.max(0, (kind == "food" and math.min(act.ends, act.start + fm.data.FOOD_BUFF_AFTER) or act.ends) - GetTime())
+end
+
 local function DrawBuffs()
     local list = castBar.Supplies()
+    Working(list)
     EachCampBuff(function(texture, left, tip) list[#list + 1] = { texture = texture, left = left < math.huge and left or nil, tip = tip } end)
     local x, last, taken = TEXT_END - WIDTH, nil, {}
     local settled = not fresh
@@ -853,15 +882,18 @@ local function DrawBuffs()
                 goalX, goalY = midX + (BUFF_SIZE - frame:GetWidth()) / 2, midY + (BUFF_SIZE + frame:GetHeight()) / 2
             end
             local new = b.key ~= key
-            if new then b.low = 0; b.level, b.x, b.y, b.grey, b.litAt = settled and 0 or 1, goalX, goalY, s.missing and 1 or 0, nil end
+            if new then b.low, b.work = 0, nil; b.level, b.x, b.y, b.grey, b.litAt = settled and 0 or 1, goalX, goalY, s.missing and 1 or 0, nil end
             if fresh then b.level, b.x, b.y, b.grey = 1, goalX, goalY, s.missing and 1 or 0 end
             if new or fresh then b.still = nil end
-            if settled and not s.missing and (new or b.missing) then b.litAt = GetTime() end
+            local ready = b.work and act and act.result == "done"
+            if settled and not s.missing and not s.work and (new or b.missing or ready) then b.litAt = GetTime() end
+            b.work = s.work
             b.key, b.gone, b.goalX, b.step, b.missing = key, nil, goalX, s.step, s.missing
             b.goalY = goalY
             if new then b.icon:SetTexture(s.texture) end
             b.lowAt = look == "window" and s.step == "lure" and s.ending and GetTime() + s.left - 30 or nil
             local below = s.left and not s.missing and castBar.ShortTime(s.left) or ""
+            if s.work then below = ("|cffffffff%.0f s|r"):format(s.work) end
             if s.missing and look == "window" then below = "|cff999999" .. fm.L("Missing") .. "|r" end -- an empty arc says it by itself
             b.left:SetText(below)
             b.count:SetText((s.count or 0) > 0 and s.count or "")
@@ -876,7 +908,7 @@ local function DrawBuffs()
     end
 end
 
-local buffsAt
+local buffsAt, buffsOf
 local function Update()
     if not frame or not frame:IsShown() or closing then return end
     local now = GetTime()
@@ -888,8 +920,9 @@ local function Update()
         Clear()
         fm.keys.Refresh()
     end
-    local due = fresh or not buffsAt or now - buffsAt >= 0.2
-    if due then buffsAt = now; DrawBuffs(); ReadOdds() end
+    local of = act and (act.result or act) -- at once when a lure or a meal begins or ends
+    local due = fresh or not buffsAt or now - buffsAt >= 0.2 or buffsOf ~= of
+    if due then buffsAt, buffsOf = now, of; DrawBuffs(); ReadOdds() end
     DrawSteps(due)
     if act then
         local duration = math.max(0.1, act.ends - act.start)

@@ -430,25 +430,28 @@ do
     ns.mode.on = true; ns.modeCb(); ns.db.autoSupplies = true; plan.noLure, plan.noFood = nil, nil
     lureEnds, auras[1249521], auras[1127] = nil, nil, nil; LineOut(); Result("cut"); Run(6, "nothing on"); last, worst = nil, {}
     local function Arc(step) return Part("arcs")[step] end
-    Cast("Bauble", LURE, 5); Run(2.5, "lure put on")
-    if LOOK == "window" then assert(Bar().w > 70 and Bar().w < 95, "half of the bar: " .. Bar().w)
+    local function Buff(step) for _, b in ipairs(Part("buffIcons")) do if b.step == step and not b.gone then return b end end end
+    supply.lureID = 5; Cast("Bauble", LURE, 5); Run(2.5, "lure put on")
+    if LOOK == "window" then assert(Bar().w > 70 and Bar().w < 95 and Part("icon").tex == "icon5" and Part("value").text:find(" s"), "half of the bar: " .. Bar().w)
     else
+        local b = Buff("lure"); assert(b.icon.tex == "icon5" and b.grey == 0 and b.left.text:find("[23] s") and not b.litAt, "its icon at the right counts: " .. b.left.text)
+        assert(Part("icon").tex == "Interface/Icons/Trade_Fishing" and Part("value").text == Part("odds"), "the rod stays at the left")
         assert(Bar().w == 1 and math.abs(Arc("lure").fill - 0.5) < 0.05 and Arc("food").fill == 0, "its own arc: " .. Arc("lure").fill)
         assert(Arc("lure").spark > 0.9 and Arc("lure").heat == 0)
         Run(2.5, "lure put on"); End("SUCCEEDED", LURE); lureEnds = now + 600; supply.lureID = 5
-        Run(0.2, "lure on"); assert(Arc("lure").sheen and not Arc("cast").sheen, "the sheen runs over it")
+        Run(0.2, "lure on"); assert(Buff("lure").litAt and not Buff("lure").left.text:find(" s"), "lights up when it is on"); assert(Arc("lure").sheen and not Arc("cast").sheen, "the sheen runs over it")
         Run(6, "lure on", function() assert(Arc("lure").fill > 0.95 and Bar().w == 1, "full, then it runs down: " .. Arc("lure").fill) end)
         assert(Arc("lure").spark == 0)
         -- cut off: red where it stopped, then back to what is left of the old one
         lureEnds = now + 300; Run(1, "half left"); Cast("Bauble", LURE, 5); Run(1, "another one"); End("INTERRUPTED", LURE); Run(0.3, "cut off")
-        assert(Arc("lure").heat == 1 and math.abs(Arc("lure").fill - 0.2) < 0.05, "red: " .. Arc("lure").fill)
+        assert(not Buff("lure").litAt, "no light"); assert(Arc("lure").heat == 1 and math.abs(Arc("lure").fill - 0.2) < 0.05, "red: " .. Arc("lure").fill)
         Run(6, "cut off"); assert(Arc("lure").heat == 0 and math.abs(Arc("lure").fill - 0.49) < 0.02, "the old one: " .. Arc("lure").fill)
         -- shown also when nothing had to be put on, and the cast right after it is on the left again
         plan.noLure, lureEnds = "none needed here", nil; Run(1, "none needed"); assert(Arc("lure").level == 0)
-        Cast("Bauble", LURE, 5); Run(1, "one all the same"); assert(Arc("lure").level == 1); End("INTERRUPTED", LURE); LineOut(); Run(1, "a cast at once")
+        Cast("Bauble", LURE, 5); Run(1, "one all the same"); assert(Arc("lure").level == 1 and Buff("lure").left.text:find("4 s"), "with an icon of its own"); End("INTERRUPTED", LURE); LineOut(); Run(1, "a cast at once")
         assert(Arc("lure").level == 0 and Bar().w > 1); Result("cut"); Run(5, "cast cut off")
         auras[1127] = { expirationTime = now + 27, duration = 27 }; fire("UNIT_AURA", "player"); Run(5, "meal")
-        assert(Arc("food").fill > 0.3 and Bar().w == 1, "the meal too: " .. Arc("food").fill)
+        assert(Arc("food").fill > 0.3 and Bar().w == 1, "the meal too: " .. Arc("food").fill); assert(Buff("food").left.text:find(" s") and Part("icon").tex == "Interface/Icons/Trade_Fishing")
         auras[1249521] = { expirationTime = now + 900 }; fire("UNIT_AURA", "player"); Run(5, "meal: buff there"); assert(Arc("food").fill > 0.95)
     end
     for what, size in pairs(worst) do error(what .. " " .. size) end
