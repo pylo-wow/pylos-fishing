@@ -73,10 +73,11 @@ do
         return Smooth(0.42 + 1.1 * one(4 * u + w, 1.8 * v + w) + 0.4 * two(9 * u, 3 * v + w)) * Rim(v, 0.1)
     end)
 end
--- the surface of the liquid at its upper end, arched
-Tga("arcfront", 64, 64, function(u, v) return Smooth((0.94 - 0.35 * (2 * v - 1) ^ 2 - u) / 0.1) * Rim(v, 0.12) * Smooth(u / 0.48), 0.42 + 0.58 * Bell(v - 0.42, 0.34) end)
+-- the surface of the liquid at its upper end, a little arched. It is as high everywhere on the arc: flat where that is wide, round
+-- where it is narrow.
+Tga("arcfront", 64, 64, function(u, v) return Smooth((0.94 - 0.1 * (2 * v - 1) ^ 2 - u) / 0.1) * Rim(v, 0.12) * Smooth(u / 0.48), 0.42 + 0.58 * Bell(v - 0.42, 0.34) end)
 -- and the light on it: brightest right at the edge, fading downwards
 Tga("arccrest", 64, 64, function(u, v)
-    local d = 0.94 - 0.35 * (2 * v - 1) ^ 2 - u
+    local d = 0.94 - 0.1 * (2 * v - 1) ^ 2 - u
     return (0.8 * Bell(d - 0.05, 0.06) + 0.35 * Smooth(1 - math.max(0, d) / 0.8) ^ 2 * Smooth((d + 0.03) / 0.08)) * Rim(v, 0.16) * Smooth(u / 0.2)
 end)

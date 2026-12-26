@@ -31,7 +31,7 @@ local leaving, shade = nil, 1 -- a flight that was cut off; brightness of the ol
 local nextStep, nextID -- the press after that
 local burst, ring
 local want = {}  -- as it should be: about (cast or act), outcome, color, part or since and length, turn
-local seen = { w = 1, color = { 0.5, 0.5, 0.5 }, turn = 0, spark = 0, effect = 0, span = 0 } -- as it is on the screen
+local seen = { w = 1, color = { 0.5, 0.5, 0.5 }, ground = { 0.5, 0.5, 0.5 }, turn = 0, spark = 0, effect = 0, span = 0 } -- as it is on the screen
 local blend      -- on the way from one to the other: { t0, w, color }
 local sheenAt, shakeAt, springAt, turnAt -- when they began
 local fresh      -- just opened: everything is in its place at once
@@ -453,7 +453,7 @@ local function Draw(name, right, color, part, text, outcome, since, length)
     Say(value, right, not other and outcome == want.outcome)
     Say(statusText, fm.L(text))
     if color ~= want.color or since ~= want.since or not since and part ~= want.part then
-        blend = not fresh and { t0 = now, w = seen.w, color = { unpack(seen.color) } } or nil
+        blend = not fresh and { t0 = now, w = seen.w, color = { unpack(seen.color) }, ground = { unpack(seen.ground) } } or nil
     end
     want.about, want.outcome, want.color, want.part, want.since, want.length = about, outcome, color, part, since, length
     want.turn = outcome ~= nil or not about -- nothing runs: the key waits for you
@@ -638,6 +638,7 @@ local function PartOf(now, since, length, part) return since and motion.Clamp((n
 local function StepBar(now, dt)
     local part = PartOf(now, want.since, want.length, want.part)
     local w, color = math.max(1, part * BAR_WIDTH), COLORS[want.color] or COLORS.grey
+    local ground = color == COLORS.yellow and COLORS.blue or color -- of an empty arc: yellow is only what fills it
     if blend and not blend.length then -- the further it has to empty, the longer it takes
         blend.drop = math.max(0, blend.w - w) / BAR_WIDTH
         blend.length = motion.MOVE + DRAIN * blend.drop
@@ -646,10 +647,13 @@ local function StepBar(now, dt)
     if p < 1 then
         local e = blend.drop > 0 and p * p * (3 - 2 * p) or motion.Out(p)
         w = motion.Lerp(blend.w, w, e)
-        for i = 1, 3 do seen.color[i] = motion.Lerp(blend.color[i], color[i], e) end
+        for i = 1, 3 do
+            seen.color[i] = motion.Lerp(blend.color[i], color[i], e)
+            seen.ground[i] = motion.Lerp(blend.ground[i], ground[i], e)
+        end
     else
         blend = nil
-        for i = 1, 3 do seen.color[i] = color[i] end
+        for i = 1, 3 do seen.color[i], seen.ground[i] = color[i], ground[i] end
     end
     seen.w = w
     seen.spark = motion.Toward(seen.spark, want.since and part < 1 and 1 or 0, dt, motion.FADE)

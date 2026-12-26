@@ -49,6 +49,9 @@ Draw(function() a.fill = 1 end)
 assert(a.pieces[#a.pieces].body.setvertexcolor[1] == 1, "what was empty while the color changed has it now")
 Draw(function() a.zone, a.lit = 0.25, 1 end)
 assert(Near(a.pieces[1].body.setvertexcolor[2], 0.82) and a.pieces[#a.pieces].body.setvertexcolor[2] == 0, "yellow where the key casts again")
+local track = a.pieces[1].track.setvertexcolor; assert(track[2] == 0 and track[1] > 0.3, "its ground is not")
+Draw(function() a.ground = { 0, 0, 1 } end); track = a.pieces[1].track.setvertexcolor
+assert(track[1] == 0 and track[3] > 0.3 and a.pieces[1].body.setvertexcolor[1] == 1, "a ground of another color"); a.ground = nil
 
 local lively = New(false, 3)
 lively.fill, lively.sparks = 0.5, 1

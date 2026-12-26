@@ -91,8 +91,8 @@ end
 
 -- spec: tip and height = where the upper tip is, depth = how far the outer edge reaches out from there, thick, right (else left),
 -- drift = how many sparks (every other one inside of the liquid), simple: without the liquid. The caller sets what Draw shows: fill,
--- color, and zone (a part of the arc in yellow) with lit, flash, sheen (a place), alarm (how bright the empty part is), spark (the
--- light at its edge), sparks, all from 0 to 1.
+-- color, ground (color of the empty part, if another), and zone (a part of what fills it in yellow) with lit, flash, sheen (a
+-- place), alarm (how bright the empty part is), spark (the light at its edge), sparks, all from 0 to 1.
 function arc.New(parent, spec)
     local a, sparks = spec, spec.drift
     a.f = CreateFrame("Frame", nil, parent)
@@ -129,11 +129,13 @@ end
 
 -- Only what differs from the picture before is drawn. What is left of a lure changes a little all the time: it goes in fine steps.
 local function DrawBand(a)
-    local color, was = a.color, a.drawn
+    local color, ground, was = a.color, a.ground or a.color, a.drawn
     local fill = math.floor(a.fill * N * 40 + 0.5) / 40 -- in pieces
-    if was.fill == fill and was.r == color[1] and was.g == color[2] and was.b == color[3] and was.zone == a.zone and was.lit == a.lit
+    if was.fill == fill and was.r == color[1] and was.g == color[2] and was.b == color[3]
+        and was.gr == ground[1] and was.gg == ground[2] and was.gb == ground[3] and was.zone == a.zone and was.lit == a.lit
         and was.flash == a.flash and was.alarm == a.alarm and was.sheen == a.sheen then return end
     was.fill, was.r, was.g, was.b = fill, color[1], color[2], color[3]
+    was.gr, was.gg, was.gb = ground[1], ground[2], ground[3]
     was.zone, was.lit, was.flash, was.alarm, was.sheen = a.zone, a.lit, a.flash, a.alarm, a.sheen
     for i, p in ipairs(a.pieces) do
         local level = motion.Clamp(fill - i + 1)
@@ -141,10 +143,10 @@ local function DrawBand(a)
         local sheen = a.sheen and math.max(0, 1 - math.abs(i / N - a.sheen) * 5) or 0
         local bright = level > 0 and math.min(1, a.flash + sheen) or 0
         local r, g, b = motion.Lerp(color[1], YELLOW[1], early), motion.Lerp(color[2], YELLOW[2], early), motion.Lerp(color[3], YELLOW[3], early)
-        local tint = EMPTY + 0.4 * a.alarm + 0.2 * early + 0.2 * a.flash * (1 - level) -- an almost empty arc still glows
-        if p.tint ~= tint or p.r ~= r or p.g ~= g or p.b ~= b then
-            p.tint = tint
-            p.track:SetVertexColor(r * tint, g * tint, b * tint)
+        local tint = EMPTY + 0.4 * a.alarm + 0.2 * a.flash * (1 - level) -- an almost empty arc still glows
+        if p.tint ~= tint or p.gr ~= ground[1] or p.gg ~= ground[2] or p.gb ~= ground[3] then
+            p.tint, p.gr, p.gg, p.gb = tint, ground[1], ground[2], ground[3]
+            p.track:SetVertexColor(ground[1] * tint, ground[2] * tint, ground[3] * tint)
         end
         if p.r ~= r or p.g ~= g or p.b ~= b then
             p.r, p.g, p.b = r, g, b
@@ -229,7 +231,7 @@ local function DrawFlow(a, dt)
     Fade(a.veins, a.fill > 0 and 0.38 + 0.27 * a.energy or 0)
 end
 
--- the surface: arched, it leans as it sways
+-- the surface: it leans as it sways
 local function DrawFront(a, now)
     local fill = a.drawn.fill / N
     local on = fill > 0 and 1 or 0
@@ -245,8 +247,8 @@ local function DrawFront(a, now)
         a.crest:SetVertexColor(Light(r, 0.5), Light(g, 0.5), Light(b, 0.5))
         a.haloEnd:SetVertexColor(r, g, b)
     end
-    local lean = a.thick * (0.35 * a.sway + 0.05 * math.sin(now * 2.3) + 0.03 * math.sin(now * 3.7))
-    local below, above = fill - 0.5 * a.thick / a.length, 0.5 * a.thick / a.length
+    local lean = a.thick * (0.15 * a.sway + 0.025 * math.sin(now * 2.3) + 0.015 * math.sin(now * 3.7))
+    local below, above = fill - 0.65 * a.thick / a.length, 0.35 * a.thick / a.length
     if a.front.at == fill and math.abs(a.front.lean - lean) < 0.05 then return end
     if a.front.at ~= fill then
         for corner = 1, 4 do SetCorner(a, a.haloEnd, corner, motion.Clamp(fill + (corner > 2 and HALO or -HALO) / N)) end
@@ -322,6 +324,6 @@ function arc.Draw(a, now)
         a.edge:SetVertexColor(Light(a.color[1]), Light(a.color[2]), Light(a.color[3]))
     end
     Fade(a.edge, a.spark * (a.simple and 0.8 or 0.5))
-    Fade(a.tipLight, a.spark * (a.simple and 1 or 0.45))
+    Fade(a.tipLight, a.spark * (a.simple and 1 or 0.15))
     DrawSparks(a, now)
 end

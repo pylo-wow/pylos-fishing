@@ -134,7 +134,7 @@ end
 function arcLook.Step(now, dt, seen, fresh)
     fresh = Choose() or fresh
     local a = arcs.cast
-    a.fill, a.color = seen.part, seen.color
+    a.fill, a.color, a.ground = seen.part, seen.color, seen.ground
     a.zone = seen.zone or a.zone
     a.lit = motion.Toward(a.lit, seen.zone and not seen.over and 1 or 0, dt, motion.MOVE)
     a.spark, a.sparks = seen.spark, seen.spark
