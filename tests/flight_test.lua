@@ -91,7 +91,7 @@ Run(1.0)
 local a, b, total = Card("icon1"), Card("icon2"), Sum()
 local function Left(fr) return fr.x - fr.w / 2 end
 assert(a.w == b.w and Left(a) == Left(b) and Left(a) == 500 - a.w / 2 and b.y > a.y and a.y > total.y and total.y > 126, "stacked above the cast bar, the most valuable on top, the total at the bottom")
-assert(b.name.text == "5x item2" and b.worth.text == "1000c", "two slots of one kind count together")
+assert(b.name.text == "5x item2" and b.worth.text == "200c", "two slots of one kind count together, with the price of one")
 assert(a.name.text == "item1" and a.worth.text == "no price", "a worthless one")
 assert(Total() == "1000c" and total.text.text == "Total", Total())
 local PLACE = { total.x, total.y, total.w }
@@ -107,7 +107,7 @@ meter.GetCenter = function() return 500, 100 end; ns.castBar.CatchSide = functio
 -- more from the same window: added to the cards on screen
 listeners.CATCH_MORE({ { id = 2, qty = 1 }, { id = 4, qty = 1 } }, nil, { items = { [2] = 6, [4] = 1 } })
 Run(1.0)
-assert(b.name.text == "6x item2" and b.worth.text == "1200c" and Card("icon4"), "the same kind goes up, a new one gets a card")
+assert(b.name.text == "6x item2" and b.worth.text == "200c" and Card("icon4"), "the same kind goes up, a new one gets a card")
 assert(Total() == "1600c", Total())
 
 Run(2.2) -- past the hold: the icons fly, the cards fade
@@ -319,7 +319,7 @@ do
         for i, s in ipairs(sums) do -- what stands between two totals belongs to the lower one
             local value = 0
             for _, l in ipairs(lines) do
-                if l.y > s.y and (not sums[i + 1] or l.y < sums[i + 1].y) then value = value + (tonumber((l.worth.text:gsub("c", ""))) or 0) end
+                if l.y > s.y and (not sums[i + 1] or l.y < sums[i + 1].y) then value = value + (tonumber((l.worth.text:gsub("c", ""))) or 0) * (tonumber(l.name.text:match("^(%d+)x ")) or 1) end
             end
             assert(value .. "c" == s.value.text or value == 0 and s.value.text == "-", what .. ": the lines over it make " .. value .. ", it says " .. s.value.text)
         end
@@ -362,7 +362,7 @@ do
     local played = {}
     PlaySound = function(id) played[#played + 1] = id end
     perBox[3] = 7000
-    listeners.CATCH({ { id = 3, qty = 2 } }); Run(0.5); assert(Card("icon3").worth.text == ns.Money(14000) and Total() == ns.Money(14000), "two of them: " .. tostring(Card("icon3").worth.text)); Run(8); assert(not stage.shown and table.concat(played) == "118238", "a container like a fish"); played = {}; perBox[3] = nil
+    listeners.CATCH({ { id = 3, qty = 2 } }); Run(0.5); assert(Card("icon3").worth.text == ns.Money(7000) and Total() == ns.Money(14000), "two of them: " .. tostring(Card("icon3").worth.text)); Run(8); assert(not stage.shown and table.concat(played) == "118238", "a container like a fish"); played = {}; perBox[3] = nil
     listeners.CATCH({ { id = 4, qty = 1 } }); Run(8); assert(#played == 0, "a common fish is silent")
     listeners.CATCH({ { id = 1, qty = 1 } }); Run(8); assert(#played == 0, "without a price: silent")
     listeners.CATCH({ { id = 5, qty = 1 }, { id = 600, qty = 1 }, { id = 60, qty = 1 } }); Run(8); assert(table.concat(played, ",") == "63971", "only the best: " .. table.concat(played, ","))
