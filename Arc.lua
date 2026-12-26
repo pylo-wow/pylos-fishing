@@ -18,6 +18,7 @@ local DRIFT = {                 -- bottom to top; period: how long the picture i
     { file = "arcveins.tga", period = 190, speed = 19, blend = "ADD", mirrored = true },
 }
 local LINE = 1.6                -- half the width of a thin line with its soft sides
+local FADE = 0.3
 local EMPTY = 0.34              -- how bright its ground is, to be seen at night too
 local YELLOW = { 1, 0.82, 0.1 } -- where the key casts again
 
@@ -66,10 +67,13 @@ local function Piece(a, parent, i, n, file, sublevel, blend, pad, along)
     return t
 end
 
--- A thin line fades at the tips: narrower than a pixel it would fall to pieces.
+-- A thin line fades towards the tips, over FADE of the arc on both sides: its picture gets clearer from left to right.
 local function Line(a, parent, i, sublevel, blend, alpha, along)
     local t = Piece(a, parent, i, N, "arcline.tga", sublevel, blend, LINE, along)
-    t:SetAlpha(alpha * math.min(1, 7 * math.min(i - 0.5, N - i + 0.5) / N))
+    t:SetTexture(MEDIA .. "arcline.tga", "CLAMP", "CLAMP")
+    local function Clear(s) return math.min(1, math.min(s, 1 - s) / FADE) end
+    t:SetTexCoord(Clear((i - 1) / N), Clear(i / N), 0, 1)
+    t:SetAlpha(alpha)
     return t
 end
 
@@ -111,10 +115,9 @@ end
 -- spec: tip and height = where the upper tip is, depth = how far the outer edge reaches out from there, thick, right (else left),
 -- drift = how many sparks (every other one inside of the liquid), simple: without the liquid;
 -- empty = what the empty part is: "none" (only the glass), "line" (a thin one, no glass), else a band; calm: less goes on in the
--- liquid. The caller sets what Draw shows: fill,
--- color, ground (color of the empty part, if another), zone (a part of what fills it in yellow, the lower end or if high the upper
--- one) with lit, flash, sheen (a
--- place), alarm (how bright the empty part is), spark (the light at its edge), sparks, all from 0 to 1.
+-- liquid. The caller sets what Draw shows: fill, color, ground (color of the empty part, if another), zone (a part of what fills it
+-- in yellow, the lower end or if high the upper one) with lit, flash, sheen (a place), alarm (how bright the empty part is), spark
+-- (the light at its edge), sparks, all from 0 to 1.
 function arc.New(parent, spec)
     local a, sparks = spec, spec.drift
     a.f = CreateFrame("Frame", nil, parent)

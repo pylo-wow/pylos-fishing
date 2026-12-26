@@ -96,5 +96,7 @@ local bare, line = Style("none"), Style("line")
 fm.arc.Draw(bare, 1); assert(bare.pieces[9].track.setalpha[1] == 0, "nothing behind the glass")
 bare.alarm = 1; fm.arc.Draw(bare, 1); assert(bare.pieces[9].track.setalpha[1] > 0.5, "low: red all the same")
 line.alarm = 1; fm.arc.Draw(line, 1); 
-local thin = line.pieces[1].track; assert(thin.along == 40.5 and thin.pad < 3 and thin.setalpha[1] < line.pieces[9].track.setalpha[1], "thin, it fades at the tips")
+local thin = line.pieces[1].track; assert(thin.along == 40.5 and thin.pad < 3 and thin.settexcoord[1] == 0, "thin, nothing at the tip")
+for i = 2, #line.pieces do assert(line.pieces[i].track.settexcoord[1] == line.pieces[i - 1].track.settexcoord[2], "it fades without a step") end
+assert(line.pieces[math.floor(#line.pieces / 2)].track.settexcoord[1] == 1 and line.pieces[#line.pieces].track.settexcoord[2] == 0, "clear in the middle, nothing at the other tip")
 print("arc tests ok")

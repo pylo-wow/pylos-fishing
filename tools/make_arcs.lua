@@ -58,8 +58,8 @@ Tga("arcglow", 64, 64, function(u, v)
 end)
 -- the liquid, round like a pipe: dark at its sides, lightest a little outside of its middle
 Tga("arcbody", 8, 32, function(_, v) return Rim(v, 0.12), 0.42 + 0.58 * Bell(v - 0.42, 0.34) end)
--- a thin line: the rims of the glass, or what is empty
-Tga("arcline", 8, 8, function(_, v) return Bell(v - 0.5, 0.21) * Rim(v, 0.12) end)
+-- a thin line: the rims of the glass, or what is empty; from nothing on the left to all of it on the right, for its tips
+Tga("arcline", 64, 8, function(u, v) return Bell(v - 0.5, 0.21) * Rim(v, 0.12) * Smooth(u) end)
 -- fine threads that run along the arc and wind around each other
 do
     local bend, one, two = Noise(11, 6), Noise(23, 5), Noise(37, 9)
