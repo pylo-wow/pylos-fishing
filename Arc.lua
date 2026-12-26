@@ -22,22 +22,24 @@ end
 -- on the line in the middle of the band, or `off` outwards from it
 function arc.Point(a, s, off) return Curve(a, a.depth - a.thick / 2, s, off or 0) end
 
+-- corner 1 and 2: where the piece begins, 3 and 4: where it ends, there at `s`; odd: the upper edge of the picture, outside
+local function SetCorner(a, t, corner, s)
+    local ends, outside = corner > 2, corner % 2 == 1
+    local wide = t.pad * (1 - 0.75 * (2 * s - 1) ^ 2)
+    local x, y = Curve(a, outside and a.depth or a.depth - a.thick, s, outside and wide or -wide)
+    t:SetVertexOffset(corner, x - t.midX + (ends and -1 or 1), y - t.midY + (outside and -1 or 1))
+end
+
 -- `pad`: so much wider on both sides, less towards the tips
 local function Piece(a, i, file, sublevel, blend, pad)
     local t = a.f:CreateTexture(nil, "ARTWORK", nil, sublevel)
     t:SetTexture(MEDIA .. file)
     t:SetBlendMode(blend)
     if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false); t:SetTexelSnappingBias(0) end
-    local midX, midY = arc.Point(a, (i - 0.5) / N)
+    t.pad, t.midX, t.midY = pad, arc.Point(a, (i - 0.5) / N)
     t:SetSize(2, 2)
-    t:SetPoint("CENTER", a.f, "CENTER", midX, midY)
-    for corner = 1, 4 do -- 1 and 2: where the piece begins, 3 and 4: where it ends; odd: the upper edge of the picture, outside
-        local ends, outside = corner > 2, corner % 2 == 1
-        local s = (ends and i or i - 1) / N
-        local wide = pad * (1 - 0.75 * (2 * s - 1) ^ 2)
-        local x, y = Curve(a, outside and a.depth or a.depth - a.thick, s, outside and wide or -wide)
-        t:SetVertexOffset(corner, x - midX + (ends and -1 or 1), y - midY + (outside and -1 or 1))
-    end
+    t:SetPoint("CENTER", a.f, "CENTER", t.midX, t.midY)
+    for corner = 1, 4 do SetCorner(a, t, corner, (corner > 2 and i or i - 1) / N) end
     return t
 end
 
@@ -63,6 +65,7 @@ function arc.New(parent, spec)
         a.pieces[i] = { track = Piece(a, i, "arcband.tga", 0, "BLEND", 1), halo = Piece(a, i, "arcsoft.tga", 1, "ADD", 11),
             body = Piece(a, i, "arcband.tga", 2, "BLEND", 1), core = Piece(a, i, "arcsoft.tga", 3, "ADD", 0) }
         a.pieces[i].track:SetAlpha(0.72)
+        a.pieces[i].filled = { a.pieces[i].halo, a.pieces[i].body, a.pieces[i].core }
     end
     a.edge, a.tipLight = Glow(a, 1, 44), Glow(a, 2, 16)
     a.tipLight:SetPoint("CENTER", a.edge, "CENTER", 0, 0)
@@ -105,11 +108,19 @@ local function DrawBand(a)
             p.body:SetVertexColor(r, g, b)
             p.core:SetVertexColor(Light(r), Light(g), Light(b))
         end
-        if p.level ~= level or p.bright ~= bright then
-            p.level, p.bright = level, bright
-            p.halo:SetAlpha(level * (0.4 + 0.5 * bright))
-            p.body:SetAlpha(level * 0.88)
-            p.core:SetAlpha(level * (0.3 + 0.6 * bright))
+        if p.level ~= level and level > 0 then -- the last one grows, so the edge glides
+            for _, t in ipairs(p.filled) do
+                SetCorner(a, t, 3, (i - 1 + level) / N)
+                SetCorner(a, t, 4, (i - 1 + level) / N)
+            end
+        end
+        p.level = level
+        local here = level > 0 and 1 or 0
+        if p.here ~= here or p.bright ~= bright then
+            p.here, p.bright = here, bright
+            p.halo:SetAlpha(here * (0.4 + 0.5 * bright))
+            p.body:SetAlpha(here * 0.88)
+            p.core:SetAlpha(here * (0.3 + 0.6 * bright))
         end
     end
 end

@@ -32,8 +32,13 @@ end
 Draw(function() a.fill = 0.5 end)
 assert(Draw() == 0, "the same again costs nothing")
 assert(Draw(function() a.fill = 0.5 + 1e-5 end) == 0, "less than one can see")
-local step = Draw(function() a.fill = 0.502 end)
+Draw(function() a.fill = 0.505 end)
+local edge = a.pieces[math.floor(0.505 * #a.pieces) + 1]
+local function EdgeY() return edge.body.setpoint[5] + edge.body.setvertexoffset[3] - 1 end -- its last corner
+local before, alpha = EdgeY(), edge.body.setalpha[1]
+local step = Draw(function() a.fill = 0.51 end)
 assert(step > 0 and step <= 6, "a bit more: only the piece at its edge, " .. step)
+assert(EdgeY() > before and edge.body.setalpha[1] == alpha, "it grows, as solid as the others")
 assert(Draw(function() a.color = { 1, 0, 0 } end) > #a.pieces, "another color: all of it")
 local body = a.pieces[1].body.setvertexcolor
 assert(body[1] == 1 and body[2] == 0 and a.pieces[1].body.setalpha[1] > 0.8 and a.pieces[#a.pieces].body.setalpha[1] == 0, "full below, empty above")

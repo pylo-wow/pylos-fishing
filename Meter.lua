@@ -269,6 +269,9 @@ local function BuildFrame()
     spark:SetSize(14, 20)
     spark:SetPoint("CENTER", fill, "RIGHT", 0, 0)
     spark:SetAlpha(0)
+    for _, t in ipairs({ fill, spark }) do -- glides between the pixels
+        if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false); t:SetTexelSnappingBias(0) end
+    end
     sheen = {} -- two halves, bright where they meet
     for i, side in ipairs({ "RIGHT", "LEFT" }) do
         local half = strip:CreateTexture(nil, "ARTWORK", nil, 3)
