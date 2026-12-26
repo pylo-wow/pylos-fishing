@@ -143,7 +143,10 @@ local function Arrange()
     for t, line in pairs(lines) do
         BothOf(t, function(one) one:SetFontObject(line.font); one:ClearAllPoints() end)
     end
-    for _, b in ipairs(buffIcons) do b.left:SetFontObject("GameFontNormalSmall") end
+    for _, b in ipairs(buffIcons) do
+        b.left:SetFontObject("GameFontNormalSmall")
+        b.edge:SetColorTexture(0, 0, 0, 0.9)
+    end
     if window then ArrangeWindow() else arcLook.Arrange(frame, lines, buffIcons) end
     home = window and WINDOW_HOME or arcLook.home
     icon:SetSize(home.size, home.size)
@@ -284,7 +287,6 @@ local function BuildFrame()
         icon:SetSize(BUFF_SIZE, BUFF_SIZE)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) -- cut off the icon's own rim
         local edge = frame:CreateTexture(nil, "BACKGROUND")
-        edge:SetColorTexture(0, 0, 0, 0.9)
         edge:SetPoint("TOPLEFT", icon, -2, 2)
         edge:SetPoint("BOTTOMRIGHT", icon, 2, -2)
         local left = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -779,7 +781,7 @@ local function DrawBuffs()
     EachCampBuff(function(texture, left, tip) list[#list + 1] = { texture = texture, left = left < math.huge and left or nil, tip = tip } end)
     local x, last, taken = TEXT_END - WIDTH, nil, {}
     local settled = not fresh
-    local shown, column = math.min(#list, #buffIcons), 0
+    local shown = math.min(#list, #buffIcons)
     if look == "arcs" then arcLook.Read(list, shown) end
     for i = shown, 1, -1 do -- from the right
         local s, b = list[i], nil
@@ -795,8 +797,8 @@ local function DrawBuffs()
             taken[b] = true
             local goalX, goalY = x, -PAD - 8
             if look == "arcs" then
-                if s.step ~= "lure" and s.step ~= "food" then column = column + 1 end
-                local midX, midY = arcLook.BuffPlace(s.step, column)
+                b.edge:SetColorTexture(arcLook.Rim(s))
+                local midX, midY = arcLook.BuffPlace(s.step)
                 goalX, goalY = midX + (BUFF_SIZE - frame:GetWidth()) / 2, midY + (BUFF_SIZE + frame:GetHeight()) / 2
             end
             local new = b.key ~= key
@@ -808,7 +810,9 @@ local function DrawBuffs()
             b.goalY = goalY
             if new then b.icon:SetTexture(s.texture) end
             b.lowAt = (s.step == "lure" or look == "arcs" and s.step == "food") and s.left and GetTime() + s.left - arcLook.LOW or nil
-            b.left:SetText(s.missing and "|cff999999" .. fm.L("Missing") .. "|r" or s.left and castBar.ShortTime(s.left) or "")
+            local below = s.left and not s.missing and castBar.ShortTime(s.left) or ""
+            if s.missing and look == "window" then below = "|cff999999" .. fm.L("Missing") .. "|r" end -- an empty arc says it by itself
+            b.left:SetText(below)
             b.count:SetText((s.count or 0) > 0 and s.count or "")
             b.none:SetShown(s.none or false)
             b.hit.tip = s.tip

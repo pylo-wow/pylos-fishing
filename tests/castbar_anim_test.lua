@@ -362,6 +362,15 @@ do
         local middle, one = Column(1); local many, count = Column(12)
         assert(one == 1 and count < 12 and math.abs(middle - many) < 1e-9, ("the column stays in the middle: %s, %s of %s"):format(middle, many, count))
         camps = 0; Run(1, "camp buffs gone")
+        -- lure and food: one alone at the height of the big icon, two around it; the rim in the color of the arc, no word at an empty one
+        local function Buff(step) for _, b in ipairs(Part("buffIcons")) do if b.step == step and not b.gone then return b end end end
+        local function Height(b) return b.goalY - 20 / 2 - frame.h / 2 end
+        plan.noLure, plan.noFood, lureEnds, auras[1249521] = "none needed here", nil, nil, { expirationTime = now + 900 }; Run(1, "only a meal")
+        assert(Height(Buff("food")) == 0 and not Buff("lure"), "alone: beside the big icon")
+        plan.noLure, lureEnds = nil, now + 300; Run(1, "lure and meal")
+        assert(Height(Buff("lure")) == -Height(Buff("food")) and Height(Buff("lure")) > 0, "two: around it")
+        assert(Buff("lure").edge.color[3] == 1 and Buff("food").edge.color[1] == 1 and Buff("lure").left.text ~= "")
+        lureEnds = nil; Run(1, "lure gone"); assert(Buff("lure").missing and Buff("lure").edge.color[1] == 0 and Buff("lure").left.text == "", "the arc is empty, that says it")
         -- running low the meal breathes like the lure
         auras[1249521] = { expirationTime = now + 20 }; local least = 1
         Run(2, "meal runs low", function() for _, b in ipairs(Part("buffIcons")) do if b.step == "food" then least = math.min(least, b.icon.alpha) end end end)

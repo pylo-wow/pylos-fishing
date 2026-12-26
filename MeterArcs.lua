@@ -16,8 +16,8 @@ local TEXTS = { -- name in Meter.lua -> place of its upper edge, width (between 
 }
 local ROW_Y, ROW_WIDTH = -126, 224
 local BUTTONS = { auto = 62, walk = 99, mount = 136 } -- from the left end of their row
-local BESIDE = { lure = { 140, 20 }, food = { 140, -22 } } -- the icons of the two arcs; all others in a column outside:
-local OUTER_X, OUTER_Y, OUTER_STEP = 212, 6, 38
+local INNER_X, INNER_STEP = 138, 42 -- the icons of lure and food, as far from the middle as the one on the left
+local OUTER_X, OUTER_STEP = 212, 38 -- all others, in a column outside
 local CATCH_X, CATCH_Y = -200, -40 -- right edge and foot of the catches
 local OWN = { lure = { 0.75, 0.55, 1 }, food = { 1, 0.63, 0.3 } }
 local EMBER = { 1, 0.3, 0.12 }
@@ -25,7 +25,7 @@ arcLook.LOW = 30 -- seconds left: the icon breathes, its arc glows red
 arcLook.home = { x = WIDTH / 2 + ICON_X, y = -HEIGHT / 2, size = ICON_SIZE } -- of the big icon, as in Meter.lua
 
 local arcs -- cast, lure, food
-local outside = 0 -- how many icons stand in the column
+local inside, outside, placed = 0, 0, 0 -- how many icons stand in the two columns, how many of the outer one have their place
 
 local function Outline(t, larger) -- it stands on the world
     local file, size = t:GetFont()
@@ -74,13 +74,14 @@ end
 
 -- The first `shown` of castBar.Supplies and the camping buffs. They are read now and then, the arcs run on in between.
 function arcLook.Read(list, shown)
-    outside = 0
+    inside, outside, placed = 0, 0, 0
     arcs.lure.here, arcs.food.here = false, false
     for i = 1, shown do
         local s = list[i]
         local a = OWN[s.step] and arcs[s.step]
         if a then
             local minutes = s.step == "food" and fm.data.FOOD_MINUTES or fm.data.LURE_MINUTES[fm.supply.lureID] or fm.data.LURE_MINUTES.other
+            inside = inside + 1
             a.here, a.missing, a.ends, a.total = true, s.missing, s.left and GetTime() + s.left, minutes * 60
         else
             outside = outside + 1
@@ -88,10 +89,18 @@ function arcLook.Read(list, shown)
     end
 end
 
--- the middle of a buff's icon; nth: which one of the column, from below
-function arcLook.BuffPlace(step, nth)
-    if BESIDE[step] then return unpack(BESIDE[step]) end
-    return OUTER_X, OUTER_Y + (nth - (outside + 1) / 2) * OUTER_STEP
+-- after Read, from the last of the list to the first: the middle of its icon. Each column stands around the height of the icon on
+-- the left, the outer one is filled from below.
+function arcLook.BuffPlace(step)
+    if OWN[step] then return INNER_X, inside < 2 and 0 or (step == "lure" and 0.5 or -0.5) * INNER_STEP end
+    placed = placed + 1
+    return OUTER_X, (placed - (outside + 1) / 2) * OUTER_STEP
+end
+
+-- the rim of its icon tells which arc it belongs to; black while that is empty
+function arcLook.Rim(s)
+    if not OWN[s.step] or s.missing then return 0, 0, 0 end
+    return unpack(s.left and s.left < arcLook.LOW and EMBER or OWN[s.step])
 end
 
 -- seen: how the cast stands on the screen (StepBar of Meter.lua); fresh: just opened, everything is in its place at once
