@@ -68,7 +68,7 @@ for _, field in ipairs({ "zenOwnPos", "zenFade" }) do assert(select(2, option(fi
 assert(select(3, option("noSoftEnemy")).name == "Controller", "the controller setting is on the controller page")
 
 -- everything of the cast window is one entry; what the other look does not use is dim
-for _, field in ipairs({ "castTimer", "castLook", "themeCast", "castScale", "arcScale", "arcOpacity", "arcFadeButtons" }) do assert(select(2, option(field)).name == "Cast window", field) end
+for _, field in ipairs({ "castTimer", "castLook", "themeCast", "castScale", "arcScale", "arcOpacity", "arcIconColors", "arcFadeButtons" }) do assert(select(2, option(field)).name == "Cast window", field) end
 assert(option("arcScale").idle() and not option("castScale").idle(), "the window is the standard")
 fm.db.castLook = "arcs"; assert(not option("arcFadeButtons").idle() and option("themeCast").idle()); fm.db.castLook = "window"
 

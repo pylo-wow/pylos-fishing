@@ -148,4 +148,5 @@ total = nil; eq(#check.Lines(nil, all), 2, "not learned: no lists"); total = 300
 fm.data.ZONE_BASE = { [2] = 205 }
 eq(check.Look().need, 425, "where you stand"); eq(check.Look({ map = 2 }).state, "plain", "300 is enough in Azshara")
 eq(check.Look({ map = 2, sub = "Bay of Storms" }).need, 425, "its sub-zone asks for more")
+for _, set in ipairs({ fm.data.LURES, fm.data.FOODS }) do for id in pairs(set) do assert(#fm.data.ICON_COLORS[id] == 3, "a color for the arc of " .. id) end end
 print("skill check tests ok")

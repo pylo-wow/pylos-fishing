@@ -769,14 +769,14 @@ function castBar.ShortTime(seconds)
     return ("|cffffffff%d s|r"):format(math.floor(seconds))
 end
 
--- What works, and with the automatic on what is missing: { { step, texture, left = seconds or nil, ending = under 30 seconds and the
+-- What works, and with the automatic on what is missing: { { step, id, texture, left = seconds or nil, ending = under 30 seconds and the
 -- key will not renew it (it may not, or nothing in the bags would do), count, missing, none = and none in the
 -- bags, tip = { title, state } }, ... }.
 function castBar.Supplies()
     local L, LF, supply, db, list = fm.L, fm.LF, fm.supply, fm.db, {}
     local function Add(step, title, id, fallback, active, left, state)
         local count = id and fm.ItemCount(id) or 0
-        list[#list + 1] = { step = step, texture = id and fm.ItemIcon(id) or fallback, left = left, count = count, missing = not active,
+        list[#list + 1] = { step = step, id = id, texture = id and fm.ItemIcon(id) or fallback, left = left, count = count, missing = not active,
             none = not active and count == 0 and not (step == "food" and supply.Eating()), tip = { title, state(count) } }
     end
     supply.RefreshLure()

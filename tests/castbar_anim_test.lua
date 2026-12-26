@@ -392,6 +392,11 @@ do
         plan.noLure, lureEnds = nil, now + 300; Run(1, "lure and meal")
         assert(Height(Buff("lure")) == -Height(Buff("food")) and Height(Buff("lure")) > 0, "two: around it")
         assert(Buff("lure").edge.color[3] == 1 and Buff("food").edge.color[1] == 0.3 and Buff("lure").left.text ~= "")
+        -- the colors of the icons: at the arc and the rim
+        local colors = ns.data.ICON_COLORS; ns.data.ICON_COLORS = { [5] = { 0.2, 0.4, 0.6 } }; ns.db.arcIconColors = true; Run(1, "colors of the icons")
+        assert(Buff("lure").edge.color[2] == 0.4 and math.abs(Part("arcs").lure.color[2] - 0.4) < 1e-6, "as the icon")
+        assert(Buff("food").edge.color[1] == 0.3 and Part("arcs").food.color[1] == 0.3, "an unknown one keeps the usual color")
+        ns.db.arcIconColors = false; ns.data.ICON_COLORS = colors; Run(1, "the usual colors"); assert(math.abs(Part("arcs").lure.color[2] - 0.55) < 1e-6)
         lureEnds = nil; Run(1, "lure gone"); assert(Buff("lure").missing and Buff("lure").edge.color[1] == 0 and Buff("lure").left.text == "", "the arc is empty, that says it")
         -- running low: a red rim, and nothing blinks
         auras[1249521] = { expirationTime = now + 20 }; plan.noLure, lureEnds = nil, now + 20; Run(1, "both run low")

@@ -71,6 +71,8 @@ function arcLook.Path(p)
     return x * (1 - 2 * over), y + 30 * math.sin(math.pi * over)
 end
 
+local function ColorOf(step, id) return fm.db.arcIconColors and fm.data.ICON_COLORS[id] or OWN[step] end
+
 -- The first `shown` of castBar.Supplies and the camping buffs. They are read now and then, the arcs run on in between.
 function arcLook.Read(list, shown)
     inside, outside, placed = 0, 0, 0
@@ -79,9 +81,9 @@ function arcLook.Read(list, shown)
         local s = list[i]
         local a = OWN[s.step] and arcs[s.step]
         if a then
-            local minutes = s.step == "food" and fm.data.FOOD_MINUTES or fm.data.LURE_MINUTES[fm.supply.lureID] or fm.data.LURE_MINUTES.other
+            local minutes = s.step == "food" and fm.data.FOOD_MINUTES or fm.data.LURE_MINUTES[s.id] or fm.data.LURE_MINUTES.other
             inside = inside + 1
-            a.here, a.missing, a.ending = true, s.missing, s.ending
+            a.here, a.missing, a.ending, a.id = true, s.missing, s.ending, s.id
             a.ends, a.total = s.left and GetTime() + s.left, minutes * 60
         else
             outside = outside + 1
@@ -100,7 +102,7 @@ end
 -- the rim of its icon tells which arc it belongs to; black while that is empty
 function arcLook.Rim(s)
     if not OWN[s.step] or s.missing then return 0, 0, 0 end
-    return unpack(s.ending and EMBER or OWN[s.step])
+    return unpack(s.ending and EMBER or ColorOf(s.step, s.id))
 end
 
 -- seen: how the cast stands on the screen (StepBar of Meter.lua); fresh: just opened, everything is in its place at once
@@ -116,8 +118,10 @@ function arcLook.Step(now, dt, seen, fresh)
         a.f:SetPoint("CENTER", a.f:GetParent(), "CENTER", a.shift, 0)
     end
     fm.arc.Draw(a, now)
-    for step, own in pairs(OWN) do
+    for step in pairs(OWN) do
         a = arcs[step]
+        local goalColor = ColorOf(step, a.id)
+        a.own = a.own or { unpack(goalColor) }
         local left = a.here and a.ends and a.ends - now
         local low = a.here and a.ending and 1 or 0
         local goal = a.here and not a.missing and (left and motion.Clamp(left / a.total) or 1) or 0
@@ -125,7 +129,10 @@ function arcLook.Step(now, dt, seen, fresh)
         a.level = fresh and here or motion.Toward(a.level or 0, here, dt, motion.MOVE)
         a.fill = fresh and goal or motion.Toward(a.fill, goal, dt, 0.6)
         a.heat = fresh and low or motion.Toward(a.heat or 0, low, dt, motion.MOVE)
-        for i = 1, 3 do a.color[i] = motion.Lerp(own[i], EMBER[i], a.heat) end
+        for i = 1, 3 do
+            a.own[i] = fresh and goalColor[i] or motion.Toward(a.own[i], goalColor[i], dt, motion.MOVE)
+            a.color[i] = motion.Lerp(a.own[i], EMBER[i], a.heat)
+        end
         a.flash = 0.4 * a.heat -- steady, it does not blink
         a.sparks = 0.6
         a.f:SetAlpha(a.level)

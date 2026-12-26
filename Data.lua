@@ -70,6 +70,13 @@ data.FOOD_BUFF = 1249521      -- the "Well Fed" buff that carries the bonus
 data.FOOD_MINUTES = 15
 data.SPARE = { [8957] = true } -- of two with the same bonus the other one first: Spinefin Halibut sells for far more than Redgill
 data.FOOD_BUFF_AFTER = 10     -- seconds of eating before that buff appears
+-- lure or food -> the main color of its icon, bright enough to glow (db.arcIconColors)
+data.ICON_COLORS = {
+    [6529] = { 0.85, 0.4, 1 }, [6530] = { 1, 0.72, 0.68 }, [7307] = { 1, 0.72, 0.68 }, [6811] = { 0.6, 0.93, 1 }, [291005] = { 0.95, 0.4, 0.65 },
+    [6532] = { 0.5, 0.6, 1 }, [6533] = { 1, 0.3, 0.35 }, [268880] = { 0.5, 0.95, 0.35 },
+    [6316] = { 0.3, 1, 0.82 }, [5476] = { 1, 0.6, 0.42 }, [4593] = { 0.45, 0.8, 0.85 }, [4594] = { 0.7, 0.9, 0.4 }, [8957] = { 1, 0.5, 0.33 },
+    [13930] = { 1, 0.62, 0.66 },
+}
 
 -- Base fishing skill per zone (uiMapID, same as Classic), listed by base value. Catch chance is
 -- (skill + bonuses - base) * 1% + 5%; no escapes from base + 95 on.

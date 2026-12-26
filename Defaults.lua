@@ -77,6 +77,7 @@ fm.DEFAULTS.account = {
     themeCast = "glass",       -- of the cast window
     castLook = "window",       -- the cast window: "window" or "arcs" around the character (MeterArcs.lua)
     arcOpacity = 100,          -- how solid the arcs with their icons and texts are, in percent, 10 to 100
+    arcIconColors = false,     -- the arcs of lure and food in the color of the icon (Data.lua) instead of one each
     arcFadeButtons = true,     -- the buttons under them are faint until the mouse is on them
     arcScale = 100,            -- size of the arcs in percent, 50 to 250
     themeJournal = "glass",    -- of the journal

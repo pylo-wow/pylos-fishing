@@ -204,6 +204,8 @@ local function display()
             { kind = "slider", field = "arcOpacity", label = "Arcs: opacity", min = 10, max = 100, unit = "%", idle = onlyArcs,
               changed = function() local veil = fm.castBar.veil; veil:SetAlpha(veil:GetAlpha()) end,
               tip = "How solid the arcs with their icons and texts are. The buttons are clear while the mouse is on them." },
+            { kind = "check", field = "arcIconColors", label = "Arcs: colors of the icons", idle = onlyArcs,
+              tip = "The arcs of lure and food take the main color of the icon of what works. Off: violet for the lure, turquoise for the food." },
             { kind = "check", field = "arcFadeButtons", label = "Arcs: fade the buttons", idle = onlyArcs,
               tip = "The buttons under the arcs are faint until the mouse is on them. Off: as solid as the arcs." },
         } },
