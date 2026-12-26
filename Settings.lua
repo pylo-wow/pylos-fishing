@@ -397,12 +397,12 @@ local function Pages()
 end
 
 local function Section(out, name)
-    if #out > 1 then out[#out + 1] = { gap = 14 } end
+    if out[2] then out[#out + 1] = { gap = 14 } end
     out[#out + 1] = { cap = GOLD .. L(name) .. "|r" }
 end
 
 local function GroupLines(group)
-    local out = { { title = L(group.name) } }
+    local out = { { title = L(group.name) }, (group.note or group.lines) and { gap = -14 } or nil } -- grey text stands close under it
     if group.lines then
         for _, line in ipairs(group.lines()) do out[#out + 1] = line end
         return out
