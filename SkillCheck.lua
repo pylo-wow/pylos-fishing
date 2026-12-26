@@ -142,7 +142,7 @@ function check.Hint(info)
     if way.line then return L("Put the fishing line on your pole for 100%.") end
     if not way.bank then -- nothing to buy: skill
         if way.level then
-            return (way.cap and fm.skill.NextRank(info.rank, info.maxRank) or L(way.hard and "Level in an easier zone first." or "Just keep fishing."))
+            return (way.cap and fm.skill.NextRank(info.rank, info.maxRank) or L(way.hard and "Practice in calmer waters first." or "Just keep fishing."))
                 .. " " .. LF("With %d more points nothing gets away.", way.level)
         end
         if way.cap and info.rank < 300 then return fm.skill.NextRank(info.rank, info.maxRank) end

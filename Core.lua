@@ -166,7 +166,7 @@ fm.On("PLAYER_LOGIN", function()
     fm.skillName = C_Spell.GetSpellName(7620) or fm.ProfessionName() or "Fishing"
     runAll("login", loginFns)
     fm.ready = true
-    fm.Print("is here. /pf opens the window, /pf help lists the commands.")
+    fm.Print("Tight lines! /pf opens the window, /pf help lists the commands.")
 end)
 
 ---------------------------------------------------------------- formatting
