@@ -54,7 +54,7 @@ local chance = 1
 ns.rod, ns.skill, ns.Whereabouts = { Held = function() return true end }, { Odds = function() return chance end }, function() return 1 end
 ns.worth = { Of = function(id) return id end }
 ns.Print = error
-ns.keys = { Names = function() end, Refresh = function() end }
+ns.keys = { Names = function() end, Refresh = function() end, Hover = function() end }
 ns.steps = { After = function() end }
 local function fire(ev, ...) for _, fn in ipairs(handlers[ev] or {}) do fn(...) end end
 assert(loadfile(dir .. "/Data.lua"))("PylosFishing", ns)
@@ -180,8 +180,10 @@ do
 
     rawset(bar, "StartMoving", function() stopped = stopped - 1 end); rawset(bar, "StopMovingOrSizing", function() stopped = stopped + 1 end)
     rawset(bar, "GetPoint", function() return "CENTER", nil, "CENTER", 0, 0 end); rawset(bar, "SetPoint", function() placed = placed + 1 end)
-    bar.OnDragStart(bar); fire("PLAYER_REGEN_DISABLED"); assert(stopped == 0 and ns.char.timerPos, "let go, its place kept")
-    fight = true; bar.OnDragStop(bar); bar.OnDragStart(bar); ns.castBar.Place(); assert(stopped == 0 and placed == 0, "untouched in the fight")
+    local grip -- what the window is dragged by
+    for i = 1, 60 do local name, v = debug.getupvalue(ns.castBar.IsOver, i); if name == "press" then grip = v end end
+    grip.OnDragStart(grip); fire("PLAYER_REGEN_DISABLED"); assert(stopped == 0 and ns.char.timerPos, "let go, its place kept")
+    fight = true; grip.OnDragStop(grip); grip.OnDragStart(grip); ns.castBar.Place(); assert(stopped == 0 and placed == 0, "untouched in the fight")
     fight = false; fire("PLAYER_REGEN_ENABLED"); assert(placed > 0, "placed after it")
     for _, k in ipairs({ "StartMoving", "StopMovingOrSizing", "GetPoint", "SetPoint" }) do rawset(bar, k, nil) end; ns.char.timerPos = nil
 end

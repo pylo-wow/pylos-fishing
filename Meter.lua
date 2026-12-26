@@ -46,7 +46,7 @@ local arcLook = fm.arcLook
 local look -- "window" or "arcs", as it is on the screen
 local WINDOW_HOME = { x = ICON_MID, y = -ICON_MID, size = ICON_SIZE } -- the middle of the big icon, from the top left, and its size
 local home = WINDOW_HOME
-local strip, art, grip -- the bar's own frame, the ground of the window, what the arcs are dragged by
+local strip, art, grip, press -- the bar's own frame, the ground of the window, what it is dragged by, the big icon for the mouse
 local rowLevel = 1 -- in the arc look the row of buttons is faint until the mouse is on it
 local ROW_FAINT = 0.2
 local lines = {} -- text -> { name, font, old = its twin that fades out, said, at, from }
@@ -135,10 +135,8 @@ local function Arrange()
     if chosen == look then return end
     look = chosen
     local window = look == "window"
-    frame:EnableMouse(window) -- the arcs leave the middle of the screen free for clicks
     frame:SetClampedToScreen(window) -- large arcs reach past it, and would be pushed off the character
-    if grip.SetPassThroughButtons then grip:SetPassThroughButtons("RightButton") end -- a double right click casts, on the icon too
-    grip:SetShown(not window)
+    grip:SetShown(window) -- the arcs leave the middle of the screen free for clicks
     art:SetShown(window)
     strip:SetShown(window)
     for t, line in pairs(lines) do
@@ -154,6 +152,9 @@ local function Arrange()
     turnRing:SetSize(home.size * 1.7, home.size * 1.7)
     icon:ClearAllPoints()
     icon:SetPoint("CENTER", frame, "TOPLEFT", home.x, home.y) -- by its middle: it springs
+    press:SetSize(home.size, home.size)
+    press:SetPoint("CENTER", frame, "TOPLEFT", home.x, home.y)
+    press.glow:SetSize(home.size * 1.6, home.size * 1.6)
     rowLevel = 1
     if frame:IsShown() then castBar.veil:SetAlpha(veil) end -- as solid as this look is
     grow, leaving, landed, fresh = nil, nil, nil, true -- everything is there at once
@@ -174,7 +175,7 @@ function castBar.CatchSide() if look == "arcs" then return arcLook.CatchSide() e
 -- is the mouse on it; the arcs themselves let it through
 function castBar.IsOver()
     if look ~= "arcs" then return frame:IsMouseOver() end
-    if grip:IsMouseOver() then return true end
+    if press:IsMouseOver() then return true end
     for _, b in ipairs(buffIcons) do if b.hit:IsShown() and b.hit:IsMouseOver() then return true end end
     return false
 end
@@ -198,7 +199,29 @@ local function BuildFrame()
     frame:SetMovable(true)
     grip = CreateFrame("Frame", nil, frame)
     grip:EnableMouse(true)
-    for _, f in ipairs({ frame, grip }) do
+    grip:SetPoint("TOPLEFT", ICON_MID + ICON_SIZE / 2, 0)
+    grip:SetPoint("BOTTOMRIGHT")
+    -- Clicks on the icon go on to the world, where Keys.lua has them do what the cast key does. With Shift it is dragged.
+    press = CreateFrame("Frame", nil, frame)
+    press:EnableMouse(true)
+    press.glow = press:CreateTexture(nil, "OVERLAY")
+    press.glow:SetTexture("Interface/Buttons/UI-ActionButton-Border")
+    press.glow:SetBlendMode("ADD")
+    press.glow:SetPoint("CENTER")
+    press.glow:SetVertexColor(1, 1, 1, 0.7)
+    press.glow:Hide()
+    local function Hover(on)
+        press.glow:SetShown(on)
+        fm.keys.Hover(on)
+    end
+    local function Catch() press:SetMouseClickEnabled(IsShiftKeyDown() and true or false) end
+    press:SetMouseClickEnabled(false)
+    press:SetScript("OnEnter", function() Catch(); Hover(true) end)
+    press:SetScript("OnLeave", function() Hover(false) end)
+    press:SetScript("OnHide", function() Hover(false) end)
+    press:SetScript("OnEvent", Catch)
+    press:RegisterEvent("MODIFIER_STATE_CHANGED")
+    for _, f in ipairs({ grip, press }) do
         f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", function()
             if InCombatLockdown() then return end
@@ -218,7 +241,6 @@ local function BuildFrame()
 
     -- the same parts and height in every phase: big icon, title, a value on the right, the bar, one white line
     icon = frame:CreateTexture(nil, "ARTWORK")
-    grip:SetAllPoints(icon)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     iconEdge = frame:CreateTexture(nil, "BACKGROUND")
     iconEdge:SetPoint("TOPLEFT", icon, -1, 1)

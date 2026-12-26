@@ -191,10 +191,10 @@ local function display()
         } },
         { name = "Cast window", options = {
             { kind = "check", field = "castTimer", label = "Show the cast window", changed = function() fm.castBar.Apply() end,
-              tip = "Shows what the key does now and next, the chance to land a fish, what works or is missing, and buttons for lure and food, draught and mount." },
+              tip = "Shows what the key does now and next, the chance to land a fish, what works or is missing, and buttons for lure and food, draught and mount. A click on the fishing icon does the same as the cast key." },
             { kind = "choice", field = "castLook", label = "Look of the cast window", changed = placeCast,
               options = { { "window", "Window" }, { "arcs", "Arcs around the character" } },
-              tip = "Window: a bar in a small window. Arcs: the cast on the left of your character, what is left of lure and food on the right. Drag them by the big icon. The game does not tell where your character is on the screen, so they stand still when the camera moves. A change waits in a fight." },
+              tip = "Window: a bar in a small window. Arcs: the cast on the left of your character, what is left of lure and food on the right. To move them hold Shift and drag the icon on the left. The game does not tell where your character is on the screen, so they stand still when the camera moves. A change waits in a fight." },
             { kind = "choice", field = "themeCast", label = "Window: theme", idle = onlyWindow, changed = fm.ApplyTheme, options = fm.THEMES,
               tip = "Background of the cast window. The arcs have none." },
             { kind = "slider", field = "castScale", label = "Window: size", min = 60, max = 150, unit = "%", idle = onlyWindow, changed = placeCast,

@@ -68,7 +68,7 @@ local ns = { boxes = {}, supply = supply, Root = function() return UIParent end,
     MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end, mode = { on = true }, db = { castTimer = true, castLook = LOOK }, char = {},
     NoneMark = function(p) return Region(p, false) end, ApplyPanelStyle = function() end, line = { FIRST = 3 },
     rod = { Held = function() return true end }, skill = { Odds = function() return 1 end }, Whereabouts = function() return 1 end,
-    Print = error, keys = { Names = function() return "F" end, Refresh = function() end }, Fire = function() end,
+    Print = error, keys = { Names = function() return "F" end, Refresh = function() end, Hover = function(on) HOVER = on end }, Fire = function() end,
     steps = { After = function() return step.after, step.afterID end }, ItemIcon = function(id) return "icon" .. id end, ItemName = function(id) return "Item" .. id end,
     ItemCount = function() return 1 end, Duration = function(s) return math.floor(s) .. "s" end }
 ns.On = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end
@@ -346,9 +346,7 @@ end
 do
     ns.mode.on = true; ns.modeCb(); Run(5, "mode on"); last = nil
     local frame = Part("frame")
-    local mouse; rawset(frame, "EnableMouse", function(_, on) mouse = on end)
     local clamped; rawset(frame, "SetClampedToScreen", function(_, on) clamped = on end)
-    local through; rawset(Part("grip"), "SetPassThroughButtons", function(_, button) through = button end)
     local function State()
         local icon, title, status = Part("icon"), Part("title"), Part("statusText")
         return table.concat({ frame.w, frame.h, icon.points[1][4], icon.points[1][5], title.points[1][1], title.points[1][5], #title.points, title.w,
@@ -357,13 +355,19 @@ do
     local own, other = State(), LOOK == "arcs" and "window" or "arcs"
     ns.char.timerPos = { "TOPLEFT", "TOPLEFT", 1, 2 }
     fight = true; ns.db.castLook = other; ns.castBar.Place(); assert(State() == own and Part("look") == LOOK, "not in a fight")
-    fight = false; fire("PLAYER_REGEN_ENABLED"); assert(State() ~= own and Part("look") == other and mouse == (other == "window"), "after it; the arcs let clicks through")
-    assert(clamped == (other == "window") and through == "RightButton", "large arcs are not pushed off the character; the right click goes through the icon")
+    fight = false; fire("PLAYER_REGEN_ENABLED"); assert(State() ~= own and Part("look") == other and Part("grip").shown == (other == "window"), "after it; the arcs let clicks through")
+    assert(clamped == (other == "window"), "large arcs are not pushed off the character")
+    -- a click on the big icon goes on to the world, where it is a cast key; with Shift the icon takes it, to be dragged
+    local press, shift, takes = Part("press"), false, nil
+    rawset(press, "SetMouseClickEnabled", function(_, on) takes = on end); IsShiftKeyDown = function() return shift end
+    press.OnEnter(press); assert(HOVER == true and takes == false, "the mouse is on it")
+    shift = true; press.OnEvent(press); assert(takes == true, "Shift: it can be dragged"); shift = false; press.OnEvent(press); assert(takes == false)
+    press.OnLeave(press); assert(HOVER == false, "left"); press.OnEnter(press); press.OnHide(press); assert(HOVER == false, "or gone under the mouse")
     assert((ns.castBar.Path(0) ~= nil) == (other == "arcs")); Run(1, "the other look"); last = nil
-    ns.db.castLook = LOOK; ns.castBar.Place(); assert(State() == own and mouse == (LOOK == "window"), "back: " .. State() .. " / " .. own); Run(1, "back")
+    ns.db.castLook = LOOK; ns.castBar.Place(); assert(State() == own, "back: " .. State() .. " / " .. own); Run(1, "back")
     if LOOK == "arcs" then
         rawset(frame, "GetCenter", function() return 520, 380 end); rawset(UIParent, "GetCenter", function() return 500, 400 end)
-        local grip = Part("grip"); grip.OnDragStart(grip); grip.OnDragStop(grip)
+        local grip = Part("press"); grip.OnDragStart(grip); grip.OnDragStop(grip)
         assert(table.concat(ns.char.arcPos, " ") == "CENTER CENTER 20 -20" and ns.char.timerPos[3] == 1, "a place of their own")
         local function Middle(percent) -- of the arcs, in units of the screen
             ns.db.arcScale = percent; ns.castBar.Place(); return frame.points[1][5] * percent / 100

@@ -46,6 +46,7 @@ local lastDue = false           -- water walking potion was due at the last look
 local bindCount = 0             -- to see whether anything rebound meanwhile
 local heldCount                 -- bindCount right after a double right click bound BUTTON2
 local lastRight                 -- time of the last single right press
+local hovered = false           -- the mouse is on the icon of the cast window
 
 -- a key can only have one job
 local KEY_FIELDS = { castKey = "cast key", castKey2 = "second cast key", keyMount = "mount key", keyWalk = "water walking key" }
@@ -201,7 +202,9 @@ function keys.Bind()
     local reach = hookable(out)
     if reach and db.rightClickCast and not locked then action("BUTTON2", "INTERACTTARGET") end
     local early = tooEarly(out)
-    for _, key in ipairs(keys.Bound()) do
+    local bound = keys.Bound()
+    if hovered then bound[#bound + 1] = "BUTTON1" end
+    for _, key in ipairs(bound) do
         if locked or (out and line.bobber == "flying") then
             click(key, "PylosFishingIdle")
         elseif reach and not early then
@@ -212,6 +215,15 @@ function keys.Bind()
             click(key, "PylosFishingKey")
         end
     end
+end
+
+-- A click on the icon of the cast window does what the cast key does: no button of an addon may reel in, so the left mouse button is
+-- a cast key while the mouse is there. Off takes back that one only: it also comes when a fight closes the window.
+function keys.Hover(on)
+    if hovered == on then return end
+    hovered = on
+    if on then keys.Bind()
+    elseif not InCombatLockdown() then SetOverrideBinding(owner, true, "BUTTON1", nil) end
 end
 
 -- in a fight every key is the game's; this comes just before the lock sets in

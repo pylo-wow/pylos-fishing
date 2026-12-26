@@ -97,6 +97,14 @@ ns.keys.Bind(); assert(binds.BUTTON2 == "bind:INTERACTTARGET", "right click reel
 now = was - 0.9; ns.keys.Bind(); assert(binds.F == "bind:INTERACTTARGET", "3.1 s: hook")
 now = was
 ns.keys.Bind()
+-- a click on the icon of the cast window: as the cast key, only while the mouse is on it
+assert(binds.BUTTON1 == nil); ns.keys.Hover(true); assert(binds.BUTTON1 == binds.F and binds.F == "bind:INTERACTTARGET", "the mouse is on it: reels in")
+do
+    local bind = SetOverrideBinding; SetOverrideBinding = function(o, p, key, action) if action then bind(o, p, key, action) else binds[key] = nil end end
+    local before = cleared; ns.keys.Hover(false); assert(binds.BUTTON1 == nil and binds.F and cleared == before, "left: the mouse button is the game's, the rest stays")
+    combat = true; ns.keys.Hover(true); assert(binds.BUTTON1 == nil, "not in a fight"); ns.keys.Hover(false); combat = false
+    SetOverrideBinding = bind
+end
 -- the soft interact target is not the bobber (a mob, an NPC, another object, nothing): the key never interacts
 for _, state in ipairs({ "covered", "object", "far" }) do
     ns.line.bobber = state; ns.keys.Bind()
