@@ -25,6 +25,8 @@ x, y = fm.arc.Point(a, 0); assert(Near(x, -128) and Near(y, -95), "the lower tip
 x, y = fm.arc.Point(a, 0.5); assert(Near(x, -170) and Near(y, 0), "the middle of the band")
 x = fm.arc.Point(a, 0.5, 10); assert(Near(x, -180), "outwards")
 
+assert(a.pieces[16].body.pad < 0 and a.front.pad < 0 and a.crest.pad < 0 and a.layers[1][8].pad < 0 and a.pieces[16].track.pad > 0, "the liquid is inside of its glass, never wider")
+
 -- calls it takes to draw it
 local function Draw(change)
     if change then change() end

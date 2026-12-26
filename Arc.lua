@@ -84,16 +84,17 @@ function arc.New(parent, spec)
     a.veins:SetAllPoints(a.f)
     a.top:SetAllPoints(a.f)
     a.top:SetFrameLevel(a.f:GetFrameLevel() + 2)
+    local inset = -0.07 * a.thick -- the liquid ends at the glass
     for i = 1, N do
         a.pieces[i] = { track = Piece(a, a.f, i, N, "arcband.tga", 0, "BLEND", 1), halo = Piece(a, a.f, i, N, "arcsoft.tga", 1, "ADD", 11),
-            body = Piece(a, a.f, i, N, "arcbody.tga", 2, "BLEND", 1), core = Piece(a, a.f, i, N, "arcsoft.tga", 4, "ADD", 0) }
+            body = Piece(a, a.f, i, N, "arcbody.tga", 2, "BLEND", inset), core = Piece(a, a.f, i, N, "arcsoft.tga", 4, "ADD", inset) }
         a.pieces[i].track:SetAlpha(0.72)
         a.pieces[i].filled = { a.pieces[i].body, a.pieces[i].core }
     end
     for k, d in ipairs(DRIFT) do
         local layer = { at = math.random(), spec = d }
         for i = 1, FLOW do
-            local t = Piece(a, d.blend == "ADD" and a.veins or a.f, i, FLOW, d.file, d.blend == "ADD" and k or 3, d.blend, 0)
+            local t = Piece(a, d.blend == "ADD" and a.veins or a.f, i, FLOW, d.file, d.blend == "ADD" and k or 3, d.blend, inset)
             if d.blend == "BLEND" then t:SetAlpha(0.85 - 0.5 * i / FLOW) end -- deeper below
             t:Hide()
             layer[i] = t
@@ -102,7 +103,7 @@ function arc.New(parent, spec)
     end
     for i = 1, N do Piece(a, a.top, i, N, "arcglass.tga", 2, "ADD", 0):SetAlpha(0.3) end
     a.haloEnd = Piece(a, a.f, 1, 1, "arcsoftend.tga", 1, "ADD", 11)
-    a.front, a.crest = Piece(a, a.top, 1, 1, "arcfront.tga", 0, "BLEND", 1), Piece(a, a.top, 1, 1, "arccrest.tga", 1, "ADD", 1)
+    a.front, a.crest = Piece(a, a.top, 1, 1, "arcfront.tga", 0, "BLEND", inset), Piece(a, a.top, 1, 1, "arccrest.tga", 1, "ADD", inset)
     a.surface = { a.front, a.crest }
     a.edge, a.tipLight = Glow(a, 1, 44), Glow(a, 2, 16)
     a.tipLight:SetPoint("CENTER", a.edge, "CENTER", 0, 0)
