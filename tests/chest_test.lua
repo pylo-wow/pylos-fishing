@@ -302,7 +302,8 @@ opens = db.containerHits[7101].opens
 loot, slotKinds, GetNumLootItems = {}, { [1] = 1 }, function() return 1 end
 GetLootSlotLink = function(i) return loot[i] and loot[i].link end
 local opened = db.boxContents[7101].opened
-now = 6020; ready(); closed()
+fired = {}; now = 6020; ready(); money = 5400; handlers.PLAYER_MONEY(); closed()
+assert(#fired == 1 and fired[1][1] == "CONTAINER_COINS" and fired[1][2] == 7101 and fired[1][3] == 300 and fired[1][4], "only coins: told, for the display")
 assert(db.boxContents[7101].opened == opened + 1 and db.containerHits[7101].opens == opens + 1, "only coins: counted for the chances")
 GetLootSourceInfo, C_Item = nil, nil
 print("chest tests ok")

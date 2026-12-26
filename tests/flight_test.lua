@@ -233,6 +233,23 @@ listeners.CONTAINER_OPENED(5004, { { id = 4, qty = 1 }, { id = 5, qty = 2 } }); 
 assert(ShownSum() and math.abs(ShownSum().y - catchSum) < 0.01, "total: the same height for catch and opening")
 Run(8); assert(not stage.shown)
 
+-- coins: a line of their own, alone or with the items of the same opening, whichever comes first
+local COIN = "Interface/Icons/INV_Misc_Coin_01"
+local function Boxes() local n = 0; for _, fr in ipairs(made) do if fr.art and fr.shown then n = n + 1 end end return n end
+listeners.CONTAINER_COINS(5020, 345, {}); Run(0.2); assert(Boxes() == 1 and Card(COIN).alpha == 0, "it shakes")
+Run(1.4); assert(Card(COIN).name.text == "Coins" and Card(COIN).worth.text == "345c" and Total() == "345c", "only coins: " .. Card(COIN).name.text .. " " .. Total())
+Run(8); assert(not stage.shown)
+for _, coinsFirst in ipairs({ true, false }) do
+    local one = {}
+    local function Coins() listeners.CONTAINER_COINS(5021, 50, one) end
+    if coinsFirst then Coins(); Run(0.2) end
+    listeners.CONTAINER_OPENED(5021, { { id = 4, qty = 1 } }, one)
+    if not coinsFirst then Run(0.2); Coins() end
+    Run(0.1); assert(Boxes() == 1, "one container")
+    Run(1.5); assert(#Sums() == 1 and Card("icon4") and Card(COIN) and Total() == (tonumber((Card("icon4").worth.text:gsub("c", ""))) + 50) .. "c", "together: " .. Total())
+    Run(8); assert(not stage.shown)
+end
+
 -- layout simulation: whatever follows what, all lines stand in ONE column (same left edge), none on top of another,
 -- the total in its place; set FLIGHT_DUMP=1 to see the positions
 local function Standing()

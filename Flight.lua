@@ -192,7 +192,8 @@ end
 
 ---------------- Catch cards (after the sparks: a card throws some)
 
-local function IconOf(id) return fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark" end
+local COINS = "coins" -- in place of an item id: the money out of a container, qty in copper
+local function IconOf(id) return id == COINS and "Interface/Icons/INV_Misc_Coin_01" or fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark" end
 
 -- above the cast bar, beside its arcs, without one the screen middle
 local function Base()
@@ -292,10 +293,11 @@ end
 -- again when more of the kind arrives, or the game has the name at last
 local function Describe(c)
     local f = c.f
-    local name = fm.ItemName(c.id)
+    local coins = c.id == COINS
+    local name = coins and L("Coins") or fm.ItemName(c.id)
     c.named = name ~= nil
-    f.name:SetText((c.qty > 1 and c.qty .. "x " or "") .. (name or ""))
-    local value = c.price -- of one, the total adds up
+    f.name:SetText((c.qty > 1 and not coins and c.qty .. "x " or "") .. (name or ""))
+    local value = coins and c.qty or c.price -- of one, the total adds up
     if value >= 10000 then value = value - value % 100 end -- no copper from a gold on: room for the name
     f.worth:SetText(c.price > 0 and fm.Money(value) or L("no price"))
     if c.price > 0 then f.worth:SetTextColor(1, 1, 1) else f.worth:SetTextColor(0.6, 0.6, 0.6) end
@@ -367,11 +369,12 @@ local function DropBatch(b)
 end
 
 local function PriceOf(item)
+    if item.id == COINS then return 1 end
     if fm.boxes.Is(item.id) then return fm.worth.PerOpening(item.id) or 0 end -- its vendor price is no value
     return fm.worth.Of(item.id) or 0
 end
 
-local function QualityOf(id) return fm.ItemQuality and fm.ItemQuality(id) or 1 end
+local function QualityOf(id) return id ~= COINS and fm.ItemQuality and fm.ItemQuality(id) or 1 end
 
 local function NewEntry(b, item, now, appear)
     local f = table.remove(pool) or NewCard()
@@ -594,22 +597,26 @@ local function MakeRoom(now)
 end
 
 -- items = { { id, qty }, ... }; fx: the timing; append: they belong to the catch still on screen
-local function ShowItems(items, fx, session, append, boxID)
+local function ShowItems(items, fx, session, append, boxID, opening)
     if not fm.db.catchEffects then return end
     local now = GetTime()
-    local b = batch
-    if not (append and b and not b.gone and not b.box) then
+    local b = append and batch
+    if b and (b.gone or b.box) then b = nil end
+    for _, other in ipairs(opening and batches or {}) do -- its coins or items are there already
+        if other.opening == opening and not other.gone then b = other end
+    end
+    if not b then
         -- older catches slide up; they do not end when a new one comes
         b = { cards = {}, total = 0, more = 0, fx = fx, marks = fx.marks or fm.worth.Marks((fm.Whereabouts()), boxID), rang = fx.rang, born = now, countAt = now, countFrom = 0, shown = 0, lift = MissRoom(), live = 0, dim = 1 }
         batch = b
         batches[#batches + 1] = b
         if boxID then -- the lines and the total wait until the container goes off
-            b.box, b.boxBorn, b.born, b.countAt = boxID, now, now + SHAKE, now + SHAKE
+            b.box, b.boxBorn, b.born, b.countAt, b.opening = boxID, now, now + SHAKE, now + SHAKE, opening
             b.boxF = TakeBox()
             b.boxF.art:SetTexture(IconOf(boxID))
         end
     else
-        b.countFrom, b.countAt = b.shown, now
+        b.countFrom, b.countAt = b.shown, math.max(now, b.born)
     end
     local added = 0
     for _, item in ipairs(Merge(items, b.marks)) do
@@ -622,7 +629,7 @@ local function ShowItems(items, fx, session, append, boxID)
             Rank(c)
             b.total = b.total + c.price * item.qty
         elseif #b.cards < b.fx.max then
-            c = NewEntry(b, item, now, (b.box and SHAKE or 0) + added * b.fx.appear)
+            c = NewEntry(b, item, now, math.max(0, b.born - now) + added * b.fx.appear)
             added = added + 1
             b.total = b.total + c.price * item.qty
         else -- no room for a card: it still counts in the total
@@ -900,8 +907,11 @@ fm.OnLogin(Build)
 fm.Listen("CATCH", function(caught, _, session) ShowItems(caught, CATCH_FX, session) end)
 fm.Listen("CATCH_MORE", function(extra, _, session) ShowItems(extra, CATCH_FX, session, true) end) -- items that came with the same window later
 -- the opening animation only in fishing mode
-fm.Listen("CONTAINER_OPENED", function(cid, items)
-    if fm.mode.on and #items > 0 then ShowItems(items, OPENED_FX, nil, false, cid) end
+fm.Listen("CONTAINER_OPENED", function(cid, items, opening)
+    if fm.mode.on and #items > 0 then ShowItems(items, OPENED_FX, nil, false, cid, opening) end
+end)
+fm.Listen("CONTAINER_COINS", function(cid, copper, opening)
+    if fm.mode.on then ShowItems({ { id = COINS, qty = copper } }, OPENED_FX, nil, false, cid, opening) end
 end)
 fm.Listen("ESCAPE", function() ShowMiss("Got away", "Skill too low") end)
 fm.Listen("CAST_RESULT", function(result) if result == "missed" then ShowMiss("No catch") end end)

@@ -72,14 +72,14 @@ local function CountOpen(cid, opens)
     return log, s.opened[cid]
 end
 
--- items = { { id, qty }, ... }
-local function Opened(cid, items)
+-- items = { { id, qty }, ... }; opening: its loot window, nil without one. The coins of the same window come on their own (CountCopper).
+local function Opened(cid, items, opening)
     if #items == 0 then return end
     local hits, seen = Hits(cid), {}
     for _, item in ipairs(items) do
         if not seen[item.id] then seen[item.id] = true; hits[item.id] = (hits[item.id] or 0) + 1 end
     end
-    fm.Fire("CONTAINER_OPENED", cid, items)
+    fm.Fire("CONTAINER_OPENED", cid, items, opening)
 end
 
 local function Add(log, sess, id, qty)
@@ -153,7 +153,10 @@ fm.On("PLAYER_MONEY", function()
     if not (target and target.kind == "container" and target.coin) then
         target = closedWindow and GetTime() - closedWindow.closed < 0.5 and closedWindow or nil
     end
-    if target and target.kind == "container" and target.coin then CountCopper(target.id, delta) end
+    if target and target.kind == "container" and target.coin then
+        CountCopper(target.id, delta)
+        fm.Fire("CONTAINER_COINS", target.id, delta, target)
+    end
 end)
 
 local function OnLootWindow()
@@ -179,7 +182,7 @@ local function OnLootWindow()
             if #more > 0 then
                 awaitingChat = nil
                 -- the first report was empty, so this is the opening's first loot
-                if window.empty then window.empty = nil; Opened(window.id, more) end
+                if window.empty then window.empty = nil; Opened(window.id, more, window) end
             end
         end
         return
@@ -198,7 +201,7 @@ local function OnLootWindow()
         -- nothing listed (a fast-loot addon took it): the chat lines fill the container in
         local log, sess = CountOpen(id, 1)
         window.got, window.empty = {}, true
-        awaitingChat = { cid = id, log = log, sess = sess, t = now, items = {} }
+        awaitingChat = { cid = id, log = log, sess = sess, t = now, items = {}, opening = window }
         return
     end
     awaitingChat = nil
@@ -208,7 +211,7 @@ local function OnLootWindow()
         Add(log, sess, item.id, item.qty)
         window.got[item.id] = (window.got[item.id] or 0) + item.qty
     end
-    Opened(id, items)
+    Opened(id, items, window)
 end
 
 fm.On("LOOT_READY", OnLootWindow)
@@ -260,7 +263,7 @@ fm.On("CHAT_MSG_LOOT", function(msg)
         if not current.announced then -- the lines of one window come together: announce them once
             current.announced = true
             -- a slow line comes after 1.2 s
-            C_Timer.After(math.max(0.05, current.t + AFTER_OPEN - now), function() Opened(current.cid, current.items) end)
+            C_Timer.After(math.max(0.05, current.t + AFTER_OPEN - now), function() Opened(current.cid, current.items, current.opening) end)
         end
     else
         if not chatLines then chatLines = { t0 = now }; C_Timer.After(CHAT_WAIT, FlushChatLines) end
