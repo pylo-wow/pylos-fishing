@@ -40,7 +40,7 @@ local veil = 1   -- how much immersion mode lets it fade (Zen.lua)
 local elapsedSum = 0
 local function Soon() elapsedSum = 1 end -- drawn with the next picture, not up to 0.05 s later
 
-local frame, icon, iconEdge, keyText, ghost, bar, fill, recast, title, value, statusText
+local frame, icon, keyText, ghost, bar, fill, recast, title, value, statusText
 local ghost2, spark, sheen, turnRing -- the flight that was cut off, the light at the bar's edge, the sheen, "your turn"
 local arcLook = fm.arcLook
 local look -- "window" or "arcs", as it is on the screen
@@ -241,10 +241,6 @@ local function BuildFrame()
     -- the same parts and height in every phase: big icon, title, a value on the right, the bar, one white line
     icon = frame:CreateTexture(nil, "ARTWORK")
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    iconEdge = frame:CreateTexture(nil, "BACKGROUND")
-    iconEdge:SetPoint("TOPLEFT", icon, -1, 1)
-    iconEdge:SetPoint("BOTTOMRIGHT", icon, 1, -1)
-    iconEdge:SetColorTexture(0, 0, 0, 1)
     keyText = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     keyText:SetPoint("TOPRIGHT", icon, "TOPRIGHT", -1, -2)
     burst, ring = motion.NewLight(frame, icon)
@@ -312,10 +308,6 @@ local function BuildFrame()
         local icon = frame:CreateTexture(nil, "ARTWORK")
         icon:SetSize(BUFF_SIZE, BUFF_SIZE)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) -- cut off the icon's own rim
-        local edge = frame:CreateTexture(nil, "BACKGROUND")
-        edge:SetColorTexture(0, 0, 0, 0.9)
-        edge:SetPoint("TOPLEFT", icon, -1, 1)
-        edge:SetPoint("BOTTOMRIGHT", icon, 1, -1)
         local left = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         left:SetPoint("TOP", icon, "BOTTOM", 0, -4)
         local hit = CreateFrame("Frame", nil, frame)
@@ -328,9 +320,9 @@ local function BuildFrame()
         local count = hit:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
         count:SetPoint("BOTTOMRIGHT", 1, 0)
         local none = fm.NoneMark(hit)
-        icon:Hide(); edge:Hide(); left:Hide(); hit:Hide()
+        icon:Hide(); left:Hide(); hit:Hide()
         local light, halo = motion.NewLight(frame, icon)
-        buffIcons[i] = { icon = icon, edge = edge, left = left, hit = hit, count = count, none = none, burst = light, ring = halo, level = 0, x = 0, y = 0 }
+        buffIcons[i] = { icon = icon, left = left, hit = hit, count = count, none = none, burst = light, ring = halo, level = 0, x = 0, y = 0 }
     end
     local above = CreateFrame("Frame", nil, frame) -- over the row of buttons
     above:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)
@@ -673,7 +665,7 @@ local function StepBuffs(now, dt)
             if not (still and b.still) then
                 b.icon:SetAlpha(b.level * (1 - 0.4 * b.grey) * (1 - 0.7 * b.low))
                 if b.icon.SetDesaturation then b.icon:SetDesaturation(b.grey) else b.icon:SetDesaturated(b.missing or false) end
-                b.edge:SetAlpha(b.level); b.left:SetAlpha(b.level); b.hit:SetAlpha(b.level)
+                b.left:SetAlpha(b.level); b.hit:SetAlpha(b.level)
                 b.icon:ClearAllPoints()
                 b.icon:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", b.x, b.y)
             end
@@ -681,7 +673,7 @@ local function StepBuffs(now, dt)
             if not motion.StepLight(b.burst, b.ring, BUFF_SIZE, b.litAt) then b.litAt = nil end
             if b.gone and b.level == 0 then
                 b.key, b.gone, b.litAt = nil, nil, nil
-                b.icon:Hide(); b.edge:Hide(); b.left:Hide(); b.hit:Hide()
+                b.icon:Hide(); b.left:Hide(); b.hit:Hide()
             end
         end
     end
@@ -857,7 +849,7 @@ local function DrawBuffs()
             b.count:SetText((s.count or 0) > 0 and s.count or "")
             b.none:SetShown(s.none or false)
             b.hit.tip = s.tip
-            b.icon:Show(); b.edge:Show(); b.left:Show(); b.hit:Show()
+            b.icon:Show(); b.left:Show(); b.hit:Show()
         end
     end
     for _, b in ipairs(buffIcons) do
