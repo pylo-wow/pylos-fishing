@@ -5,11 +5,13 @@ local dir = (arg[1] or "."):gsub(BS, "/"):gsub("/$", "")
 
 local combat, pole, events = false, false, {}
 InCombatLockdown = function() return combat end
+UnitIsDeadOrGhost = function() return false end
+C_Timer = { After = function(_, f) f() end }
 local started = 0
 local ns; ns = { MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end,
     ready = true, line = {},
     keys = { Refresh = function() end },
-    rod = { Held = function() return pole end, CountBonus = function() end },
+    rod = { Held = function() return pole end, CountBonus = function() end, Stop = function() end, WearGear = function() end },
     On = function(ev, fn) events[ev] = fn end,
     OnLogin = function(fn) ns.loginFn = fn end,
 }
@@ -63,7 +65,6 @@ reset(); ns.ready = false; equip(16, true); ns.ready = true
 assert(not ns.mode.on, "ignored before ready")
 
 -- after a reload the mode comes back, not after a fresh login, not with the option off
-C_Timer = { After = function(_, f) f() end }
 local function world(isReload) events.PLAYER_ENTERING_WORLD(not isReload, isReload) end
 reset(); ns.char.fishing = true
 world(false); assert(not ns.mode.on, "fresh login: stays off")

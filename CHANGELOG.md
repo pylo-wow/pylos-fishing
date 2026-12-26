@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.5.0
+
+### New cast window
+- Arcs around your character: the cast on the left, what is left of lure and food on the right. It is set after the update. A small window after your first cast leads back to the old look.
+- Four styles: Still water, Current, Vial and Simple.
+- Settings, Cast window, Customize: all its options in a small window, with a live preview beside it.
+- Pick your own color for every bar, or let lure and food take the colors of their icons.
+- Size, opacity and faint buttons of the arcs can be set. The old look has a size of its own.
+- A click on the fishing icon does what the cast key does.
+- Mounting has a color of its own. Results stay 2 seconds.
+
+### Catches
+- A fish that got away shows up in the catch display.
+- Coins out of a container are shown, also when nothing else was in it.
+- The catch display has its own opacity and can stand left or right of the arcs. It shows the price of one item, the total adds up.
+- The caught list and its sum count a catch when its icon lands.
+- Sounds for valuable catches start later: at 3, 15 and 30 times the usual catch of the zone, for containers at 1.5, 3 and 5 times their average. A container counts with all that was in it.
+
+### Fights
+- Your cast key does its usual job as soon as a fight begins, and your weapon comes back at once.
+- The map of a session shows where you were attacked.
+
+### Maps
+- Pools fade from the minimap when you are close. Can be switched off.
+- The number of places stands beside the icon.
+
+### Better
+- The settings are sorted by what you see or do, with short names and texts.
+- A warning 30 seconds before water walking ends. The cast key no longer drinks the draught, its button and its own key do.
+- The camping window shows the cooldown of its items.
+
+### Fixes
+- Fishing mode left during a cast: your weapon waits until the cast is over.
+- A new collector card shows the count that brought it, not 301 after two fish at once.
+- Mounting or eating right after a cast shows up at once.
+- The size sliders work while you drag them.
+
 ## 1.4.1
 
 ### Better

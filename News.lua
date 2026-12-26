@@ -6,22 +6,22 @@ local L, LF = fm.L, fm.LF
 local news = {}
 fm.news = news
 
-news.version = "1.4.0"
+news.version = "1.5.0"
 news.points = { -- { icon, title, one sentence }
-    { "INV_Misc_Coin_01", "Pools or open water?",
-        "The journal rates both apart in every zone and says from how many pools an hour on they are worth the way." },
-    { "INV_Misc_Map_01", "Known places of pools",
-        "World map, minimap and journal show where pools can appear, grey until you fish there. The rim shows the trunk they can hold." },
-    { "INV_Misc_Fish_02", "New collector cards",
-        "Six metals with three stars each, a table for the trophies, and the zones of every fish you still miss." },
-    { "INV_Misc_PocketWatch_01", "Sessions in detail",
-        "Where you fished, how long at pools and what your containers gave, with a filter over the table." },
-    { "INV_Misc_Spyglass_02", "One map for each zone",
-        "Choose a fish and its waters and pools stand out. Click a water to see what can be caught in it." },
-    { "INV_Misc_Bell_01", "Sounds for good catches",
-        "The more a catch is worth against the usual one of the zone, the bigger the sound. Another one says when a meal is finished." },
-    { "Trade_Fishing", "A second cast key",
-        "Set it in the settings under Keybinds. It does the same as the first." },
+    { "Trade_Fishing", "A new cast window",
+        "Arcs around your character: the cast on the left, lure and food on the right. The old look is still there." },
+    { "INV_Misc_Gear_01", "Customize it live",
+        "Settings, Cast window, Customize: style, size, opacity and the color of every bar, with a preview beside it." },
+    { "INV_Misc_Fish_02", "See what got away",
+        "A lost fish shows up in the catch display, coins out of a container too. The caught list counts a catch when its icon lands." },
+    { "INV_Sword_04", "Your keys in a fight",
+        "The cast key does its usual job as soon as a fight begins, and your weapon comes back at once." },
+    { "INV_Misc_Map_01", "Clearer maps",
+        "Pools fade from the minimap when you are close. The map of a session shows where you were attacked." },
+    { "INV_Potion_08", "No sudden swim",
+        "30 seconds before water walking ends you get a message and a sound. The cast key no longer drinks the draught." },
+    { "INV_Misc_Note_02", "Tidier settings",
+        "Sorted by what you see or do, with short names and texts." },
 }
 
 local win

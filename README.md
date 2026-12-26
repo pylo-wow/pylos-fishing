@@ -13,6 +13,7 @@ Fish with one key in WoW Forever. It equips your pole, puts on a lure, eats fish
 ## While you fish
 
 - Picks the weakest lure and food that still lands every fish, and skips the lure if you don't need it.
+- Shows the cast, your lure and your food as arcs around your character, or in a small window.
 - Puts your weapon back on when something attacks you.
 - Opens clams and crates between casts.
 - Turns music and ambience down so you hear the splash, or uses the volumes you set.

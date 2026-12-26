@@ -54,8 +54,8 @@ assert(got == link, "pattern characters are escaped")
 -- CastMacroText
 ---------------------------------------------------------------------------
 dofile(dir .. "/tests/frame_stub.lua")()
-local db = { fightSwap = false }
-local char = { usualGear = { [16] = 100, [17] = 200 } }
+local db = {}
+local char = {}
 local ns = { boxes = {}, tally = {}, steps = {}, mode = {}, line = {}, OnInit = function() end, WhenMode = function() end,
     MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, skillName = "Fishing", ItemName = function(id) return "Item" .. id end, db = db, char = char,
     On = function() end, Listen = function() end, OnLogin = function() end, OnTick = function() end, data = {} }
@@ -63,16 +63,9 @@ assert(loadfile(dir .. "/Keys.lua"))("PylosFishing", ns)
 local step, stepID = nil, nil
 ns.steps.Now = function() return step, stepID end -- the step logic is tested in food_test
 local CastMacroText = ns.keys.Macro
-local function lines(text) local t = {} for l in (text .. "\n"):gmatch("(.-)\n") do t[#t + 1] = l end return t end
 
 step = nil
 assert(CastMacroText() == "/cleartarget [nocombat]\n/cast Fishing", "plain cast:\n" .. CastMacroText())
-
-db.fightSwap = true
-local t = lines(CastMacroText())
-assert(t[1] == "/equipslot [combat] 16 Item100" and t[2] == "/equipslot [combat] 17 Item200", "combat swap lines first")
-assert(t[#t] == "/cast [nocombat] Fishing", "cast only out of combat: " .. t[#t])
-db.fightSwap = false
 
 step, stepID = "pole", 6256
 assert(CastMacroText():find("/equip Item6256", 1, true), "pole step")
@@ -90,5 +83,9 @@ step, stepID = "eating", nil
 assert(not CastMacroText():find("/cast", 1, true), "eating: the key does nothing")
 
 
+
+-- the hint about a key's usual job: with fishing mode on our own override lies over it
+GetBindingAction = function(_, overrides) return overrides and "CLICK PylosFishingCast:LeftButton" or "JUMP" end
+assert(ns.keys.Taken("F") == "JUMP", "what the key does without us")
 
 print("macro and loot tests ok")
