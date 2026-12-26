@@ -63,7 +63,7 @@ seen[1].SetSize = function(_, w) size = w end; seen[1].SetAlpha = function(_, a)
 Draw(); assert(size == 16 and alpha == 1, "the standard size")
 ns.db.poolMiniSize, ns.db.poolMiniOpacity = 24, 50; Draw(); assert(size == 24 and alpha == 0.5, "size and opacity of its own")
 py = 0.2325; Draw(); assert(math.abs(alpha - 0.25) < 0.001, "32 yards: half faded, " .. alpha)
-py = 0.22; assert(#Draw() == 0, "close by: gone"); py = 0.24; Draw(); assert(math.abs(alpha - 0.5) < 0.001, "40 yards: whole"); py = 0.25
+py = 0.22; assert(#Draw() == 0, "close by: gone"); ns.db.poolMiniFade = false; Draw(); assert(alpha == 0.5, "option off: whole"); ns.db.poolMiniFade = nil; py = 0.24; Draw(); assert(math.abs(alpha - 0.5) < 0.001, "40 yards: whole"); py = 0.25
 cvar, facing = "1", math.pi / 2; Near(Draw()[1], 50, 0, "turned: looking west, north is right")
 facing = math.pi; Near(Draw()[1], 0, -50, "looking south, north is down")
 facing = nil; assert(#Draw() == 0, "turned without a facing: nothing in a wrong place")

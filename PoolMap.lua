@@ -584,7 +584,7 @@ local function UpdateMini() -- true while an icon is in sight
             right, up = ToMini(v, c.x, c.y)
             local far = math.sqrt(right * right + up * up)
             inside = (v.square and math.max(math.abs(right), math.abs(up)) or far) <= MINI_EDGE
-            solid = inside and math.min(1, (far * v.radius - MINI_GONE) / (MINI_FULL - MINI_GONE)) or 0
+            solid = inside and (fm.db.poolMiniFade == false and 1 or math.min(1, (far * v.radius - MINI_GONE) / (MINI_FULL - MINI_GONE))) or 0
         end
         if solid > 0 then
             if not pin then

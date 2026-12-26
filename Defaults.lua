@@ -71,6 +71,7 @@ fm.DEFAULTS.account = {
     poolMiniOpacity = 100,
     poolKnown = true,          -- places where a pool can appear (PoolPlaces.lua) are shown grey until you fished there
     poolMinimap = true,        -- the pool pins are on the minimap too
+    poolMiniFade = true,       -- ... but not the ones close by
     mapButtonAngle = nil,      -- where the minimap button was dragged to
     theme = "glass",           -- background of the fish window and the small windows (Look.lua): "blizzard" or "glass"
     themeCast = "glass",       -- of the cast timer
