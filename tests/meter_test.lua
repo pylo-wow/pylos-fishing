@@ -54,6 +54,7 @@ local chance = 1
 ns.rod, ns.skill, ns.Whereabouts = { Held = function() return true end }, { Odds = function() return chance end }, function() return 1 end
 ns.worth = { Of = function(id) return id end }
 ns.Print = error
+IsShiftKeyDown = function() return false end
 ns.keys = { Names = function() end, Refresh = function() end, Hover = function() end }
 ns.steps = { After = function() end }
 local function fire(ev, ...) for _, fn in ipairs(handlers[ev] or {}) do fn(...) end end

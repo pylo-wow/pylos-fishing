@@ -95,10 +95,16 @@ end
 
 -- char.timerPos and zenTimerPos = { point, point of the screen, x, y } in UIParent units
 local dragged
+-- Clicks on the icon go on to the world, where Keys.lua has them do what the cast key does. With Shift it takes them, to be dragged.
+-- Not while it is dragged: letting go of Shift first would leave it hanging on the mouse.
+local function Catch()
+    if not dragged and not InCombatLockdown() then press:SetMouseClickEnabled(IsShiftKeyDown() and true or false) end
+end
 local function KeepPlace()
     if not dragged then return end
     dragged = nil
     frame:StopMovingOrSizing()
+    Catch()
     if look == "arcs" then
         local scale, x, y = frame:GetScale(), frame:GetCenter()
         local midX, midY = UIParent:GetCenter() -- by its middle: another size keeps it
@@ -200,7 +206,6 @@ local function BuildFrame()
     grip:EnableMouse(true)
     grip:SetPoint("TOPLEFT", ICON_MID + ICON_SIZE / 2, 0)
     grip:SetPoint("BOTTOMRIGHT")
-    -- Clicks on the icon go on to the world, where Keys.lua has them do what the cast key does. With Shift it is dragged.
     press = CreateFrame("Frame", nil, frame)
     press:EnableMouse(true)
     press.glow = press:CreateTexture(nil, "OVERLAY")
@@ -213,12 +218,11 @@ local function BuildFrame()
         press.glow:SetShown(on)
         fm.keys.Hover(on)
     end
-    local function Catch() press:SetMouseClickEnabled(IsShiftKeyDown() and true or false) end
     press:SetMouseClickEnabled(false)
     press:SetScript("OnEnter", function() Catch(); Hover(true) end)
     press:SetScript("OnLeave", function() Hover(false) end)
     press:SetScript("OnHide", function() Hover(false) end)
-    press:SetScript("OnEvent", Catch)
+    press:SetScript("OnEvent", function() if press.glow:IsShown() then Catch() end end)
     press:RegisterEvent("MODIFIER_STATE_CHANGED")
     for _, f in ipairs({ grip, press }) do
         f:RegisterForDrag("LeftButton")

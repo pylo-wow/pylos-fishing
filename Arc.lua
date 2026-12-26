@@ -54,12 +54,12 @@ end
 
 -- spec: tip and height = where the upper tip is, depth = how far the outer edge reaches out from there, thick, right (else left),
 -- drift = how many sparks. The caller sets what Draw shows: fill, color, and zone (a part of the arc in yellow) with lit, flash,
--- sheen (a place), spark (the light at its edge), sparks, all from 0 to 1.
+-- sheen (a place), alarm (how bright the empty part is), spark (the light at its edge), sparks, all from 0 to 1.
 function arc.New(parent, spec)
     local a = spec
     a.f = CreateFrame("Frame", nil, parent)
     a.f:SetSize(2, 2)
-    a.fill, a.color, a.lit, a.flash, a.spark, a.sparks = 0, { 0.5, 0.5, 0.5 }, 0, 0, 0, 0
+    a.fill, a.color, a.lit, a.flash, a.alarm, a.spark, a.sparks = 0, { 0.5, 0.5, 0.5 }, 0, 0, 0, 0, 0
     a.pieces, a.motes, a.drawn = {}, {}, {}
     for i = 1, N do
         a.pieces[i] = { track = Piece(a, i, "arcband.tga", 0, "BLEND", 1), halo = Piece(a, i, "arcsoft.tga", 1, "ADD", 11),
@@ -84,16 +84,16 @@ local function DrawBand(a)
     local color, was = a.color, a.drawn
     local fill = math.floor(a.fill * N * 40 + 0.5) / 40 -- in pieces
     if was.fill == fill and was.r == color[1] and was.g == color[2] and was.b == color[3] and was.zone == a.zone and was.lit == a.lit
-        and was.flash == a.flash and was.sheen == a.sheen then return end
+        and was.flash == a.flash and was.alarm == a.alarm and was.sheen == a.sheen then return end
     was.fill, was.r, was.g, was.b = fill, color[1], color[2], color[3]
-    was.zone, was.lit, was.flash, was.sheen = a.zone, a.lit, a.flash, a.sheen
+    was.zone, was.lit, was.flash, was.alarm, was.sheen = a.zone, a.lit, a.flash, a.alarm, a.sheen
     for i, p in ipairs(a.pieces) do
         local level = motion.Clamp(fill - i + 1)
         local early = a.zone and a.lit * motion.Clamp(a.zone * N - i + 1) or 0
         local sheen = a.sheen and math.max(0, 1 - math.abs(i / N - a.sheen) * 5) or 0
         local bright = level > 0 and math.min(1, a.flash + sheen) or 0
         local r, g, b = motion.Lerp(color[1], YELLOW[1], early), motion.Lerp(color[2], YELLOW[2], early), motion.Lerp(color[3], YELLOW[3], early)
-        local tint = EMPTY + 0.2 * early + 0.2 * a.flash * (1 - level) -- an almost empty arc still glows
+        local tint = EMPTY + 0.4 * a.alarm + 0.2 * early + 0.2 * a.flash * (1 - level) -- an almost empty arc still glows
         if p.tint ~= tint or p.r ~= r or p.g ~= g or p.b ~= b then
             p.tint = tint
             p.track:SetVertexColor(r * tint, g * tint, b * tint)

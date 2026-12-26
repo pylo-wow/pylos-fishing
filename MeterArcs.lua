@@ -127,7 +127,7 @@ function arcLook.Step(now, dt, seen, fresh)
             a.own[i] = fresh and goalColor[i] or motion.Toward(a.own[i], goalColor[i], dt, motion.MOVE)
             a.color[i] = motion.Lerp(a.own[i], EMBER[i], a.heat)
         end
-        a.flash = 0.4 * a.heat -- steady, it does not blink
+        a.flash, a.alarm = 0.4 * a.heat, a.heat -- steady, it does not blink; hardly anything is left of the arc, so its empty part glows
         a.sparks = 0.6
         a.f:SetAlpha(a.level)
         a.f:SetShown(a.level > 0)

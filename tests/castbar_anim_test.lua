@@ -359,15 +359,17 @@ do
     assert(clamped == (other == "window"), "large arcs are not pushed off the character")
     -- a click on the big icon goes on to the world, where it is a cast key; with Shift the icon takes it, to be dragged
     local press, shift, takes = Part("press"), false, nil
+    rawset(press.glow, "IsShown", function(self) return self.shown end)
     rawset(press, "SetMouseClickEnabled", function(_, on) takes = on end); IsShiftKeyDown = function() return shift end
     press.OnEnter(press); assert(HOVER == true and takes == false, "the mouse is on it")
     shift = true; press.OnEvent(press); assert(takes == true, "Shift: it can be dragged"); shift = false; press.OnEvent(press); assert(takes == false)
-    press.OnLeave(press); assert(HOVER == false, "left"); press.OnEnter(press); press.OnHide(press); assert(HOVER == false, "or gone under the mouse")
+    press.OnLeave(press); assert(HOVER == false, "left"); shift = true; press.OnEvent(press); assert(takes == false, "elsewhere Shift does nothing"); shift = false; press.OnEnter(press); press.OnHide(press); assert(HOVER == false, "or gone under the mouse")
     assert((ns.castBar.Path(0) ~= nil) == (other == "arcs")); Run(1, "the other look"); last = nil
     ns.db.castLook = LOOK; ns.castBar.Place(); assert(State() == own, "back: " .. State() .. " / " .. own); Run(1, "back")
     if LOOK == "arcs" then
         rawset(frame, "GetCenter", function() return 520, 380 end); rawset(UIParent, "GetCenter", function() return 500, 400 end)
-        local grip = Part("press"); grip.OnDragStart(grip); grip.OnDragStop(grip)
+        press.OnEnter(press); shift = true; press.OnEvent(press); press.OnDragStart(press); shift = false; press.OnEvent(press)
+        assert(takes == true, "Shift let go first: still dragged"); press.OnDragStop(press); assert(takes == false, "put down"); press.OnLeave(press)
         assert(table.concat(ns.char.arcPos, " ") == "CENTER CENTER 20 -20" and ns.char.timerPos[3] == 1, "a place of their own")
         local function Middle(percent) -- of the arcs, in units of the screen
             ns.db.arcScale = percent; ns.castBar.Place(); return frame.points[1][5] * percent / 100
@@ -410,7 +412,7 @@ do
         lureEnds = now + 300; ns.mode.on = false; ns.modeCb(); Run(1, "closed"); ns.mode.on = true; ns.modeCb(); last = nil; Picture("open")
         assert(math.abs(Part("arcs").lure.fill - 0.5) < 0.01 and Part("arcs").lure.level == 1, "there at once: " .. Part("arcs").lure.fill)
         lureEnds = now + 20; Run(1, "lure low"); local flash = Part("arcs").lure.flash
-        Run(1, "lure low", function() assert(Part("arcs").lure.flash == flash and Part("arcs").lure.color[2] < 0.3, "steady red, no blinking") end)
+        Run(1, "lure low", function() assert(Part("arcs").lure.flash == flash and Part("arcs").lure.alarm == 1 and Part("arcs").lure.color[2] < 0.3, "steady red, no blinking") end)
         local lx, ly = ns.castBar.Path(0); local rx, ry = ns.castBar.Path(1)
         assert(math.abs(lx + rx) < 1e-9 and ly == ry and lx < 0, "from the left arc to the right one")
         ns.db.autoSupplies = true
