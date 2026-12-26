@@ -392,6 +392,9 @@ do
         -- running low: a red rim, and nothing blinks
         auras[1249521] = { expirationTime = now + 20 }; plan.noLure, lureEnds = nil, now + 20; Run(1, "both run low")
         for _, step in ipairs({ "lure", "food" }) do assert(Buff(step).edge.color[2] > 0.5 and Part("arcs")[step].heat == 0, "the key renews it: no red") end
+        plan.noLure, plan.noFood = "nothing usable in the bag", "none needed here"; Run(1, "the last lure")
+        assert(Part("arcs").lure.heat == 1 and Part("arcs").food.heat == 0, "nothing left to renew it with: red; not needed: no red")
+        plan.noLure, plan.noFood = nil, nil
         ns.db.autoSupplies = false; Run(1, "both run low")
         Run(2, "both run low", function() for _, step in ipairs({ "lure", "food" }) do assert(Buff(step).icon.alpha == 1 and Buff(step).edge.color[2] < 0.5, step) end end)
         auras[1249521] = { expirationTime = now + 900 }; Run(1, "eaten again")

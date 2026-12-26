@@ -747,7 +747,8 @@ function castBar.ShortTime(seconds)
     return ("|cffffffff%d s|r"):format(math.floor(seconds))
 end
 
--- What works, and with the automatic on what is missing: { { step, texture, left = seconds or nil, count, missing, none = and none in the
+-- What works, and with the automatic on what is missing: { { step, texture, left = seconds or nil, ending = under 30 seconds and the
+-- key will not renew it (it may not, or nothing in the bags would do), count, missing, none = and none in the
 -- bags, tip = { title, state } }, ... }.
 function castBar.Supplies()
     local L, LF, supply, db, list = fm.L, fm.LF, fm.supply, fm.db, {}
@@ -760,6 +761,12 @@ function castBar.Supplies()
     local on = db.autoSupplies ~= false
     local plan = on and supply.Plan() or {}
     local needless = "none needed here"
+    local function Ending(seconds, why) -- why: the reason in supply.Plan
+        if not seconds or seconds >= 30 then return false end
+        if not on then return true end
+        local next_ = supply.Plan({ fresh = true })
+        return next_[why] ~= nil and next_[why] ~= needless and not next_.hopeless
+    end
     local left = supply.lureSeconds
     if left or on and fm.rod.Held() and plan.noLure ~= needless and not plan.hopeless then
         Add("lure", "Lure", left and supply.lureID or plan.lure or supply.lureID, "Interface/Icons/INV_Misc_Orb_03", left ~= nil, left, function(count)
@@ -785,6 +792,7 @@ function castBar.Supplies()
             return "|cff33ff33" .. (walk < math.huge and LF("Still works for %s", fm.Duration(walk)) or L("Buff")) .. "|r"
         end)
     end
+    for _, s in ipairs(list) do s.ending = Ending(s.left, s.step == "lure" and "noLure" or s.step == "food" and "noFood") end
     return list
 end
 
@@ -821,7 +829,7 @@ local function DrawBuffs()
             b.key, b.gone, b.goalX, b.step, b.missing = key, nil, goalX, s.step, s.missing
             b.goalY = goalY
             if new then b.icon:SetTexture(s.texture) end
-            b.lowAt = look == "window" and s.step == "lure" and fm.db.autoSupplies == false and s.left and GetTime() + s.left - 30 or nil
+            b.lowAt = look == "window" and s.step == "lure" and s.ending and GetTime() + s.left - 30 or nil
             local below = s.left and not s.missing and castBar.ShortTime(s.left) or ""
             if s.missing and look == "window" then below = "|cff999999" .. fm.L("Missing") .. "|r" end -- an empty arc says it by itself
             b.left:SetText(below)

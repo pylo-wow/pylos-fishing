@@ -145,7 +145,7 @@ function builders.step(option, row)
     return function() text:SetText((fm.db[option.field] or option.min) .. (option.unit or "")) end
 end
 
--- option.deferred: `changed` runs when the mouse is let go (the window size would change under it). option.value: counts while
+-- option.deferred: `changed` runs when the mouse is let go (the journal would move away under it). option.value: counts while
 -- nothing was picked. option.play: a button for examples of the sound. option.narrow: for the small box on a map.
 function builders.slider(option, row)
     local slider = CreateFrame("Frame", nil, row, "MinimalSliderWithSteppersTemplate")
@@ -174,14 +174,14 @@ function builders.slider(option, row)
         if not refreshing then set(value) end
     end, settings)
     slider:RegisterCallback(Event.OnInteractStart, function() dragging = true end, settings)
-    slider:RegisterCallback(Event.OnInteractEnd, function()
-        dragging = false
-        if pending then
-            pending = false
-            changed(option, fm.db[option.field])
-            allRefresh()
-        end
-    end, settings)
+    local function letGo()
+        if not pending then return end
+        pending = false
+        changed(option, fm.db[option.field])
+        allRefresh()
+    end
+    slider.Slider:HookScript("OnMouseUp", letGo) -- OnInteractEnd comes only when the mouse has left the slider too
+    slider:RegisterCallback(Event.OnInteractEnd, function() dragging = false; letGo() end, settings)
     attachTip(slider.Slider, option.label, option.tip)
     return function()
         if play then play:SetNormalAtlas(fm.soundTest.Playing() == option.field and "creditsscreen-assets-buttons-pause" or "creditsscreen-assets-buttons-play") end

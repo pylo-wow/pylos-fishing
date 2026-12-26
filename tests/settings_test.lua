@@ -119,7 +119,7 @@ H.eq(idle.alpha, 0.45, "an option that does nothing now is dim")
 -- slider: whole steps; deferred: only when the mouse is let go
 local s = control(bar, "MinimalSliderWithSteppersTemplate"); s.callbacks.OnValueChanged(6.4); H.eq(fm.db.size, 6, "whole steps"); H.eq(s.value, 6, "shown")
 s = control(scale, "MinimalSliderWithSteppersTemplate"); s.callbacks.OnInteractStart(); s.callbacks.OnValueChanged(4); s.callbacks.OnValueChanged(5)
-H.eq(fm.db.scale, 5, "dragging sets the value"); H.eq(deferredRuns, 0, "but changes nothing yet"); s.callbacks.OnInteractEnd(); H.eq(deferredRuns, 1, "let go: once")
+H.eq(fm.db.scale, 5, "dragging sets the value"); H.eq(deferredRuns, 0, "but changes nothing yet"); s.Slider.scripts.OnMouseUp(); H.eq(deferredRuns, 1, "let go, the mouse still on it: once"); s.callbacks.OnInteractEnd(); H.eq(deferredRuns, 1, "and left: not again")
 s.callbacks.OnValueChanged(7); H.eq(deferredRuns, 2, "a stepper click is not a drag: at once")
 H.eq(control(loud, "MinimalSliderWithSteppersTemplate").value, 30, "a volume nobody picked shows the standard")
 local play = ofRow(loud, function(f) return f.atlas ~= nil end)
