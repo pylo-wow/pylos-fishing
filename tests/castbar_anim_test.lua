@@ -114,7 +114,7 @@ local function Look()
     local pic = { shown = frame.shown, alpha = frame.shown and frame.alpha or 0, w = bar.w, color = bar.color,
         x = bar.x, tex = Part("icon").tex, title = Part("title").text, titleAlpha = Part("title").alpha,
         status = Part("statusText").text, statusAlpha = Part("statusText").alpha, buffs = {},
-        shade = Part("icon").vertex and Part("icon").vertex[1] or 1, size = Part("icon").w, full = Part("home").size, span = Part("recast").shown and Part("recast").alpha or 0,
+        shade = Part("icon").vertex and Part("icon").vertex[1] or 1, size = Part("icon").w, full = Part("home").size, edge = (Part("iconEdge").color or { 0 })[1], span = Part("recast").shown and Part("recast").alpha or 0,
         ghosts = {}, spark = bar.spark, turn = Part("turnRing").alpha }
     for _, g in ipairs({ Part("ghost"), Part("ghost2") }) do
         if g.shown then pic.ghosts[#pic.ghosts + 1] = { tex = g.tex, x = g.points[1][4], y = g.points[1][5], w = g.w, alpha = g.alpha } end
@@ -179,7 +179,7 @@ local function Picture(what)
                 if not n and p.tex ~= g.tex then Note(what, "flying icon gone at once", g.alpha, 0.35) end
                 if n and g.alpha > 0.35 then Note(what, "flying icon jumps (px)", math.max(math.abs(n.x - g.x), math.abs(n.y - g.y)), 45) end
             end
-            for _, part in ipairs({ "span", "spark", "turn" }) do Note(what, part .. " jumps", math.abs(p[part] - last[part]), 0.2) end
+            for _, part in ipairs({ "edge", "span", "spark", "turn" }) do Note(what, part .. " jumps", math.abs(p[part] - last[part]), 0.2) end
             for tex, b in pairs(p.buffs) do
                 local o = last.buffs[tex]
                 if o then
@@ -392,9 +392,9 @@ do
         plan.noLure, lureEnds = nil, now + 300; Run(1, "lure and meal")
         assert(Height(Buff("lure")) == -Height(Buff("food")) and Height(Buff("lure")) > 0, "two: around it")
         assert(Buff("lure").left.text ~= "")
-        -- the colors of the icons: at the arcs
+        -- the colors of the icons: at the arcs, never at the icons
         local colors = ns.data.ICON_COLORS; ns.data.ICON_COLORS = { [5] = { 0.2, 0.4, 0.6 } }; ns.db.arcIconColors = true; Run(1, "colors of the icons")
-        assert(math.abs(Part("arcs").lure.color[2] - 0.4) < 1e-6, "as the icon")
+        assert(Buff("lure").edge.color[2] == 0 and math.abs(Part("arcs").lure.color[2] - 0.4) < 1e-6, "as the icon")
         assert(Part("arcs").food.color[1] == 0.3, "an unknown one keeps the usual color")
         ns.db.arcIconColors = false; ns.data.ICON_COLORS = colors; Run(1, "the usual colors"); assert(math.abs(Part("arcs").lure.color[2] - 0.55) < 1e-6)
         lureEnds = nil; Run(1, "lure gone"); assert(Buff("lure").missing and Buff("lure").left.text == "", "the arc is empty, that says it")
