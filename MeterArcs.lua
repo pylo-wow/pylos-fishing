@@ -20,7 +20,7 @@ local INNER_X, INNER_STEP = 138, 42 -- the icons of lure and food, as far from t
 local OUTER_X, OUTER_STEP = 212, 38 -- all others, in a column outside
 local CATCH_X, CATCH_Y = -200, -40 -- right edge and foot of the catches
 local OWN = { lure = { 0.75, 0.55, 1 }, food = { 0.3, 0.88, 0.78 } }
-local EMBER = { 1, 0.28, 0.12 } -- about to end (castBar.Supplies): the arc and the rim of its icon
+local EMBER = { 1, 0.28, 0.12 } -- about to end (castBar.Supplies)
 arcLook.home = { x = WIDTH / 2 + ICON_X, y = -HEIGHT / 2, size = ICON_SIZE } -- of the big icon, as in Meter.lua
 
 local arcs -- cast, lure, food
@@ -97,12 +97,6 @@ function arcLook.BuffPlace(step)
     if OWN[step] then return INNER_X, inside < 2 and 0 or (step == "lure" and 0.5 or -0.5) * INNER_STEP end
     placed = placed + 1
     return OUTER_X, (placed - (outside + 1) / 2) * OUTER_STEP
-end
-
--- the rim of its icon tells which arc it belongs to; black while that is empty
-function arcLook.Rim(s)
-    if not OWN[s.step] or s.missing then return 0, 0, 0 end
-    return unpack(s.ending and EMBER or ColorOf(s.step, s.id))
 end
 
 -- seen: how the cast stands on the screen (StepBar of Meter.lua); fresh: just opened, everything is in its place at once

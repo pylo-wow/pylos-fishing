@@ -144,7 +144,6 @@ local function Arrange()
     end
     for _, b in ipairs(buffIcons) do
         b.left:SetFontObject("GameFontNormalSmall")
-        b.edge:SetColorTexture(0, 0, 0, 0.9)
     end
     if window then ArrangeWindow() else arcLook.Arrange(frame, lines, buffIcons) end
     home = window and WINDOW_HOME or arcLook.home
@@ -314,6 +313,7 @@ local function BuildFrame()
         icon:SetSize(BUFF_SIZE, BUFF_SIZE)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) -- cut off the icon's own rim
         local edge = frame:CreateTexture(nil, "BACKGROUND")
+        edge:SetColorTexture(0, 0, 0, 0.9)
         edge:SetPoint("TOPLEFT", icon, -1, 1)
         edge:SetPoint("BOTTOMRIGHT", icon, 1, -1)
         local left = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -839,7 +839,6 @@ local function DrawBuffs()
             taken[b] = true
             local goalX, goalY = x, -PAD - 8
             if look == "arcs" then
-                b.edge:SetColorTexture(arcLook.Rim(s))
                 local midX, midY = arcLook.BuffPlace(s.step)
                 goalX, goalY = midX + (BUFF_SIZE - frame:GetWidth()) / 2, midY + (BUFF_SIZE + frame:GetHeight()) / 2
             end

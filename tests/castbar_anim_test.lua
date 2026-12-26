@@ -384,28 +384,28 @@ do
         local middle, one = Column(1); local many, count = Column(12)
         assert(one == 1 and count < 12 and math.abs(middle - many) < 1e-9, ("the column stays in the middle: %s, %s of %s"):format(middle, many, count))
         camps = 0; Run(1, "camp buffs gone")
-        -- lure and food: one alone at the height of the big icon, two around it; the rim in the color of the arc, no word at an empty one
+        -- lure and food: one alone at the height of the big icon, two around it, no word at an empty one
         local function Buff(step) for _, b in ipairs(Part("buffIcons")) do if b.step == step and not b.gone then return b end end end
         local function Height(b) return b.goalY - 20 / 2 - frame.h / 2 end
         plan.noLure, plan.noFood, lureEnds, auras[1249521] = "none needed here", nil, nil, { expirationTime = now + 900 }; Run(1, "only a meal")
         assert(Height(Buff("food")) == 0 and not Buff("lure"), "alone: beside the big icon")
         plan.noLure, lureEnds = nil, now + 300; Run(1, "lure and meal")
         assert(Height(Buff("lure")) == -Height(Buff("food")) and Height(Buff("lure")) > 0, "two: around it")
-        assert(Buff("lure").edge.color[3] == 1 and Buff("food").edge.color[1] == 0.3 and Buff("lure").left.text ~= "")
-        -- the colors of the icons: at the arc and the rim
+        assert(Buff("lure").left.text ~= "")
+        -- the colors of the icons: at the arcs, never at the icons
         local colors = ns.data.ICON_COLORS; ns.data.ICON_COLORS = { [5] = { 0.2, 0.4, 0.6 } }; ns.db.arcIconColors = true; Run(1, "colors of the icons")
-        assert(Buff("lure").edge.color[2] == 0.4 and math.abs(Part("arcs").lure.color[2] - 0.4) < 1e-6, "as the icon")
-        assert(Buff("food").edge.color[1] == 0.3 and Part("arcs").food.color[1] == 0.3, "an unknown one keeps the usual color")
+        assert(Buff("lure").edge.color[2] == 0 and math.abs(Part("arcs").lure.color[2] - 0.4) < 1e-6, "as the icon")
+        assert(Part("arcs").food.color[1] == 0.3, "an unknown one keeps the usual color")
         ns.db.arcIconColors = false; ns.data.ICON_COLORS = colors; Run(1, "the usual colors"); assert(math.abs(Part("arcs").lure.color[2] - 0.55) < 1e-6)
-        lureEnds = nil; Run(1, "lure gone"); assert(Buff("lure").missing and Buff("lure").edge.color[1] == 0 and Buff("lure").left.text == "", "the arc is empty, that says it")
-        -- running low: a red rim, and nothing blinks
+        lureEnds = nil; Run(1, "lure gone"); assert(Buff("lure").missing and Buff("lure").left.text == "", "the arc is empty, that says it")
+        -- running low: red arcs, and nothing blinks
         auras[1249521] = { expirationTime = now + 20 }; plan.noLure, lureEnds = nil, now + 20; Run(1, "both run low")
-        for _, step in ipairs({ "lure", "food" }) do assert(Buff(step).edge.color[2] > 0.5 and Part("arcs")[step].heat == 0, "the key renews it: no red") end
+        for _, step in ipairs({ "lure", "food" }) do assert(Part("arcs")[step].heat == 0, "the key renews it: no red") end
         plan.noLure, plan.noFood = "nothing usable in the bag", "none needed here"; Run(1, "the last lure")
         assert(Part("arcs").lure.heat == 1 and Part("arcs").food.heat == 0, "nothing left to renew it with: red; not needed: no red")
         plan.noLure, plan.noFood = nil, nil
         ns.db.autoSupplies = false; Run(1, "both run low")
-        Run(2, "both run low", function() for _, step in ipairs({ "lure", "food" }) do assert(Buff(step).icon.alpha == 1 and Buff(step).edge.color[2] < 0.5, step) end end)
+        Run(2, "both run low", function() for _, step in ipairs({ "lure", "food" }) do assert(Buff(step).icon.alpha == 1 and Part("arcs")[step].color[2] < 0.5, step) end end)
         auras[1249521] = { expirationTime = now + 900 }; Run(1, "eaten again")
         lureEnds = now + 300; ns.mode.on = false; ns.modeCb(); Run(1, "closed"); ns.mode.on = true; ns.modeCb(); last = nil; Picture("open")
         assert(math.abs(Part("arcs").lure.fill - 0.5) < 0.01 and Part("arcs").lure.level == 1, "there at once: " .. Part("arcs").lure.fill)
