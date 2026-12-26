@@ -39,7 +39,6 @@ fm.DEFAULTS.account = {
     noSoftEnemy = true,        -- no controller soft targeting of mobs and players while fishing mode is on
     quickLoot = true,           -- loot catches without the window while fishing
     autoSupplies = true,        -- the cast key uses lure and food
-    autoWalk = false,          -- the cast key drinks the draught when it is due
     walkWarn = true,           -- a warning before water walking ends
     autoOpen = true,           -- chests and clams from the bags open by themselves in fishing mode (Boxes.lua)
     equipMode = false,         -- equipping a pole turns fishing mode on

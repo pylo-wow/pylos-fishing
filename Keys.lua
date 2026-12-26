@@ -141,7 +141,7 @@ function keys.Macro()
     elseif step == "lure" then
         local name = fm.ItemName(item)
         actions = name and { "/use" .. tag .. " " .. name, "/use" .. tag .. " 16" }
-    elseif step == "food" or step == "walk" then
+    elseif step == "food" then
         actions = { "/use" .. tag .. " item:" .. item }
     end
     if not actions then

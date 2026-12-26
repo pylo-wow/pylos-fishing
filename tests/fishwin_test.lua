@@ -39,11 +39,11 @@ ns.ItemIcon = nil -- CatchList.lua defines it
 local function Lit() local t = {}; function t:SetShown(v) self.shown = v end; return t end
 local quick = { SetShown = function(self, v) self.on = v end, IsShown = function(self) return self.on end }
 for _, key in ipairs({ "auto", "walk", "mount" }) do
-    local b = UseRow(); b.auto, b.active = Lit(), Lit(); quick[key] = b
+    local b = UseRow(); b.active = Lit(); quick[key] = b
 end
 quick.walk.itemID, quick.walk.fallback = 8827, "fw"
-local due, barShown = {}, true
-ns.castBar = { Frame = function() return { IsShown = function() return barShown end } end, Due = function(step) return due[step] end, ShortTime = function(s) return s .. "s" end }
+local barShown = true
+ns.castBar = { Frame = function() return { IsShown = function() return barShown end } end, ShortTime = function(s) return s .. "s" end }
 ns.On = function() end
 GetTime = GetTime or function() return 0 end
 ns.OnLogin, ns.OnTick, ns.IsHidden = function() end, function() end, function() return false end
@@ -62,11 +62,10 @@ update()
 assert(quick.on, "with the bar")
 assert(quick.auto.active.shown and quick.auto.icon.vals.desat == false, "the one switch is on")
 assert(quick.walk.icon.vals.desat == true and quick.walk.count.vals.text == "" and quick.walk.none.shown, "no draught: grey, no count, crossed out")
--- the gold rim: the key uses it next / the mount is on
-assert(not quick.walk.active.shown, "not due: no rim"); due.walk = true; update(); assert(quick.walk.active.shown, "due: rim")
-assert(quick.walk.flashAt ~= nil, "the rim coming on flashes once"); quick.walk.flashAt = nil
-update(); assert(quick.walk.flashAt == nil, "no new flash while it stays on"); due = {}; update(); assert(not quick.walk.active.shown, "used: no rim")
+-- the gold rim: the mount is on
 IsMounted = function() return true end; update(); assert(quick.mount.active.shown == true, "mounted: rim")
+assert(quick.mount.flashAt ~= nil, "the rim coming on flashes once"); quick.mount.flashAt = nil
+update(); assert(quick.mount.flashAt == nil, "no new flash while it stays on")
 IsMounted = nil; update(); assert(quick.mount.active.shown == false, "on foot: no rim")
 -- cooldown sweep: only a real wait counts; hidden values are ignored
 C_Container = C_Container or {}; C_Container.GetItemCooldown = function() return 100, 30 end
@@ -74,11 +73,11 @@ ns.UpdateQuickBar(quick); assert(quick.walk.cooldown.set and quick.walk.cooldown
 C_Container = C_Container or {}; C_Container.GetItemCooldown = function() return 0, 0 end
 ns.UpdateQuickBar(quick); assert(quick.walk.cooldown.set == nil, "ready: no sweep")
 C_Container.GetItemCooldown = function() end
--- the draught: how many, the mark while the key drinks it
-bag[8827] = 2; db.autoWalk = true; update()
-assert(quick.walk.icon.vals.desat == false and quick.walk.count.vals.text == 2 and quick.walk.auto.shown, "in the bags, no effect, auto")
-bag[8827] = 0; db.autoWalk = nil; update()
-assert(quick.walk.icon.vals.desat and quick.walk.none.shown and not quick.walk.auto.shown, "none left, by hand")
+-- the draught: how many
+bag[8827] = 2; update()
+assert(quick.walk.icon.vals.desat == false and quick.walk.count.vals.text == 2, "in the bags")
+bag[8827] = 0; update()
+assert(quick.walk.icon.vals.desat and quick.walk.none.shown, "none left")
 update()
 assert(quick.mount.icon.vals.tex == "Interface/Icons/Ability_Mount_RidingHorse", "no mount chosen: the horse icon")
 C_MountJournal = { GetMountInfoByID = function() return "Horse", 1, "mounticon" end }; db.mountChoice = 7; ns.UpdateQuickBar(quick)

@@ -207,7 +207,7 @@ auras[1249521] = { expirationTime = now + 900 }; fire("UNIT_AURA", "player"); Ru
 -- the big icon: something due under the window flies in; it changes its mind on the way
 local plan = { lure = 5, food = 6 }
 supply.Plan = function() return plan end; auras[1249521] = nil; Run(1, "lure and meal missing")
-ns.steps.step, ns.steps.item = "lure", 5; Run(0.1, "lure flies in"); ns.steps.step, ns.steps.item = "food", 6; Run(0.1, "meal instead"); ns.steps.step, ns.steps.item = "walk", 9; Run(0.05, "draught instead"); ns.steps.step = nil; Run(1, "back to a cast")
+ns.steps.step, ns.steps.item = "lure", 5; Run(0.1, "lure flies in"); ns.steps.step, ns.steps.item = "food", 6; Run(0.1, "meal instead"); ns.steps.step = nil; Run(1, "back to a cast")
 local lureEnds; supply.RefreshLure = function() supply.lureSeconds = lureEnds and lureEnds - now or nil end
 lureEnds, supply.lureID = now + 32, 5; Run(8.3, "lure runs low"); lureEnds = now + 600; Run(2, "a new lure on it")
 auras[1249521] = { expirationTime = now + 900 }; supply.foodID = 6; Run(1, "meal buff on"); lureEnds = nil; plan.noLure = "none needed here"; Run(1, "lure off")
@@ -273,7 +273,7 @@ do
         function() LineOut() end, function() if record and not record.result then Result(({ "catch", "missed", "escape", "early", "cut" })[math.random(5)]) end end,
         function() if not record or record.result then Cast("Bauble", LURE, 5) end end, function() End("INTERRUPTED", LURE) end, function() End("SUCCEEDED", LURE) end,
         function() Cast("Horse", MOUNT, 1.5) end, function() End("INTERRUPTED", MOUNT) end, function() End("SUCCEEDED", MOUNT) end,
-        function() ns.steps.step, ns.steps.item = ({ "lure", "food", "walk", "cast" })[math.random(4)], math.random(5, 9); if ns.steps.step == "cast" then ns.steps.step, ns.steps.item = nil, nil end end,
+        function() ns.steps.step, ns.steps.item = ({ "lure", "food", "cast" })[math.random(3)], math.random(5, 9); if ns.steps.step == "cast" then ns.steps.step, ns.steps.item = nil, nil end end,
         function() auras[1127] = not auras[1127] and { expirationTime = now + 27, duration = 27 } or nil; fire("UNIT_AURA", "player") end,
         function() auras[1249521] = not auras[1249521] and { expirationTime = now + 900 } or nil; fire("UNIT_AURA", "player") end,
         function() lureEnds = not lureEnds and now + 31 or nil end,

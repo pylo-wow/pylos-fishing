@@ -202,15 +202,14 @@ function supply.WaterWalk()
     return math.max(0, ends - GetTime())
 end
 
--- once before it ends; later when the next press of the cast key drinks the draught anyway
-local WARN, WARN_AUTO, warned = 30, 10, false
+-- once before it ends
+local WARN, warned = 30, false
 fm.OnTick(function()
     local left = fm.db.walkWarn ~= false and supply.WaterWalk()
     if not left then return end
-    local auto = fm.db.autoWalk and fm.mode.on and fm.ItemCount(fm.steps.WALK_POTION) > 0
     if left == 0 or left > WARN then
         warned = false
-    elseif not warned and left <= (auto and WARN_AUTO or WARN) then
+    elseif not warned then
         warned = true
         fm.Alert(LF("Water walking ends in %d seconds.", math.ceil(left)))
     end

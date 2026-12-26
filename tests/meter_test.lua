@@ -163,7 +163,7 @@ assert(has("Too early for a bite") and has("Press to cast again") and has("|cff4
 assert(yellow.visible and math.abs(yellow.wide - 16.3) < 0.01, "the first 3 of 30 s are marked yellow")
 now = now + 3; chance = 0.254; tick(); tick(); assert(has("Line is out") and has("Wait for the bite") and has("|cffff993325%|r"), "after 3 s: wait")
 ns.steps.After = function() return "lure", 5 end; ns.ItemName = function(id) return "Item" .. id end; tick(); tick(); tick() -- looked up five times a second
-assert(has("Next: Item5") and ns.castBar.Due("lure") and not ns.castBar.Due("food"), "a lure is due"); ns.steps.After = function() end; tick(); tick(); tick(); assert(not ns.castBar.Due("lure"), "no more")
+assert(has("Next: Item5"), "a lure is due"); ns.steps.After = function() end; tick(); tick(); tick(); texts = {}; tick(); assert(not has("Next: Item5"), "no more")
 auras[1127] = nil; fire("UNIT_AURA", "player") -- meal cancelled while fishing: ignored
 -- fishing mode off: the meter goes away and does not come back for a meal
 assert(frames.PylosFishingCastBar.shown, "meter was up")

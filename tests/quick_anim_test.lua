@@ -113,8 +113,7 @@ local bar = NewFrame("Frame", "bar", UIParent)
 bar.shown, bar.w = false, 224
 function Frame:GetFrameLevel() return 1 end
 for _, script in ipairs({ "OnShow", "OnHide" }) do bar:SetScript(script, function() fm.UpdateQuickBar() end) end -- as in Meter.lua
-local due = {}
-fm.castBar = { Build = function() return bar end, Frame = function() return bar end, Due = function(step) return due[step] end, ShortTime = function(s) return s .. "s" end }
+fm.castBar = { Build = function() return bar end, Frame = function() return bar end, ShortTime = function(s) return s .. "s" end }
 fm.keys = { Refresh = function() end }
 fm.Redraw = function() end
 fm.db.mountChoice = nil
@@ -178,8 +177,7 @@ end
 -------------------------------------------------------------- C: clicks
 auto.scripts.OnClick(auto); run(0.3); check(fm.db.autoSupplies == false and auto.icon.alpha == 0.6, "one button switches both off")
 auto.scripts.OnClick(auto); run(0.3); check(fm.db.autoSupplies == true and auto.icon.alpha == 1, "and on")
-walk.hooks.PostClick[1](walk, "RightButton"); check(fm.db.autoWalk == true and used == 0, "right click: the key drinks it")
-walk.hooks.PostClick[1](walk, "RightButton"); check(fm.db.autoWalk == false, "and no more"); walk.hooks.PostClick[1](walk, "LeftButton"); check(used == 1, "left click: a use")
+walk.hooks.PostClick[1](walk, "LeftButton"); check(used == 1, "left click: a use")
 check(walk.attrs.type1 == "macro" and walk.attrs.type == nil, "only the left click drinks")
 
 -------------------------------------------------------------- E: a fight: the bar goes just before it, nothing is touched during it
@@ -251,10 +249,6 @@ check(starts == 1, "the same sweep is set once, not " .. starts .. " times")
 C_Container = C_Container or {}; C_Container.GetItemCooldown = function() return 105, 60 end
 fm.UpdateQuickBar(); check(starts == 2, "a new sweep starts")
 C_Container.GetItemCooldown = function() end
-
--------------------------------------------------------------- K: due: rim and flash like the mount
-due.walk = true; fm.UpdateQuickRims(); check(walk.flashAt, "due: flash"); run(0.4); check(walk.active.shown, "due: rim")
-due.walk = nil; fm.UpdateQuickRims(); run(0.3); check(not walk.active.shown, "drunk: rim out")
 
 check(#violations == 0, "no protected change anywhere: " .. table.concat(violations, "; "))
 print("quick animation simulation ok")

@@ -1,5 +1,4 @@
--- The row of buttons in the cast bar: lure and food for the cast key on or off, the water walking draught (right click: the cast key
--- drinks it), the mount (right click: pick one).
+-- The row of buttons in the cast bar: lure and food for the cast key on or off, the water walking draught, the mount (right click: pick one).
 
 local _, fm = ...
 local L = fm.L
@@ -49,11 +48,11 @@ local function Switch(flag, on)
     fm.UpdateQuickBar()
 end
 
--- /use item:ID; a right click switches db[flag].
-local function UseIcon(parent, itemID, fallback, name, what, flag, tip)
+-- /use item:ID
+local function UseIcon(parent, itemID, fallback, name, what)
     local b = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
     b:SetSize(SIZE, SIZE)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:RegisterForClicks("LeftButtonUp")
     for attribute, value in pairs({ useOnKeyDown = false, type1 = "macro", macrotext1 = "/use item:" .. itemID }) do
         b:SetAttribute(attribute, value)
     end
@@ -67,17 +66,11 @@ local function UseIcon(parent, itemID, fallback, name, what, flag, tip)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(fm.ItemName(self.itemID) or L(name), 1, 1, 1)
         GameTooltip:AddLine(L(what), 1, 0.82, 0, true)
-        GameTooltip:AddLine(L(fm.db[flag] == true and "Auto-apply on" or "Auto-apply off"), 1, 1, 1)
-        GameTooltip:AddLine(L(tip), 0.8, 0.8, 0.8, true)
         GameTooltip:AddLine(L("Left click: use"), 0.6, 0.6, 0.6)
-        GameTooltip:AddLine(L("Right click: switch on / off"), 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() fm.HideTooltip() end)
-    b:HookScript("PostClick", function(self, button)
-        if button == "RightButton" then Switch(flag, fm.db[flag] ~= true)
-        else fm.steps.WhenUsed(self.itemID) end -- the journal counts the use
-    end)
+    b:HookScript("PostClick", function(self) fm.steps.WhenUsed(self.itemID) end) -- the journal counts the use
     return b
 end
 
@@ -310,7 +303,7 @@ local function AnimateQuick(strip, dt)
     end
 end
 
--- Gold rim: the cast key uses it now or next, or it is on. Light enough to run on the game's events, not only with the tick.
+-- Gold rim: it is on. Light enough to run on the game's events, not only with the tick.
 function fm.UpdateQuickRims(strip)
     strip = strip or quick
     if not strip or not strip:IsShown() then return end
@@ -319,7 +312,6 @@ function fm.UpdateQuickRims(strip)
         if on and not b.rimOn then b.flashAt = GetTime() end -- the same flash as an icon landing on the bar
         b.rimOn = on
     end
-    Rim(strip.walk, fm.castBar.Due("walk"))
     Rim(strip.auto, fm.db.autoSupplies ~= false)
     local choice = fm.db.mountChoice
     Rim(strip.mount, type(choice) == "string" and fm.FormActive(choice) or (type(choice) ~= "string" and IsMounted and IsMounted()))
@@ -347,7 +339,6 @@ function fm.UpdateQuickBar(strip) -- `strip`: only for the tests
     local walk, mount = strip.walk, strip.mount
     local have = fm.ItemCount(walk.itemID)
     Dress(walk, fm.ItemIcon(walk.itemID) or walk.fallback, have == 0, have, have == 0)
-    walk.auto:SetShown(fm.db.autoWalk == true)
     Sweep(walk, C_Container.GetItemCooldown(walk.itemID))
     local choice = fm.db.mountChoice
     local _, spellID, mountIcon = fm.MountInfo(choice or -1)
@@ -368,11 +359,7 @@ fm.OnLogin(function()
     line:SetPoint("TOPLEFT", 8, 0)
     line:SetSize(quick:GetWidth() - 18, 1)
     quick.auto = AutoButton(quick)
-    quick.walk = UseIcon(quick, fm.steps.WALK_POTION, "Interface/Icons/INV_Potion_08", "Draught of Water Walking", "Lets you walk on water.",
-        "autoWalk", "The cast key drinks the draught when the effect has less than 30 seconds left or is missing. Off by default: it costs a draught each time.")
-    quick.walk.auto = quick.walk:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-    quick.walk.auto:SetPoint("TOPLEFT", 1, -1)
-    quick.walk.auto:SetText("|cffffd100A|r")
+    quick.walk = UseIcon(quick, fm.steps.WALK_POTION, "Interface/Icons/INV_Potion_08", "Draught of Water Walking", "Lets you walk on water.")
     quick.mount = MountButton(quick)
     quick.mount.count = CountText(quick.mount) -- stays empty
     for i, key in ipairs(ORDER) do

@@ -221,26 +221,6 @@ S.walk = 0; wire(); eq(steps.WalkDue(), true, "none active")
 S.walk = H.SECRET; wire(); eq(steps.WalkDue(), false, "hidden")
 S.walk = 10; S.counts[8827] = 0; wire(); eq(steps.WalkDue(), false, "no potion")
 
--- ---- the draught as a step of the key: only when switched on and due, then not again for a while
-reset()
-S.counts[8827] = 1; S.walk = 0; wire()
-expect(nil, nil, "autoWalk off")
-fm.db.autoWalk = true; expect("walk", 8827, "due and switched on")
-S.walk = 300; wire(); expect(nil, nil, "effect running")
-S.walk = 0; wire(); H.now = 1000
-steps.step, steps.item = "walk", 8827; steps.Pressed()
-expect(nil, nil, "tried a moment ago")
-eq(steps.After(nil), nil, "After: not again either")
-H.now = 1100; expect("walk", 8827, "retry after the wait")
-eq(steps.After("lure"), "walk", "After: the draught is next")
--- the 30 s rule of lure and meal, and the draught before the lure
-reset(); S.counts[8827] = 1; fm.db.autoWalk = true
-S.walk = 31; wire(); expect(nil, nil, "31 s left: not yet")
-S.walk = 29.9; wire(); expect("walk", 8827, "under 30 s left: renewed")
-S.lure = 3; S.lureSecs = nil; wire(); expect("walk", 8827, "the draught goes before a missing lure")
-eq(steps.After("walk"), "lure", "After the draught: the lure")
-S.walk = 300; wire(); expect("lure", 3, "draught fine: the lure")
-
 -- ---- After
 reset()
 fm.mode.on = false

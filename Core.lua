@@ -152,9 +152,9 @@ fm.On("ADDON_LOADED", function(name)
         if PylosFishingDB.keyPrepares == false then PylosFishingDB.autoOpen = false end
         PylosFishingDB.openApart = true
     end
-    -- up to 1.2.0 a switch of its own: off meant no lure, food or draught unasked
-    if PylosFishingDB.keyPrepares == false then PylosFishingDB.autoSupplies, PylosFishingDB.autoWalk = false, false end
-    PylosFishingDB.keyPrepares, PylosFishingDB.keyReels, PylosFishingDB.recastEarly = nil, nil, nil
+    -- up to 1.2.0 a switch of its own: off meant no lure or food unasked
+    if PylosFishingDB.keyPrepares == false then PylosFishingDB.autoSupplies = false end
+    PylosFishingDB.keyPrepares, PylosFishingDB.keyReels, PylosFishingDB.recastEarly, PylosFishingDB.autoWalk = nil, nil, nil, nil
     fill(PylosFishingDB, defaults.account)
     fill(PylosFishingCharDB, defaults.character)
     fm.db, fm.char = PylosFishingDB, PylosFishingCharDB

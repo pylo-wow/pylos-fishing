@@ -86,15 +86,12 @@ auras[18234] = SECRET; is(supply.Eating(), false, "hidden aura does not count");
 is(supply.WaterWalk(), 0, "no buff")
 do -- the warning: once per draught, later when the cast key drinks it anyway
     local alerts = {}
-    fm.Alert, fm.steps = function(text) alerts[#alerts + 1] = text end, { WALK_POTION = 8827 }
+    fm.Alert = function(text) alerts[#alerts + 1] = text end
     local function Left(seconds) auras[11319] = seconds and { expirationTime = now + seconds } or nil; tick(); return #alerts end
     is(Left(31), 0, "time enough"); is(Left(29.4), 1, "soon over"); is(alerts[1], "Water walking ends in 30 seconds.", "says when"); is(Left(20), 1, "once")
     Left(600); is(Left(30), 2, "the next draught"); Left(nil); is(Left(5), 3, "it was gone in between")
-    fm.db.autoWalk, fm.mode.on, bags[8827] = true, true, 1
-    Left(600); is(Left(20), 3, "the cast key drinks"); is(Left(10), 4, "but did not")
-    bags[8827] = nil; Left(600); is(Left(20), 5, "none left to drink")
-    fm.db.walkWarn = false; Left(600); is(Left(20), 5, "option off")
-    fm.db, fm.mode.on, auras = {}, nil, {}
+    fm.db.walkWarn = false; Left(600); is(Left(20), 3, "option off")
+    fm.db, auras = {}, {}
 end
 auras[11319] = { expirationTime = now + 30 }; is(supply.WaterWalk(), 30, "seconds left")
 auras[11319] = { expirationTime = 0 }; is(supply.WaterWalk(), math.huge, "no end")

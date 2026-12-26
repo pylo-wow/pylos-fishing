@@ -350,8 +350,7 @@ local function ItemIcon(id) return id and fm.ItemIcon(id) end
 local function ItemName(id) return id and fm.ItemName and fm.ItemName(id) end
 
 -- as the line under the bar
-local STEPS = { pole = "Equip %s", lure = "Apply %s", food = "Eat %s",
-    walk = "Drink %s", eating = "Eating" }
+local STEPS = { pole = "Equip %s", lure = "Apply %s", food = "Eat %s", eating = "Eating" }
 local function StepText()
     if not ((fm.keys and fm.keys.Names()) or fm.db.rightClickCast) then return "No cast key set" end
     local step, id = fm.steps.step, fm.steps.item
@@ -423,11 +422,6 @@ local function Origin(step)
     if from then x, y = from:GetCenter() end
     local left, top = frame:GetLeft(), frame:GetTop()
     if x and left and top then return { x = x - left, y = y - top, size = from:GetWidth() } end
-end
-
--- now or with the next press
-function castBar.Due(step)
-    return nextStep == step or bigKey ~= nil and bigKey:sub(1, #step + 1) == step .. ":"
 end
 
 local function DrawSteps(due) -- due: look again what comes next (it reads the bags)
