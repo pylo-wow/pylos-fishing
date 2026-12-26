@@ -77,6 +77,7 @@ fm.DEFAULTS.account = {
     themeCast = "glass",       -- of the cast window
     castLook = "window",       -- the cast window: "window" or "arcs" around the character (MeterArcs.lua)
     castDrain = true,          -- the bar of a cast runs down, else it fills up
+    catchOpacity = 100,        -- how solid the catch display is, in percent, 10 to 100
     catchSide = "left",        -- the catches beside the arcs: "left" or "right"
     arcStyle = "liquid",       -- how the arcs look: "liquid", "glass", "line", "clean" or "simple" (MeterArcs.lua)
     arcOpacity = 100,          -- how solid the arcs with their icons and texts are, in percent, 10 to 100

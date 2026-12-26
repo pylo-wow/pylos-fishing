@@ -58,6 +58,7 @@ local WATER, RED = { 0.35, 0.7, 1 }, { 1, 0.35, 0.3 }
 local FALLBACK = { 0, -140 }     -- from the screen center, without a cast bar
 
 local stage                      -- shown only while something moves
+local catches                    -- on it: everything of the catch display but its sparks (db.catchOpacity)
 local icons, pool = {}, {}
 local batch                      -- the newest catch, the one more items are added to: { cards, total, more, fx, lift, ... }
 local batches = {}               -- every catch on screen, the oldest first
@@ -146,10 +147,13 @@ local function NewSpark()
     return { t = Ball() }
 end
 
--- velocity vx, vy plus a random push of up to `spread`
-local function Emit(x, y, vx, vy, spread, color)
+local function Solid() return (fm.db.catchOpacity or 100) / 100 end
+
+-- velocity vx, vy plus a random push of up to `spread`; solid: how clear, 1 without it
+local function Emit(x, y, vx, vy, spread, color, solid)
     local s = table.remove(spare) or NewSpark()
     if not s then return end
+    s.solid = solid or 1
     s.color = color -- a card's sparks cool to its tier colour instead of orange
     local a, v = math.random() * 2 * math.pi, spread * (0.3 + math.random() * 0.7)
     s.x, s.y = x, y
@@ -179,7 +183,7 @@ local function StepSparks(dt)
             else
                 s.t:SetVertexColor(1, 0.55 + 0.45 * f, 0.15 + 0.6 * f * s.heat) -- white hot, then orange
             end
-            s.t:SetAlpha(f * f * 1.2)
+            s.t:SetAlpha(f * f * 1.2 * s.solid)
             PlaceAt(s.t, s.x, s.y)
             s.t:Show()
         end
@@ -244,7 +248,7 @@ local function Text(parent, font, size)
 end
 
 local function NewCard()
-    local f = CreateFrame("Frame", nil, stage)
+    local f = CreateFrame("Frame", nil, catches)
     f:SetSize(WIDTH, CARD_H)
     local body = CreateFrame("Frame", nil, f) -- the texts; they fade while the icon flies
     body:SetAllPoints()
@@ -317,7 +321,7 @@ local function Rank(c)
 end
 
 local function NewSum()
-    local s = CreateFrame("Frame", nil, stage)
+    local s = CreateFrame("Frame", nil, catches)
     s:SetSize(WIDTH, SUM_H)
     s.rule = s:CreateTexture(nil, "ARTWORK")
     s.rule:SetColorTexture(1, 0.82, 0.3, 0.6)
@@ -337,7 +341,7 @@ end
 local function TakeBox()
     local box = table.remove(spareBoxes)
     if not box then
-        box = CreateFrame("Frame", nil, stage)
+        box = CreateFrame("Frame", nil, catches)
         box:SetSize(1, 1)
         box.rays = box:CreateTexture(nil, "BACKGROUND")
         box.flash = box:CreateTexture(nil, "OVERLAY")
@@ -427,7 +431,7 @@ local function StepBox(b, now)
         local e = (age - SHAKE) / BURST_OUT
         if not b.burst then
             b.burst = true
-            for _ = 1, 70 do Emit(x, y, 0, 40, 220) end
+            for _ = 1, 70 do Emit(x, y, 0, 40, 220, nil, Solid()) end
         end
         local size = BOX_SIZE * (1.35 + e)
         box.art:SetSize(size, size)
@@ -502,12 +506,12 @@ local function StepCard(c, now)
         f.flash:SetAlpha(t.flash and 1 - burst or 0)
         if t.shower then
             c.emit = (c.emit or 0) + t.shower * math.min(now - (c.last or now), 0.05)
-            for _ = 1, math.floor(c.emit) do Emit(c.iconX, y, 0, 50, 110) end
+            for _ = 1, math.floor(c.emit) do Emit(c.iconX, y, 0, 50, 110, nil, Solid()) end
             c.emit, c.last = c.emit % 1, now
         end
         if not c.sparked then
             c.sparked = true
-            for _ = 1, t.sparks do Emit(c.iconX, y, 0, 30, 60 + 30 * c.tier) end
+            for _ = 1, t.sparks do Emit(c.iconX, y, 0, 30, 60 + 30 * c.tier, nil, Solid()) end
         end
         local b = c.batch -- one sound per catch, again only when more joins and makes it a higher step
         if b.step > (b.rang or 1) then
@@ -654,7 +658,7 @@ local function StepMiss(now)
     local fishX = x + (MISS.aside * e - (WIDTH - ICON_SIZE) / 2) * f.k
     if e >= 0.9 and not miss.splashed then
         miss.splashed = true
-        for _ = 1, 30 do Emit(fishX, y - (ABOVE_BAR + CARD_H / 2) * f.k, 0, 70, 60, WATER) end
+        for _ = 1, 30 do Emit(fishX, y - (ABOVE_BAR + CARD_H / 2) * f.k, 0, 70, 60, WATER, Solid()) end
     end
     if e >= 1 then miss.at = nil; f:Hide() return end
     f:SetScale(f.k)
@@ -838,6 +842,8 @@ local function Build()
     stage:SetPoint("BOTTOMLEFT")
     stage:SetFrameStrata("FULLSCREEN_DIALOG")
     stage:Hide()
+    catches = CreateFrame("Frame", nil, stage)
+    catches:SetAllPoints()
     above = CreateFrame("Frame", nil, stage)
     above:SetFrameLevel(stage:GetFrameLevel() + 50)
     head = { core = Ball(2), halo = Ball(1) }
@@ -851,6 +857,7 @@ local function Build()
     glow:Hide()
     local reported = false
     stage:SetScript("OnUpdate", function()
+        catches:SetAlpha(Solid())
         local ok, err = pcall(Step)
         if not ok then -- never repeat an error every frame: drop what is running
             if not reported then reported = true; fm.Print("effect error: " .. tostring(err)) end

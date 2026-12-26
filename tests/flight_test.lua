@@ -35,7 +35,7 @@ local function Region()
     return r
 end
 local stage, made = nil, {}
-CreateFrame = function() local f = Region(); stage = stage or f; made[#made + 1] = f; return f end
+CreateFrame = function(_, _, parent) local f = Region(); f.parent = parent; stage = stage or f; made[#made + 1] = f; return f end
 UIParent = Region(); UIParent.w, UIParent.h = 1000, 800
 function UIParent:GetCenter() return 500, 400 end
 
@@ -94,6 +94,9 @@ assert(a.w == b.w and Left(a) == Left(b) and Left(a) == 500 - a.w / 2 and b.y > 
 assert(b.name.text == "5x item2" and b.worth.text == "200c", "two slots of one kind count together, with the price of one")
 assert(a.name.text == "item1" and a.worth.text == "no price", "a worthless one")
 assert(Total() == "1000c" and total.text.text == "Total", Total())
+ns.db.catchOpacity = 40; Frame()
+assert(a.parent == total.parent and a.parent ~= stage and a.parent.alpha == 0.4 and stage.alpha == 1, "fainter when chosen, card reveals are not")
+ns.db.catchOpacity = nil; Frame(); assert(a.parent.alpha == 1)
 local PLACE = { total.x, total.y, total.w }
 meter.GetCenter = function() return 300, 100 end
 Frame(); assert(Left(a) == 300 - a.w / 2 and total.x == 300, "follows the cast bar when it moves")
