@@ -4,6 +4,7 @@ local calls = 0
 local function Region()
     return setmetatable({}, { __index = function(_, k)
         if k == "CreateTexture" then return Region end
+        if k == "GetFrameLevel" then return function() return 1 end end
         if k:find("^%u") then return function(self, ...) calls = calls + 1; self[k:lower()] = { ... } end end
     end })
 end
@@ -37,7 +38,7 @@ local edge = a.pieces[math.floor(0.505 * #a.pieces) + 1]
 local function EdgeY() return edge.body.setpoint[5] + edge.body.setvertexoffset[3] - 1 end -- its last corner
 local before, alpha = EdgeY(), edge.body.setalpha[1]
 local step = Draw(function() a.fill = 0.51 end)
-assert(step > 0 and step <= 6, "a bit more: only the piece at its edge, " .. step)
+assert(step > 0 and step <= 30, "a bit more: only the pieces at its edge and the surface, " .. step)
 assert(EdgeY() > before and edge.body.setalpha[1] == alpha, "it grows, as solid as the others")
 assert(Draw(function() a.color = { 1, 0, 0 } end) > #a.pieces, "another color: all of it")
 local body = a.pieces[1].body.setvertexcolor
@@ -51,6 +52,32 @@ local lively = New(false, 3)
 lively.fill, lively.sparks = 0.5, 1
 fm.arc.Draw(lively, 1.2)
 assert(lively.motes[1].setalpha[1] > 0, "sparks")
-lively.sparks = 0; fm.arc.Draw(lively, 1.3); calls = 0; fm.arc.Draw(lively, 1.4)
+lively.sparks, lively.fill = 0, 0; fm.arc.Draw(lively, 1.3); calls = 0; fm.arc.Draw(lively, 1.4)
 assert(lively.motes[1].setalpha[1] == 0 and calls == 0, "none, and they cost nothing")
+
+-- what drifts in it: no seam between two pieces, not squeezed where it is cut off, cut where the liquid ends
+local clock = 10
+local function Flow(seconds) for _ = 1, seconds * 60 do clock = clock + 1 / 60; fm.arc.Draw(a, clock) end end
+a.zone, a.lit, a.fill = nil, 0, 0.53
+Flow(3)
+for _, layer in ipairs(a.layers) do
+    local whole, n = nil, 0
+    for i, t in ipairs(layer) do
+        if t.level > 0 then
+            n = n + 1
+            local uv = t.settexcoord
+            whole = whole or uv[2] - uv[1]
+            assert(Near(uv[2] - uv[1], whole * t.level), "as large as on a whole piece")
+            local after = layer[i + 1]
+            if after and after.level > 0 then assert(math.abs(after.settexcoord[1] - uv[2]) < 1e-6, "goes on in the next piece") end
+        else assert(not t.setshown or t.setshown[1] == false, "nothing above the liquid") end
+    end
+    assert(n == math.floor(0.53 * #layer) + 1)
+end
+assert(math.abs(a.sway) < 0.02 and a.energy < 0.1, "calm after a while: " .. a.sway .. " " .. a.energy)
+a.fill = 0.6; Flow(0.1); assert(a.sway ~= 0 and a.energy > 0.1, "a change moves it")
+local most = 0; for _ = 1, 300 do Flow(1 / 60); most = math.max(most, math.abs(a.sway)) end
+assert(most <= 1 and math.abs(a.sway) < 0.02, "it settles")
+a.sheen = 0; Flow(0.1); assert(a.energy == 1 and a.drops[1].setalpha[1] > 0, "worked: lively, drops fly"); a.sheen = nil
+Flow(2); assert(a.drops[1].setalpha[1] == 0 and not a.thrown, "and are gone")
 print("arc tests ok")

@@ -1,5 +1,7 @@
 -- A glowing crescent (MeterArcs.lua): two circles through the same two tips, the space between them filled with a strip of small
 -- pictures. A place on it is told in parts, 0 is the lower tip, 1 the upper one. x and y are told from the character's middle.
+-- What fills it is a liquid behind glass: clouds and threads of light drift up in it, its surface sways when it is moved, and
+-- the more happens the livelier it is. The pictures are drawn by tools/make_arcs.lua.
 
 local _, fm = ...
 local arc = {}
@@ -7,7 +9,14 @@ fm.arc = arc
 
 local motion = fm.motion
 local MEDIA = "Interface/AddOns/PylosFishing/Media/"
+local HALO = 2                  -- so many pieces before the edge its light begins to fade
 local N = 32                    -- pieces of a crescent
+local FLOW = 16                 -- pieces of what drifts in it, they are set anew all the time
+local DRIFT = {                 -- bottom to top; period: how long the picture is on the arc, speed: a second when all is calm
+    { file = "arcclouds.tga", period = 170, speed = 5, blend = "BLEND" },
+    { file = "arcveins.tga", period = 120, speed = 11, blend = "ADD" },
+    { file = "arcveins.tga", period = 190, speed = 19, blend = "ADD", mirrored = true },
+}
 local EMPTY = 0.34              -- how bright its ground is, to be seen at night too
 local YELLOW = { 1, 0.82, 0.1 } -- where the key casts again
 
@@ -19,32 +28,39 @@ local function Curve(a, depth, s, off)
     return a.right and x or -x, (radius + off) * math.sin(angle)
 end
 
+-- half the length of the band
+function arc.Reach(a)
+    local depth = a.depth - a.thick / 2
+    local radius = (a.height * a.height + depth * depth) / (2 * depth)
+    return radius * math.asin(a.height / radius)
+end
+
 -- on the line in the middle of the band, or `off` outwards from it
 function arc.Point(a, s, off) return Curve(a, a.depth - a.thick / 2, s, off or 0) end
 
 -- corner 1 and 2: where the piece begins, 3 and 4: where it ends, there at `s`; odd: the upper edge of the picture, outside
 local function SetCorner(a, t, corner, s)
     local ends, outside = corner > 2, corner % 2 == 1
-    local wide = t.pad * (1 - 0.75 * (2 * s - 1) ^ 2)
+    local wide = t.pad * (1 - (2 * s - 1) ^ 2)
     local x, y = Curve(a, outside and a.depth or a.depth - a.thick, s, outside and wide or -wide)
     t:SetVertexOffset(corner, x - t.midX + (ends and -1 or 1), y - t.midY + (outside and -1 or 1))
 end
 
--- `pad`: so much wider on both sides, less towards the tips
-local function Piece(a, i, file, sublevel, blend, pad)
-    local t = a.f:CreateTexture(nil, "ARTWORK", nil, sublevel)
-    t:SetTexture(MEDIA .. file)
+-- `i` of `n` along the arc; `pad`: so much wider on both sides, less towards the tips
+local function Piece(a, parent, i, n, file, sublevel, blend, pad)
+    local t = parent:CreateTexture(nil, "ARTWORK", nil, sublevel)
+    t:SetTexture(MEDIA .. file, n > 1 and "REPEAT" or "CLAMP", "CLAMP")
     t:SetBlendMode(blend)
     if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false); t:SetTexelSnappingBias(0) end
-    t.pad, t.midX, t.midY = pad, arc.Point(a, (i - 0.5) / N)
+    t.pad, t.midX, t.midY = pad, arc.Point(a, (i - 0.5) / n)
     t:SetSize(2, 2)
     t:SetPoint("CENTER", a.f, "CENTER", t.midX, t.midY)
-    for corner = 1, 4 do SetCorner(a, t, corner, (corner > 2 and i or i - 1) / N) end
+    for corner = 1, 4 do SetCorner(a, t, corner, (corner > 2 and i or i - 1) / n) end
     return t
 end
 
 local function Glow(a, sublevel, size)
-    local t = a.f:CreateTexture(nil, "OVERLAY", nil, sublevel)
+    local t = a.top:CreateTexture(nil, "OVERLAY", nil, sublevel)
     t:SetTexture(MEDIA .. "arcglow.tga")
     t:SetBlendMode("ADD")
     t:SetSize(size, size)
@@ -53,27 +69,47 @@ local function Glow(a, sublevel, size)
 end
 
 -- spec: tip and height = where the upper tip is, depth = how far the outer edge reaches out from there, thick, right (else left),
--- drift = how many sparks. The caller sets what Draw shows: fill, color, and zone (a part of the arc in yellow) with lit, flash,
+-- drift = how many sparks, every other one inside.
+-- The caller sets what Draw shows: fill, color, and zone (a part of the arc in yellow) with lit, flash,
 -- sheen (a place), alarm (how bright the empty part is), spark (the light at its edge), sparks, all from 0 to 1.
 function arc.New(parent, spec)
-    local a = spec
+    local a, sparks = spec, spec.drift
     a.f = CreateFrame("Frame", nil, parent)
     a.f:SetSize(2, 2)
     a.fill, a.color, a.lit, a.flash, a.alarm, a.spark, a.sparks = 0, { 0.5, 0.5, 0.5 }, 0, 0, 0, 0, 0
-    a.pieces, a.motes, a.drawn = {}, {}, {}
+    a.pieces, a.motes, a.drops, a.layers, a.drawn, a.flown = {}, {}, {}, {}, {}, {}
+    a.length = 2 * arc.Reach(a)
+    a.energy, a.sway, a.swing, a.rate = 0, 0, 0, 0
+    a.veins, a.top = CreateFrame("Frame", nil, a.f), CreateFrame("Frame", nil, a.f) -- above it, one over the other
+    a.top:SetFrameLevel(a.f:GetFrameLevel() + 2)
     for i = 1, N do
-        a.pieces[i] = { track = Piece(a, i, "arcband.tga", 0, "BLEND", 1), halo = Piece(a, i, "arcsoft.tga", 1, "ADD", 11),
-            body = Piece(a, i, "arcband.tga", 2, "BLEND", 1), core = Piece(a, i, "arcsoft.tga", 3, "ADD", 0) }
+        a.pieces[i] = { track = Piece(a, a.f, i, N, "arcband.tga", 0, "BLEND", 1), halo = Piece(a, a.f, i, N, "arcsoft.tga", 1, "ADD", 11),
+            body = Piece(a, a.f, i, N, "arcbody.tga", 2, "BLEND", 1), core = Piece(a, a.f, i, N, "arcsoft.tga", 4, "ADD", 0) }
         a.pieces[i].track:SetAlpha(0.72)
-        a.pieces[i].filled = { a.pieces[i].halo, a.pieces[i].body, a.pieces[i].core }
+        a.pieces[i].filled = { a.pieces[i].body, a.pieces[i].core }
     end
+    for k, d in ipairs(DRIFT) do
+        local layer = { at = math.random(), spec = d }
+        for i = 1, FLOW do
+            local t = Piece(a, d.blend == "ADD" and a.veins or a.f, i, FLOW, d.file, d.blend == "ADD" and k or 3, d.blend, 0)
+            if d.blend == "BLEND" then t:SetAlpha(0.85 - 0.5 * i / FLOW) end -- deeper below
+            t:Hide()
+            layer[i] = t
+        end
+        a.layers[k] = layer
+    end
+    for i = 1, N do Piece(a, a.top, i, N, "arcglass.tga", 2, "ADD", 0):SetAlpha(0.3) end
+    a.haloEnd = Piece(a, a.f, 1, 1, "arcsoftend.tga", 1, "ADD", 11)
+    a.front, a.crest = Piece(a, a.top, 1, 1, "arcfront.tga", 0, "BLEND", 1), Piece(a, a.top, 1, 1, "arccrest.tga", 1, "ADD", 1)
+    a.surface = { a.front, a.crest }
     a.edge, a.tipLight = Glow(a, 1, 44), Glow(a, 2, 16)
     a.tipLight:SetPoint("CENTER", a.edge, "CENTER", 0, 0)
-    for i = 1, a.drift do a.motes[i] = Glow(a, 0, 8) end
+    for i = 1, sparks do a.motes[i] = Glow(a, 0, i % 2 == 0 and 8 or 5) end
+    for i = 1, 12 do a.drops[i] = Glow(a, 3, 5 + i % 3 * 2) end
     return a
 end
 
-local function Light(v) return v + (1 - v) * 0.7 end
+local function Light(v, much) return v + (1 - v) * (much or 0.7) end
 
 local function Fade(t, alpha)
     if t.shown ~= alpha then t.shown = alpha; t:SetAlpha(alpha) end
@@ -115,17 +151,125 @@ local function DrawBand(a)
             end
         end
         p.level = level
+        local glow = motion.Clamp(fill - HALO - i + 1)
+        if p.glow ~= glow and glow > 0 then
+            SetCorner(a, p.halo, 3, (i - 1 + glow) / N)
+            SetCorner(a, p.halo, 4, (i - 1 + glow) / N)
+        end
+        glow, p.glow = glow > 0 and 1 or 0, glow
         local here = level > 0 and 1 or 0
-        if p.here ~= here or p.bright ~= bright then
-            p.here, p.bright = here, bright
-            p.halo:SetAlpha(here * (0.4 + 0.5 * bright))
-            p.body:SetAlpha(here * 0.88)
-            p.core:SetAlpha(here * (0.3 + 0.6 * bright))
+        if p.here ~= here or p.bright ~= bright or p.glows ~= glow then
+            p.here, p.bright, p.glows = here, bright, glow
+            p.halo:SetAlpha(glow * (0.4 + 0.5 * bright))
+            p.body:SetAlpha(here * 0.92)
+            p.core:SetAlpha(here * (0.12 + 0.4 * bright))
         end
     end
 end
 
--- each drifts outwards and up, then begins at another place in the color the arc has by then
+-- How lively it is and how its surface sways, a spring that every change of its speed pushes.
+local function Stir(a, dt)
+    local moved = a.fill - (a.last or a.fill)
+    a.last = a.fill
+    if dt <= 0 then return end
+    local rate = moved / dt
+    a.swing = a.swing + (rate - a.rate) * 16
+    a.rate = rate
+    a.swing = math.max(-9, math.min(9, a.swing - (90 * a.sway + 4 * a.swing) * dt))
+    a.sway = math.max(-1, math.min(1, a.sway + a.swing * dt))
+    a.energy = a.energy * math.exp(-0.9 * dt) + math.min(0.3, 2.5 * math.abs(moved))
+    if a.sheen then a.energy = 1 end
+    a.energy = math.min(1, math.max(a.energy, 0.45 * a.spark))
+end
+
+-- What drifts in it. The picture stands still on the arc while the pieces are cut to the fill, so nothing is squeezed at the edge.
+local function DrawFlow(a, dt)
+    local fill, r, g, b = a.drawn.fill / N * FLOW, a.color[1], a.color[2], a.color[3]
+    local was = a.flown
+    local newColor = was.r ~= r or was.g ~= g or was.b ~= b
+    was.r, was.g, was.b = r, g, b
+    for _, layer in ipairs(a.layers) do
+        local d = layer.spec
+        layer.at = (layer.at + dt * d.speed * (1 + 3 * a.energy) / d.period) % 1
+        local moved = math.abs(layer.at - (layer.drawn or 9)) * d.period >= 0.15 -- less than one can see
+        if moved then layer.drawn = layer.at end
+        local part = a.length / FLOW / d.period
+        for i, t in ipairs(layer) do
+            local level = motion.Clamp(fill - i + 1)
+            local changed = t.level ~= level
+            if changed then
+                if level == 0 or not t.level or t.level == 0 then t:SetShown(level > 0) end
+                t.level = level
+                if level > 0 then
+                    SetCorner(a, t, 3, (i - 1 + level) / FLOW)
+                    SetCorner(a, t, 4, (i - 1 + level) / FLOW)
+                end
+            end
+            if level > 0 and (changed or moved) then
+                local u = (i - 1) * part - layer.drawn
+                t:SetTexCoord(u, u + level * part, d.mirrored and 1 or 0, d.mirrored and 0 or 1)
+            end
+            if newColor then
+                if d.blend == "BLEND" then t:SetVertexColor(r * 0.12, g * 0.12, b * 0.12) else t:SetVertexColor(Light(r, 0.12), Light(g, 0.12), Light(b, 0.12)) end
+            end
+        end
+    end
+    Fade(a.veins, a.fill > 0 and 0.38 + 0.27 * a.energy or 0)
+end
+
+-- the surface: arched, it leans as it sways
+local function DrawFront(a, now)
+    local fill = a.drawn.fill / N
+    local on = fill > 0 and 1 or 0
+    Fade(a.front, on)
+    Fade(a.crest, on * (0.6 + 0.4 * a.energy))
+    Fade(a.haloEnd, on * (0.4 + 0.5 * a.flash))
+    if on == 0 then return end
+    local early = a.zone and a.lit * motion.Clamp((a.zone - fill) * N + 0.5) or 0
+    local r, g, b = motion.Lerp(a.color[1], YELLOW[1], early), motion.Lerp(a.color[2], YELLOW[2], early), motion.Lerp(a.color[3], YELLOW[3], early)
+    if a.front.r ~= r or a.front.g ~= g or a.front.b ~= b then
+        a.front.r, a.front.g, a.front.b = r, g, b
+        a.front:SetVertexColor(r, g, b)
+        a.crest:SetVertexColor(Light(r, 0.5), Light(g, 0.5), Light(b, 0.5))
+        a.haloEnd:SetVertexColor(r, g, b)
+    end
+    local lean = a.thick * (0.35 * a.sway + 0.05 * math.sin(now * 2.3) + 0.03 * math.sin(now * 3.7))
+    local below, above = fill - 0.5 * a.thick / a.length, 0.5 * a.thick / a.length
+    if a.front.at == fill and math.abs(a.front.lean - lean) < 0.05 then return end
+    if a.front.at ~= fill then
+        for corner = 1, 4 do SetCorner(a, a.haloEnd, corner, motion.Clamp(fill + (corner > 2 and HALO or -HALO) / N)) end
+    end
+    a.front.at, a.front.lean = fill, lean
+    for _, t in ipairs(a.surface) do
+        SetCorner(a, t, 1, math.max(0, below))
+        SetCorner(a, t, 2, math.max(0, below))
+        SetCorner(a, t, 3, motion.Clamp(fill + above + lean / a.length))
+        SetCorner(a, t, 4, motion.Clamp(fill + above - lean / a.length))
+    end
+end
+
+-- something worked: drops fly off its upper end
+local function DrawDrops(a, now)
+    if a.sheen and not a.thrown then
+        a.thrown = now
+        for _, t in ipairs(a.drops) do
+            t.x, t.y = arc.Point(a, a.fill * (1 - 0.35 * math.random() ^ 2), 0)
+            t.goX, t.goY = (a.right and 1 or -1) * (10 + 45 * math.random()), 15 + 45 * math.random()
+            t.life = 0.5 + 0.7 * math.random()
+        end
+    elseif not a.sheen and a.thrown and now - a.thrown > 1.3 then
+        a.thrown = nil
+    end
+    if not a.thrown then return end
+    for _, t in ipairs(a.drops) do
+        local p = math.min(1, (now - a.thrown) / t.life)
+        if p < 1 then t:SetPoint("CENTER", a.f, "CENTER", t.x + t.goX * motion.Out(p), t.y + t.goY * motion.Out(p) - 14 * p * p) end
+        t:SetVertexColor(Light(a.color[1], 0.3), Light(a.color[2], 0.3), Light(a.color[3], 0.3))
+        Fade(t, 1 - p)
+    end
+end
+
+-- each drifts outwards and up, or up inside, then begins at another place in the color the arc has by then
 local function DrawSparks(a, now)
     local strength = a.fill > 0 and a.sparks or 0
     for i, t in ipairs(a.motes) do
@@ -134,10 +278,14 @@ local function DrawSparks(a, now)
             local life = turn % 1
             if t.turn ~= turn - life then
                 t.turn, t.place = turn - life, 0.03 + 0.94 * math.random()
-                t:SetVertexColor(Light(a.color[1]), Light(a.color[2]), Light(a.color[3]))
+                t:SetVertexColor(Light(a.color[1], 0.4), Light(a.color[2], 0.4), Light(a.color[3], 0.4))
             end
-            local x, y = arc.Point(a, t.place * a.fill, 4 + 14 * life)
-            t:SetPoint("CENTER", a.f, "CENTER", x, y + 8 * life)
+            if i % 2 == 0 then
+                local x, y = arc.Point(a, t.place * a.fill, 4 + 14 * life)
+                t:SetPoint("CENTER", a.f, "CENTER", x, y + 8 * life)
+            else
+                t:SetPoint("CENTER", a.f, "CENTER", arc.Point(a, a.fill * (t.place + (1 - t.place) * 0.4 * life), a.thick * 0.25 * math.sin(7 * t.place + 3 * life)))
+            end
             Fade(t, strength * 0.7 * math.sin(math.pi * life))
         else
             t.turn = nil
@@ -147,13 +295,19 @@ local function DrawSparks(a, now)
 end
 
 function arc.Draw(a, now)
+    local dt = math.max(0, math.min(0.1, now - (a.now or now)))
+    a.now = now
+    Stir(a, dt)
     DrawBand(a)
+    DrawFlow(a, dt)
+    DrawFront(a, now)
+    DrawDrops(a, now)
     if a.spark > 0 then
         local x, y = arc.Point(a, a.fill)
         a.edge:SetPoint("CENTER", a.f, "CENTER", x, y)
         a.edge:SetVertexColor(Light(a.color[1]), Light(a.color[2]), Light(a.color[3]))
     end
-    Fade(a.edge, a.spark * 0.8)
-    Fade(a.tipLight, a.spark)
+    Fade(a.edge, a.spark * 0.5)
+    Fade(a.tipLight, a.spark * 0.45)
     DrawSparks(a, now)
 end

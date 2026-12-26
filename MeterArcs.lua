@@ -43,9 +43,9 @@ function arcLook.Arrange(frame, lines, buffIcons)
         end
     end
     for _, b in ipairs(buffIcons) do Outline(b.left, 0) end
-    arcs = arcs or { cast = fm.arc.New(frame, { tip = 128, height = 95, depth = 48, thick = 12, drift = 8 }),
-        lure = fm.arc.New(frame, { tip = 128, height = 95, depth = 48, thick = 12, right = true, drift = 6 }),
-        food = fm.arc.New(frame, { tip = 136, height = 105, depth = 54, thick = 6, right = true, drift = 0 }) }
+    arcs = arcs or { cast = fm.arc.New(frame, { tip = 128, height = 95, depth = 48, thick = 15, drift = 8 }),
+        lure = fm.arc.New(frame, { tip = 128, height = 95, depth = 48, thick = 15, right = true, drift = 6 }),
+        food = fm.arc.New(frame, { tip = 136, height = 105, depth = 54, thick = 8, right = true, drift = 4 }) }
     for _, a in pairs(arcs) do
         a.shift = 0
         a.f:SetPoint("CENTER", frame, "CENTER", 0, 0)
