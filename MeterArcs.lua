@@ -25,7 +25,7 @@ arcLook.home = { x = WIDTH / 2 + ICON_X, y = -HEIGHT / 2, size = ICON_SIZE } -- 
 
 local arcs -- cast, lure, food
 local style, sets, host = nil, {}, nil -- how they look (db.arcStyle), each style has arcs of its own
-local STYLES = { liquid = {}, glass = { empty = "none" }, line = { empty = "line" }, clean = { empty = "line", calm = true }, simple = { simple = true } }
+local STYLES = { liquid = {}, line = { line = true }, clean = { line = true, calm = true }, simple = { simple = true } }
 local inside, outside, placed = 0, 0, 0 -- how many icons stand in the two columns, how many of the outer one have their place
 
 local function Outline(t, larger) -- it stands on the world
