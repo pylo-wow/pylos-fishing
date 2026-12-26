@@ -50,7 +50,7 @@ local home = WINDOW_HOME
 local strip, art, grip, press -- the bar's own frame, the ground of the window, what it is dragged by, the big icon for the mouse
 local rowLevel = 1 -- in the arc look the row of buttons is faint until the mouse is on it
 local ROW_FAINT = 0.2
-local lines = {} -- text -> { name, font, old = its twin that fades out, said, at, from }
+local lines = {} -- text -> { name, face = its font as it was made, old = its twin that fades out, said, at, from }
 local iconTexture
 local buffIcons    -- what works or is missing, under the bar
 local BUFF_SIZE, BUFF_GAP = 20, 12
@@ -137,12 +137,12 @@ local function Arrange()
     grip:SetShown(window) -- the arcs leave the middle of the screen free for clicks
     art:SetShown(window)
     strip:SetShown(window)
+    -- SetFontObject does not undo a SetFont: the font as it was made
+    local function Plain(t, face) if face[1] then t:SetFont(face[1], face[2], face[3]) end end
     for t, line in pairs(lines) do
-        BothOf(t, function(one) one:SetFontObject(line.font); one:ClearAllPoints() end)
+        BothOf(t, function(one) Plain(one, line.face); one:ClearAllPoints() end)
     end
-    for _, b in ipairs(buffIcons) do
-        b.left:SetFontObject("GameFontNormalSmall")
-    end
+    for _, b in ipairs(buffIcons) do Plain(b.left, b.face) end
     if window then ArrangeWindow() else arcLook.Arrange(frame, lines, buffIcons) end
     home = window and WINDOW_HOME or arcLook.home
     icon:SetSize(home.size, home.size)
@@ -259,7 +259,7 @@ local function BuildFrame()
             texts[i] = frame:CreateFontString(nil, "OVERLAY", font)
             texts[i]:SetWordWrap(false)
         end
-        lines[texts[1]] = { name = name, font = font, old = texts[2] }
+        lines[texts[1]] = { name = name, face = { texts[1]:GetFont() }, old = texts[2] }
         texts[2]:SetAlpha(0)
         return texts[1]
     end
@@ -326,7 +326,7 @@ local function BuildFrame()
         local none = fm.NoneMark(hit)
         icon:Hide(); edge:Hide(); left:Hide(); hit:Hide()
         local light, halo = motion.NewLight(frame, icon)
-        buffIcons[i] = { icon = icon, edge = edge, left = left, hit = hit, count = count, none = none, burst = light, ring = halo, level = 0, x = 0, y = 0 }
+        buffIcons[i] = { icon = icon, edge = edge, left = left, face = { left:GetFont() }, hit = hit, count = count, none = none, burst = light, ring = halo, level = 0, x = 0, y = 0 }
     end
     local above = CreateFrame("Frame", nil, frame) -- over the row of buttons
     above:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)

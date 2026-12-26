@@ -19,6 +19,8 @@ local methods = {
     SetSize = function(s, w, h) assert(w == w and w > 0 and h > 0, "size " .. tostring(w)) s.w, s.h = w, h end,
     GetWidth = function(s) return s.w end, GetHeight = function(s) return s.h end,
     SetText = function(s, t) s.text = t end, GetText = function(s) return s.text end,
+    -- as in the game: the same font object again does not undo SetFont
+    GetFont = function(s) return "font", s.size or 10, s.flags or "" end, SetFont = function(s, _, size, flags) s.size, s.flags = size, flags end,
     GetStringWidth = function(s) return #(s.text or "") * 6 end,
     ClearAllPoints = function(s) s.points = {} end,
     SetPoint = function(s, p, a, b, c, d) -- (point, x, y) or (point, frame, x, y) or (point, frame, point, x, y)
@@ -416,6 +418,13 @@ do
     shift = true; press.OnEvent(press); assert(takes == (other == "window"), "Shift: it can be dragged, the arcs not"); shift = false; press.OnEvent(press); assert(takes == false)
     press.OnLeave(press); assert(HOVER == false, "left"); shift = true; press.OnEvent(press); assert(takes == false, "elsewhere Shift does nothing"); shift = false; press.OnEnter(press); press.OnHide(press); assert(HOVER == false, "or gone under the mouse")
     assert((ns.castBar.Path(0) ~= nil) == (other == "arcs")); Run(1, "the other look"); last = nil
+    local function Fonts() local l = Part("lines"); local out = {}
+        for t, line in pairs(l) do out[#out + 1] = ("%s %d%s %d"):format(line.name, t.size, t.flags, line.old.size) end
+        table.sort(out); return table.concat(out, ", ") .. " " .. Part("buffIcons")[1].left.size .. Part("buffIcons")[1].left.flags end
+    for _ = 1, 5 do
+        ns.db.castLook = "arcs"; ns.castBar.Place(); assert(Fonts() == "status 11OUTLINE 11, title 12OUTLINE 12, value 11OUTLINE 11 10OUTLINE", "the texts do not grow: " .. Fonts())
+        ns.db.castLook = "window"; ns.castBar.Place(); assert(Fonts() == "status 10 10, title 10 10, value 10 10 10", "back to plain: " .. Fonts())
+    end
     ns.db.castLook = LOOK; ns.castBar.Place(); assert(State() == own, "back: " .. State() .. " / " .. own); Run(1, "back")
     if LOOK == "arcs" then
         press.OnEnter(press); shift = true; press.OnEvent(press); assert(takes == false, "the arcs are not dragged"); shift = false; press.OnLeave(press)
