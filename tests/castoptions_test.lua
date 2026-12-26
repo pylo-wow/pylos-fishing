@@ -73,7 +73,7 @@ open(); local picker = 0; ColorPickerFrame = { Hide = function() picker = picker
 -- the notice after the first cast with the arcs, once
 local Result = listens.CAST_RESULT
 local buttons = {}
-local real = fm.list.Button; fm.list.Button = function(parent, text, click) buttons[text] = click; return real(parent, text, click) end
+local real = fm.list.Button; fm.list.Button = function(parent, text, click) buttons[text or ""] = click; return real(parent, text, click) end
 fm.db.castLook, fm.db.castTimer = "arcs", true
 Result("catch"); assert(not told, "not without fishing mode"); fm.mode.on = true
 fm.db.castTimer = false; Result("catch"); assert(not told, "not without the cast window"); fm.db.castTimer = true
@@ -83,7 +83,9 @@ listens.LINE_OUT(); assert(told.shown, "a cast does not close it")
 events.PLAYER_REGEN_DISABLED(); assert(not told.shown and not fm.db.arcsTold, "a fight does, for now"); Result("missed"); assert(told.shown, "again")
 buttons.Customize(); assert(not told.shown and win.shown and demo.bar and fm.db.arcsTold, "to the options"); win:Hide()
 Result("catch"); assert(not told.shown, "only once")
-fm.castOptions.Tell(); demo.placed = 0; buttons["Old look"](); assert(fm.db.castLook == "window" and demo.placed == 1 and not told.shown, "back to the old look")
+fm.castOptions.Tell(); demo.placed = 0; local look = told.look; assert(look.text == "Old look"); told.at = nil
+look:click(); assert(fm.db.castLook == "window" and demo.placed == 1 and told.shown and look.text == "New look", "the old look, it stays open")
+look:click(); assert(fm.db.castLook == "arcs" and demo.placed == 2 and told.shown and look.text == "Old look" and not told.at, "and back, at its place"); told:Hide()
 fm.db.castLook, fm.db.arcsTold = "arcs", false; fm.castOptions.Tell(); told.x(); assert(fm.db.arcsTold and fm.db.castLook == "arcs", "X: seen")
 fm.db.arcsTold, fm.newPlayer = false, true; for _, fn in ipairs(inits) do fn() end; assert(fm.db.arcsTold, "a new player knows no other")
 print("cast options ok")

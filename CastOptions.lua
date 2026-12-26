@@ -106,11 +106,13 @@ end
 
 ---------------- the notice
 
-local function OldLook()
-    fm.db.castLook = "window"
+local function OtherLook() return L(fm.db.castLook == "arcs" and "Old look" or "New look") end
+
+local function Switch(button) -- it stays open: to look at both
+    fm.db.castLook = fm.db.castLook == "arcs" and "window" or "arcs"
     fm.castBar.Place()
     fm.settings.Refresh()
-    notice:Hide()
+    button.Write(OtherLook())
 end
 
 function castOptions.Tell()
@@ -118,11 +120,13 @@ function castOptions.Tell()
         notice = fm.NewDialog("PylosFishingNewLook", fm.RANK_ASK)
         fm.DressNotice(notice, "Interface/Icons/Trade_Fishing", function() notice:Hide() end)
         local high = notice.Write(L("New cast window"), L("Now as arcs around your character. You can change it any time in the settings.")) + 10
-        fm.list.Button(notice, L("Old look"), OldLook):SetPoint("TOPLEFT", fm.NOTICE_PAD, -high)
+        notice.look = fm.list.Button(notice, nil, Switch)
+        notice.look:SetPoint("TOPLEFT", fm.NOTICE_PAD, -high)
         fm.list.Button(notice, L("Customize"), castOptions.Open):SetPoint("TOPRIGHT", -fm.NOTICE_PAD, -high)
         notice:SetHeight(high + 22 + fm.NOTICE_PAD)
         notice:HookScript("OnHide", function() fm.db.arcsTold = true end)
     end
+    notice.look.Write(OtherLook())
     Beside(notice, 60)
     notice:Show()
 end
