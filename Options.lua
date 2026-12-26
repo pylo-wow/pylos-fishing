@@ -206,7 +206,7 @@ local function display()
               options = { { "window", "Window" }, { "arcs", "Arcs" } },
               tip = "Arcs around the character: cast on the left, lure and food on the right. Move: Shift and drag the icon. They do not follow the camera. Waits in a fight." },
             { kind = "choice", field = "arcStyle", label = "Arc style", visible = inArcs,
-              options = { { "liquid", "Vial" }, { "line", "Current" }, { "clean", "Still water" }, { "simple", "Classic" } } },
+              options = { { "liquid", "Vial" }, { "line", "Current" }, { "clean", "Still water" }, { "simple", "Simple" } } },
             { kind = "choice", field = "themeCast", label = "Theme", visible = inWindow, changed = fm.ApplyTheme, options = fm.THEMES },
             { kind = "slider", field = "castScale", label = "Size", min = 60, max = 150, unit = "%", visible = inWindow, changed = placeCast,
               tip = "Also the catch display. Waits in a fight." },
