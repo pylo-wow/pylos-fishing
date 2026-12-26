@@ -1,7 +1,7 @@
 -- A glowing crescent (MeterArcs.lua): two circles through the same two tips, the space between them filled with a strip of small
 -- pictures. A place on it is told in parts, 0 is the lower tip, 1 the upper one. x and y are told from the character's middle.
 -- What fills it is a liquid behind glass: clouds and threads of light drift up in it, its surface sways when it is moved, and
--- the more happens the livelier it is. The pictures are drawn by tools/make_arcs.lua.
+-- the more happens the livelier it is. A simple one is only a band of light. The pictures are drawn by tools/make_arcs.lua.
 
 local _, fm = ...
 local arc = {}
@@ -41,7 +41,7 @@ function arc.Point(a, s, off) return Curve(a, a.depth - a.thick / 2, s, off or 0
 -- corner 1 and 2: where the piece begins, 3 and 4: where it ends, there at `s`; odd: the upper edge of the picture, outside
 local function SetCorner(a, t, corner, s)
     local ends, outside = corner > 2, corner % 2 == 1
-    local wide = t.pad * (1 - (2 * s - 1) ^ 2)
+    local wide = t.pad * (1 - (a.simple and 0.75 or 1) * (2 * s - 1) ^ 2)
     local x, y = Curve(a, outside and a.depth or a.depth - a.thick, s, outside and wide or -wide)
     t:SetVertexOffset(corner, x - t.midX + (ends and -1 or 1), y - t.midY + (outside and -1 or 1))
 end
@@ -68,29 +68,10 @@ local function Glow(a, sublevel, size)
     return t
 end
 
--- spec: tip and height = where the upper tip is, depth = how far the outer edge reaches out from there, thick, right (else left),
--- drift = how many sparks, every other one inside.
--- The caller sets what Draw shows: fill, color, and zone (a part of the arc in yellow) with lit, flash,
--- sheen (a place), alarm (how bright the empty part is), spark (the light at its edge), sparks, all from 0 to 1.
-function arc.New(parent, spec)
-    local a, sparks = spec, spec.drift
-    a.f = CreateFrame("Frame", nil, parent)
-    a.f:SetSize(2, 2)
-    a.fill, a.color, a.lit, a.flash, a.alarm, a.spark, a.sparks = 0, { 0.5, 0.5, 0.5 }, 0, 0, 0, 0, 0
-    a.pieces, a.motes, a.drops, a.layers, a.drawn, a.flown = {}, {}, {}, {}, {}, {}
+-- what only the liquid has
+local function Liquid(a, inset)
     a.length = 2 * arc.Reach(a)
     a.energy, a.sway, a.swing, a.rate = 0, 0, 0, 0
-    a.veins, a.top = CreateFrame("Frame", nil, a.f), CreateFrame("Frame", nil, a.f) -- above it, one over the other
-    a.veins:SetAllPoints(a.f)
-    a.top:SetAllPoints(a.f)
-    a.top:SetFrameLevel(a.f:GetFrameLevel() + 2)
-    local inset = -0.07 * a.thick -- the liquid ends at the glass
-    for i = 1, N do
-        a.pieces[i] = { track = Piece(a, a.f, i, N, "arcband.tga", 0, "BLEND", 1), halo = Piece(a, a.f, i, N, "arcsoft.tga", 1, "ADD", 11),
-            body = Piece(a, a.f, i, N, "arcbody.tga", 2, "BLEND", inset), core = Piece(a, a.f, i, N, "arcsoft.tga", 4, "ADD", inset) }
-        a.pieces[i].track:SetAlpha(0.72)
-        a.pieces[i].filled = { a.pieces[i].body, a.pieces[i].core }
-    end
     for k, d in ipairs(DRIFT) do
         local layer = { at = math.random(), spec = d }
         for i = 1, FLOW do
@@ -105,10 +86,38 @@ function arc.New(parent, spec)
     a.haloEnd = Piece(a, a.f, 1, 1, "arcsoftend.tga", 1, "ADD", 11)
     a.front, a.crest = Piece(a, a.top, 1, 1, "arcfront.tga", 0, "BLEND", inset), Piece(a, a.top, 1, 1, "arccrest.tga", 1, "ADD", inset)
     a.surface = { a.front, a.crest }
+    for i = 1, 12 do a.drops[i] = Glow(a, 3, 5 + i % 3 * 2) end
+end
+
+-- spec: tip and height = where the upper tip is, depth = how far the outer edge reaches out from there, thick, right (else left),
+-- drift = how many sparks (every other one inside of the liquid), simple: without the liquid. The caller sets what Draw shows: fill,
+-- color, and zone (a part of the arc in yellow) with lit, flash, sheen (a place), alarm (how bright the empty part is), spark (the
+-- light at its edge), sparks, all from 0 to 1.
+function arc.New(parent, spec)
+    local a, sparks = spec, spec.drift
+    a.f = CreateFrame("Frame", nil, parent)
+    a.f:SetSize(2, 2)
+    a.fill, a.color, a.lit, a.flash, a.alarm, a.spark, a.sparks = 0, { 0.5, 0.5, 0.5 }, 0, 0, 0, 0, 0
+    a.pieces, a.motes, a.drops, a.layers, a.drawn, a.flown = {}, {}, {}, {}, {}, {}
+    a.top = a.f
+    local inset = -0.07 * a.thick -- the liquid ends at the glass
+    if not a.simple then
+        a.veins, a.top = CreateFrame("Frame", nil, a.f), CreateFrame("Frame", nil, a.f) -- above it, one over the other
+        a.veins:SetAllPoints(a.f)
+        a.top:SetAllPoints(a.f)
+        a.top:SetFrameLevel(a.f:GetFrameLevel() + 2)
+    end
+    for i = 1, N do
+        a.pieces[i] = { track = Piece(a, a.f, i, N, "arcband.tga", 0, "BLEND", 1), halo = Piece(a, a.f, i, N, "arcsoft.tga", 1, "ADD", 11),
+            body = Piece(a, a.f, i, N, a.simple and "arcband.tga" or "arcbody.tga", 2, "BLEND", a.simple and 1 or inset),
+            core = Piece(a, a.f, i, N, "arcsoft.tga", 4, "ADD", a.simple and 0 or inset) }
+        a.pieces[i].track:SetAlpha(0.72)
+        a.pieces[i].filled = { a.pieces[i].body, a.pieces[i].core }
+    end
+    if not a.simple then Liquid(a, inset) end
     a.edge, a.tipLight = Glow(a, 1, 44), Glow(a, 2, 16)
     a.tipLight:SetPoint("CENTER", a.edge, "CENTER", 0, 0)
-    for i = 1, sparks do a.motes[i] = Glow(a, 0, i % 2 == 0 and 8 or 5) end
-    for i = 1, 12 do a.drops[i] = Glow(a, 3, 5 + i % 3 * 2) end
+    for i = 1, sparks do a.motes[i] = Glow(a, 0, (a.simple or i % 2 == 0) and 8 or 5) end
     return a
 end
 
@@ -154,7 +163,7 @@ local function DrawBand(a)
             end
         end
         p.level = level
-        local glow = motion.Clamp(fill - HALO - i + 1)
+        local glow = motion.Clamp(fill - (a.simple and 0 or HALO) - i + 1)
         if p.glow ~= glow and glow > 0 then
             SetCorner(a, p.halo, 3, (i - 1 + glow) / N)
             SetCorner(a, p.halo, 4, (i - 1 + glow) / N)
@@ -164,8 +173,8 @@ local function DrawBand(a)
         if p.here ~= here or p.bright ~= bright or p.glows ~= glow then
             p.here, p.bright, p.glows = here, bright, glow
             p.halo:SetAlpha(glow * (0.4 + 0.5 * bright))
-            p.body:SetAlpha(here * 0.92)
-            p.core:SetAlpha(here * (0.12 + 0.4 * bright))
+            p.body:SetAlpha(here * (a.simple and 0.88 or 0.92))
+            p.core:SetAlpha(here * (a.simple and 0.3 + 0.6 * bright or 0.12 + 0.4 * bright))
         end
     end
 end
@@ -280,9 +289,10 @@ local function DrawSparks(a, now)
             local life = turn % 1
             if t.turn ~= turn - life then
                 t.turn, t.place = turn - life, 0.03 + 0.94 * math.random()
-                t:SetVertexColor(Light(a.color[1], 0.4), Light(a.color[2], 0.4), Light(a.color[3], 0.4))
+                local much = a.simple and 0.7 or 0.4
+                t:SetVertexColor(Light(a.color[1], much), Light(a.color[2], much), Light(a.color[3], much))
             end
-            if i % 2 == 0 then
+            if a.simple or i % 2 == 0 then
                 local x, y = arc.Point(a, t.place * a.fill, 4 + 14 * life)
                 t:SetPoint("CENTER", a.f, "CENTER", x, y + 8 * life)
             else
@@ -297,19 +307,21 @@ local function DrawSparks(a, now)
 end
 
 function arc.Draw(a, now)
-    local dt = math.max(0, math.min(0.1, now - (a.now or now)))
-    a.now = now
-    Stir(a, dt)
     DrawBand(a)
-    DrawFlow(a, dt)
-    DrawFront(a, now)
-    DrawDrops(a, now)
+    if not a.simple then
+        local dt = math.max(0, math.min(0.1, now - (a.now or now)))
+        a.now = now
+        Stir(a, dt)
+        DrawFlow(a, dt)
+        DrawFront(a, now)
+        DrawDrops(a, now)
+    end
     if a.spark > 0 then
         local x, y = arc.Point(a, a.fill)
         a.edge:SetPoint("CENTER", a.f, "CENTER", x, y)
         a.edge:SetVertexColor(Light(a.color[1]), Light(a.color[2]), Light(a.color[3]))
     end
-    Fade(a.edge, a.spark * 0.5)
-    Fade(a.tipLight, a.spark * 0.45)
+    Fade(a.edge, a.spark * (a.simple and 0.8 or 0.5))
+    Fade(a.tipLight, a.spark * (a.simple and 1 or 0.45))
     DrawSparks(a, now)
 end

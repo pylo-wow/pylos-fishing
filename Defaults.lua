@@ -76,6 +76,7 @@ fm.DEFAULTS.account = {
     theme = "glass",           -- background of the fish window and the small windows (Look.lua): "blizzard" or "glass"
     themeCast = "glass",       -- of the cast window
     castLook = "window",       -- the cast window: "window" or "arcs" around the character (MeterArcs.lua)
+    arcStyle = "liquid",       -- how the arcs are filled: "liquid" or "simple"
     arcOpacity = 100,          -- how solid the arcs with their icons and texts are, in percent, 10 to 100
     arcIconColors = false,     -- the arcs of lure and food in the color of the icon (Data.lua) instead of one each
     arcFadeButtons = true,     -- the buttons under them are faint until the mouse is on them

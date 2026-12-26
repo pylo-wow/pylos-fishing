@@ -2,7 +2,7 @@
 -- course of events, cut off and in quick succession too, and fails when something jumps. CAST_DUMP=1 prints what it finds.
 local dir = arg[1]
 local dump = os.getenv("CAST_DUMP")
-local LOOK = arg[2] or "window" -- the second run, at the end of this file, is with the arcs
+local LOOK = arg[2] or "window" -- the next runs, at the end of this file, are with the arcs, filled in both ways (arg[3])
 local now, auras, casting = 100, {}, nil
 GetTime = function() return now end
 local fight = false
@@ -65,7 +65,7 @@ local supply = { Plan = function() return { noLure = "none needed here", noFood 
     RefreshLure = function() end, Eating = function() end, WaterWalk = function() end,
     FoodTimer = function() local a = auras[1249521]; if a then return a.expirationTime - now, 12 end end }
 local ns = { boxes = {}, supply = supply, Root = function() return UIParent end, PosField = function(f) return f end, CastScale = function() return 1 end,
-    MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end, mode = { on = true }, db = { castTimer = true, castLook = LOOK }, char = {},
+    MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end, mode = { on = true }, db = { castTimer = true, castLook = LOOK, arcStyle = arg[3] }, char = {},
     NoneMark = function(p) return Region(p, false) end, ApplyPanelStyle = function() end, line = { FIRST = 3 },
     rod = { Held = function() return true end }, skill = { Odds = function() return 1 end }, Whereabouts = function() return 1 end,
     Print = error, keys = { Names = function() return "F" end, Refresh = function() end, Hover = function(on) HOVER = on end }, Fire = function() end,
@@ -453,11 +453,21 @@ do
         auras[1127] = { expirationTime = now + 27, duration = 27 }; fire("UNIT_AURA", "player"); Run(5, "meal")
         assert(Arc("food").fill > 0.3 and Bar().w == 1, "the meal too: " .. Arc("food").fill); assert(Buff("food").left.text:find(" s") and Part("icon").tex == "Interface/Icons/Trade_Fishing")
         auras[1249521] = { expirationTime = now + 900 }; fire("UNIT_AURA", "player"); Run(5, "meal: buff there"); assert(Arc("food").fill > 0.95)
+        -- the other style in the middle of a cast: the same is shown at once, only by the arcs of that style
+        LineOut(); Run(5, "cast"); local was, style = Part("arcs"), ns.db.arcStyle
+        ns.db.arcStyle = style == "simple" and "liquid" or "simple"; last = nil; Run(1 / 60, "the other style"); local is = Part("arcs")
+        assert(is ~= was and (is.cast.simple or false) ~= (was.cast.simple or false), "the other arcs")
+        for step, a in pairs(is) do
+            assert(a.f.shown == (step == "cast" or a.level > 0) and not was[step].f.shown and math.abs(a.fill - was[step].fill) < 0.01 and (step == "cast" or a.level == was[step].level), step .. " goes on")
+        end
+        ns.db.arcStyle = style; last = nil; Run(1 / 60, "back"); assert(Part("arcs") == was and was.cast.f.shown and not is.cast.f.shown, "back"); Result("cut"); Run(5, "cast cut off")
     end
     for what, size in pairs(worst) do error(what .. " " .. size) end
 end
 if LOOK == "window" then
     arg[2] = "arcs"
     assert(loadfile(arg[0]))()
+    arg[3] = "simple"
+    assert(loadfile(arg[0]))()
 end
-print("cast window animation ok: " .. LOOK)
+print("cast window animation ok: " .. LOOK .. (LOOK == "arcs" and arg[3] and " " .. arg[3] or ""))

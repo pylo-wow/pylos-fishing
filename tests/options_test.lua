@@ -66,9 +66,9 @@ for _, field in ipairs({ "zenOwnPos", "zenFade" }) do assert(select(2, option(fi
 assert(select(2, option("noSoftEnemy")).name == "Keybinds" and option("padCast").section == "Controller" and option("castKey").section == "Keyboard and mouse", "keys and controller buttons in one place")
 
 -- everything of the cast window is one entry; each look shows only its own
-for _, field in ipairs({ "castTimer", "castLook", "themeCast", "castScale", "arcScale", "arcOpacity", "arcIconColors", "arcFadeButtons", "catchEffects" }) do assert(select(2, option(field)).name == "Cast window", field) end
+for _, field in ipairs({ "castTimer", "castLook", "arcStyle", "themeCast", "castScale", "arcScale", "arcOpacity", "arcIconColors", "arcFadeButtons", "catchEffects" }) do assert(select(2, option(field)).name == "Cast window", field) end
 assert(not option("arcScale").visible() and option("castScale").visible(), "the window is the standard")
-fm.db.castLook = "arcs"; assert(option("arcFadeButtons").visible() and not option("themeCast").visible()); fm.db.castLook = "window"
+assert(not option("arcStyle").visible()); fm.db.castLook = "arcs"; assert(option("arcStyle").visible() and option("arcFadeButtons").visible() and not option("themeCast").visible()); fm.db.castLook = "window"
 
 -- prices: only with an addon that has them
 assert(option("tsmSource").visible() == false and option("ahMinOverVendor").visible() == false, "no TSM, no Auctionator: no price options")

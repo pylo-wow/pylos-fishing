@@ -24,11 +24,36 @@ local EMBER = { 1, 0.28, 0.12 } -- about to end (castBar.Supplies)
 arcLook.home = { x = WIDTH / 2 + ICON_X, y = -HEIGHT / 2, size = ICON_SIZE } -- of the big icon, as in Meter.lua
 
 local arcs -- cast, lure, food
+local style, sets, host = nil, {}, nil -- how they are filled (db.arcStyle): "liquid" or "simple", each has arcs of its own
 local inside, outside, placed = 0, 0, 0 -- how many icons stand in the two columns, how many of the outer one have their place
 
 local function Outline(t, larger) -- it stands on the world
     local file, size = t:GetFont()
     if file then t:SetFont(file, size + larger, "OUTLINE") end
+end
+
+-- the arcs of the style that is chosen, they take over what the others showed; true: it has changed
+local function Choose()
+    local chosen = fm.db.arcStyle == "simple" and "simple" or "liquid"
+    if chosen == style then return false end
+    local old, simple = arcs, chosen == "simple"
+    if not sets[chosen] then
+        local thick = simple and 12 or 15
+        sets[chosen] = { cast = fm.arc.New(host, { tip = 128, height = 95, depth = 48, thick = thick, drift = 8, simple = simple }),
+            lure = fm.arc.New(host, { tip = 128, height = 95, depth = 48, thick = thick, right = true, drift = 6, simple = simple }),
+            food = fm.arc.New(host, { tip = 136, height = 105, depth = 54, thick = simple and 6 or 8, right = true, drift = simple and 0 or 4, simple = simple }) }
+    end
+    style, arcs = chosen, sets[chosen]
+    for step, a in pairs(arcs) do
+        a.shift = 0
+        a.f:SetPoint("CENTER", host, "CENTER", 0, 0)
+        a.f:Show()
+        if old then
+            for _, key in ipairs({ "here", "missing", "ending", "id", "ends", "total", "zone", "lit" }) do a[key] = old[step][key] end
+            old[step].f:Hide()
+        end
+    end
+    return true
 end
 
 -- lines: text -> { name, old = its twin }
@@ -43,14 +68,9 @@ function arcLook.Arrange(frame, lines, buffIcons)
         end
     end
     for _, b in ipairs(buffIcons) do Outline(b.left, 0) end
-    arcs = arcs or { cast = fm.arc.New(frame, { tip = 128, height = 95, depth = 48, thick = 15, drift = 8 }),
-        lure = fm.arc.New(frame, { tip = 128, height = 95, depth = 48, thick = 15, right = true, drift = 6 }),
-        food = fm.arc.New(frame, { tip = 136, height = 105, depth = 54, thick = 8, right = true, drift = 4 }) }
-    for _, a in pairs(arcs) do
-        a.shift = 0
-        a.f:SetPoint("CENTER", frame, "CENTER", 0, 0)
-        a.f:Show()
-    end
+    host = frame
+    Choose()
+    for _, a in pairs(arcs) do a.f:Show() end
 end
 
 function arcLook.Hide()
@@ -105,13 +125,14 @@ local function Effects(a, seen, mine)
     local shift = mine and seen.shift or 0
     if a.shift ~= shift then -- all its pictures hang on it
         a.shift = shift
-        a.f:SetPoint("CENTER", a.f:GetParent(), "CENTER", shift, 0)
+        a.f:SetPoint("CENTER", host, "CENTER", shift, 0)
     end
 end
 
 -- seen: how the cast stands on the screen (StepBar of Meter.lua); own = "lure" or "food" while that is put on or eaten, how far
 -- (ownPart) and its outcome; at = the arc of the last effect, nil: that of the cast. fresh: just opened, everything is in its place at once
 function arcLook.Step(now, dt, seen, fresh)
+    fresh = Choose() or fresh
     local a = arcs.cast
     a.fill, a.color = seen.part, seen.color
     a.zone = seen.zone or a.zone
