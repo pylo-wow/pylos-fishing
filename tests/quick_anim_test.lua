@@ -113,7 +113,7 @@ local bar = NewFrame("Frame", "bar", UIParent)
 bar.shown, bar.w = false, 224
 function Frame:GetFrameLevel() return 1 end
 for _, script in ipairs({ "OnShow", "OnHide" }) do bar:SetScript(script, function() fm.UpdateQuickBar() end) end -- as in Meter.lua
-fm.castBar = { Build = function() return bar end, Frame = function() return bar end, ShortTime = function(s) return s .. "s" end }
+fm.castBar = { Build = function() fm.PlaceQuickBar() return bar end, Frame = function() return bar end, Row = function() return 0, -52, false end, ShortTime = function(s) return s .. "s" end }
 fm.keys = { Refresh = function() end }
 fm.Redraw = function() end
 fm.db.mountChoice = nil

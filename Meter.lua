@@ -20,7 +20,7 @@ local TEXT_END = 51 + BAR_WIDTH -- from the window's left
 local motion = fm.motion
 local GROW = 0.22 -- seconds from its icon into the big one
 local ARC = 16    -- height of its flight
-local DEFAULT_POS = { "CENTER", "CENTER", 0, -160 }
+local DEFAULT_POS = { window = { "CENTER", "CENTER", 0, -160 }, arcs = { "CENTER", "CENTER", 0, 20 } }
 
 local cast        -- a record of Line.lua; nil when its outcome has been shown
 local act         -- lure, mount or meal: { kind, start, ends, result, ... }
@@ -41,7 +41,14 @@ local function Soon() elapsedSum = 1 end -- drawn with the next picture, not up 
 
 local frame, icon, iconEdge, keyText, ghost, bar, fill, recast, title, value, statusText
 local ghost2, spark, sheen, turnRing -- the flight that was cut off, the light at the bar's edge, the sheen, "your turn"
-local lines = {} -- text -> { old = its twin that fades out, said, at, from }
+local arcLook = fm.arcLook
+local look -- "window" or "arcs", as it is on the screen
+local WINDOW_HOME = { x = ICON_MID, y = -ICON_MID, size = ICON_SIZE } -- the middle of the big icon, from the top left, and its size
+local home = WINDOW_HOME
+local strip, art, grip -- the bar's own frame, the ground of the window, what the arcs are dragged by
+local rowLevel = 1 -- in the arc look the row of buttons is faint until the mouse is on it
+local ROW_FAINT = 0.2
+local lines = {} -- text -> { name, font, old = its twin that fades out, said, at, from }
 local iconTexture
 local buffIcons    -- what works or is missing, under the bar
 local BUFF_SIZE, BUFF_GAP = 20, 12
@@ -91,18 +98,91 @@ local function KeepPlace()
     if not dragged then return end
     dragged = nil
     frame:StopMovingOrSizing()
+    if look == "arcs" then
+        local scale, x, y = frame:GetScale(), frame:GetCenter()
+        local midX, midY = UIParent:GetCenter() -- by its middle: another size keeps it
+        fm.char[fm.PosField("arcPos")] = { "CENTER", "CENTER", x * scale - midX, y * scale - midY }
+        return
+    end
     local point, _, screenPoint, x, y = frame:GetPoint()
     local scale = fm.WindowScale()
     fm.char[fm.PosField("timerPos")] = { point, screenPoint, scale * (x - Shift(point)), scale * y }
 end
 
+local function BothOf(t, fn) fn(t); fn(lines[t].old) end
+
+local function ArrangeWindow()
+    frame:SetSize(WIDTH, HEIGHT)
+    BothOf(value, function(t) t:SetPoint("TOPRIGHT", TEXT_END - WIDTH, -8) end)
+    BothOf(title, function(t)
+        t:SetWidth(0)
+        t:SetJustifyH("LEFT")
+        t:SetPoint("TOPLEFT", 51, -8)
+        t:SetPoint("RIGHT", value, "LEFT", -6, 0)
+    end)
+    BothOf(statusText, function(t)
+        t:SetWidth(BAR_WIDTH)
+        t:SetJustifyH("LEFT")
+        t:SetPoint("TOPLEFT", 51, -35)
+    end)
+    arcLook.Hide()
+end
+
+-- the parts at their places for the look that is chosen
+local function Arrange()
+    local chosen = fm.db.castLook == "arcs" and "arcs" or "window"
+    if chosen == look then return end
+    look = chosen
+    local window = look == "window"
+    frame:EnableMouse(window) -- the arcs leave the middle of the screen free for clicks
+    frame:SetClampedToScreen(window) -- large arcs reach past it, and would be pushed off the character
+    if grip.SetPassThroughButtons then grip:SetPassThroughButtons("RightButton") end -- a double right click casts, on the icon too
+    grip:SetShown(not window)
+    art:SetShown(window)
+    strip:SetShown(window)
+    for t, line in pairs(lines) do
+        BothOf(t, function(one) one:SetFontObject(line.font); one:ClearAllPoints() end)
+    end
+    for _, b in ipairs(buffIcons) do b.left:SetFontObject("GameFontNormalSmall") end
+    if window then ArrangeWindow() else arcLook.Arrange(frame, lines, buffIcons) end
+    home = window and WINDOW_HOME or arcLook.home
+    icon:SetSize(home.size, home.size)
+    turnRing:SetSize(home.size * 1.7, home.size * 1.7)
+    icon:ClearAllPoints()
+    icon:SetPoint("CENTER", frame, "TOPLEFT", home.x, home.y) -- by its middle: it springs
+    rowLevel = 1
+    grow, leaving, landed, fresh = nil, nil, nil, true -- everything is there at once
+    Soon()
+end
+
+-- where the row of buttons stands, from the top left; in the arc look also where each button stands in it
+function castBar.Row()
+    if look == "arcs" then return arcLook.Row() end
+    return 0, -ROW_Y
+end
+
+-- Only in the arc look, from the frame's middle: the way of the skill-up light, and where the catches stand (their right edge and
+-- foot). Over the head they would cover the bobber and the pool.
+function castBar.Path(p) if look == "arcs" then return arcLook.Path(p) end end
+function castBar.CatchSide() if look == "arcs" then return arcLook.CatchSide() end end
+
+-- is the mouse on it; the arcs themselves let it through
+function castBar.IsOver()
+    if look ~= "arcs" then return frame:IsMouseOver() end
+    if grip:IsMouseOver() then return true end
+    for _, b in ipairs(buffIcons) do if b.hit:IsShown() and b.hit:IsMouseOver() then return true end end
+    return false
+end
+
 function castBar.Place()
     if not frame or InCombatLockdown() then return end -- the row of buttons on it is locked in a fight
-    local scale = fm.WindowScale()
-    local point, screenPoint, x, y = unpack(fm.char[fm.PosField("timerPos")] or fm.char.timerPos or DEFAULT_POS)
+    Arrange()
+    local arcs = look == "arcs"
+    local field, scale = arcs and "arcPos" or "timerPos", arcs and (fm.db.arcScale or 100) / 100 or fm.WindowScale()
+    local point, screenPoint, x, y = unpack(fm.char[fm.PosField(field)] or fm.char[field] or DEFAULT_POS[look])
     frame:SetScale(scale)
     frame:ClearAllPoints()
-    frame:SetPoint(point, UIParent, screenPoint, x / scale + Shift(point), y / scale)
+    frame:SetPoint(point, UIParent, screenPoint, x / scale + (arcs and 0 or Shift(point)), y / scale)
     if fm.PlaceQuickBar then fm.PlaceQuickBar() end
 end
 
@@ -110,21 +190,22 @@ local function BuildFrame()
     frame = CreateFrame("Frame", "PylosFishingCastBar", fm.Root(), BackdropTemplateMixin and "BackdropTemplate" or nil)
     -- above bags and the fish window; the journal is in the same strata on a higher level
     frame:SetFrameStrata("HIGH")
-    frame:SetSize(WIDTH, HEIGHT)
     frame:SetMovable(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", function(self)
-        if InCombatLockdown() then return end
-        dragged = true
-        self:StartMoving()
-    end)
-    frame:EnableMouse(true)
-    frame:SetClampedToScreen(true)
-    frame:SetScript("OnDragStop", KeepPlace)
+    grip = CreateFrame("Frame", nil, frame)
+    grip:EnableMouse(true)
+    for _, f in ipairs({ frame, grip }) do
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function()
+            if InCombatLockdown() then return end
+            dragged = true
+            frame:StartMoving()
+        end)
+        f:SetScript("OnDragStop", KeepPlace)
+    end
     for _, script in ipairs({ "OnShow", "OnHide" }) do
         frame:SetScript(script, function() if fm.UpdateQuickBar then fm.UpdateQuickBar() end end)
     end
-    local art = CreateFrame("Frame", nil, frame)
+    art = CreateFrame("Frame", nil, frame)
     art:SetPoint("TOPLEFT", -PAD, PAD)
     art:SetPoint("BOTTOMRIGHT", PAD, -PAD)
     art:SetFrameLevel(math.max(0, (frame:GetFrameLevel() or 1) - 1))
@@ -132,8 +213,7 @@ local function BuildFrame()
 
     -- the same parts and height in every phase: big icon, title, a value on the right, the bar, one white line
     icon = frame:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(ICON_SIZE, ICON_SIZE)
-    icon:SetPoint("CENTER", frame, "TOPLEFT", ICON_MID, -ICON_MID) -- by its middle: it springs
+    grip:SetAllPoints(icon)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     iconEdge = frame:CreateTexture(nil, "BACKGROUND")
     iconEdge:SetPoint("TOPLEFT", icon, -1, 1)
@@ -147,41 +227,38 @@ local function BuildFrame()
     turnRing:SetBlendMode("ADD")
     turnRing:SetVertexColor(1, 0.82, 0.2, 1)
     turnRing:SetPoint("CENTER", icon, "CENTER", 0, 0)
-    turnRing:SetSize(ICON_SIZE * 1.7, ICON_SIZE * 1.7)
     turnRing:SetAlpha(0)
     bigKey, grow, landed, leaving, shade = nil, nil, nil, nil, 1
 
-    local function Line(font, place) -- with the twin behind it for the change
+    local function Line(name, font) -- with the twin behind it for the change; Arrange puts them in their places
         local texts = {}
         for i = 1, 2 do
             texts[i] = frame:CreateFontString(nil, "OVERLAY", font)
-            place(texts[i])
+            texts[i]:SetWordWrap(false)
         end
-        lines[texts[1]] = { old = texts[2] }
+        lines[texts[1]] = { name = name, font = font, old = texts[2] }
         texts[2]:SetAlpha(0)
         return texts[1]
     end
-    value = Line("GameFontHighlightSmall", function(t) t:SetPoint("TOPRIGHT", TEXT_END - WIDTH, -8) end)
-    title = Line("GameFontNormalSmall", function(t)
-        t:SetPoint("TOPLEFT", 51, -8)
-        t:SetPoint("RIGHT", value, "LEFT", -6, 0)
-        t:SetJustifyH("LEFT")
-        t:SetWordWrap(false)
-    end)
+    value = Line("value", "GameFontHighlightSmall")
+    title = Line("title", "GameFontNormalSmall")
+    statusText = Line("status", "GameFontHighlightSmall")
 
-    bar = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    strip = CreateFrame("Frame", nil, frame)
+    strip:SetAllPoints()
+    bar = strip:CreateTexture(nil, "BACKGROUND", nil, 1)
     bar:SetPoint("TOPLEFT", 51, -22)
     bar:SetSize(BAR_WIDTH, 8)
     bar:SetColorTexture(0.15, 0.15, 0.15, 1)
-    recast = frame:CreateTexture(nil, "ARTWORK", nil, 1)
+    recast = strip:CreateTexture(nil, "ARTWORK", nil, 1)
     recast:SetPoint("LEFT", bar)
     recast:SetHeight(8)
     recast:SetColorTexture(1, 0.82, 0.1, 0.35)
-    fill = frame:CreateTexture(nil, "ARTWORK", nil, 2)
+    fill = strip:CreateTexture(nil, "ARTWORK", nil, 2)
     fill:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
     fill:SetHeight(8)
     fill:SetColorTexture(0.5, 0.5, 0.5, 1)
-    spark = frame:CreateTexture(nil, "OVERLAY", nil, 1)
+    spark = strip:CreateTexture(nil, "OVERLAY", nil, 1)
     spark:SetTexture("Interface/CastingBar/UI-CastingBar-Spark")
     spark:SetBlendMode("ADD")
     spark:SetSize(14, 20)
@@ -189,7 +266,7 @@ local function BuildFrame()
     spark:SetAlpha(0)
     sheen = {} -- two halves, bright where they meet
     for i, side in ipairs({ "RIGHT", "LEFT" }) do
-        local half = frame:CreateTexture(nil, "ARTWORK", nil, 3)
+        local half = strip:CreateTexture(nil, "ARTWORK", nil, 3)
         half:SetColorTexture(1, 1, 1, 1)
         half:SetBlendMode("ADD")
         half:SetHeight(8)
@@ -200,12 +277,6 @@ local function BuildFrame()
         sheen[i] = { t = half, side = side }
     end
 
-    statusText = Line("GameFontHighlightSmall", function(t)
-        t:SetPoint("TOPLEFT", 51, -35)
-        t:SetWidth(BAR_WIDTH)
-        t:SetJustifyH("LEFT")
-        t:SetWordWrap(false)
-    end)
     -- no secure buttons: the bar is hidden in combat
     buffIcons = {}
     for i = 1, 7 do
@@ -230,7 +301,7 @@ local function BuildFrame()
         local none = fm.NoneMark(hit)
         icon:Hide(); edge:Hide(); left:Hide(); hit:Hide()
         local light, halo = motion.NewLight(frame, icon)
-        buffIcons[i] = { icon = icon, edge = edge, left = left, hit = hit, count = count, none = none, burst = light, ring = halo, level = 0, x = 0 }
+        buffIcons[i] = { icon = icon, edge = edge, left = left, hit = hit, count = count, none = none, burst = light, ring = halo, level = 0, x = 0, y = 0 }
     end
     local above = CreateFrame("Frame", nil, frame) -- over the row of buttons
     above:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)
@@ -241,6 +312,7 @@ local function BuildFrame()
         return t
     end
     ghost, ghost2 = Ghost(1), Ghost(0)
+    look = nil
     castBar.Place()
     frame:Hide()
 end
@@ -258,7 +330,7 @@ end
 local function ShowAlpha()
     frame:SetAlpha(open * veil)
     local row = fm.QuickFrame and fm.QuickFrame()
-    if row then row:SetAlpha(open * veil) end
+    if row then row:SetAlpha(open * veil * rowLevel) end
 end
 
 -- for Zen.lua, which fades windows by these two methods
@@ -276,7 +348,7 @@ local function Open()
     if not act and cast and cast.result then hideAt = GetTime() + KEEP.cast end -- its outcome came unseen
     Soon()
     if frame:IsShown() then return end -- on its way out: it comes back from where it is
-    open, fresh = 0, true
+    open, fresh, rowLevel = 0, true, 1
     blend, sheenAt, shakeAt, springAt, landed, grow, leaving, shade = nil, nil, nil, nil, nil, nil, nil, 1
     ShowAlpha()
     frame:Show()
@@ -440,12 +512,12 @@ local function DrawSteps(due) -- due: look again what comes next (it reads the b
             ghost2:SetTexture(grow.texture)
             ghost2:SetSize(grow.size or 1, grow.size or 1)
             ghost2:ClearAllPoints()
-            ghost2:SetPoint("CENTER", frame, "TOPLEFT", ICON_MID + (grow.x or 0), -ICON_MID + (grow.y or 0))
+            ghost2:SetPoint("CENTER", frame, "TOPLEFT", home.x + (grow.x or 0), home.y + (grow.y or 0))
             grow = nil
         end
         -- with nowhere to come from it grows out of the middle of the old one
         if bigKey and not fresh and (from or texture ~= shownNow) and (from or texture ~= iconTexture) then
-            grow = { t0 = GetTime(), texture = texture, from = from or { x = ICON_MID, y = -ICON_MID, size = ICON_SIZE * 0.5 }, flies = from ~= nil, shade = shade }
+            grow = { t0 = GetTime(), texture = texture, from = from or { x = home.x, y = home.y, size = home.size * 0.5 }, flies = from ~= nil, shade = shade }
             ghost:SetTexture(texture)
         end
         bigKey = key
@@ -466,13 +538,13 @@ local function StepIcons(now, dt)
             grow, shade = nil, 1
         else
             local from, rest = grow.from, 1 - motion.Out(p)
-            grow.size = motion.Lerp(from.size, ICON_SIZE, motion.BackOut(p))
-            grow.x, grow.y = (from.x - ICON_MID) * rest, (from.y + ICON_MID) * rest + (grow.flies and ARC * math.sin(math.pi * p) or 0)
+            grow.size = motion.Lerp(from.size, home.size, motion.BackOut(p))
+            grow.x, grow.y = (from.x - home.x) * rest, (from.y - home.y) * rest + (grow.flies and ARC * math.sin(math.pi * p) or 0)
             shade = motion.Lerp(grow.shade, 0.3, p)
             ghost:SetAlpha(math.min(1, p * 4))
             ghost:SetSize(grow.size, grow.size)
             ghost:ClearAllPoints()
-            ghost:SetPoint("CENTER", frame, "TOPLEFT", ICON_MID + grow.x, -ICON_MID + grow.y)
+            ghost:SetPoint("CENTER", frame, "TOPLEFT", home.x + grow.x, home.y + grow.y)
         end
     else
         shade = motion.Toward(shade, 1, dt, motion.MOVE)
@@ -485,13 +557,34 @@ local function StepIcons(now, dt)
 
     local q = springAt and (now - springAt) / motion.MOVE or 1
     if q >= 1 then springAt = nil end
-    local size = ICON_SIZE * (q < 1 and 1 - 0.16 * math.sin(2 * math.pi * q) * (1 - q) or 1) -- in, a bit out, back
+    local size = home.size * (q < 1 and 1 - 0.16 * math.sin(2 * math.pi * q) * (1 - q) or 1) -- in, a bit out, back
     icon:SetSize(size, size)
-    if not motion.StepLight(burst, ring, ICON_SIZE, landed) then landed = nil end
+    if not motion.StepLight(burst, ring, home.size, landed) then landed = nil end
 
     if want.turn and seen.turn == 0 then turnAt = now end
     seen.turn = motion.Toward(seen.turn, want.turn and 1 or 0, dt, motion.MOVE)
     turnRing:SetAlpha(seen.turn * 0.45 * motion.Breath(now - (turnAt or now), 2.4))
+end
+
+-- in the window; shift: while it shakes, g: how far the sheen has run
+local function DrawBar(shift, g)
+    local w = seen.w
+    fill:SetWidth(w)
+    fill:SetColorTexture(seen.color[1], seen.color[2], seen.color[3], 1)
+    spark:SetAlpha(seen.spark * 0.8)
+    recast:SetAlpha(seen.span)
+    recast:SetShown(seen.span > 0)
+    bar:SetPoint("TOPLEFT", 51 + shift, -22) -- the fill hangs on it
+    local half = math.min(18, w / 2)
+    for _, side in ipairs(sheen) do
+        side.t:SetShown(g < 1)
+        if g < 1 then
+            side.t:SetWidth(half)
+            side.t:ClearAllPoints()
+            side.t:SetPoint(side.side, fill, "LEFT", half + (w - 2 * half) * g, 0)
+            side.t:SetAlpha(0.7 * seen.effect * math.sin(math.pi * g))
+        end
+    end
 end
 
 local function StepBar(now, dt)
@@ -507,33 +600,20 @@ local function StepBar(now, dt)
         for i = 1, 3 do seen.color[i] = color[i] end
     end
     seen.w = w
-    fill:SetWidth(w)
-    fill:SetColorTexture(seen.color[1], seen.color[2], seen.color[3], 1)
-
     seen.spark = motion.Toward(seen.spark, want.since and part < 1 and 1 or 0, dt, motion.FADE)
-    spark:SetAlpha(seen.spark * 0.8)
     seen.span = motion.Toward(seen.span, spanWidth and 1 or 0, dt, motion.FADE)
-    recast:SetAlpha(seen.span)
-    recast:SetShown(seen.span > 0)
 
     if not want.outcome then seen.effect = motion.Toward(seen.effect, 0, dt, motion.FADE) end -- the next thing runs
     if seen.effect == 0 then shakeAt, sheenAt = nil, nil end
     local s = shakeAt and (now - shakeAt) / motion.SHAKE or 1
     if s >= 1 then shakeAt = nil end
-    bar:SetPoint("TOPLEFT", 51 + (s < 1 and 3 * seen.effect * math.sin(s * 6 * math.pi) * (1 - s) or 0), -22) -- the fill hangs on it
-
+    local shift = s < 1 and 3 * seen.effect * math.sin(s * 6 * math.pi) * (1 - s) or 0
     local g = sheenAt and (now - sheenAt) / motion.SHEEN or 1
     if g >= 1 then sheenAt = nil end
-    local half = math.min(18, w / 2)
-    for _, side in ipairs(sheen) do
-        side.t:SetShown(g < 1)
-        if g < 1 then
-            side.t:SetWidth(half)
-            side.t:ClearAllPoints()
-            side.t:SetPoint(side.side, fill, "LEFT", half + (w - 2 * half) * g, 0)
-            side.t:SetAlpha(0.7 * seen.effect * math.sin(math.pi * g))
-        end
-    end
+    if look ~= "arcs" then DrawBar(shift, g) return end
+    seen.part, seen.over = w > 1 and w / BAR_WIDTH or 0, want.outcome ~= nil
+    seen.zone, seen.shift, seen.sheen = spanWidth and spanWidth / BAR_WIDTH, shift, g < 1 and g or nil
+    arcLook.Step(now, dt, seen, fresh)
 end
 
 local function StepTexts(now)
@@ -551,16 +631,16 @@ local function StepBuffs(now, dt)
     for _, b in ipairs(buffIcons) do
         if b.key then
             b.level = motion.Toward(b.level, b.gone and 0 or 1, dt, motion.MOVE)
-            b.x = motion.Glide(b.x, b.goalX, dt)
+            b.x, b.y = motion.Glide(b.x, b.goalX, dt), motion.Glide(b.y, b.goalY, dt)
             b.grey = motion.Toward(b.grey, b.missing and 1 or 0, dt, motion.MOVE)
             b.low = motion.Toward(b.low, b.lowAt and now > b.lowAt and motion.Breath(now - b.lowAt, 1.2) or 0, dt, motion.MOVE) -- a lure about to run out breathes
-            local still = b.level == 1 and b.x == b.goalX and b.grey == (b.missing and 1 or 0) and b.low == 0
+            local still = b.level == 1 and b.x == b.goalX and b.y == b.goalY and b.grey == (b.missing and 1 or 0) and b.low == 0
             if not (still and b.still) then
                 b.icon:SetAlpha(b.level * (1 - 0.4 * b.grey) * (1 - 0.7 * b.low))
                 if b.icon.SetDesaturation then b.icon:SetDesaturation(b.grey) else b.icon:SetDesaturated(b.missing or false) end
                 b.edge:SetAlpha(b.level); b.left:SetAlpha(b.level); b.hit:SetAlpha(b.level)
                 b.icon:ClearAllPoints()
-                b.icon:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", b.x, -PAD - 8)
+                b.icon:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", b.x, b.y)
             end
             b.still = still
             if not motion.StepLight(b.burst, b.ring, BUFF_SIZE, b.litAt) then b.litAt = nil end
@@ -570,6 +650,14 @@ local function StepBuffs(now, dt)
             end
         end
     end
+end
+
+local function StepRow(dt)
+    local row = fm.QuickFrame and fm.QuickFrame()
+    if not row then return end
+    local seenRow = look ~= "arcs" or row:IsMouseOver()
+    local level = motion.Toward(rowLevel, seenRow and 1 or ROW_FAINT, dt, seenRow and motion.FADE or 0.6)
+    if level ~= rowLevel then rowLevel = level; ShowAlpha() end
 end
 
 local function Animate(dt)
@@ -583,12 +671,13 @@ local function Animate(dt)
     if fresh then
         seen.spark, seen.span, seen.turn = 0, spanWidth and 1 or 0, 0
         for t, line in pairs(lines) do line.at = nil; t:SetAlpha(1); line.old:SetText("") end
-        fresh = nil
     end
     StepIcons(now, dt)
     StepBar(now, dt)
     StepTexts(now)
     StepBuffs(now, dt)
+    StepRow(dt)
+    fresh = nil
 end
 
 local RESULTS = { -- title, what to do, color
@@ -690,7 +779,9 @@ local function DrawBuffs()
     EachCampBuff(function(texture, left, tip) list[#list + 1] = { texture = texture, left = left < math.huge and left or nil, tip = tip } end)
     local x, last, taken = TEXT_END - WIDTH, nil, {}
     local settled = not fresh
-    for i = math.min(#list, #buffIcons), 1, -1 do -- from the right
+    local shown, column = math.min(#list, #buffIcons), 0
+    if look == "arcs" then arcLook.Read(list, shown) end
+    for i = shown, 1, -1 do -- from the right
         local s, b = list[i], nil
         local key = (s.step or tostring(s.tip)) .. ":" .. tostring(s.texture) -- another lure is another icon
         for _, one in ipairs(buffIcons) do if one.key == key and not taken[one] then b = one end end
@@ -702,14 +793,21 @@ local function DrawBuffs()
             if last then x = x - (last + width) / 2 end
             last = width
             taken[b] = true
+            local goalX, goalY = x, -PAD - 8
+            if look == "arcs" then
+                if s.step ~= "lure" and s.step ~= "food" then column = column + 1 end
+                local midX, midY = arcLook.BuffPlace(s.step, column)
+                goalX, goalY = midX + (BUFF_SIZE - frame:GetWidth()) / 2, midY + (BUFF_SIZE + frame:GetHeight()) / 2
+            end
             local new = b.key ~= key
-            if new then b.low = 0; b.level, b.x, b.grey, b.litAt = settled and 0 or 1, x, s.missing and 1 or 0, nil end
-            if fresh then b.level, b.x, b.grey = 1, x, s.missing and 1 or 0 end
+            if new then b.low = 0; b.level, b.x, b.y, b.grey, b.litAt = settled and 0 or 1, goalX, goalY, s.missing and 1 or 0, nil end
+            if fresh then b.level, b.x, b.y, b.grey = 1, goalX, goalY, s.missing and 1 or 0 end
             if new or fresh then b.still = nil end
             if settled and not s.missing and (new or b.missing) then b.litAt = GetTime() end
-            b.key, b.gone, b.goalX, b.step, b.missing = key, nil, x, s.step, s.missing
+            b.key, b.gone, b.goalX, b.step, b.missing = key, nil, goalX, s.step, s.missing
+            b.goalY = goalY
             if new then b.icon:SetTexture(s.texture) end
-            b.lowAt = s.step == "lure" and s.left and GetTime() + s.left - 30 or nil
+            b.lowAt = (s.step == "lure" or look == "arcs" and s.step == "food") and s.left and GetTime() + s.left - arcLook.LOW or nil
             b.left:SetText(s.missing and "|cff999999" .. fm.L("Missing") .. "|r" or s.left and castBar.ShortTime(s.left) or "")
             b.count:SetText((s.count or 0) > 0 and s.count or "")
             b.none:SetShown(s.none or false)
@@ -870,7 +968,7 @@ function castBar.Toggle(arg)
         fm.Print(fm.db.castTimer and "The cast timer is shown while you fish." or "The cast timer stays hidden.")
         return
     end
-    fm.char.timerPos, fm.char.zenTimerPos = nil, nil
+    fm.char.timerPos, fm.char.zenTimerPos, fm.char.arcPos, fm.char.zenArcPos = nil, nil, nil, nil
     castBar.Place()
     fm.Print("The cast timer is back in its place.")
 end

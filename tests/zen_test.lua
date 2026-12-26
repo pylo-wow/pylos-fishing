@@ -42,6 +42,7 @@ ns.PanelFrame = function() return panel end
 local meter = CreateFrame("Frame", "m")
 meter.IsMouseOver = function() return over end
 ns.castBar.Frame = function() return meter end
+ns.castBar.IsOver = function() return meter.IsMouseOver() end
 local quickWin -- the window sets its own alpha and that of its buttons (Meter.lua)
 local veil = 1
 ns.castBar.veil = { GetAlpha = function() return veil end, SetAlpha = function(_, a) veil = a; meter:SetAlpha(a); if quickWin then quickWin:SetAlpha(a) end end }

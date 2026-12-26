@@ -17,7 +17,7 @@ fm.mapButton = { Refresh = function() end }
 fm.boxes = { Update = function() end }
 fm.UpdateQuickBar = function() end
 fm.ShowWindow = function() end
-fm.char = { windowPos = { 1 }, zenWindowPos = { 1 }, timerPos = { 1 }, zenTimerPos = { 1 } }
+fm.char = { windowPos = { 1 }, zenWindowPos = { 1 }, timerPos = { 1 }, zenTimerPos = { 1 }, arcPos = { 1 }, zenArcPos = { 1 } }
 fm.db = {}
 for k, v in pairs(fm.DEFAULTS.account) do fm.db[k] = v end
 fm.news = { Lines = function() return { { note = "x" } } end }
@@ -106,6 +106,6 @@ InCombatLockdown = function() return true end
 option(nil, "Addon windows").buttons[1][3]()
 InCombatLockdown = function() return false end
 option(nil, "Addon windows").buttons[1][3]()
-assert(fm.char.windowPos == nil and fm.char.zenWindowPos == nil and fm.char.timerPos == nil and fm.char.zenTimerPos == nil, "places forgotten")
+assert(fm.char.windowPos == nil and fm.char.zenWindowPos == nil and fm.char.timerPos == nil and fm.char.zenTimerPos == nil and not fm.char.arcPos and not fm.char.zenArcPos, "places forgotten")
 assert(calls.place == before + 2, "windows placed again (also in combat: it waits there)")
 print("options tests ok")

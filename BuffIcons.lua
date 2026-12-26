@@ -239,7 +239,7 @@ local function AutoButton(parent)
 end
 
 -- A frame of its own over the lower part of the cast bar: a window with protected buttons could not be hidden in a fight.
-local ROW_Y, ROW_H = 52, 40 -- as in Meter.lua
+local ROW_W, ROW_H = 224, 40 -- as in Meter.lua
 local BUTTON_Y = -6
 local ORDER = { "auto", "walk", "mount" }
 local BUTTON_X = { auto = 8, walk = 156, mount = 188 } -- the switch on the left, what you press on the right
@@ -250,7 +250,12 @@ function fm.PlaceQuickBar()
     if InCombatLockdown() then return end
     quick:SetScale(bar:GetScale())
     quick:ClearAllPoints()
-    quick:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, -ROW_Y)
+    local x, y, places = fm.castBar.Row() -- places: in the arc look
+    quick:SetPoint("TOPLEFT", bar, "TOPLEFT", x, y)
+    quick.line:SetShown(not places)
+    for _, key in ipairs(ORDER) do
+        quick[key]:SetPoint("TOPLEFT", quick, "TOPLEFT", (places or BUTTON_X)[key], BUTTON_Y) -- explicit frame: a protected frame refuses an implicit anchor
+    end
 end
 
 -- start and duration as the game gives them (0 = ready)
@@ -349,22 +354,23 @@ end
 
 fm.OnLogin(function()
     if not (fm.castBar and fm.castBar.Build) then return end
+    local bar = fm.castBar.Build() -- first: it calls PlaceQuickBar, which needs all buttons
     quick = CreateFrame("Frame", "PylosFishingQuickBar", fm.Root())
     quick:SetFrameStrata("HIGH")
-    quick:SetSize(fm.castBar.Build():GetWidth(), ROW_H)
-    quick:SetFrameLevel(fm.castBar.Frame():GetFrameLevel() + 5)
+    quick:SetSize(ROW_W, ROW_H)
+    quick:SetFrameLevel(bar:GetFrameLevel() + 5)
     quick:Hide()
     local line = quick:CreateTexture(nil, "ARTWORK")
     line:SetColorTexture(0.35, 0.28, 0.2, 1)
     line:SetPoint("TOPLEFT", 8, 0)
-    line:SetSize(quick:GetWidth() - 18, 1)
+    line:SetSize(ROW_W - 18, 1)
+    quick.line = line
     quick.auto = AutoButton(quick)
     quick.walk = UseIcon(quick, fm.steps.WALK_POTION, "Interface/Icons/INV_Potion_08", "Draught of Water Walking", "Lets you walk on water.")
     quick.mount = MountButton(quick)
     quick.mount.count = CountText(quick.mount) -- stays empty
     for i, key in ipairs(ORDER) do
         local b = quick[key]
-        b:SetPoint("TOPLEFT", quick, "TOPLEFT", BUTTON_X[key], BUTTON_Y) -- explicit frame: a protected frame refuses an implicit anchor
         b.none = NoneMark(b)
         b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
         b.cooldown:SetAllPoints()

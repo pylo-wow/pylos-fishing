@@ -2,6 +2,7 @@
 -- course of events, cut off and in quick succession too, and fails when something jumps. CAST_DUMP=1 prints what it finds.
 local dir = arg[1]
 local dump = os.getenv("CAST_DUMP")
+local LOOK = arg[2] or "window" -- the second run, at the end of this file, is with the arcs
 local now, auras, casting = 100, {}, nil
 GetTime = function() return now end
 local fight = false
@@ -64,7 +65,7 @@ local supply = { Plan = function() return { noLure = "none needed here", noFood 
     RefreshLure = function() end, Eating = function() end, WaterWalk = function() end,
     FoodTimer = function() local a = auras[1249521]; if a then return a.expirationTime - now, 12 end end }
 local ns = { boxes = {}, supply = supply, Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end,
-    MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end, mode = { on = true }, db = { castTimer = true }, char = {},
+    MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end, mode = { on = true }, db = { castTimer = true, castLook = LOOK }, char = {},
     NoneMark = function(p) return Region(p, false) end, ApplyPanelStyle = function() end, line = { FIRST = 3 },
     rod = { Held = function() return true end }, skill = { Odds = function() return 1 end }, Whereabouts = function() return 1 end,
     Print = error, keys = { Names = function() return "F" end, Refresh = function() end }, Fire = function() end,
@@ -74,7 +75,7 @@ ns.On = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handler
 ns.Listen = function(ev, fn) listens[ev] = fn end
 ns.WhenMode = function(fn) ns.modeCb = fn end
 local function fire(ev, ...) for _, fn in ipairs(handlers[ev] or {}) do fn(...) end end
-for _, file in ipairs({ "Data", "Locale", "Motion", "Meter" }) do
+for _, file in ipairs({ "Data", "Locale", "Motion", "Arc", "MeterArcs", "Meter" }) do
     local chunk = loadfile(dir .. "/" .. file .. ".lua")
     if chunk then chunk("PylosFishing", ns) end
 end
@@ -92,19 +93,35 @@ local function Collect(fn)
     end
 end
 for _, f in ipairs(updaters) do if f.OnUpdate then Collect(f.OnUpdate) end end
-for _, fn in pairs(ns.castBar) do if type(fn) == "function" then Collect(fn) end end
+for _, module in ipairs({ ns.castBar, ns.arcLook }) do
+    for _, fn in pairs(module) do if type(fn) == "function" then Collect(fn) end end
+end
 local function Part(name) if up[name] then return (select(2, debug.getupvalue(up[name][1], up[name][2]))) end end
+
+-- the bar, or the arc in its place, as it is drawn
+local function Bar()
+    if LOOK == "arcs" then
+        local a = Part("arcs").cast
+        return { w = math.max(1, a.fill * 163), x = 51 + a.f.points[1][4], color = { unpack(a.color) }, spark = a.edge.alpha }
+    end
+    local fill = Part("fill")
+    return { w = fill.w, x = Part("bar").points[1][4], color = fill.color or { 0, 0, 0 }, spark = Part("spark").alpha }
+end
 
 -- one picture of the window
 local function Look()
-    local fill, bar, frame = Part("fill"), Part("bar"), Part("frame")
-    local pic = { shown = frame.shown, alpha = frame.shown and frame.alpha or 0, w = fill.w, color = fill.color or { 0, 0, 0 },
-        x = bar.points[1][4], tex = Part("icon").tex, title = Part("title").text, titleAlpha = Part("title").alpha,
+    local bar, frame = Bar(), Part("frame")
+    local pic = { shown = frame.shown, alpha = frame.shown and frame.alpha or 0, w = bar.w, color = bar.color,
+        x = bar.x, tex = Part("icon").tex, title = Part("title").text, titleAlpha = Part("title").alpha,
         status = Part("statusText").text, statusAlpha = Part("statusText").alpha, buffs = {},
-        shade = Part("icon").vertex and Part("icon").vertex[1] or 1, size = Part("icon").w, edge = (Part("iconEdge").color or { 0 })[1], span = Part("recast").shown and Part("recast").alpha or 0,
-        ghosts = {}, spark = Part("spark").alpha, turn = Part("turnRing").alpha }
+        shade = Part("icon").vertex and Part("icon").vertex[1] or 1, size = Part("icon").w, full = Part("home").size, edge = (Part("iconEdge").color or { 0 })[1], span = Part("recast").shown and Part("recast").alpha or 0,
+        ghosts = {}, spark = bar.spark, turn = Part("turnRing").alpha }
     for _, g in ipairs({ Part("ghost"), Part("ghost2") }) do
         if g.shown then pic.ghosts[#pic.ghosts + 1] = { tex = g.tex, x = g.points[1][4], y = g.points[1][5], w = g.w, alpha = g.alpha } end
+    end
+    if LOOK == "arcs" then
+        pic.arcs = {}
+        for step, a in pairs(Part("arcs")) do pic.arcs[step] = { fill = a.fill, r = a.color[1], g = a.color[2], alpha = a.f.shown and a.f.alpha or 0 } end
     end
     for _, b in ipairs(Part("buffIcons")) do
         if b.icon.shown and b.icon.tex then pic.buffs[b.icon.tex] = { x = b.icon.points[1][4], alpha = b.icon.alpha } end
@@ -130,6 +147,14 @@ local function Picture(what)
     if last then
         Note(what, "window comes or goes at once", math.abs(p.alpha - last.alpha), 0.35)
         if p.shown and last.shown and p.alpha > 0.3 then
+            if p.arcs then
+                for step, a in pairs(p.arcs) do
+                    local o = last.arcs[step]
+                    Note(what, step .. " arc jumps", math.abs(a.fill - o.fill), 0.25)
+                    Note(what, step .. " arc's color jumps", math.max(math.abs(a.g - o.g), math.abs(a.r - o.r)), 0.3)
+                    if step ~= "cast" then Note(what, step .. " arc blinks", math.abs(a.alpha - o.alpha), 0.2) end
+                end
+            end
             Note(what, "bar jumps (px)", math.abs(p.w - last.w), 40)
             local c = 0
             for i = 1, 3 do c = math.max(c, math.abs(p.color[i] - last.color[i])) end
@@ -146,8 +171,8 @@ local function Picture(what)
                 return best
             end
             local under = Ghost(last, p.tex) -- the flying icon covers the big one when it takes its place
-            if p.tex ~= last.tex then Note(what, "big icon swapped hard", under and 36 - under.w or 36, 6)
-            elseif not (under and under.w > 30) then Note(what, "big icon's light jumps", math.abs(p.shade - last.shade), 0.15) end
+            if p.tex ~= last.tex then Note(what, "big icon swapped hard", under and p.full - under.w or p.full, 6)
+            elseif not (under and under.w > p.full * 0.83) then Note(what, "big icon's light jumps", math.abs(p.shade - last.shade), 0.15) end
             Note(what, "big icon's size jumps", math.abs(p.size - last.size), 3)
             for _, g in ipairs(last.ghosts) do
                 local n = Ghost(p, g.tex, g)
@@ -187,14 +212,14 @@ LineOut(); Run(1, "recast"); Result("early"); LineOut(); Run(0.1, "recast"); Res
 Result("catch"); Run(5, "catch")
 Cast("Bauble", LURE, 5); Run(5, "lure"); End("SUCCEEDED", LURE); Run(3, "lure done")
 do -- a cut off cast stays where it was cut off
-    Cast("Bauble", LURE, 5); Run(1, "lure"); End("INTERRUPTED", LURE); local w = Part("fill").w
-    Run(1, "lure cut off"); Note("lure cut off", "bar runs on (px)", Part("fill").w - w, 6); Run(2, "lure cut off")
+    Cast("Bauble", LURE, 5); Run(1, "lure"); End("INTERRUPTED", LURE); local w = Bar().w
+    Run(1, "lure cut off"); Note("lure cut off", "bar runs on (px)", Bar().w - w, 6); Run(2, "lure cut off")
 end
 Cast("Bauble", LURE, 5); Run(0.2, "lure"); End("INTERRUPTED", LURE); LineOut(); Run(1, "lure cut off by a cast"); Result("cut"); Run(5, "cast cut off")
 -- it runs evenly: every picture moves it on
 do
     Cast("Horse", MOUNT, 1.5); Run(0.3, "mount")
-    local w = Part("fill").w
+    local w = Bar().w
     Run(1.1, "mount", function(p) assert(p.w > w + 1 and p.w < w + 2.6, "even: " .. p.w - w); w = p.w end)
     Run(0.1, "mount")
 end
@@ -227,14 +252,14 @@ end
 -- the same kind of event always looks the same: what works turns green with a sheen, what does not stops red and shakes
 do
     local function Outcome(what, begin, finish, good)
-        begin(); Run(0.9, what); local w = Part("fill").w
-        assert(Part("want").outcome == nil and Part("spark").alpha > 0, what .. ": runs with a light at its edge")
+        begin(); Run(0.9, what); local w = Bar().w
+        assert(Part("want").outcome == nil and Bar().spark > 0, what .. ": runs with a light at its edge")
         finish(); Run(0.22, what)
         assert((Part("sheenAt") ~= nil) == good and (Part("shakeAt") ~= nil) == not good, what .. ": sheen or shake")
-        Run(0.6, what); local c = Part("fill").color
+        Run(0.6, what); local c = Bar().color
         assert(good and c[2] == 0.9 or not good and c[1] == 0.9, what .. ": color")
-        assert(good or math.abs(Part("fill").w - w) < 4, what .. ": stays where it stopped"); assert(Part("spark").alpha == 0 and Part("bar").points[1][4] == 51)
-        Run(5, what); assert(Part("fill").w == 1 and Part("title").text == "Ready", what .. ": idle again")
+        assert(good or math.abs(Bar().w - w) < 4, what .. ": stays where it stopped"); assert(Bar().spark == 0 and Bar().x == 51)
+        Run(5, what); assert(Bar().w == 1 and Part("title").text == "Ready", what .. ": idle again")
     end
     local buff, food = auras[1249521], auras[1127]; auras[1249521], auras[1127] = nil, nil
     local function Meal() auras[1127] = { expirationTime = now + 27, duration = 27 }; fire("UNIT_AURA", "player") end
@@ -288,4 +313,67 @@ for key, size in pairs(worst) do list[#list + 1] = ("  %-55s %.2f"):format(key, 
 table.sort(list)
 if dump then print(table.concat(list, "\n")) end
 assert(found == 0, #list .. " kinds of jumps:\n" .. table.concat(list, "\n"))
-print("cast window animation ok")
+-- the row of buttons: faint beside the arcs until the mouse is on it, always clear in the window
+do
+    local row, over = Region(nil, true), false
+    rawset(row, "IsMouseOver", function() return over end); ns.QuickFrame = function() return row end
+    local rest = LOOK == "arcs" and 0.2 or 1
+    ns.mode.on = false; ns.modeCb(); Run(1, "closed"); ns.mode.on = true; ns.modeCb(); last = nil; Run(0.13, "open"); assert(row.alpha > 0.7, "there at first")
+    Run(1, "row at rest"); assert(math.abs(row.alpha - rest) < 1e-9, "at rest: " .. row.alpha)
+    over = true; Run(0.2, "mouse on it"); assert(row.alpha == 1, "clear under the mouse")
+    over = false; Run(1, "mouse gone"); assert(math.abs(row.alpha - rest) < 1e-9)
+    ns.QuickFrame = nil
+end
+-- the other look: chosen in a fight it waits for the end of it, and back again everything stands as before
+do
+    ns.mode.on = true; ns.modeCb(); Run(5, "mode on"); last = nil
+    local frame = Part("frame")
+    local mouse; rawset(frame, "EnableMouse", function(_, on) mouse = on end)
+    local clamped; rawset(frame, "SetClampedToScreen", function(_, on) clamped = on end)
+    local through; rawset(Part("grip"), "SetPassThroughButtons", function(_, button) through = button end)
+    local function State()
+        local icon, title, status = Part("icon"), Part("title"), Part("statusText")
+        return table.concat({ frame.w, frame.h, icon.points[1][4], icon.points[1][5], title.points[1][1], title.points[1][5], #title.points, title.w,
+            status.points[1][5], status.w, tostring(Part("strip").shown), tostring(Part("art").shown), tostring(Part("grip").shown), (select(2, ns.castBar.Row())) }, " ")
+    end
+    local own, other = State(), LOOK == "arcs" and "window" or "arcs"
+    ns.char.timerPos = { "TOPLEFT", "TOPLEFT", 1, 2 }
+    fight = true; ns.db.castLook = other; ns.castBar.Place(); assert(State() == own and Part("look") == LOOK, "not in a fight")
+    fight = false; fire("PLAYER_REGEN_ENABLED"); assert(State() ~= own and Part("look") == other and mouse == (other == "window"), "after it; the arcs let clicks through")
+    assert(clamped == (other == "window") and through == "RightButton", "large arcs are not pushed off the character; the right click goes through the icon")
+    assert((ns.castBar.Path(0) ~= nil) == (other == "arcs")); Run(1, "the other look"); last = nil
+    ns.db.castLook = LOOK; ns.castBar.Place(); assert(State() == own and mouse == (LOOK == "window"), "back: " .. State() .. " / " .. own); Run(1, "back")
+    if LOOK == "arcs" then
+        rawset(frame, "GetCenter", function() return 520, 380 end); rawset(UIParent, "GetCenter", function() return 500, 400 end)
+        local grip = Part("grip"); grip.OnDragStart(grip); grip.OnDragStop(grip)
+        assert(table.concat(ns.char.arcPos, " ") == "CENTER CENTER 20 -20" and ns.char.timerPos[3] == 1, "a place of their own")
+        local function Middle(percent) -- of the arcs, in units of the screen
+            ns.db.arcScale = percent; ns.castBar.Place(); return frame.points[1][5] * percent / 100
+        end
+        assert(Middle(200) == -20 and Middle(100) == -20, "another size keeps the middle of the arcs")
+        -- more buffs than icons: those that are shown stand evenly around their middle
+        local camps; C_UnitAuras.GetAuraDataByIndex = function(_, i) if i <= camps then return { name = "Rare Fishing", expirationTime = now + 2800, icon = "camp" .. i, spellId = i } end end
+        local function Column(n)
+            camps = n; Run(2, "camp buffs")
+            local low, high, count = math.huge, -math.huge, 0
+            for _, b in ipairs(Part("buffIcons")) do if b.key and not b.gone and not b.step then low, high, count = math.min(low, b.goalY), math.max(high, b.goalY), count + 1 end end
+            return (low + high) / 2, count
+        end
+        local middle, one = Column(1); local many, count = Column(12)
+        assert(one == 1 and count < 12 and math.abs(middle - many) < 1e-9, ("the column stays in the middle: %s, %s of %s"):format(middle, many, count))
+        camps = 0; Run(1, "camp buffs gone")
+        -- running low the meal breathes like the lure
+        auras[1249521] = { expirationTime = now + 20 }; local least = 1
+        Run(2, "meal runs low", function() for _, b in ipairs(Part("buffIcons")) do if b.step == "food" then least = math.min(least, b.icon.alpha) end end end)
+        assert(least < 0.5, "the meal's icon breathes: " .. least); auras[1249521] = { expirationTime = now + 900 }; Run(1, "eaten again")
+        lureEnds = now + 300; ns.mode.on = false; ns.modeCb(); Run(1, "closed"); ns.mode.on = true; ns.modeCb(); last = nil; Picture("open")
+        assert(math.abs(Part("arcs").lure.fill - 0.5) < 0.01 and Part("arcs").lure.level == 1, "there at once: " .. Part("arcs").lure.fill)
+        local lx, ly = ns.castBar.Path(0); local rx, ry = ns.castBar.Path(1)
+        assert(math.abs(lx + rx) < 1e-9 and ly == ry and lx < 0, "from the left arc to the right one")
+    end
+end
+if LOOK == "window" then
+    arg[2] = "arcs"
+    assert(loadfile(arg[0]))()
+end
+print("cast window animation ok: " .. LOOK)

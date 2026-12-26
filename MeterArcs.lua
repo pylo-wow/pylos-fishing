@@ -1,0 +1,126 @@
+-- The arc look of the cast timer (db.castLook): the cast on the left of the character, what is left of lure and food on the right,
+-- texts and buttons below. Meter.lua owns the parts and decides what they show, here is where they stand and what the arcs do.
+
+local _, fm = ...
+local arcLook = {}
+fm.arcLook = arcLook
+
+local motion = fm.motion
+-- The middle of the frame is where the character stands; all places are told from there.
+local WIDTH, HEIGHT = 480, 336
+local ICON_X, ICON_SIZE = -138, 26 -- as large as the buttons
+local TEXTS = { -- name in Meter.lua -> place of its upper edge, width (between the lower ends of the arcs), how much larger
+    value = { x = ICON_X, y = -ICON_SIZE / 2 - 5, larger = 1 },
+    title = { x = 0, y = -98, width = 250, larger = 2 },
+    status = { x = 0, y = -112, width = 250, larger = 1 },
+}
+local ROW_Y, ROW_WIDTH = -126, 224
+local BUTTONS = { auto = 62, walk = 99, mount = 136 } -- from the left end of their row
+local BESIDE = { lure = { 140, 20 }, food = { 140, -22 } } -- the icons of the two arcs; all others in a column outside:
+local OUTER_X, OUTER_Y, OUTER_STEP = 212, 6, 38
+local CATCH_X, CATCH_Y = -200, -40 -- right edge and foot of the catches
+local OWN = { lure = { 0.75, 0.55, 1 }, food = { 1, 0.63, 0.3 } }
+local EMBER = { 1, 0.3, 0.12 }
+arcLook.LOW = 30 -- seconds left: the icon breathes, its arc glows red
+arcLook.home = { x = WIDTH / 2 + ICON_X, y = -HEIGHT / 2, size = ICON_SIZE } -- of the big icon, as in Meter.lua
+
+local arcs -- cast, lure, food
+local outside = 0 -- how many icons stand in the column
+
+local function Outline(t, larger) -- it stands on the world
+    local file, size = t:GetFont()
+    if file then t:SetFont(file, size + larger, "OUTLINE") end
+end
+
+-- lines: text -> { name, old = its twin }
+function arcLook.Arrange(frame, lines, buffIcons)
+    frame:SetSize(WIDTH, HEIGHT)
+    for t, line in pairs(lines) do
+        local place = TEXTS[line.name]
+        for _, one in ipairs({ t, line.old }) do
+            Outline(one, place.larger)
+            one:SetPoint("TOP", frame, "CENTER", place.x, place.y)
+            if place.width then one:SetWidth(place.width); one:SetJustifyH("CENTER") end
+        end
+    end
+    for _, b in ipairs(buffIcons) do Outline(b.left, 0) end
+    arcs = arcs or { cast = fm.arc.New(frame, { tip = 128, height = 95, depth = 48, thick = 12, drift = 8 }),
+        lure = fm.arc.New(frame, { tip = 128, height = 95, depth = 48, thick = 12, right = true, drift = 6 }),
+        food = fm.arc.New(frame, { tip = 136, height = 105, depth = 54, thick = 6, right = true, drift = 0 }) }
+    for _, a in pairs(arcs) do
+        a.shift = 0
+        a.f:SetPoint("CENTER", frame, "CENTER", 0, 0)
+        a.f:Show()
+    end
+end
+
+function arcLook.Hide()
+    for _, a in pairs(arcs or {}) do a.f:Hide() end
+end
+
+-- the row of buttons, from the frame's top left, and theirs in it
+function arcLook.Row() return (WIDTH - ROW_WIDTH) / 2, ROW_Y - HEIGHT / 2, BUTTONS end
+
+function arcLook.CatchSide() return CATCH_X, CATCH_Y end
+
+-- the skill-up light, p from 0 to 1: up the left arc, over the head, down the right one
+function arcLook.Path(p)
+    if p < 0.42 then return fm.arc.Point(arcs.cast, math.max(0, p) / 0.42) end
+    if p > 0.58 then return fm.arc.Point(arcs.lure, (1 - math.min(1, p)) / 0.42) end
+    local over = (p - 0.42) / 0.16
+    local x, y = fm.arc.Point(arcs.cast, 1)
+    return x * (1 - 2 * over), y + 30 * math.sin(math.pi * over)
+end
+
+-- The first `shown` of castBar.Supplies and the camping buffs. They are read now and then, the arcs run on in between.
+function arcLook.Read(list, shown)
+    outside = 0
+    arcs.lure.here, arcs.food.here = false, false
+    for i = 1, shown do
+        local s = list[i]
+        local a = OWN[s.step] and arcs[s.step]
+        if a then
+            local minutes = s.step == "food" and fm.data.FOOD_MINUTES or fm.data.LURE_MINUTES[fm.supply.lureID] or fm.data.LURE_MINUTES.other
+            a.here, a.missing, a.ends, a.total = true, s.missing, s.left and GetTime() + s.left, minutes * 60
+        else
+            outside = outside + 1
+        end
+    end
+end
+
+-- the middle of a buff's icon; nth: which one of the column, from below
+function arcLook.BuffPlace(step, nth)
+    if BESIDE[step] then return unpack(BESIDE[step]) end
+    return OUTER_X, OUTER_Y + (nth - (outside + 1) / 2) * OUTER_STEP
+end
+
+-- seen: how the cast stands on the screen (StepBar of Meter.lua); fresh: just opened, everything is in its place at once
+function arcLook.Step(now, dt, seen, fresh)
+    local a = arcs.cast
+    a.fill, a.color = seen.part, seen.color
+    a.zone = seen.zone or a.zone
+    a.lit = motion.Toward(a.lit, seen.zone and not seen.over and 1 or 0, dt, motion.MOVE)
+    a.spark, a.sparks = seen.spark, seen.spark
+    a.sheen, a.flash = seen.sheen, seen.sheen and 0.6 * seen.effect * (1 - seen.sheen) or 0
+    if a.shift ~= seen.shift then -- all its pictures hang on it
+        a.shift = seen.shift
+        a.f:SetPoint("CENTER", a.f:GetParent(), "CENTER", a.shift, 0)
+    end
+    fm.arc.Draw(a, now)
+    for step, own in pairs(OWN) do
+        a = arcs[step]
+        local left = a.here and a.ends and a.ends - now
+        local low = left and left < arcLook.LOW and 1 or 0
+        local goal = a.here and not a.missing and (left and motion.Clamp(left / a.total) or 1) or 0
+        local here = a.here and 1 or 0
+        a.level = fresh and here or motion.Toward(a.level or 0, here, dt, motion.MOVE)
+        a.fill = fresh and goal or motion.Toward(a.fill, goal, dt, 0.6)
+        a.heat = fresh and low or motion.Toward(a.heat or 0, low, dt, motion.MOVE)
+        for i = 1, 3 do a.color[i] = motion.Lerp(own[i], EMBER[i], a.heat) end
+        a.flash = a.heat * motion.Breath(now, 1.2)
+        a.sparks = 0.6
+        a.f:SetAlpha(a.level)
+        a.f:SetShown(a.level > 0)
+        if a.level > 0 then fm.arc.Draw(a, now) end
+    end
+end

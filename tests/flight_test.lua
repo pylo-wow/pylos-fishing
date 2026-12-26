@@ -51,7 +51,7 @@ local asked -- the zone and container the steps were asked for
 local perBox = {} -- [container] = what one opening gave on average
 local waits, known = {}, { [1] = true } -- what the list does not count yet; the kinds it has a row for
 local ns = { Whereabouts = function() return 1446, "Tanaris" end, boxes = { Is = function(id) return id == 3 or id == 21228 end },
-    castBar = { Frame = function() return meter end }, mode = {},
+    castBar = { Frame = function() return meter end, Path = function() end, CatchSide = function() end }, mode = {},
     worth = { Of = function(id) return id == 1 and 0 or 100 * id end, PerOpening = function(id) return perBox[id] end, Marks = function(map, box) asked = { map, box }; return { 500, 5000, 50000 } end },
     Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { catchEffects = true }, OnLogin = function(fn) login = fn end,
     Listen = function(ev, fn) listeners[ev] = fn end,
@@ -98,6 +98,11 @@ local PLACE = { total.x, total.y, total.w }
 meter.GetCenter = function() return 300, 100 end
 Frame(); assert(Left(a) == 300 - a.w / 2 and total.x == 300, "follows the cast bar when it moves")
 meter.GetCenter = function() return 500, 100 end
+ns.castBar.CatchSide = function() return -200, 0 end -- the arc look
+Frame(); assert(math.abs(Left(total) + total.w - 300) < 1e-6 and total.y > 100 and total.y < 140, "left of the arcs, not over the middle: " .. total.x)
+meter.GetCenter = function() return 250, 100 end
+Frame(); assert(Left(total) == 8, "stays on the screen")
+meter.GetCenter = function() return 500, 100 end; ns.castBar.CatchSide = function() end; Frame()
 
 -- more from the same window: added to the cards on screen
 listeners.CATCH_MORE({ { id = 2, qty = 1 }, { id = 4, qty = 1 } }, nil, { items = { [2] = 6, [4] = 1 } })

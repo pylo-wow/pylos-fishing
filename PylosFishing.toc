@@ -48,6 +48,8 @@ ZoneFish.lua
 PoolMap.lua
 Line.lua
 Motion.lua
+Arc.lua
+MeterArcs.lua
 Meter.lua
 Gamepad.lua
 MapButton.lua

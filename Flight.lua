@@ -64,7 +64,7 @@ local batches = {}               -- every catch on screen, the oldest first
 local spareSums = {}
 local spareBoxes = {}
 local above                      -- a frame over the cards for sparks and light
-local base                       -- { x, y }: top middle of the cast bar, kept while the bar is hidden
+local base                       -- { x, y }: where the catches stand: top middle of the cast bar or beside its arcs, kept while the bar is hidden
 local miss                       -- { f, at, splashed }: the line of the fish that got away
 local light                      -- { t0, lap, fx, fy }
 local head, glow                 -- its core and halo, the glow on the skill bar
@@ -110,6 +110,8 @@ local function OnOutline(frame, p)
     local cx, cy = CenterOf(frame)
     if not cx then return nil end
     local k = ScaleOf(frame)
+    local ax, ay = fm.castBar.Path(p) -- along the arcs
+    if ax then return cx + ax * k, cy + ay * k end
     local w, h = frame:GetWidth() * k, frame:GetHeight() * k
     local d = math.max(0, math.min(1, p)) * 2 * (w + h)
     if d < w then return cx - w / 2 + d, cy + h / 2 end
@@ -188,13 +190,20 @@ end
 
 local function IconOf(id) return fm.ItemIcon(id) or "Interface/Icons/INV_Misc_QuestionMark" end
 
--- above the cast bar, without one the screen middle
+-- above the cast bar, beside its arcs, without one the screen middle
 local function Base()
     local meter = fm.castBar and fm.castBar.Frame()
     local cx, cy
     if meter then cx, cy = CenterOf(meter) end
     if cx then
-        base = { cx, cy + meter:GetHeight() / 2 * ScaleOf(meter) }
+        local k = ScaleOf(meter)
+        local side, foot = fm.castBar.CatchSide()
+        if side then
+            local half = WIDTH / 2 * Scale()
+            base = { math.max(half + 8, cx + side * k - half), cy + foot * k } -- not past the edge of the screen
+        else
+            base = { cx, cy + meter:GetHeight() / 2 * k }
+        end
     elseif not base then
         base = { ScreenFallback(FALLBACK[1], FALLBACK[2]) }
     end
@@ -718,7 +727,7 @@ local function StepLight(el, dt)
         flyTime = CLOSE_IN
         if meter then tx, ty = CenterOf(meter) end
         if not tx then tx, ty = light.fx, light.fy end
-        bar = meter or nil
+        bar = meter and not fm.castBar.Path(1) and meter or nil -- the arcs have no edge to glow
     end
     local landed = light.lap + flyTime
     local over = landed + GLOW

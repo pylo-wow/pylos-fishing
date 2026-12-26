@@ -122,7 +122,7 @@ local function Aim()
     end
     local meter = fm.castBar and fm.castBar.Frame() -- the cast timer fades the same way
     local quick = fm.QuickFrame and fm.QuickFrame() -- and the quick buttons beside it: one window to the eye
-    local over = (meter and meter:IsMouseOver()) or (quick and quick:IsMouseOver())
+    local over = (meter and fm.castBar.IsOver()) or (quick and quick:IsMouseOver())
     if meter then goal[fm.castBar.veil] = (fading and not over) and FADE_ALPHA or 1 end -- it dims both
     -- the catch display too; it covers the screen, so no mouse check
     local catches = fm.FlightStage and fm.FlightStage()

@@ -36,6 +36,7 @@ settings.POOL_ICONS = {
 local function resetPlaces()
     local char = fm.char
     char.windowPos, char.zenWindowPos, char.timerPos, char.zenTimerPos, char.journalPos, char.zenJournalPos = nil, nil, nil, nil, nil, nil
+    char.arcPos, char.zenArcPos = nil, nil
     fm.PlaceWindows()
     if InCombatLockdown() then
         fm.Print("All windows go back to their places after the fight.")
@@ -164,7 +165,7 @@ local function display()
             { kind = "choice", field = "theme", label = "Theme: fish window", changed = fm.ApplyTheme, options = fm.THEMES,
               tip = "Background of the fish window and of all small windows. Blizzard: the stone of the game's own windows. Blizzard Glass: dark and slightly see-through." },
             { kind = "choice", field = "themeCast", label = "Theme: cast timer", changed = fm.ApplyTheme, options = fm.THEMES,
-              tip = "Background of the cast timer." },
+              tip = "Background of the cast timer. The arcs have none." },
             { kind = "choice", field = "themeJournal", label = "Theme: journal", changed = fm.ApplyTheme, options = fm.THEMES,
               tip = "Background of the journal." },
             { kind = "check", field = "showOnLogin", label = "Open the fish window at login",
@@ -173,6 +174,11 @@ local function display()
               tip = "After /reload the fish window and the journal are open again on the same page." },
             { kind = "check", field = "castTimer", label = "Cast timer", changed = function() fm.castBar.Apply() end,
               tip = "Shows what the key does now and next, the chance to land a fish, what works or is missing, and buttons for lure and food, draught and mount." },
+            { kind = "choice", field = "castLook", label = "Look of the cast timer", changed = function() fm.castBar.Place() end,
+              options = { { "window", "Window" }, { "arcs", "Arcs around the character" } },
+              tip = "Window: a bar in a small window. Arcs: the cast on the left of your character, what is left of lure and food on the right. Drag them by the big icon. The game does not tell where your character is on the screen, so they stand still when the camera moves. A change waits in a fight." },
+            { kind = "slider", field = "arcScale", label = "Size of the arcs", min = 50, max = 250, unit = "%", changed = function() fm.castBar.Place() end, deferred = true,
+              tip = "Scales the arcs around the character. Waits in a fight." },
             { kind = "check", field = "extraWindow", label = "Event window in Stranglethorn Vale",
               changed = function() fm.db.extrasAuto = nil; fm.extraWindow.Refresh() end, -- off and on: a closed one comes again
               tip = "Opens by itself on Sundays under the fish window: countdown, Tastyfish count and rare fish of the Extravaganza." },
@@ -232,7 +238,7 @@ local function display()
         } },
         { name = "Effects", options = {
             { kind = "check", field = "catchEffects", label = "Catch display and skill-up light",
-              tip = "Name, value and total of a catch above the cast timer, then the icons fly into the window; a fish that gets away dives back. A skill-up lights the cast timer." },
+              tip = "Name, value and total of a catch at the cast timer, then the icons fly into the window; a fish that gets away dives back. A skill-up lights the cast timer." },
             { kind = "check", field = "catchSound", label = "Sound of valuable catches", dep = "catchEffects",
               tip = "For a green item or a catch worth much more than usual in the zone, in three steps: the more it is worth, the bigger the sound." },
             { kind = "check", field = "cardReveal", label = "Collector card reveal",
