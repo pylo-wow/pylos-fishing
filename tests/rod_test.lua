@@ -31,6 +31,7 @@ local fm = {
 GetInventoryItemID = function(_, slot) return worn[slot] end
 GetInventoryItemLink = function(_, slot) return worn[slot] and ("[" .. worn[slot] .. "]") or nil end
 InCombatLockdown = function() return combat end
+UnitCastingInfo, UnitChannelInfo = function() end, function() end
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 C_Item = {
     EquipItemByName = function(id, slot)

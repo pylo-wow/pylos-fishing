@@ -4,6 +4,9 @@ local H = dofile(dir .. "/tests/harness.lua")
 local POLE, SWORD, HAT, CAP, AXE = 6256, 25, 33820, 1001, 26
 local fm = H.newFm()
 local worn, bags, dead, refuse = {}, {}, false, 0
+local line, cast -- the line is out, something is being cast
+UnitChannelInfo = function() return line end
+UnitCastingInfo = function() return cast end
 GetInventoryItemID = function(_, slot) return worn[slot] end
 GetInventoryItemLink = function(_, slot) return worn[slot] and "[" .. worn[slot] .. "]" or nil end
 UnitIsDeadOrGhost = function() return dead end
@@ -93,4 +96,13 @@ fm.char.usualGear = { [16] = 4711 }; Fight(true); H.eq(fm.alerts[1], ALERT, "non
 fm.char.usualGear, block = { [16] = MACE }, MACE; Fight(true); block = nil; fm.texts = {}; fm.mode.Set(false); H.advance(4); H.eq(worn[16], POLE, "not in the fight"); H.eq(#fm.texts, 0, "no complaint")
 Fight(false); H.advance(3); wears(MACE, CAP, "after the fight")
 real(POLE, 16); H.advance(1); Fight(true); Fight(false); H.advance(3); H.eq(worn[16], POLE, "a pole put on by hand without the mode stays")
+-- left during a cast: weapon and armor wait for its end
+local function Fish() line, cast = nil, nil; fm.mode.Set(true); H.advance(3); wears(POLE, HAT, "fishing once more") end
+Fish(); line = "Fishing"; fm.mode.Set(false); H.advance(15); wears(POLE, HAT, "the line is out"); line = nil; H.advance(1); wears(MACE, CAP, "it is in")
+Fish(); cast = "Lure"; fm.mode.Set(false); H.advance(4); wears(POLE, HAT, "the lure goes on"); cast = nil; H.advance(1); wears(MACE, CAP, "it is on")
+-- on again before the end: the pole stays
+Fish(); line = "Fishing"; fm.mode.Set(false); H.advance(0.2); fm.mode.Set(true); line = nil; H.advance(3); wears(POLE, HAT, "on again")
+-- a fight before the end: the weapon at once, also with the swap in fights switched off, the armor after it
+line, fm.db.fightSwap = "Fishing", false; fm.mode.Set(false); H.advance(2); Fight(true); line = nil; H.advance(3); wears(MACE, HAT, "attacked"); H.eq(fm.alerts[1], "Your weapon is on its way.", "told")
+Fight(false); H.advance(3); wears(MACE, CAP, "after that fight")
 print("mode tests ok")

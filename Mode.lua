@@ -83,8 +83,9 @@ end)
 
 fm.On("PLAYER_REGEN_DISABLED", function()
     fm.rod.Stop() -- nothing more can be put on now
-    if not (mode.on and fm.rod.Held()) then return end
-    if fm.db.fightSwap and fm.rod.TakeWeapons(ByHand) then fm.Alert("Your weapon is on its way.") else ByHand() end
+    local left = not mode.on and fm.rod.Due() -- the mode was left during a cast: the weapon would come after it
+    if not ((mode.on or left) and fm.rod.Held()) then return end
+    if (left or fm.db.fightSwap) and fm.rod.TakeWeapons(ByHand) then fm.Alert("Your weapon is on its way.") else ByHand() end
 end)
 
 fm.On("PLAYER_REGEN_ENABLED", function()

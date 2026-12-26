@@ -274,12 +274,20 @@ function rod.SwapBack()
     local gear, wants = rod.Held() and fm.char.usualGear, {} -- a weapon put on by hand stays
     due = gear and gear[MAIN] ~= nil or false
     if InCombatLockdown() then return end -- after the fight, see below
+    if UnitCastingInfo("player") or UnitChannelInfo("player") then -- the pole out of the hand would end the cast: after it
+        generation = generation + 1
+        local mine = generation
+        C_Timer.After(CHECK_GAP, function() if mine == generation and not fm.mode.on then rod.SwapBack() end end)
+        return
+    end
     for _, slot in ipairs({ MAIN, OFF }) do
         if gear and gear[slot] then wants[#wants + 1] = { slot = slot, id = gear[slot] } end
     end
     armorBack(wants)
     if #wants > 0 then swap(wants) end
 end
+
+function rod.Due() return due end
 
 function rod.Stop()
     generation = generation + 1
