@@ -90,7 +90,7 @@ is(rod.TryWear(POLE_A, 16), true, "order goes out"); is(#orders, 1, "one order")
 is(rod.TryWear(POLE_A, 16), true, "worn already"); is(#orders, 1, "no second order")
 is(rod.TryWear(POLE_B, 16), false, "item missing"); is(#orders, 1, "no order for missing item")
 bags = { SWORD }; combat = true
-is(rod.TryWear(SWORD, 5), false, "combat blocks other slots"); is(rod.TryWear(SWORD, 17), true, "combat allows hands")
+is(rod.TryWear(SWORD, 5), false, "combat blocks other slots"); is(rod.TryWear(SWORD, 17), false, "and the hands")
 combat = false; bags = { SWORD }; throws = true; is(rod.TryWear(SWORD, 5), false, "error is caught")
 throws = false
 
@@ -129,7 +129,7 @@ rod.Wear(POLE_A); rod.Stop(); for _ = 1, 4 do step() end; is(#orders, 1, "stoppe
 reset(); rod.SwapBack(); is(#printed + #orders, 0, "no weapons noted: nothing")
 worn[16] = POLE_A; bags = { SWORD, SHIELD }; fm.char.usualGear = { [16] = SWORD, [17] = SHIELD }
 rod.SwapBack(); is(orders[1], SWORD .. "@16", "main first"); is(orders[2], SHIELD .. "@17", "off hand second")
-combat = true; worn[16], worn[17] = POLE_A, nil; orders = {}; rod.SwapBack(); is(#orders, 2, "hands change in combat")
+combat = true; worn[16], worn[17] = POLE_A, nil; orders = {}; rod.SwapBack(); is(#orders, 0, "nothing in combat"); combat = false; handlers.PLAYER_REGEN_ENABLED(); is(#orders, 2, "after it")
 reset(); worn[16] = POLE_A; bags = { SWORD }; fm.char.usualGear = { [16] = SWORD }; rod.SwapBack(); is(#orders, 1, "no off hand noted")
 
 -- PutOn
@@ -164,10 +164,10 @@ is(fm.char.usualArmor[1], CAP, "cap noted"); is(fm.char.usualArmor[8], nil, "emp
 rod.Wear(POLE_A); is(fm.char.usualArmor[1], CAP, "second call keeps the cap noted")
 bags = { SWORD, CAP }; fm.char.usualGear = { [16] = SWORD }
 combat = true; rod.SwapBack(); is(worn[1], HAT, "armor stays in combat"); is(fm.char.usualArmor[1], CAP, "note kept")
--- fishing stopped in the fight: the armor comes back when it ends, not while the pole is in hand again
-fm.mode.on, combat = false, false
-local hand = worn[16]; worn[16] = POLE_A; handlers.PLAYER_REGEN_ENABLED(); step(); is(worn[1], HAT, "pole in hand again: the armor waits")
-worn[16] = hand; handlers.PLAYER_REGEN_ENABLED(); step(); is(worn[1], CAP, "after the fight: cap back"); is(next(fm.char.usualArmor), nil, "note cleared after the fight")
+-- fishing stopped in the fight: weapon and armor come back when it ends, the armor not while the pole is in hand again
+fm.mode.on, combat = false, false; handlers.PLAYER_REGEN_ENABLED(); is(worn[16], SWORD, "after the fight: sword back"); is(worn[1], CAP, "cap back"); step()
+fm.char.usualArmor = { [1] = CAP }; worn[16], worn[1] = POLE_A, HAT; handlers.PLAYER_REGEN_ENABLED(); step(); is(worn[1], HAT, "pole in hand again: the armor waits")
+worn[16] = SWORD; handlers.PLAYER_REGEN_ENABLED(); step(); is(worn[1], CAP, "sword in hand: cap back"); is(next(fm.char.usualArmor), nil, "note cleared after the fight")
 fm.mode.on = true; fm.char.usualArmor = { [1] = CAP }; worn[1] = HAT
 combat = false; rod.SwapBack(); is(worn[1], CAP, "cap back"); is(worn[16], SWORD, "weapon back"); is(next(fm.char.usualArmor), nil, "note cleared")
 reset(); worn[16] = POLE_A; bags = { HAT }; fm.db.autoGear = false; rod.WearGear(); is(worn[1], nil, "option off: nothing")

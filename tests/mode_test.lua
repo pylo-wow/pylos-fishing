@@ -38,7 +38,7 @@ H.runAll(fm.logins)
 local function wears(hand, head, what) H.eq(worn[16], hand, what .. ", hand"); H.eq(worn[1], head, what .. ", head") end
 
 fm.mode.Set(true); H.eq(loadedWith, true, "the key is loaded for the mode at once, not a tick later"); H.advance(3); wears(POLE, HAT, "fishing")
-H.combat = true; H.emit(fm, "PLAYER_REGEN_DISABLED"); H.advance(1); wears(SWORD, HAT, "in the fight")
+H.emit(fm, "PLAYER_REGEN_DISABLED"); H.combat = true; H.advance(1); wears(SWORD, HAT, "in the fight")
 H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); H.advance(1); wears(POLE, HAT, "after the fight")
 fm.mode.Set(false); H.eq(worn[16], SWORD, "stopped: the weapon at once"); H.advance(3); wears(SWORD, CAP, "stopped"); H.eq(next(fm.char.usualArmor), nil, "nothing left to bring back")
 
@@ -47,7 +47,7 @@ refuse = 9; fm.mode.Set(true); H.eq(worn[16], SWORD, "not there yet"); refuse = 
 fm.mode.Set(false); H.advance(0.3); C_Item.EquipItemByName(POLE, 16); H.advance(3); wears(SWORD, CAP, "it came late")
 -- the fight ended with death, or the option is off: no pole
 fm.mode.Set(true); H.advance(3)
-H.combat = true; H.emit(fm, "PLAYER_REGEN_DISABLED"); H.combat, dead = false, true; H.emit(fm, "PLAYER_REGEN_ENABLED"); H.advance(1)
+H.emit(fm, "PLAYER_REGEN_DISABLED"); H.combat = true; H.combat, dead = false, true; H.emit(fm, "PLAYER_REGEN_ENABLED"); H.advance(1)
 H.eq(worn[16], SWORD, "dead: the weapon stays"); dead = false
 fm.db.fightSwap = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); H.advance(1); H.eq(worn[16], SWORD, "option off: the weapon stays")
 -- stopped with the weapon in hand: the armor comes back at the end of the next fight
@@ -57,38 +57,40 @@ fm.db.fightSwap = true; bags[#bags + 1] = AXE; fm.mode.Set(true); H.advance(3); 
 C_Item.EquipItemByName(AXE, 16); fm.mode.Set(false); H.advance(3); wears(AXE, CAP, "own weapon in hand"); H.eq(next(fm.char.usualArmor), nil, "armor done")
 -- the pole put on by hand: the axe was noted before, it comes back
 H.advance(1); C_Item.EquipItemByName(POLE, 16); fm.mode.Set(true); H.advance(3); wears(POLE, HAT, "pole by hand")
-H.combat = true; H.emit(fm, "PLAYER_REGEN_DISABLED"); H.advance(1); wears(AXE, HAT, "axe in the fight")
+H.emit(fm, "PLAYER_REGEN_DISABLED"); H.combat = true; H.advance(1); wears(AXE, HAT, "axe in the fight")
 H.combat = false; H.emit(fm, "PLAYER_REGEN_ENABLED"); H.advance(1); fm.mode.Set(false); H.advance(3); wears(AXE, CAP, "axe back")
 
--- a fight in the middle of a swap
+-- a fight in the middle of a swap; in it the game blocks every order of an addon
 local real, lag, block = C_Item.EquipItemByName, nil, nil
 C_Item.EquipItemByName = function(id, slot)
+    assert(not H.combat, "an order in a fight: blocked action")
     if id == block then return end
     if id == lag then C_Timer.After(0.3, function() real(id, slot) end) else real(id, slot) end
 end
 local function Fight(on)
     if on then fm.alerts = {}; H.emit(fm, "PLAYER_REGEN_DISABLED"); H.combat = true else H.combat = false; fm.texts = {}; H.emit(fm, "PLAYER_REGEN_ENABLED") end
 end
+local ALERT = "Take your weapon yourself."
 block = HAT; fm.mode.Set(true); H.advance(0.7); H.eq(worn[16], POLE, "the pole is there, the hat not yet")
-Fight(true); H.advance(4); H.eq(worn[16], AXE, "the retries for the hat do not bring the pole back"); H.eq(#fm.alerts, 1, "one message")
+Fight(true); H.advance(4); H.eq(worn[16], AXE, "the axe"); H.eq(#fm.alerts, 1, "one message")
 block = nil; Fight(false); H.advance(3); wears(POLE, HAT, "all of it after the fight"); H.eq(fm.texts[1], "Your fishing pole is back in your hand.", "told")
 -- attacked again while the pole is on its way back
 Fight(true); H.advance(1); lag = POLE; Fight(false); H.advance(0.6); H.eq(#fm.texts, 0, "not told before it is there")
-Fight(true); H.eq(worn[16], AXE, "axe still in hand"); H.advance(1); H.eq(worn[16], AXE, "the pole came in the fight: the axe again"); H.eq(#fm.alerts, 1, "and told")
+Fight(true); H.eq(worn[16], AXE, "axe still in hand"); H.advance(1); H.eq(worn[16], POLE, "the pole came in the fight"); H.eq(fm.alerts[1], ALERT, "told"); H.eq(#fm.alerts, 1, "once")
 lag = nil; Fight(false); H.advance(3); H.eq(worn[16], POLE, "fishing goes on")
--- the game refuses for a while (a lure is being applied)
-refuse = 8; Fight(true); H.advance(2.1); H.eq(fm.alerts[2], "Take your weapon yourself.", "told after 2 s"); H.advance(3); H.eq(worn[16], AXE, "never gives up")
-Fight(false); H.advance(3); refuse = 99; Fight(true); H.advance(5); Fight(false); refuse = 0; H.advance(3); H.eq(worn[16], POLE, "refused to the end: no weapon after the fight")
--- the off hand comes late, or never; another weapon of the player's choice stays
+-- refused at the start (a lure is being applied)
+block = AXE; Fight(true); H.advance(1.9); H.eq(#fm.alerts, 1, "wait"); H.advance(5); H.eq(fm.alerts[2], ALERT, "told after 2 s"); H.eq(#fm.alerts, 2, "once")
+block = nil; Fight(false); H.advance(3); H.eq(worn[16], POLE, "no weapon after the fight")
+block = AXE; Fight(true); H.advance(1); Fight(false); H.advance(3); H.eq(#fm.alerts, 1, "a short fight: not told after it"); block = nil
+-- the board for the off hand did not come; another weapon of the player's choice
 local BOARD, MACE = 27, 28
-fm.char.usualGear[17] = BOARD; bags[#bags + 1] = BOARD; block = BOARD
-Fight(true); H.advance(1); H.eq(worn[17], nil, "no board yet"); block = nil; H.advance(1); H.eq(worn[17], BOARD, "the board too")
-table.remove(bags, 1); bags = { POLE, CAP, BOARD, MACE }; worn[17] = nil; Fight(false); H.advance(3); block = BOARD; Fight(true); H.advance(0.6)
-C_Item.EquipItemByName(MACE, 16); H.advance(5); H.eq(worn[16], MACE, "own choice"); block = nil; Fight(false); H.advance(3)
+fm.char.usualGear[17] = BOARD; bags = { AXE, CAP, BOARD, MACE }; block = BOARD
+Fight(true); H.advance(3); H.eq(fm.alerts[2], ALERT, "no board"); Fight(false); H.advance(3)
+Fight(true); real(MACE, 16); H.advance(3); H.eq(#fm.alerts, 1, "own choice: quiet"); block = nil; Fight(false); H.advance(3)
 -- no weapon in the bags (bank): told at once
-fm.char.usualGear = { [16] = 4711 }; Fight(true); H.eq(fm.alerts[1], "Take your weapon yourself.", "none there"); H.eq(#fm.alerts, 1, "once"); Fight(false); H.advance(1)
--- stopped in the fight, which refuses the weapon: it comes after it
-fm.char.usualGear = { [16] = MACE }; refuse = 99; Fight(true); fm.mode.Set(false); H.advance(4); H.eq(worn[16], POLE, "refused")
-refuse = 0; Fight(false); H.advance(3); wears(MACE, CAP, "after the fight")
-C_Item.EquipItemByName(POLE, 16); H.advance(1); Fight(true); Fight(false); H.advance(3); H.eq(worn[16], POLE, "a pole put on by hand without the mode stays")
+fm.char.usualGear = { [16] = 4711 }; Fight(true); H.eq(fm.alerts[1], ALERT, "none there"); H.eq(#fm.alerts, 1, "once"); Fight(false); H.advance(1)
+-- stopped in the fight with the pole in hand: the weapon and the armor come after it
+fm.char.usualGear, block = { [16] = MACE }, MACE; Fight(true); block = nil; fm.texts = {}; fm.mode.Set(false); H.advance(4); H.eq(worn[16], POLE, "not in the fight"); H.eq(#fm.texts, 0, "no complaint")
+Fight(false); H.advance(3); wears(MACE, CAP, "after the fight")
+real(POLE, 16); H.advance(1); Fight(true); Fight(false); H.advance(3); H.eq(worn[16], POLE, "a pole put on by hand without the mode stays")
 print("mode tests ok")

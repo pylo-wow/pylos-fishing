@@ -57,10 +57,11 @@ function rod.KeepWeapons()
     end
 end
 
+-- In a fight the game blocks every way for an addon to change what is worn, weapons too (seen in game).
 function rod.TryWear(id, slot)
     if worn(slot) == id then return true end
     if fm.ItemCount(id) == 0 then return false end
-    if InCombatLockdown() and slot ~= MAIN and slot ~= OFF then return false end
+    if InCombatLockdown() then return false end
     return (pcall(C_Item.EquipItemByName, id, slot))
 end
 
@@ -100,26 +101,20 @@ local function swap(wants, done) -- done(): all of it is on
     C_Timer.After(CHECK_GAP, look)
 end
 
--- In a fight: again and again as long as the pole is in hand (the game refuses while a lure is being applied), then a few more times
--- for the off hand. A third weapon in hand is the player's own choice. False: no weapon noted or none in the bags.
-function rod.TakeWeapons()
-    local gear, wants, looks = fm.char.usualGear or {}, {}, 0
+-- At the start of a fight, just before the lock: one order each. late(): two seconds on, something did not come (the game refuses
+-- while a lure is being applied). A third weapon in hand is the player's own choice. False: no weapon noted or none in the bags.
+function rod.TakeWeapons(late)
+    local gear, wants = fm.char.usualGear or {}, {}
     for _, slot in ipairs({ MAIN, OFF }) do
         if gear[slot] and fm.ItemCount(gear[slot]) > 0 then wants[#wants + 1] = { slot = slot, id = gear[slot] } end
     end
     if not wants[1] or wants[1].slot ~= MAIN then return false end
     generation = generation + 1
     local mine = generation
-    local function go()
-        local held = rod.Held()
-        if mine ~= generation or not held and worn(MAIN) ~= wants[1].id then return end
-        if not held then looks = looks + 1 end
-        local open = pending(wants)
-        if #open == 0 or looks > CHECKS then return end
-        send(open)
-        C_Timer.After(CHECK_GAP, go)
-    end
-    go()
+    send(wants)
+    C_Timer.After(2, function()
+        if mine == generation and #pending(wants) > 0 and (rod.Held() or worn(MAIN) == wants[1].id) then late() end
+    end)
     return true
 end
 
@@ -264,10 +259,9 @@ function rod.Settle(slot)
     if own or id == armor[slot] then armor[slot] = nil end
 end
 
--- not in combat: the game refuses armor there
 local function armorBack(wants)
     local armor = fm.char.usualArmor
-    if armor and not InCombatLockdown() then
+    if armor then
         for slot, id in pairs(armor) do
             if worn(slot) == id or fm.ItemCount(id) == 0 then armor[slot] = nil
             else wants[#wants + 1] = { slot = slot, id = id } end
@@ -279,6 +273,7 @@ end
 function rod.SwapBack()
     local gear, wants = rod.Held() and fm.char.usualGear, {} -- a weapon put on by hand stays
     due = gear and gear[MAIN] ~= nil or false
+    if InCombatLockdown() then return end -- after the fight, see below
     for _, slot in ipairs({ MAIN, OFF }) do
         if gear and gear[slot] then wants[#wants + 1] = { slot = slot, id = gear[slot] } end
     end
@@ -307,7 +302,7 @@ function rod.PutOn(done) -- true: the pole is on its way; done(): it is in hand
     fm.Print("You carry no fishing pole.")
 end
 
--- stopped in a fight: the armor comes back now, and the weapon if the fight refused it; not with the pole in hand again
+-- stopped in a fight: the armor comes back now, and the weapon; not with the pole in hand again
 fm.On("PLAYER_REGEN_ENABLED", function()
     if fm.mode.on or not due and (rod.Held() or not next(fm.char.usualArmor or {})) then return end
     rod.SwapBack()
