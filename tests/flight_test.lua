@@ -49,7 +49,7 @@ function bar.mark:GetCenter() return 820, 600 end
 local refreshed = 0
 local asked -- the zone and container the steps were asked for
 local perBox = {} -- [container] = what one opening gave on average
-local held, released = {}, {}
+local waits, known = {}, { [1] = true } -- what the list does not count yet; the kinds it has a row for
 local ns = { Whereabouts = function() return 1446, "Tanaris" end, boxes = { Is = function(id) return id == 3 or id == 21228 end },
     castBar = { Frame = function() return meter end }, mode = {},
     worth = { Of = function(id) return id == 1 and 0 or 100 * id end, PerOpening = function(id) return perBox[id] end, Marks = function(map, box) asked = { map, box }; return { 500, 5000, 50000 } end },
@@ -58,8 +58,9 @@ local ns = { Whereabouts = function() return 1446, "Tanaris" end, boxes = { Is =
     CaughtTarget = function() if panelOpen then return 700, 300 end end,
     SkillBarTarget = function() if panelOpen then return bar end end,
     Redraw = function() refreshed = refreshed + 1 end,
-    HoldCatchRow = function(id) held[id] = true end,
-    ReleaseCatchRow = function(id) held[id] = false; released[#released + 1] = id end,
+    WaitCatchRow = function(id, n) waits[id] = (waits[id] or 0) + n end,
+    OpenCatchRow = function(id, n) if known[id] then return false end known[id] = true; waits[id] = waits[id] - n; return true end,
+    LandCatchRow = function(id, n) waits[id] = waits[id] - n end,
     Money = function(c) return math.floor(c + 0.5) .. "c" end, ItemName = function(id) return "item" .. id end,
     ShortMoney = function(c) return c > 0 and (c .. "c") or "" end }
 ns.ItemIcon = function(id) return "icon" .. id end
@@ -84,9 +85,7 @@ end
 local function Sum() return Sums()[1] end
 local function Total() local s = Sum(); return s and s.shown and s.value.text or nil end
 listeners.CATCH({ { id = 1, qty = 1 }, { id = 2, qty = 3 }, { id = 2, qty = 2 } }, nil, { items = { [1] = 4, [2] = 5 } })
-assert(held[2] == true and held[1] == nil, "a kind new to the list is held, a known one is not")
-assert(refreshed == 1, "list redrawn once with the new row hidden")
-refreshed = 0
+assert(waits[1] == 1 and waits[2] == 5, "the list waits for the icons, for a known kind too")
 assert(stage.shown, "stage shown")
 Run(1.0)
 local a, b, total = Card("icon1"), Card("icon2"), Sum()
@@ -108,9 +107,9 @@ assert(Total() == "1600c", Total())
 
 Run(2.2) -- past the hold: the icons fly, the cards fade
 assert(not total.shown and b.body.alpha == 0, "cards and total gone")
-assert(refreshed >= 1 and b.pic.x > 300 and b.pic.x < 700, "icon on the way to the list")
+assert(waits[1] == 1 and waits[2] == 0 and b.pic.x > 300 and b.pic.x < 700, "icon on the way to the list")
 Run(1.0)
-assert(held[2] == false and held[4] == false, "rows released")
+assert(waits[1] == 0 and waits[2] == 0 and waits[4] == 0, "landed: the list counts everything, once")
 Run(FADE_AND_SPARKS); assert(not stage.shown, "everything landed: stage hidden")
 
 -- a second catch while the first still shows: the first stays and slides up above the new one; a container has no value

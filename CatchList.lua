@@ -76,7 +76,7 @@ end
 
 -- items = { [itemID] = count }, opened[chestID][itemID] = count, openedN[chestID] = openings, copper[chestID] = coins.
 -- view = { groups, each = the price of one, collapsed = { ["g:fish"] = true, [chestID] = true } }.
--- Returns rows, rowOf = { [itemID] = index of its own row, else of the first under a container }, the value of everything and the
+-- Returns rows, rowOf = { [itemID] = index of its own row, else of the first under a container, ["g:fish"] = of a head }, the value of everything and the
 -- biggest one shown. A row is { kind = "group" | "item" | "inner" | "coins", id, count, value, each, shown,
 -- bags = how many were opened when none was caught, ... }.
 function fm.CatchRows(items, opened, openedN, copper, view)
@@ -97,7 +97,8 @@ function fm.CatchRows(items, opened, openedN, copper, view)
     local rows, rowOf = {}, {}
     local function Add(row)
         rows[#rows + 1] = row
-        if row.id and (row.kind == "item" or not rowOf[row.id]) then rowOf[row.id] = #rows end
+        if row.kind == "group" then rowOf["g:" .. row.key] = #rows
+        elseif row.id and (row.kind == "item" or not rowOf[row.id]) then rowOf[row.id] = #rows end
     end
     local function Emit(list)
         for _, e in ipairs(Sorted(list)) do

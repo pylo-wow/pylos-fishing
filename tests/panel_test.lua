@@ -238,19 +238,53 @@ local function Watcher()
     for _, f in ipairs(ALL_FRAMES) do if f.shown and f.scripts.OnUpdate and not f.name and not f.float then return f end end
 end
 ns.session = { catches = 1, casts = 1, items = { [6291] = 1 }, segSince = 90 }
-ns.HoldCatchRow(6291)
+local function All() return Texts(function() return true end) end
 ns.Redraw()
-assert(Texts(function(a) return a == 0 end) >= 1, "held row: invisible")
+local with = All()
+ns.WaitCatchRow(6291, 1)
+ns.Redraw()
+assert(All() < with, "its icon stands above the cast bar: no row yet")
+assert(ns.OpenCatchRow(6291, 1) and All() == with, "it sets off: a new kind gets its row")
+assert(Texts(function(a) return a == 0 end) >= 1, "still invisible")
 local watcher = Watcher()
 assert(watcher, "watcher runs while a row is held")
-ns.ReleaseCatchRow(6291)
+ns.LandCatchRow(6291, 0)
 now = now + 0.15; watcher.scripts.OnUpdate()
-assert(Texts(function(a) return a > 0 and a < 1 end) >= 1, "released row fades in")
-now = now + 0.2; watcher.scripts.OnUpdate()
+assert(Texts(function(a) return a > 0 and a < 1 end) >= 1, "landed: the row fades in")
+now = now + 0.2; watcher.scripts.OnUpdate(); watcher.scripts.OnUpdate()
 assert(Texts(function(a) return a < 1 end) == 0 and not watcher.shown, "faded in, watcher stops")
-ns.HoldCatchRow(6291)
+do -- a known kind: its count goes up when the icon lands, and the rows slide to their new order
+    ns.db.catchSort = "count"
+    local function Cell(id) for _, f in ipairs(ALL_FRAMES) do if f.shown and f.alpha and type(f.text) == "string" and f.text:find("item" .. id) then return f end end end
+    local info = ns.GetItemInfo
+    ns.GetItemInfo = function(id) return "item" .. id end
+    ns.session.items = { [6291] = 3, [6292] = 1 }
+    ns.Redraw()
+    local tops, SetPoint = {}, nil
+    local first, second = Cell(6291), Cell(6292)
+    assert(first and second and first ~= second)
+    for _, f in ipairs({ first, second }) do f.SetPoint = function(self, _, _, _, _, y) tops[self] = y end end
+    ns.Redraw()
+    local up, down = tops[first], tops[second]
+    ns.session.items[6292] = 5; ns.WaitCatchRow(6292, 4); ns.Redraw()
+    assert(Cell(6291) == first, "caught: the order stays")
+    assert(not ns.OpenCatchRow(6292, 4), "it has its row")
+    ns.LandCatchRow(6292, 4)
+    assert(Cell(6292) == first and tops[first] == down and tops[second] == up, "landed: first now, but both still stand where they were")
+    now = now + 0.15; watcher.scripts.OnUpdate()
+    assert(tops[first] > down and tops[first] < up, "on the way")
+    now = now + 0.2; watcher.scripts.OnUpdate()
+    assert(tops[first] == up and tops[second] == down and not watcher.shown, "at their places")
+    first.SetPoint, second.SetPoint, ns.GetItemInfo = nil, nil, info
+end
+ns.session.items = { [6291] = 1 }
+ns.WaitCatchRow(6291, 1); ns.Redraw(); assert(All() < with)
+now = now + 11; ns.Redraw()
+assert(All() == with, "a flight that never comes: the row comes by itself")
+ns.session.items = {}; ns.Redraw()
+ns.session.items = { [6291] = 1 }; ns.WaitCatchRow(6291, 1); ns.Redraw(); ns.OpenCatchRow(6291, 1)
 now = now + 7; watcher.scripts.OnUpdate()
-now = now + 0.4; watcher.scripts.OnUpdate()
+now = now + 0.4; watcher.scripts.OnUpdate(); watcher.scripts.OnUpdate()
 assert(Texts(function(a) return a < 1 end) == 0 and not watcher.shown, "a flight that never ends: the row comes back by itself")
 
 do -- the grouped list: heads, chips under the Open button, a click on a head folds it, tooltips do not break

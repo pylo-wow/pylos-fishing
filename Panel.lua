@@ -466,6 +466,14 @@ local FOLDED_H, TOP_KEEP, BOTTOM_KEEP = 62, 71, 40
 
 local function FitCorners(folding) fm.FoldCorners(panel, folding, TOP_KEEP, BOTTOM_KEEP) end
 
+local SLIDE = 0.3 -- seconds
+local slide -- see TakeIn
+local function SlideLeft() -- 1 to 0
+    if not slide then return 0 end
+    local e = math.min(1, (GetTime() - slide.t0) / SLIDE)
+    return 1 - e * e * (3 - 2 * e)
+end
+
 -- Not in combat.
 local function Layout(session)
     local db = fm.db
@@ -543,11 +551,13 @@ local function Layout(session)
         bottom = top + CHIP_H + 4
         top = top + CHIP_H + 8
     end
+    local left = SlideLeft()
     for i, cell in ipairs(parts.cells) do
         local on = i <= lines
         for _, fs in pairs(cell) do fs:SetShown(on) end
         if on then
-            local rowY = top + (i - 1) * ROW_H
+            local off = left * (slide and slide.off[parts.scroll + i] or 0)
+            local rowY = top + math.max(0, math.min(lines - 1, i - 1 + off)) * ROW_H -- never out of the list
             Place(cell.bar, rowY + 1, PAD + INSET)
             Place(cell.hit, rowY, PAD + INSET)
             Place(cell.name, rowY)
@@ -555,7 +565,7 @@ local function Layout(session)
             Place(cell.count, rowY, PAD + INNER - INSET - 36)
         end
     end
-    if lines > 0 then bottom = top + lines * ROW_H end
+    if lines > 0 then bottom = top + (lines + left * (slide and slide.rows or 0)) * ROW_H end
     parts.listBox:SetShown(not folded)
     Place(parts.listBox, top)
     parts.listTop = top
@@ -623,11 +633,25 @@ local function UpdateSession(s)
     end
 end
 
--- A row of a new catch stays invisible while its icon flies in (Flight.lua). held[id] = latest time it stays hidden (a lost
--- flight must not hide it for good); fading[id] = start of its fade-in.
-local HOLD_MAX, FADE = 6, 0.3
-local held, fading = {}, {}
+-- A catch comes into the list with its icon (Flight.lua). waiting[id] = { n = caught but not in the list yet, till = latest time };
+-- held[id] = latest time a new row stays invisible (a lost flight must not hide it for good); fading[id] = start of its fade-in;
+-- slide = { t0, off = { [row] = rows it still is from its place }, rows = the same for the length of the list }.
+local HOLD_MAX, WAIT_MAX, FADE = 6, 10, 0.3
+local waiting, held, fading = {}, {}, {}
 local watcher
+
+-- the items of the session without those whose icon is not there yet; what was opened meanwhile is in the list anyway
+local function Landed(s)
+    if not next(waiting) then return s.items end
+    local now, items = GetTime(), {}
+    for id, w in pairs(waiting) do if now >= w.till then waiting[id] = nil end end
+    for id, n in pairs(s.items) do
+        local w = waiting[id]
+        if w and not (s.opened and s.opened[id]) then n = n - w.n end
+        if n > 0 then items[id] = n end
+    end
+    return items
+end
 
 local function ApplyRowAlpha(now)
     for _, cell in ipairs(parts.cells or {}) do
@@ -653,19 +677,70 @@ local function WatchRows()
         if now - t0 >= FADE then fading[id] = nil end
     end
     ApplyRowAlpha(now)
-    if not next(held) and not next(fading) then watcher:Hide() end
+    if slide then
+        if now - slide.t0 >= SLIDE then slide = nil end
+        if panel:IsShown() and not InCombatLockdown() then Layout(fm.session) end
+    end
+    if not next(held) and not next(fading) and not slide then watcher:Hide() end
 end
 
--- until ReleaseCatchRow
-function fm.HoldCatchRow(id)
+local function Watch()
     watcher = watcher or CreateFrame("Frame")
     watcher:SetScript("OnUpdate", WatchRows)
-    held[id], fading[id] = GetTime() + HOLD_MAX, nil
     watcher:Show()
 end
 
-function fm.ReleaseCatchRow(id)
+-- { [key] = index } of the rows in the list; what lies in a container goes by the container too
+local function RowKeys()
+    local at, box = {}, nil
+    for i, row in ipairs(parts.rowData or {}) do
+        if row.kind == "item" then box = row.id end
+        at[row.kind == "group" and "g:" .. row.key or row.kind == "item" and row.id or box .. ":" .. (row.id or "coins")] = i
+    end
+    return at
+end
+
+-- Takes `n` more of `id` into the list; the other rows slide from where they stand to their new place.
+local function TakeIn(id, n)
+    local w = waiting[id]
+    if not w then return end
+    w.n = w.n - n
+    if w.n <= 0 then waiting[id] = nil end
+    if not (panel and parts.built and panel:IsShown()) then return end
+    local before, rows, left = RowKeys(), parts.rows or 0, SlideLeft()
+    local running = slide
+    fm.Redraw()
+    local off, now = {}, GetTime()
+    for key, i in pairs(RowKeys()) do
+        local was = before[key]
+        if was then off[i] = was + left * (running and running.off[was] or 0) - i
+        elseif key ~= id then fading[key] = now end -- the head of a new group
+    end
+    slide = { t0 = now, off = off, rows = rows + left * (running and running.rows or 0) - (parts.rows or 0) }
+    Watch()
+    fm.Redraw()
+end
+
+-- caught, its icon stands above the cast bar: the list does not count it yet
+function fm.WaitCatchRow(id, n)
+    local w = waiting[id] or { n = 0 }
+    waiting[id] = w
+    w.n, w.till = w.n + n, GetTime() + WAIT_MAX
+end
+
+-- the icon sets off: a new kind gets its row, empty. True when it did.
+function fm.OpenCatchRow(id, n)
+    if not waiting[id] or RowKeys()[id] then return false end
+    held[id], fading[id] = GetTime() + HOLD_MAX, nil
+    Watch()
+    TakeIn(id, n)
+    return true
+end
+
+-- the icon is there; n: what the list does not count yet
+function fm.LandCatchRow(id, n)
     if held[id] then held[id] = nil; fading[id] = GetTime() end
+    if n > 0 then TakeIn(id, n) end
 end
 
 -- Fades out to the right; alpha 0 hides it.
@@ -692,8 +767,9 @@ end
 
 local function UpdateCaught(s)
     local rows, rowOf, sum, biggest = {}, nil, 0, 0
-    if s and (next(s.items) or next(s.opened or {})) then
-        rows, rowOf, sum, biggest = fm.CatchRows(s.items, s.opened, s.openedN, s.openedCopper,
+    local items = s and Landed(s)
+    if s and (next(items) or next(s.opened or {})) then
+        rows, rowOf, sum, biggest = fm.CatchRows(items, s.opened, s.openedN, s.openedCopper,
             { groups = fm.db.catchGroups, each = fm.db.catchEach, collapsed = parts.collapsed })
     end
     local n = #rows

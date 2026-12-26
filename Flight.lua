@@ -71,7 +71,6 @@ local head, glow                 -- its core and halo, the glow on the skill bar
 local sparks, spare = {}, {}
 local madeSparks = 0
 local lastStep
-local refreshedAt                -- icons that leave together refresh the window once
 
 ---------------- Helpers
 
@@ -269,9 +268,11 @@ local function NewCard()
     return f
 end
 
--- the list row is hidden until the icon is nearly there
+-- the list counts it from now on; c.waits = how many it does not yet, nil for what is not from a catch of the session
 local function Release(c)
-    if c.hold then c.hold = false; if fm.ReleaseCatchRow then fm.ReleaseCatchRow(c.id) end end
+    if not c.waits then return end
+    fm.LandCatchRow(c.id, c.opened and 0 or c.waits)
+    c.waits = nil
 end
 
 -- again when more of the kind arrives, or the game has the name at last
@@ -510,11 +511,11 @@ local function StepCard(c, now)
         f:SetAlpha(1) -- it may leave before it was fully there
         f.rays:Hide()
         f.flash:SetAlpha(0)
-        if refreshedAt ~= now then refreshedAt = now; fm.Redraw() end -- the list must hold the new rows first
+        c.opened = c.waits and fm.OpenCatchRow(c.id, c.waits) -- a new kind needs its row to fly to
     end
     f.body:SetAlpha(c.batch.dim * (1 - Clamp((now - c.t0) / FADE))) -- an older one does not light up first
     local e = (now - c.t0) / c.batch.fx.fly
-    if e >= 0.75 then Release(c) end -- the row fades in as the icon arrives
+    if e >= 0.75 then Release(c) end -- the list takes it in as the icon arrives
     if e >= 1 then return false end
     local tx, ty
     if fm.CaughtTarget then tx, ty = fm.CaughtTarget(c.id) end
@@ -595,7 +596,7 @@ local function ShowItems(items, fx, session, append, boxID)
     else
         b.countFrom, b.countAt = b.shown, now
     end
-    local holding, added = false, 0
+    local added = 0
     for _, item in ipairs(Merge(items, b.marks)) do
         local c
         for _, card in ipairs(b.cards) do if card.id == item.id then c = card end end
@@ -609,14 +610,13 @@ local function ShowItems(items, fx, session, append, boxID)
             c = NewEntry(b, item, now, (b.box and SHAKE or 0) + added * b.fx.appear)
             added = added + 1
             b.total = b.total + c.price * item.qty
-            -- a fish the list does not hold yet: its row appears when the icon lands
-            if session and fm.HoldCatchRow and (session.items[item.id] or 0) <= item.qty then
-                c.hold, holding = true, true
-                fm.HoldCatchRow(item.id)
-            end
         else -- no room for a card: it still counts in the total
             b.more = b.more + 1
             b.total = b.total + PriceOf(item) * item.qty
+        end
+        if c and session then
+            c.waits = (c.waits or 0) + item.qty
+            fm.WaitCatchRow(item.id, item.qty)
         end
     end
     Sort(b.cards, b.marks) -- more of the same window may be worth more
@@ -629,7 +629,6 @@ local function ShowItems(items, fx, session, append, boxID)
     if b.box then hold = hold + SHAKE end
     for slot, c in ipairs(b.cards) do c.leaveAt = now + hold + (slot - 1) * b.fx.stagger end
     MakeRoom(now)
-    if holding and fm.Redraw then fm.Redraw() end -- the new row is drawn invisible
     stage:Show()
 end
 
