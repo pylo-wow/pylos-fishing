@@ -200,7 +200,8 @@ local function Base()
         local side, foot = fm.castBar.CatchSide()
         if side then
             local half = WIDTH / 2 * Scale()
-            base = { math.max(half + 8, cx + side * k - half), cy + foot * k } -- not past the edge of the screen
+            local x = cx + side * k + (side < 0 and -half or half)
+            base = { math.min(UIParent:GetWidth() - half - 8, math.max(half + 8, x)), cy + foot * k } -- not past the edge of the screen
         else
             base = { cx, cy + meter:GetHeight() / 2 * k }
         end

@@ -18,7 +18,7 @@ local ROW_Y, ROW_WIDTH = -126, 224
 local BUTTONS = { auto = 62, walk = 99, mount = 136 } -- from the left end of their row
 local INNER_X, INNER_STEP = 138, 42 -- the icons of lure and food, as far from the middle as the one on the left
 local OUTER_X, OUTER_STEP = 212, 38 -- all others, in a column outside
-local CATCH_X, CATCH_Y = -200, -40 -- right edge and foot of the catches
+local CATCH_X, CATCH_Y, CATCH_OUT = 200, -40, 236 -- inner edge and foot of the catches; beside the outer column of icons
 local OWN = { lure = { 0.75, 0.55, 1 }, food = { 0.3, 0.88, 0.78 } }
 local EMBER = { 1, 0.28, 0.12 } -- about to end (castBar.Supplies)
 arcLook.home = { x = WIDTH / 2 + ICON_X, y = -HEIGHT / 2, size = ICON_SIZE } -- of the big icon, as in Meter.lua
@@ -85,7 +85,11 @@ end
 -- the row of buttons, from the frame's top left, and theirs in it
 function arcLook.Row() return (WIDTH - ROW_WIDTH) / 2, ROW_Y - HEIGHT / 2, BUTTONS end
 
-function arcLook.CatchSide() return CATCH_X, CATCH_Y end
+-- where the catches end that stand on the left, or begin on the right (db.catchSide)
+function arcLook.CatchSide()
+    if fm.db.catchSide ~= "right" then return -CATCH_X, CATCH_Y end
+    return outside > 0 and CATCH_OUT or CATCH_X, CATCH_Y
+end
 
 -- the skill-up light, p from 0 to 1: up the left arc, over the head, down the right one
 function arcLook.Path(p)
@@ -140,7 +144,7 @@ function arcLook.Step(now, dt, seen, fresh)
     fresh = Choose() or fresh
     local a = arcs.cast
     a.fill, a.color, a.ground = seen.part, seen.color, seen.ground
-    a.zone = seen.zone or a.zone
+    a.zone, a.high = seen.zone or a.zone, seen.high
     a.lit = motion.Toward(a.lit, seen.zone and not seen.over and 1 or 0, dt, motion.MOVE)
     a.spark, a.sparks = seen.spark, seen.spark
     Effects(a, seen, seen.at == nil)

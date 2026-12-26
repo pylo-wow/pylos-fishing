@@ -102,6 +102,10 @@ ns.castBar.CatchSide = function() return -200, 0 end -- the arc look
 Frame(); assert(math.abs(Left(total) + total.w - 300) < 1e-6 and total.y > 100 and total.y < 140, "left of the arcs, not over the middle: " .. total.x)
 meter.GetCenter = function() return 250, 100 end
 Frame(); assert(Left(total) == 8, "stays on the screen")
+ns.castBar.CatchSide = function() return 200, 0 end; meter.GetCenter = function() return 500, 100 end
+Frame(); assert(math.abs(Left(total) - 700) < 1e-6, "or right of them: " .. Left(total))
+meter.GetCenter = function() return UIParent:GetWidth() - 250, 100 end
+Frame(); assert(math.abs(Left(total) + total.w - UIParent:GetWidth() + 8) < 1e-6, "on the screen there too")
 meter.GetCenter = function() return 500, 100 end; ns.castBar.CatchSide = function() end; Frame()
 
 -- more from the same window: added to the cards on screen

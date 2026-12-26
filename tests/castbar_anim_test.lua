@@ -2,7 +2,7 @@
 -- course of events, cut off and in quick succession too, and fails when something jumps. CAST_DUMP=1 prints what it finds.
 local dir = arg[1]
 local dump = os.getenv("CAST_DUMP")
-local LOOK = arg[2] or "window" -- the next runs, at the end of this file, are with the arcs in three styles (arg[3])
+local LOOK = arg[2] or "window" -- the next runs, at the end of this file, are with the arcs in three styles (arg[3]) and with a bar that runs down (arg[4])
 local now, auras, casting = 100, {}, nil
 GetTime = function() return now end
 local fight = false
@@ -65,7 +65,7 @@ local supply = { Plan = function() return { noLure = "none needed here", noFood 
     RefreshLure = function() end, Eating = function() end, WaterWalk = function() end,
     FoodTimer = function() local a = auras[1249521]; if a then return a.expirationTime - now, 12 end end }
 local ns = { boxes = {}, supply = supply, Root = function() return UIParent end, PosField = function(f) return f end, CastScale = function() return 1 end,
-    MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end, mode = { on = true }, db = { castTimer = true, castLook = LOOK, arcStyle = arg[3] }, char = {},
+    MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end, mode = { on = true }, db = { castTimer = true, castLook = LOOK, arcStyle = arg[3], castDrain = arg[4] }, char = {},
     NoneMark = function(p) return Region(p, false) end, ApplyPanelStyle = function() end, line = { FIRST = 3 },
     rod = { Held = function() return true end }, skill = { Odds = function() return 1 end }, Whereabouts = function() return 1 end,
     Print = error, keys = { Names = function() return "F" end, Refresh = function() end, Hover = function(on) HOVER = on end }, Fire = function() end,
@@ -116,7 +116,8 @@ local function Look()
     local pic = { shown = frame.shown, alpha = frame.shown and frame.alpha or 0, w = bar.w, color = bar.color,
         x = bar.x, tex = Part("icon").tex, title = Part("title").text, titleAlpha = Part("title").alpha,
         status = Part("statusText").text, statusAlpha = Part("statusText").alpha, buffs = {},
-        shade = Part("icon").vertex and Part("icon").vertex[1] or 1, size = Part("icon").w, full = Part("home").size, edge = (Part("iconEdge").color or { 0 })[1], span = Part("recast").shown and Part("recast").alpha or 0,
+        shade = Part("icon").vertex and Part("icon").vertex[1] or 1, size = Part("icon").w, full = Part("home").size, edge = (Part("iconEdge").color or { 0 })[1], span = Part("recast").shown and Part("recast").alpha * (LOOK == "window" and Part("seen").high and Part("recast").w / 40 or 1) or 0, -- running down it gets narrower
+       
         ghosts = {}, spark = bar.spark, turn = Part("turnRing").alpha }
     for _, g in ipairs({ Part("ghost"), Part("ghost2") }) do
         if g.shown then pic.ghosts[#pic.ghosts + 1] = { tex = g.tex, x = g.points[1][4], y = g.points[1][5], w = g.w, alpha = g.alpha } end
@@ -293,6 +294,17 @@ end
 -- opened and closed before the first picture: gone, not there unseen with buttons that can be clicked
 ns.mode.on = false; ns.modeCb(); Run(0.5, "mode off"); ns.mode.on = true; ns.modeCb(); ns.mode.on = false; ns.modeCb(); Run(0.3, "on and off at once")
 assert(not Part("frame").shown, "closed"); ns.mode.on = true; ns.modeCb(); Run(0.5, "mode on")
+-- a cast runs down when that is chosen, evenly, yellow at its end; a mount fills up all the same, in a color of its own
+do
+    LineOut(); Run(1, "cast"); local w = Bar().w
+    Run(1, "cast", function(p) assert(ns.db.castDrain and p.w < w or not ns.db.castDrain and p.w > w, "its way: " .. p.w - w); w = p.w end)
+    assert(ns.db.castDrain and w > 145 or not ns.db.castDrain and w < 20, "after 2 of 30 s: " .. w)
+    if ns.db.castDrain and LOOK == "window" then Run(3, "cast"); assert(not Part("recast").shown, "the yellow part is gone"); Result("cut"); Run(0.1, "cut"); assert(not Part("recast").shown, "and does not come back") end
+    if ns.db.castDrain then assert(Part("seen").high, "yellow at its end") end
+    Result("cut"); Run(5, "cast cut off"); assert(Bar().w == 1)
+    Cast("Horse", MOUNT, 1.5); Run(0.5, "mount"); w = Bar().w; Run(0.5, "mount"); local c = Bar().color
+    assert(Bar().w > w + 40 and c[1] == 1 and c[2] == 0.55, "a mount"); End("INTERRUPTED", MOUNT); Run(5, "mount cut off")
+end
 -- the catch and the next cast in the same moment: the catch never shows
 LineOut(); Run(4, "cast"); Result("catch"); LineOut(); Run(0.3, "cast in the same moment"); assert(not Part("sheenAt") and Part("want").outcome == nil); Result("cut"); Run(5, "cast cut off")
 -- immersion mode dims it: opening and closing go up to that and no further
@@ -300,6 +312,7 @@ local veil = ns.castBar.veil; veil:SetAlpha(0.35); last = nil
 ns.mode.on = false; ns.modeCb(); Run(1, "dimmed"); ns.mode.on = true; ns.modeCb(); Run(1, "dimmed", function(p) assert(p.alpha <= 0.35 + 1e-9) end); assert(veil:GetAlpha() == 0.35); veil:SetAlpha(1); last = nil
 -- from an almost full bar to a new cast: it runs empty in small steps, never back up, and is done within a second
 do
+    local down = ns.db.castDrain; ns.db.castDrain = nil
     LineOut(); Run(29.5, "cast"); Result("catch"); Run(1, "catch"); assert(Bar().w > 155, "almost full")
     LineOut(); local w, most, pictures = Bar().w, 0, 0
     Run(1, "running empty", function(p)
@@ -307,7 +320,7 @@ do
         most, w = math.max(most, math.abs(w - p.w)), p.w
     end)
     assert(most < 5 and pictures > 35 and w < 12, ("%.1f px at most, %d pictures, ends at %.1f"):format(most, pictures, w))
-    Result("cut"); Run(5, "cast cut off")
+    Result("cut"); Run(5, "cast cut off"); ns.db.castDrain = down
 end
 -- everything at once, in no order: nothing may jump whatever comes after what
 do
@@ -465,8 +478,9 @@ do
     for what, size in pairs(worst) do error(what .. " " .. size) end
 end
 if LOOK == "window" then
-    arg[2] = "arcs"
+    if not arg[4] then arg[4] = true; assert(loadfile(arg[0]))(); print("cast window animation ok: window"); return end
+    arg[2], arg[4] = "arcs", nil
     assert(loadfile(arg[0]))()
-    for _, style in ipairs({ "simple", "clean" }) do arg[3] = style; assert(loadfile(arg[0]))() end
+    for _, style in ipairs({ "simple", "clean" }) do arg[3], arg[4] = style, style == "clean"; assert(loadfile(arg[0]))() end
 end
-print("cast window animation ok: " .. LOOK .. (LOOK == "arcs" and arg[3] and " " .. arg[3] or ""))
+print("cast window animation ok: " .. LOOK .. (LOOK == "arcs" and arg[3] and " " .. arg[3] or "") .. (arg[4] and ", down" or ""))

@@ -112,7 +112,8 @@ end
 -- drift = how many sparks (every other one inside of the liquid), simple: without the liquid;
 -- empty = what the empty part is: "none" (only the glass), "line" (a thin one, no glass), else a band; calm: less goes on in the
 -- liquid. The caller sets what Draw shows: fill,
--- color, ground (color of the empty part, if another), and zone (a part of what fills it in yellow) with lit, flash, sheen (a
+-- color, ground (color of the empty part, if another), zone (a part of what fills it in yellow, the lower end or if high the upper
+-- one) with lit, flash, sheen (a
 -- place), alarm (how bright the empty part is), spark (the light at its edge), sparks, all from 0 to 1.
 function arc.New(parent, spec)
     local a, sparks = spec, spec.drift
@@ -150,19 +151,25 @@ local function Fade(t, alpha)
     if t.shown ~= alpha then t.shown = alpha; t:SetAlpha(alpha) end
 end
 
+-- how much of piece `i` of `n` is in the yellow part, 0 to 1
+local function Early(a, i, n)
+    if not a.zone or a.lit == 0 then return 0 end
+    return a.lit * motion.Clamp(a.high and i - (1 - a.zone) * n or a.zone * n - i + 1)
+end
+
 -- Only what differs from the picture before is drawn. What is left of a lure changes a little all the time: it goes in fine steps.
 local function DrawBand(a)
     local color, ground, was = a.color, a.ground or a.color, a.drawn
     local fill = math.floor(a.fill * N * 40 + 0.5) / 40 -- in pieces
     if was.fill == fill and was.r == color[1] and was.g == color[2] and was.b == color[3]
-        and was.gr == ground[1] and was.gg == ground[2] and was.gb == ground[3] and was.zone == a.zone and was.lit == a.lit
+        and was.gr == ground[1] and was.gg == ground[2] and was.gb == ground[3] and was.zone == a.zone and was.high == a.high and was.lit == a.lit
         and was.flash == a.flash and was.alarm == a.alarm and was.sheen == a.sheen then return end
     was.fill, was.r, was.g, was.b = fill, color[1], color[2], color[3]
     was.gr, was.gg, was.gb = ground[1], ground[2], ground[3]
-    was.zone, was.lit, was.flash, was.alarm, was.sheen = a.zone, a.lit, a.flash, a.alarm, a.sheen
+    was.zone, was.high, was.lit, was.flash, was.alarm, was.sheen = a.zone, a.high, a.lit, a.flash, a.alarm, a.sheen
     for i, p in ipairs(a.pieces) do
         local level = motion.Clamp(fill - i + 1)
-        local early = a.zone and a.lit * motion.Clamp(a.zone * N - i + 1) or 0
+        local early = Early(a, i, N)
         local sheen = a.sheen and math.max(0, 1 - math.abs(i / N - a.sheen) * 5) or 0
         local bright = level > 0 and math.min(1, a.flash + sheen) or 0
         local r, g, b = motion.Lerp(color[1], YELLOW[1], early), motion.Lerp(color[2], YELLOW[2], early), motion.Lerp(color[3], YELLOW[3], early)
@@ -224,8 +231,8 @@ end
 local function DrawFlow(a, dt)
     local fill, r, g, b = a.drawn.fill / N * FLOW, a.color[1], a.color[2], a.color[3]
     local was = a.flown
-    local newColor = was.r ~= r or was.g ~= g or was.b ~= b
-    was.r, was.g, was.b = r, g, b
+    local newColor = was.r ~= r or was.g ~= g or was.b ~= b or was.zone ~= a.zone or was.high ~= a.high or was.lit ~= a.lit
+    was.r, was.g, was.b, was.zone, was.high, was.lit = r, g, b, a.zone, a.high, a.lit
     for _, layer in ipairs(a.layers) do
         local d = layer.spec
         layer.at = (layer.at + dt * d.speed * (1 + 3 * a.energy) / d.period) % 1
@@ -248,7 +255,13 @@ local function DrawFlow(a, dt)
                 t:SetTexCoord(u, u + level * part, d.mirrored and 1 or 0, d.mirrored and 0 or 1)
             end
             if newColor then
-                if d.blend == "BLEND" then t:SetVertexColor(r * 0.12, g * 0.12, b * 0.12) else t:SetVertexColor(Light(r, 0.12), Light(g, 0.12), Light(b, 0.12)) end
+                local early = Early(a, i, FLOW)
+                local tr, tg, tb = motion.Lerp(r, YELLOW[1], early), motion.Lerp(g, YELLOW[2], early), motion.Lerp(b, YELLOW[3], early)
+                if d.blend == "BLEND" then
+                    t:SetVertexColor(tr * 0.12, tg * 0.12, tb * 0.12)
+                else
+                    t:SetVertexColor(Light(tr, 0.12), Light(tg, 0.12), Light(tb, 0.12))
+                end
             end
         end
     end
@@ -263,7 +276,7 @@ local function DrawFront(a, now)
     Fade(a.crest, on * (0.6 + 0.4 * a.energy))
     Fade(a.haloEnd, on * (0.4 + 0.5 * a.flash))
     if on == 0 then return end
-    local early = a.zone and a.lit * motion.Clamp((a.zone - fill) * N + 0.5) or 0
+    local early = Early(a, fill * N + 0.5, N)
     local r, g, b = motion.Lerp(a.color[1], YELLOW[1], early), motion.Lerp(a.color[2], YELLOW[2], early), motion.Lerp(a.color[3], YELLOW[3], early)
     if a.front.r ~= r or a.front.g ~= g or a.front.b ~= b then
         a.front.r, a.front.g, a.front.b = r, g, b

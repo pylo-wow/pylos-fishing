@@ -82,8 +82,8 @@ local function HideBuffTip(self)
 end
 
 local COLORS = {
-    blue = { 0.4, 0.7, 1 }, yellow = { 1, 0.82, 0.1 }, green = { 0.2, 0.9, 0.3 }, red = { 0.9, 0.3, 0.2 }, grey = { 0.5, 0.5, 0.5 },
-    -- blue: running, yellow: a press casts again, grey: waiting for you
+    blue = { 0.4, 0.7, 1 }, yellow = { 1, 0.82, 0.1 }, green = { 0.2, 0.9, 0.3 }, red = { 0.9, 0.3, 0.2 }, grey = { 0.5, 0.5, 0.5 }, orange = { 1, 0.55, 0.15 },
+    -- blue: running, orange: a mount, yellow: a press casts again, grey: waiting for you
 }
 
 ---------------- The frame
@@ -406,11 +406,14 @@ end
 ---------------- Drawing
 
 local spanWidth
--- the start of the bar, where the key casts again; none without `first`
+-- the first seconds of the cast, in which the key casts again; none without `first`
 local function DrawSpan(first, duration)
     spanWidth = first and math.min(BAR_WIDTH, first / duration * BAR_WIDTH) or nil
     if spanWidth then recast:SetWidth(spanWidth) end
 end
+
+-- the bar of a cast runs down, all others always fill up
+local function Drains() return fm.db.castDrain and cast ~= nil and not act end
 
 local odds = "" -- the chance to land a hooked fish here
 local function ReadOdds()
@@ -436,12 +439,14 @@ end
 -- in the arc look a lure and a meal have an arc and an icon of their own at the right: "lure", "food" or nil
 local function OwnArc() return look == "arcs" and act and (act.kind == "lure" or act.kind == "food") and act.kind or nil end
 
--- part: how full, 0 to 1; outcome: "done", "failed" or nil while it runs; since, length: the bar grows by itself.
+-- part: how full, 0 to 1; outcome: "done", "failed" or nil while it runs; since, length: the bar moves by
+-- itself. A cast runs down (Drains), then `part` is what has gone.
 local function Draw(name, right, color, part, text, outcome, since, length)
     local about, now = act or cast, GetTime()
     local own = OwnArc()
     want.own, want.ownPart, want.ownSince, want.ownLength = own, part, since, length -- it fills its own arc, that of the cast stays empty
     if own then right, color, part, since, length = odds, "grey", 0, nil, nil end -- the seconds stand at its icon (Working)
+    local down = Drains()
     local other = about ~= want.about
     if other or outcome ~= want.outcome then
         if fresh or not about then -- nothing began and nothing ended
@@ -452,10 +457,10 @@ local function Draw(name, right, color, part, text, outcome, since, length)
     Say(title, fm.L(name))
     Say(value, right, not other and outcome == want.outcome)
     Say(statusText, fm.L(text))
-    if color ~= want.color or since ~= want.since or not since and part ~= want.part then
+    if color ~= want.color or since ~= want.since or not since and part ~= want.part or down ~= want.down then
         blend = not fresh and { t0 = now, w = seen.w, color = { unpack(seen.color) }, ground = { unpack(seen.ground) } } or nil
     end
-    want.about, want.outcome, want.color, want.part, want.since, want.length = about, outcome, color, part, since, length
+    want.about, want.outcome, want.color, want.part, want.since, want.length, want.down = about, outcome, color, part, since, length, down
     want.turn = outcome ~= nil or not about -- nothing runs: the key waits for you
 end
 
@@ -482,7 +487,7 @@ local function DrawCast(elapsed, duration, unit, title_, failed)
     DrawSpan()
     if act.result == "done" then return Draw(act.name or title_, "", "green", 1, StepText(), "done") end
     if act.result == "failed" then return Draw(act.name or title_, "", "red", elapsed / duration, failed, "failed") end
-    Draw(act.name or title_, unit:format(duration - elapsed), "blue", nil, NextText(), nil, act.start, duration)
+    Draw(act.name or title_, unit:format(duration - elapsed), act.kind == "mount" and "orange" or "blue", nil, NextText(), nil, act.start, duration)
 end
 
 -- the whole bar is the time until the buff arrives, the rest of the meal does not matter
@@ -618,8 +623,17 @@ local function DrawBar(shift, g)
     fill:SetWidth(w)
     fill:SetColorTexture(seen.color[1], seen.color[2], seen.color[3], 1)
     spark:SetAlpha(seen.spark * 0.8)
+    if recast.high ~= seen.high then -- running down it is over the fill, only as much as is left of it; else under it
+        recast.high = seen.high
+        recast:SetColorTexture(1, 0.82, 0.1, seen.high and 1 or 0.35)
+        recast:SetDrawLayer("ARTWORK", seen.high and 3 or 1)
+    end
+    if spanWidth then recast.at = seen.high and BAR_WIDTH - spanWidth or 0 end -- it stays there while it fades
+    local at = recast.at or 0
+    recast:SetPoint("LEFT", bar, "LEFT", at, 0)
+    if seen.high then recast:SetWidth(math.max(1, w - at)) elseif spanWidth then recast:SetWidth(spanWidth) end
     recast:SetAlpha(seen.span)
-    recast:SetShown(seen.span > 0)
+    recast:SetShown(seen.span > 0 and (not seen.high or w > at + 1))
     bar:SetPoint("TOPLEFT", 51 + shift, -22) -- the fill hangs on it
     local half = math.min(18, w / 2)
     for _, side in ipairs(sheen) do
@@ -637,6 +651,7 @@ local function PartOf(now, since, length, part) return since and motion.Clamp((n
 
 local function StepBar(now, dt)
     local part = PartOf(now, want.since, want.length, want.part)
+    if want.down then part = 1 - part end
     local w, color = math.max(1, part * BAR_WIDTH), COLORS[want.color] or COLORS.grey
     local ground = color == COLORS.yellow and COLORS.blue or color -- of an empty arc: yellow is only what fills it
     if blend and not blend.length then -- the further it has to empty, the longer it takes
@@ -656,7 +671,7 @@ local function StepBar(now, dt)
         for i = 1, 3 do seen.color[i], seen.ground[i] = color[i], ground[i] end
     end
     seen.w = w
-    seen.spark = motion.Toward(seen.spark, want.since and part < 1 and 1 or 0, dt, motion.FADE)
+    seen.spark = motion.Toward(seen.spark, want.since and part > 0 and part < 1 and 1 or 0, dt, motion.FADE)
     seen.span = motion.Toward(seen.span, spanWidth and 1 or 0, dt, motion.FADE)
 
     if not want.outcome then seen.effect = motion.Toward(seen.effect, 0, dt, motion.FADE) end -- the next thing runs
@@ -666,6 +681,7 @@ local function StepBar(now, dt)
     local shift = s < 1 and 3 * seen.effect * math.sin(s * 6 * math.pi) * (1 - s) or 0
     local g = sheenAt and (now - sheenAt) / motion.SHEEN or 1
     if g >= 1 then sheenAt = nil end
+    if spanWidth then seen.high = want.down end -- the yellow part: at the end of the bar when that runs down
     if look ~= "arcs" then DrawBar(shift, g) return end
     seen.part, seen.over = w > 1 and w / BAR_WIDTH or 0, want.outcome ~= nil
     seen.zone, seen.shift, seen.sheen = spanWidth and spanWidth / BAR_WIDTH, shift, g < 1 and g or nil
@@ -753,7 +769,7 @@ local function DrawFinishedCast(duration)
 end
 
 local function DrawRunningCast(elapsed, duration)
-    if elapsed < fm.line.FIRST then return Draw("Too early for a bite", odds, "yellow", nil, "Press to cast again", nil, cast.start, duration) end
+    if elapsed < fm.line.FIRST then return Draw("Too early for a bite", odds, Drains() and "blue" or "yellow", nil, "Press to cast again", nil, cast.start, duration) end
     Draw("Line is out", odds, "blue", nil, NextText("Wait for the bite"), nil, cast.start, duration)
 end
 
