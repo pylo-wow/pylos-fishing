@@ -24,10 +24,25 @@ function fm.Ping()
     if PlaySound then pcall(PlaySound, id) end
 end
 
+-- the game's own place for warnings is hidden in immersion mode
+local own
+local function OwnWarning(text)
+    if not own then
+        own = fm.Root():CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+        own:SetPoint("TOP", 0, -180)
+    end
+    own:SetText(text)
+    own:Show()
+    own.till = GetTime() + 5
+    C_Timer.After(5.1, function() if GetTime() >= own.till then own:Hide() end end)
+end
+
 function fm.Alert(text)
     text = fm.L(text)
     fm.Print(text)
-    if RaidNotice_AddMessage and RaidWarningFrame and ChatTypeInfo then
+    if fm.zenActive then
+        OwnWarning(text)
+    elseif RaidNotice_AddMessage and RaidWarningFrame and ChatTypeInfo then
         pcall(RaidNotice_AddMessage, RaidWarningFrame, text, ChatTypeInfo.RAID_WARNING)
     end
     if PlaySound and not (fm.db and fm.db.alertSound == false) then

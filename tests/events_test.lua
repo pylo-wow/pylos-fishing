@@ -150,5 +150,16 @@ RaidNotice_AddMessage = function() error("no") end
 RaidWarningFrame, ChatTypeInfo = {}, { RAID_WARNING = {} }
 fm.Alert("x"); fm.Ping()
 H.eq(table.concat(sounds, ","), "8959,3175", "sounds")
+do -- in immersion mode a text of its own, gone after a while
+    local line, later = {}, {}
+    function line:SetPoint() end function line:SetText(t) self.text = t end
+    function line:Show() self.shown = true end function line:Hide() self.shown = false end
+    local now, clock, timer = 100, GetTime, C_Timer
+    GetTime, C_Timer = function() return now end, { After = function(_, fn) later[#later + 1] = fn end }
+    fm.Root, fm.zenActive = function() return { CreateFontString = function() return line end } end, true
+    fm.Alert("one"); H.eq(line.text, "one", "on the screen"); now = 103; fm.Alert("two")
+    now = 105.1; later[1](); H.eq(line.shown, true, "the second one has its time"); now = 108.1; later[2](); H.eq(line.shown, false, "over")
+    GetTime, C_Timer, fm.zenActive = clock, timer, nil
+end
 
 print("core tests ok")

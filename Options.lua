@@ -112,6 +112,8 @@ local function fishing()
         { name = "Fishing mode", options = {
             { kind = "check", field = "equipMode", label = "Pole in hand starts it",
               tip = "Putting on a pole starts fishing mode. In a fight it waits." },
+            { kind = "check", field = "walkWarn", label = "Warn before water walking ends",
+              tip = "A warning on the screen, in the chat and as a sound 30 seconds before it ends. 10 seconds before when the cast key drinks the draught by itself." },
             { kind = "check", field = "autoOpen", label = "Open containers", changed = remacro, idle = noAutoLoot,
               tip = "Chests, crates and clams in your bags open by themselves, about 3 seconds into a cast and in pauses. Needs auto loot and 5 free bag slots." },
             { kind = "check", field = "autoGear", label = "Wear fishing gear",
