@@ -34,7 +34,7 @@ end
 
 -- the arcs of the style that is chosen, they take over what the others showed; true: it has changed
 local function Choose()
-    local chosen = STYLES[fm.db.arcStyle] and fm.db.arcStyle or "liquid"
+    local chosen = STYLES[fm.db.arcStyle] and fm.db.arcStyle or "clean"
     if chosen == style then return false end
     local old, simple = arcs, chosen == "simple"
     local function New(spec)
