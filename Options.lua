@@ -216,12 +216,12 @@ settings.CAST = {
       options = { { "left", "Left" }, { "right", "Right" } } },
     { kind = "color", color = "cast", label = "Cast", section = "Bar colors" },
     { kind = "color", color = "mount", label = "Mount", section = "Bar colors" },
-    { kind = "check", field = "arcIconColors", label = "Lure and food in icon colors", section = "Bar colors" },
-    { kind = "color", color = "lure", label = "Lure", section = "Bar colors", idle = byIcon },
-    { kind = "color", color = "food", label = "Food", section = "Bar colors", idle = byIcon },
     { kind = "color", color = "early", label = "Too early for a bite", section = "Bar colors" },
     { kind = "color", color = "good", label = "Catch, done", section = "Bar colors" },
     { kind = "color", color = "bad", label = "Failed, runs out", section = "Bar colors" },
+    { kind = "check", field = "arcIconColors", label = "Lure and food in icon colors", section = "Bar colors" },
+    { kind = "color", color = "lure", label = "Lure", section = "Bar colors", idle = byIcon },
+    { kind = "color", color = "food", label = "Food", section = "Bar colors", idle = byIcon },
 }
 
 local function display()

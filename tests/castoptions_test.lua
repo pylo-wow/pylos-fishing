@@ -42,7 +42,7 @@ local function Shown() -- the fields of the rows, from the top
     for _, o in ipairs(fm.settings.CAST) do if fm.settings.Row(o).frame.shown then out[#out + 1] = o.field or o.color end end
     return table.concat(out, " ")
 end
-local COLORS = " cast mount arcIconColors lure food early good bad"
+local COLORS = " cast mount early good bad arcIconColors lure food"
 assert(Shown() == "castLook themeCast castScale catchEffects catchOpacity" .. COLORS, Shown())
 local high = win.h
 assert(win.at[1] == "TOPLEFT" and win.at[4] == 1170, "right of it")
