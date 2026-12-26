@@ -87,9 +87,9 @@ function worth.Average(id)
     if n > 0 then return fm.data.RARE[id] and worth.Of(id) or sum / n, n end -- a trophy: what was noted may be an auction price
 end
 
--- A catch is special by how much more it is worth than usual (Flight.lua): than the median of the zone's last catches, a line out of a
--- container than what that kind gives on average. Until enough are known only the quality counts.
-local CATCH_STEPS, BOX_STEPS = { 2, 10, 30 }, { 1, 2, 4 } -- so many times the usual
+-- A catch is special by how much more it is worth than usual (Flight.lua): than the median of the zone's last catches, what comes out of
+-- a container than what that kind gives on average. Until enough are known only the quality counts.
+local CATCH_STEPS, BOX_STEPS = { 3, 15, 30 }, { 1, 2, 4 } -- so many times the usual
 local CATCHES, OPENINGS_MIN = 100, 5
 worth.CATCHES_MIN = 10
 local LEAST = 100 -- below 1 silver nothing is special, however little is usual

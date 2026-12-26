@@ -404,7 +404,8 @@ do
     played = {}; listeners.CATCH({ { id = 5, qty = 1 } }); Run(0.5); listeners.CATCH_MORE({ { id = 60, qty = 1 } }); Run(8); assert(table.concat(played, ",") == "31578,118238", "a better one joins: " .. table.concat(played, ","))
     played = {}; listeners.CATCH({ { id = 4, qty = 1 }, { id = 2, qty = 1 } }); Run(8); assert(table.concat(played, ",") == "31578", "none of its lines, but all of it: " .. table.concat(played, ","))
     played = {}; listeners.CATCH({ { id = 4, qty = 1 } }); Run(0.5); listeners.CATCH_MORE({ { id = 4, qty = 1 } }); Run(8); assert(table.concat(played, ",") == "31578", "more of the same joins")
-    played = {}; listeners.CONTAINER_OPENED(5000, { { id = 4, qty = 1 }, { id = 2, qty = 1 } }); Run(9); assert(#played == 0, "out of a container: its best line")
+    played = {}; listeners.CONTAINER_OPENED(5000, { { id = 4, qty = 1 }, { id = 2, qty = 1 } }); Run(9); assert(table.concat(played, ",") == "31578", "out of a container: all of it too")
+    played = {}; local one = {}; listeners.CONTAINER_OPENED(5000, { { id = 4, qty = 1 } }, one); Run(0.2); listeners.CONTAINER_COINS(5000, 200, one); Run(9); assert(table.concat(played, ",") == "31578", "with its coins, one sound: " .. table.concat(played, ","))
     played = {}; ns.db.catchSound = false; listeners.CATCH({ { id = 600, qty = 1 } }); Run(8); assert(#played == 0 and not stage.shown, "switched off"); ns.db.catchSound = nil; PlaySound = nil
 end
 ns.mode.on = nil

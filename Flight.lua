@@ -642,8 +642,8 @@ local function ShowItems(items, fx, session, append, boxID, opening)
         end
     end
     Sort(b.cards, b.marks) -- more of the same window may be worth more
-    -- by the whole catch, of a container by its best line; never less than the best item
-    b.step = TierOf(1, b.box and 0 or b.total, b.marks)
+    -- by the whole catch or all that was in the container; never less than the best item
+    b.step = TierOf(1, b.total, b.marks)
     for _, c in ipairs(b.cards) do b.step = math.max(b.step, c.tier) end
     for i, c in ipairs(b.cards) do c.at = c.at or (#b.cards - i) * (CARD_H + CARD_GAP) end
     local hold = b.fx.hold
