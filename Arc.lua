@@ -17,6 +17,7 @@ local DRIFT = {                 -- bottom to top; period: how long the picture i
     { file = "arcveins.tga", period = 120, speed = 11, blend = "ADD" },
     { file = "arcveins.tga", period = 190, speed = 19, blend = "ADD", mirrored = true },
 }
+local LINE = 1.6                -- half the width of a thin line with its soft sides
 local EMPTY = 0.34              -- how bright its ground is, to be seen at night too
 local YELLOW = { 1, 0.82, 0.1 } -- where the key casts again
 
@@ -41,21 +42,34 @@ function arc.Point(a, s, off) return Curve(a, a.depth - a.thick / 2, s, off or 0
 -- corner 1 and 2: where the piece begins, 3 and 4: where it ends, there at `s`; odd: the upper edge of the picture, outside
 local function SetCorner(a, t, corner, s)
     local ends, outside = corner > 2, corner % 2 == 1
-    local wide = t.pad * (1 - (a.simple and 0.75 or 1) * (2 * s - 1) ^ 2)
-    local x, y = Curve(a, outside and a.depth or a.depth - a.thick, s, outside and wide or -wide)
+    local x, y
+    if t.along then
+        x, y = Curve(a, t.along, s, outside and t.pad or -t.pad)
+    else
+        local wide = t.pad * (1 - (a.simple and 0.75 or 1) * (2 * s - 1) ^ 2)
+        x, y = Curve(a, outside and a.depth or a.depth - a.thick, s, outside and wide or -wide)
+    end
     t:SetVertexOffset(corner, x - t.midX + (ends and -1 or 1), y - t.midY + (outside and -1 or 1))
 end
 
--- `i` of `n` along the arc; `pad`: so much wider on both sides, less towards the tips
-local function Piece(a, parent, i, n, file, sublevel, blend, pad)
+-- `i` of `n` along the arc; `pad`: so much wider on both sides, less towards the tips. `along`: a line as wide as `pad` on both
+-- sides everywhere, on the circle that reaches so far out.
+local function Piece(a, parent, i, n, file, sublevel, blend, pad, along)
     local t = parent:CreateTexture(nil, "ARTWORK", nil, sublevel)
     t:SetTexture(MEDIA .. file, n > 1 and "REPEAT" or "CLAMP", "CLAMP")
     t:SetBlendMode(blend)
     if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false); t:SetTexelSnappingBias(0) end
-    t.pad, t.midX, t.midY = pad, arc.Point(a, (i - 0.5) / n)
+    t.pad, t.along, t.midX, t.midY = pad, along, arc.Point(a, (i - 0.5) / n)
     t:SetSize(2, 2)
     t:SetPoint("CENTER", a.f, "CENTER", t.midX, t.midY)
     for corner = 1, 4 do SetCorner(a, t, corner, (corner > 2 and i or i - 1) / n) end
+    return t
+end
+
+-- A thin line fades at the tips: narrower than a pixel it would fall to pieces.
+local function Line(a, parent, i, sublevel, blend, alpha, along)
+    local t = Piece(a, parent, i, N, "arcline.tga", sublevel, blend, LINE, along)
+    t:SetAlpha(alpha * math.min(1, 7 * math.min(i - 0.5, N - i + 0.5) / N))
     return t
 end
 
@@ -83,7 +97,10 @@ local function Liquid(a, inset)
         a.layers[k] = layer
     end
     if a.empty ~= "line" then
-        for i = 1, N do Piece(a, a.top, i, N, "arcglass.tga", 2, "ADD", 0):SetAlpha(0.3) end
+        for i = 1, N do
+            Line(a, a.top, i, 2, "ADD", 0.36, a.depth - 0.5)
+            Line(a, a.top, i, 2, "ADD", 0.18, a.depth - a.thick + 0.5)
+        end
     end
     a.haloEnd = Piece(a, a.f, 1, 1, "arcsoftend.tga", 1, "ADD", 11)
     a.front, a.crest = Piece(a, a.top, 1, 1, "arcfront.tga", 0, "BLEND", inset), Piece(a, a.top, 1, 1, "arccrest.tga", 1, "ADD", inset)
@@ -112,10 +129,12 @@ function arc.New(parent, spec)
         a.top:SetFrameLevel(a.f:GetFrameLevel() + 2)
     end
     for i = 1, N do
-        a.pieces[i] = { track = Piece(a, a.f, i, N, "arcband.tga", 0, "BLEND", a.empty == "line" and -0.42 * a.thick or 1), halo = Piece(a, a.f, i, N, "arcsoft.tga", 1, "ADD", 11),
+        a.pieces[i] = { track = a.empty == "line" and Line(a, a.f, i, 0, "BLEND", 0.85, a.depth - a.thick / 2)
+            or Piece(a, a.f, i, N, "arcband.tga", 0, "BLEND", 1),
+            halo = Piece(a, a.f, i, N, "arcsoft.tga", 1, "ADD", 11),
             body = Piece(a, a.f, i, N, a.simple and "arcband.tga" or "arcbody.tga", 2, "BLEND", a.simple and 1 or inset),
             core = Piece(a, a.f, i, N, "arcsoft.tga", 4, "ADD", a.simple and 0 or inset) }
-        a.pieces[i].track:SetAlpha(a.empty == "none" and 0 or a.empty == "line" and 0.8 or 0.72)
+        if a.empty ~= "line" then a.pieces[i].track:SetAlpha(a.empty == "none" and 0 or 0.72) end
         a.pieces[i].filled = { a.pieces[i].body, a.pieces[i].core }
     end
     if not a.simple then Liquid(a, inset) end

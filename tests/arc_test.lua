@@ -93,5 +93,6 @@ local function Style(empty) return fm.arc.New(nil, { tip = 128, height = 95, dep
 local bare, line = Style("none"), Style("line")
 fm.arc.Draw(bare, 1); assert(bare.pieces[9].track.setalpha[1] == 0, "nothing behind the glass")
 bare.alarm = 1; fm.arc.Draw(bare, 1); assert(bare.pieces[9].track.setalpha[1] > 0.5, "low: red all the same")
-line.alarm = 1; fm.arc.Draw(line, 1); assert(line.pieces[9].track.pad < -6 and line.pieces[9].track.setvertexcolor[1] <= 1, "thin")
+line.alarm = 1; fm.arc.Draw(line, 1); 
+local thin = line.pieces[1].track; assert(thin.along == 40.5 and thin.pad < 3 and thin.setalpha[1] < line.pieces[9].track.setalpha[1], "thin, it fades at the tips")
 print("arc tests ok")

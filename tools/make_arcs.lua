@@ -1,6 +1,7 @@
 -- Draws the pictures of the arcs, Media/arc*.tga (Arc.lua). Run: luajit tools/make_arcs.lua Media
 -- Along the picture (u) is along the arc, from the lower tip up; across it (v) is from the outside in. White or grey, the arc
--- gives the color; the shape is in the alpha. 32 bit, not packed, sides are powers of two.
+-- gives the color; the shape is in the alpha. 32 bit, not packed, sides are powers of two. They have no smaller copies (mipmaps), so
+-- one must not be much finer than it is shown (about 1.3 pixels to a unit), or thin lines in it become steps.
 local OUT = (arg[1] or "Media") .. "/"
 
 local function Tga(name, w, h, f)
@@ -8,8 +9,12 @@ local function Tga(name, w, h, f)
     local function Byte(v) return math.max(0, math.min(255, math.floor(255 * v + 0.5))) end
     for y = 0, h - 1 do
         for x = 0, w - 1 do
-            local alpha, grey = f((x + 0.5) / w, (y + 0.5) / h)
-            local g = Byte(grey or 1)
+            local alpha, grey = 0, 0
+            for k = 0, 15 do -- the mean of 16 places in it
+                local one, tone = f((x + (k % 4 + 0.5) / 4) / w, (y + (math.floor(k / 4) + 0.5) / 4) / h)
+                alpha, grey = alpha + one / 16, grey + (tone or 1) / 16
+            end
+            local g = Byte(grey)
             rows[#rows + 1] = string.char(g, g, g, Byte(alpha))
         end
     end
@@ -52,13 +57,13 @@ Tga("arcglow", 64, 64, function(u, v)
     return Bell(r, 0.17) * Smooth((0.5 - r) / 0.15)
 end)
 -- the liquid, round like a pipe: dark at its sides, lightest a little outside of its middle
-Tga("arcbody", 8, 64, function(_, v) return Rim(v, 0.12), 0.42 + 0.58 * Bell(v - 0.42, 0.34) end)
--- the glass over it: a line of light on both rims, fainter inside. They are what one takes for the width of an empty arc.
-Tga("arcglass", 8, 64, function(_, v) return (Bell(v - 0.07, 0.05) + 0.45 * Bell(v - 0.93, 0.05)) * Rim(v, 0.04) end)
+Tga("arcbody", 8, 32, function(_, v) return Rim(v, 0.12), 0.42 + 0.58 * Bell(v - 0.42, 0.34) end)
+-- a thin line: the rims of the glass, or what is empty
+Tga("arcline", 8, 8, function(_, v) return Bell(v - 0.5, 0.21) * Rim(v, 0.12) end)
 -- fine threads that run along the arc and wind around each other
 do
     local bend, one, two = Noise(11, 6), Noise(23, 5), Noise(37, 9)
-    Tga("arcveins", 256, 64, function(u, v)
+    Tga("arcveins", 256, 32, function(u, v)
         local w = 0.55 * bend(6 * u, 2.2 * v)
         local a = (1 - math.abs(one(5 * u + 0.5 * w, 2.6 * v + w))) ^ 9
         local b = (1 - math.abs(two(9 * u + w, 3.4 * v + 7 + w))) ^ 11
@@ -68,16 +73,16 @@ end
 -- large dark clouds between them
 do
     local bend, one, two = Noise(5, 4), Noise(41, 4), Noise(53, 9)
-    Tga("arcclouds", 256, 64, function(u, v)
+    Tga("arcclouds", 256, 32, function(u, v)
         local w = 0.6 * bend(4 * u, 1.5 * v)
         return Smooth(0.42 + 1.1 * one(4 * u + w, 1.8 * v + w) + 0.4 * two(9 * u, 3 * v + w)) * Rim(v, 0.1)
     end)
 end
 -- the surface of the liquid at its upper end, a little arched. It is as high everywhere on the arc: flat where that is wide, round
 -- where it is narrow.
-Tga("arcfront", 64, 64, function(u, v) return Smooth((0.94 - 0.1 * (2 * v - 1) ^ 2 - u) / 0.1) * Rim(v, 0.12) * Smooth(u / 0.48), 0.42 + 0.58 * Bell(v - 0.42, 0.34) end)
+Tga("arcfront", 32, 32, function(u, v) return Smooth((0.94 - 0.1 * (2 * v - 1) ^ 2 - u) / 0.1) * Rim(v, 0.12) * Smooth(u / 0.48), 0.42 + 0.58 * Bell(v - 0.42, 0.34) end)
 -- and the light on it: brightest right at the edge, fading downwards
-Tga("arccrest", 64, 64, function(u, v)
+Tga("arccrest", 32, 32, function(u, v)
     local d = 0.94 - 0.1 * (2 * v - 1) ^ 2 - u
     return (0.8 * Bell(d - 0.05, 0.06) + 0.35 * Smooth(1 - math.max(0, d) / 0.8) ^ 2 * Smooth((d + 0.03) / 0.08)) * Rim(v, 0.16) * Smooth(u / 0.2)
 end)
