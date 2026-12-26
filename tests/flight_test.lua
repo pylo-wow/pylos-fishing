@@ -139,6 +139,20 @@ local top = Card("icon32").y
 for id = 33, 35 do assert(Card("icon" .. id).y < top, "newest nearest the cast bar") end
 Run(8); assert(not stage.shown, "all gone")
 
+-- a fish that got away: its line right above the bar, the catches make room, it dives and is gone
+listeners.CATCH({ { id = 21, qty = 1 } }); Run(0.5)
+local before = Card("icon21").y
+listeners.ESCAPE(); Run(0.8)
+local lost = Card("Interface/Icons/INV_Misc_Fish_02")
+assert(lost.name.text == "Got away" and lost.worth.text == "Skill too low" and lost.y > 126 and lost.y < Sum().y and Card("icon21").y > before, "under the catch")
+Run(0.95); assert(lost.pic.y > lost.y and lost.body.alpha < 1, "it leaps")
+Run(0.5); assert(lost.pic.y < lost.y, "and dives"); Run(0.4); assert(not lost.shown, "gone")
+Run(3); assert(not stage.shown)
+listeners.CAST_RESULT("early"); listeners.CAST_RESULT("cut"); listeners.CAST_RESULT("escape"); assert(not stage.shown, "no fish missed, or shown already")
+listeners.CAST_RESULT("missed"); Run(0.5); assert(lost.shown and lost.name.text == "No catch" and lost.worth.text == "", "nothing on the hook")
+Run(4); assert(not stage.shown)
+ns.db.catchEffects = false; listeners.ESCAPE(); assert(not stage.shown, "switched off"); ns.db.catchEffects = true
+
 -- more kinds than cards: the rest still counts in the total
 local many = {}
 for id = 10, 16 do many[#many + 1] = { id = id, qty = 1 } end

@@ -20,6 +20,7 @@ end
 
 function line.Note(kind)
     if line.cast then line.cast.note = kind end
+    if kind == "escape" then fm.Fire("ESCAPE") end -- at once, the result waits for loot
 end
 
 local function finish(cast, result)

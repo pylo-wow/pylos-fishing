@@ -1,5 +1,5 @@
 -- Effects that fly between the windows. A catch stands above the cast bar like a receipt, a line per kind and the total, then its icons fly to
--- their rows in the caught list. A skill-up sends a light around the cast bar into the skill bar. Start and target are read every frame, so the
+-- their rows in the caught list. A fish that got away wriggles there and dives. A skill-up sends a light around the cast bar into the skill bar. Start and target are read every frame, so the
 -- windows can be moved while it runs.
 
 local _, fm = ...
@@ -53,6 +53,8 @@ local EMIT = 110                 -- per second from the light
 local BURST = 45                 -- sparks when it lands
 local GRAVITY = 140              -- units per second squared
 local ABOVE_BAR = 18              -- of the catch display over the cast bar
+local MISS = { hold = 1.7, dive = 0.6, icon = 24, rise = 76, fall = 104, aside = 30 } -- seconds, units; rise - fall: down to the bar's edge
+local WATER, RED = { 0.35, 0.7, 1 }, { 1, 0.35, 0.3 }
 local FALLBACK = { 0, -140 }     -- from the screen center, without a cast bar
 
 local stage                      -- shown only while something moves
@@ -63,6 +65,7 @@ local spareSums = {}
 local spareBoxes = {}
 local above                      -- a frame over the cards for sparks and light
 local base                       -- { x, y }: top middle of the cast bar, kept while the bar is hidden
+local miss                       -- { f, at, splashed }: the line of the fish that got away
 local light                      -- { t0, lap, fx, fy }
 local head, glow                 -- its core and halo, the glow on the skill bar
 local sparks, spare = {}, {}
@@ -204,6 +207,9 @@ local function Origin(b)
     local x, y = Base()
     return x, y + ABOVE_BAR + (b.lift or 0)
 end
+
+-- what the line of a lost fish takes under the catches
+local function MissRoom() return miss and miss.at and (CARD_H + BATCH_GAP) * Scale() or 0 end
 
 -- lines that have not left yet
 local function Standing(b)
@@ -578,7 +584,7 @@ local function ShowItems(items, fx, session, append, boxID)
     local b = batch
     if not (append and b and not b.gone and not b.box) then
         -- older catches slide up; they do not end when a new one comes
-        b = { cards = {}, total = 0, more = 0, fx = fx, marks = fm.worth.Marks((fm.Whereabouts()), boxID), born = now, countAt = now, countFrom = 0, shown = 0, lift = 0, live = 0, dim = 1 }
+        b = { cards = {}, total = 0, more = 0, fx = fx, marks = fm.worth.Marks((fm.Whereabouts()), boxID), born = now, countAt = now, countFrom = 0, shown = 0, lift = MissRoom(), live = 0, dim = 1 }
         batch = b
         batches[#batches + 1] = b
         if boxID then -- the lines and the total wait until the container goes off
@@ -624,6 +630,49 @@ local function ShowItems(items, fx, session, append, boxID)
     for slot, c in ipairs(b.cards) do c.leaveAt = now + hold + (slot - 1) * b.fx.stagger end
     MakeRoom(now)
     if holding and fm.Redraw then fm.Redraw() end -- the new row is drawn invisible
+    stage:Show()
+end
+
+-- It wriggles in jerks, leaps and dives behind the cast bar.
+local function StepMiss(now)
+    if not (miss and miss.at) then return end
+    local f, age = miss.f, now - miss.at
+    local e = Clamp((age - MISS.hold) / MISS.dive)
+    local x, y = Base()
+    f.k = Scale()
+    f.pic.k = f.k
+    y = y + (ABOVE_BAR + CARD_H / 2) * f.k
+    local fishX = x + (MISS.aside * e - (WIDTH - ICON_SIZE) / 2) * f.k
+    if e >= 0.9 and not miss.splashed then
+        miss.splashed = true
+        for _ = 1, 30 do Emit(fishX, y - (ABOVE_BAR + CARD_H / 2) * f.k, 0, 70, 60, WATER) end
+    end
+    if e >= 1 then miss.at = nil; f:Hide() return end
+    f:SetScale(f.k)
+    PlaceAt(f, x, y)
+    f:SetAlpha(Clamp(age / POP))
+    f.body:SetAlpha(1 - e)
+    local size = MISS.icon * BackOut(Clamp(age / POP))
+    f.pic:SetSize(size, size)
+    f.pic:SetAlpha(Clamp((1 - e) / 0.15))
+    f.icon:SetRotation(e > 0 and -2.2 * e or math.sin(age * 24) * 0.35 * math.abs(math.sin(age * 3)))
+    PlaceAt(f.pic, fishX, y + (MISS.rise * e - MISS.fall * e * e) * f.k)
+    f:Show()
+end
+
+local function ShowMiss(title, why)
+    if not fm.db.catchEffects then return end
+    if not miss then
+        miss = { f = NewCard() }
+        local f = miss.f
+        f.rays:Hide(); f.flash:Hide(); f.rim:Hide()
+        f.icon:SetTexture("Interface/Icons/INV_Misc_Fish_02")
+        f.name:SetTextColor(RED[1], RED[2], RED[3])
+        f.worth:SetTextColor(0.6, 0.6, 0.6)
+    end
+    miss.f.name:SetText(L(title))
+    miss.f.worth:SetText(why and L(why) or "")
+    miss.at, miss.splashed = GetTime(), nil
     stage:Show()
 end
 
@@ -722,7 +771,7 @@ end
 
 -- Every older catch slides to its place and is a little fainter.
 local function Stack(dt)
-    local up, rank = 0, 0
+    local up, rank = MissRoom(), 0
     for i = #batches, 1, -1 do
         local b = batches[i]
         b.lift = b.lift + (up - b.lift) * math.min(1, dt * LIFT_SPEED)
@@ -758,12 +807,13 @@ local function Step()
             StepSum(b, now)
         end
     end
+    StepMiss(now)
     Stack(dt)
     lastStep = now
     if light and not StepLight(now - light.t0, dt) then EndLight() end
     local revealing = fm.cardReveal.Step(now, dt) -- before the sparks, its burst moves at once
     StepSparks(dt)
-    if #icons == 0 and #batches == 0 and not light and #sparks == 0 and not revealing then stage:Hide() lastStep = nil end
+    if #icons == 0 and #batches == 0 and not (miss and miss.at) and not light and #sparks == 0 and not revealing then stage:Hide() lastStep = nil end
 end
 
 -- nil before the login
@@ -802,6 +852,7 @@ local function Build()
             end
             for i = #batches, 1, -1 do DropBatch(batches[i]) end
             batch = nil
+            if miss then miss.at = nil; miss.f:Hide() end
             fm.cardReveal.Reset()
             EndLight()
             for i = #sparks, 1, -1 do
@@ -820,4 +871,6 @@ fm.Listen("CATCH_MORE", function(extra, _, session) ShowItems(extra, CATCH_FX, s
 fm.Listen("CONTAINER_OPENED", function(cid, items)
     if fm.mode.on and #items > 0 then ShowItems(items, OPENED_FX, nil, false, cid) end
 end)
+fm.Listen("ESCAPE", function() ShowMiss("Got away", "Skill too low") end)
+fm.Listen("CAST_RESULT", function(result) if result == "missed" then ShowMiss("No catch") end end)
 fm.Listen("SKILL_UP", StartLight)

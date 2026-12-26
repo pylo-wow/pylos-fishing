@@ -230,7 +230,7 @@ local function display()
         } },
         { name = "Effects", options = {
             { kind = "check", field = "catchEffects", label = "Catch display and skill-up light",
-              tip = "Name, value and total of a catch above the cast timer, then the icons fly into the window; a skill-up lights the cast timer." },
+              tip = "Name, value and total of a catch above the cast timer, then the icons fly into the window; a fish that gets away dives back. A skill-up lights the cast timer." },
             { kind = "check", field = "catchSound", label = "Sound of valuable catches", dep = "catchEffects",
               tip = "For a green item or a catch worth much more than usual in the zone, in three steps: the more it is worth, the bigger the sound." },
             { kind = "check", field = "cardReveal", label = "Collector card reveal",

@@ -130,7 +130,7 @@ de["Values your catches. Default: sale average, then market value, then cheapest
 de["Auction must beat vendor by"] = "Mindestvorteil der Auktion"
 de["A catch counts at its auction price only when that beats the vendor price by this much."] = "Ein Fang zählt nur dann zum Auktionspreis, wenn dieser mindestens so viel über dem Händlerpreis liegt."
 de["Catch display and skill-up light"] = "Fanganzeige und Leuchten bei Fertigkeitsanstieg"
-de["Name, value and total of a catch above the cast timer, then the icons fly into the window; a skill-up lights the cast timer."] = "Name, Wert und Summe eines Fangs erscheinen über der Wurfanzeige, dann fliegen die Symbole ins Fenster. Steigt deine Fertigkeit, leuchtet die Wurfanzeige auf."
+de["Name, value and total of a catch above the cast timer, then the icons fly into the window; a fish that gets away dives back. A skill-up lights the cast timer."] = "Name, Wert und Summe eines Fangs erscheinen über der Wurfanzeige, dann fliegen die Symbole ins Fenster. Ein entkommener Fisch taucht wieder ab. Steigt deine Fertigkeit, leuchtet die Wurfanzeige auf."
 de["Collector card reveal"] = "Enthüllung der Sammelkarten"
 de["New cards and tiers appear big on screen. Off: a chat line and a banner."] = "Neue Karten und Stufen erscheinen groß auf dem Bildschirm. Wenn aus: nur eine Chatzeile und ein Banner."
 de["Sound of valuable catches"] = "Sound bei wertvollen Fängen"
