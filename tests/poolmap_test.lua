@@ -235,6 +235,12 @@ end
 assert(Icons(1000) == "openwater 1, openwater 3, pool 4", "hook and fish, also with the pools switched off: " .. Icons(1000))
 fished[3].x, fished[3].y, fished[3].pools = 0.505, 0.5, { ["Eel Swarm"] = { [6] = 1 } }; fished[3].open = { [7] = 1 }
 assert(Icons(1000) == "openwater 3, poolopen 5", "both at one place: half and half, the casts of all: " .. Icons(1000)); assert(Icons(9000) == "openwater 3, pool 4, poolopen 1", "zoomed in they part: " .. Icons(9000))
+do -- the number stands beside its icon, at the right edge of the map left of it
+    local keep, side = fished, {}
+    fished = { { x = 0.5, y = 0.5, casts = 3, open = {} }, { x = 0.99, y = 0.9, casts = 4, open = {} } }; Icons(1000)
+    for _, p in ipairs(row.poolPins) do if p.shown then p.number.SetPoint = function(_, at) side[p.cluster.x] = at end end end
+    fished[1].casts = 5; Icons(1000); assert(side[0.5] == "LEFT" and side[0.99] == "RIGHT", "beside it"); fished = keep
+end
 Icons(1000); tip = {}
 ns.Tooltip = function() return { SetOwner = function() end, SetText = function(_, s) tip[#tip + 1] = s end, AddLine = function(_, s) tip[#tip + 1] = s end, AddDoubleLine = function(_, s, n) tip[#tip + 1] = s:gsub("|T.-|t ", "") .. " x" .. n end, Show = function() end } end
 for _, p in ipairs(row.poolPins) do if p.picture == "poolopen" and p.shown then p.Tip() end end

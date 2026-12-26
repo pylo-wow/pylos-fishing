@@ -8,7 +8,8 @@ local L, LF = fm.L, fm.LF
 fm.poolMap = {}
 local CLUSTER_YARDS = 15 -- spots of different pools this close are one icon: schools share their places
 local GAP = 1 -- pixels between two icons
-local BUNDLE = 16 -- pixels: the icon of several places is at least so big, for the number on it
+local BUNDLE = 16 -- pixels: the icon of several places is at least so big
+local NUMBER_ROOM = 24    -- beside an icon
 local layer, pins, hooked = nil, {}, false
 
 local TRUNKS = { { 20708, 1, 1, 1 }, { 21113, 0.12, 1, 0 }, { 21150, 0.2, 0.55, 1 }, { 21228, 0.75, 0.35, 1 } } -- the trunk of a tier, its colour
@@ -502,11 +503,13 @@ function fm.DrawPoolPins(row, mapID, width, height, item, places, attacks)
         local number = c.casts or c.count or (c.attacks or 0) > 1 and c.attacks or nil
         local wide = number and not c.attacks and big or size
         pin:SetSize(wide, wide)
-        if number and not pin.number then
-            pin.number = pin:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-            pin.number:SetPoint("BOTTOMRIGHT", 4, -3)
+        if number and not pin.number then pin.number = pin:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall") end
+        if pin.number then -- beside the icon, at the right edge of the map left of it
+            local left = c.x * width + wide / 2 + NUMBER_ROOM > width
+            pin.number:ClearAllPoints()
+            pin.number:SetPoint(left and "RIGHT" or "LEFT", pin, left and "LEFT" or "RIGHT", left and -1 or 1, 0)
+            pin.number:SetText(number or "")
         end
-        if pin.number then pin.number:SetText(number or "") end
         pin:SetAlpha(fm.db.poolMapOpacity / 100)
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", row.canvas, "TOPLEFT", c.x * width, -c.y * height)
