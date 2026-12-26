@@ -88,4 +88,10 @@ Flow(2); assert(a.drops[1].setalpha[1] == 0 and not a.thrown, "and are gone")
 a.sheen = 0; Flow(0.3); a.sheen = nil; clock = clock + 5; fm.arc.Draw(a, clock)
 for _, t in ipairs(a.drops) do assert(t.setalpha[1] == 0, "none stays when it was not drawn for a while") end
 assert(not a.thrown)
+-- the other styles: no ground, but red is seen; a thin line without glass
+local function Style(empty) return fm.arc.New(nil, { tip = 128, height = 95, depth = 48, thick = 15, drift = 0, empty = empty }) end
+local bare, line = Style("none"), Style("line")
+fm.arc.Draw(bare, 1); assert(bare.pieces[9].track.setalpha[1] == 0, "nothing behind the glass")
+bare.alarm = 1; fm.arc.Draw(bare, 1); assert(bare.pieces[9].track.setalpha[1] > 0.5, "low: red all the same")
+line.alarm = 1; fm.arc.Draw(line, 1); assert(line.pieces[9].track.pad < -6 and line.pieces[9].track.setvertexcolor[1] <= 1, "thin")
 print("arc tests ok")

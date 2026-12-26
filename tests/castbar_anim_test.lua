@@ -2,7 +2,7 @@
 -- course of events, cut off and in quick succession too, and fails when something jumps. CAST_DUMP=1 prints what it finds.
 local dir = arg[1]
 local dump = os.getenv("CAST_DUMP")
-local LOOK = arg[2] or "window" -- the next runs, at the end of this file, are with the arcs, filled in both ways (arg[3])
+local LOOK = arg[2] or "window" -- the next runs, at the end of this file, are with the arcs in three styles (arg[3])
 local now, auras, casting = 100, {}, nil
 GetTime = function() return now end
 local fight = false
@@ -467,7 +467,6 @@ end
 if LOOK == "window" then
     arg[2] = "arcs"
     assert(loadfile(arg[0]))()
-    arg[3] = "simple"
-    assert(loadfile(arg[0]))()
+    for _, style in ipairs({ "simple", "clean" }) do arg[3] = style; assert(loadfile(arg[0]))() end
 end
 print("cast window animation ok: " .. LOOK .. (LOOK == "arcs" and arg[3] and " " .. arg[3] or ""))

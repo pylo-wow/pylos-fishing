@@ -76,13 +76,15 @@ local function Liquid(a, inset)
         local layer = { at = math.random(), spec = d }
         for i = 1, FLOW do
             local t = Piece(a, d.blend == "ADD" and a.veins or a.f, i, FLOW, d.file, d.blend == "ADD" and k or 3, d.blend, inset)
-            if d.blend == "BLEND" then t:SetAlpha(0.85 - 0.5 * i / FLOW) end -- deeper below
+            if d.blend == "BLEND" then t:SetAlpha((0.85 - 0.5 * i / FLOW) * (a.calm and 0.55 or 1)) end -- deeper below
             t:Hide()
             layer[i] = t
         end
         a.layers[k] = layer
     end
-    for i = 1, N do Piece(a, a.top, i, N, "arcglass.tga", 2, "ADD", 0):SetAlpha(0.3) end
+    if a.empty ~= "line" then
+        for i = 1, N do Piece(a, a.top, i, N, "arcglass.tga", 2, "ADD", 0):SetAlpha(0.3) end
+    end
     a.haloEnd = Piece(a, a.f, 1, 1, "arcsoftend.tga", 1, "ADD", 11)
     a.front, a.crest = Piece(a, a.top, 1, 1, "arcfront.tga", 0, "BLEND", inset), Piece(a, a.top, 1, 1, "arccrest.tga", 1, "ADD", inset)
     a.surface = { a.front, a.crest }
@@ -90,7 +92,9 @@ local function Liquid(a, inset)
 end
 
 -- spec: tip and height = where the upper tip is, depth = how far the outer edge reaches out from there, thick, right (else left),
--- drift = how many sparks (every other one inside of the liquid), simple: without the liquid. The caller sets what Draw shows: fill,
+-- drift = how many sparks (every other one inside of the liquid), simple: without the liquid;
+-- empty = what the empty part is: "none" (only the glass), "line" (a thin one, no glass), else a band; calm: less goes on in the
+-- liquid. The caller sets what Draw shows: fill,
 -- color, ground (color of the empty part, if another), and zone (a part of what fills it in yellow) with lit, flash, sheen (a
 -- place), alarm (how bright the empty part is), spark (the light at its edge), sparks, all from 0 to 1.
 function arc.New(parent, spec)
@@ -108,10 +112,10 @@ function arc.New(parent, spec)
         a.top:SetFrameLevel(a.f:GetFrameLevel() + 2)
     end
     for i = 1, N do
-        a.pieces[i] = { track = Piece(a, a.f, i, N, "arcband.tga", 0, "BLEND", 1), halo = Piece(a, a.f, i, N, "arcsoft.tga", 1, "ADD", 11),
+        a.pieces[i] = { track = Piece(a, a.f, i, N, "arcband.tga", 0, "BLEND", a.empty == "line" and -0.42 * a.thick or 1), halo = Piece(a, a.f, i, N, "arcsoft.tga", 1, "ADD", 11),
             body = Piece(a, a.f, i, N, a.simple and "arcband.tga" or "arcbody.tga", 2, "BLEND", a.simple and 1 or inset),
             core = Piece(a, a.f, i, N, "arcsoft.tga", 4, "ADD", a.simple and 0 or inset) }
-        a.pieces[i].track:SetAlpha(0.72)
+        a.pieces[i].track:SetAlpha(a.empty == "none" and 0 or a.empty == "line" and 0.8 or 0.72)
         a.pieces[i].filled = { a.pieces[i].body, a.pieces[i].core }
     end
     if not a.simple then Liquid(a, inset) end
@@ -143,10 +147,11 @@ local function DrawBand(a)
         local sheen = a.sheen and math.max(0, 1 - math.abs(i / N - a.sheen) * 5) or 0
         local bright = level > 0 and math.min(1, a.flash + sheen) or 0
         local r, g, b = motion.Lerp(color[1], YELLOW[1], early), motion.Lerp(color[2], YELLOW[2], early), motion.Lerp(color[3], YELLOW[3], early)
-        local tint = EMPTY + 0.4 * a.alarm + 0.2 * a.flash * (1 - level) -- an almost empty arc still glows
+        local tint = a.empty == "line" and 1 or EMPTY + 0.4 * a.alarm + 0.2 * a.flash * (1 - level) -- an almost empty arc still glows
         if p.tint ~= tint or p.gr ~= ground[1] or p.gg ~= ground[2] or p.gb ~= ground[3] then
             p.tint, p.gr, p.gg, p.gb = tint, ground[1], ground[2], ground[3]
             p.track:SetVertexColor(ground[1] * tint, ground[2] * tint, ground[3] * tint)
+            if a.empty == "none" then p.track:SetAlpha(0.72 * a.alarm) end -- red has to be seen
         end
         if p.r ~= r or p.g ~= g or p.b ~= b then
             p.r, p.g, p.b = r, g, b
@@ -228,7 +233,7 @@ local function DrawFlow(a, dt)
             end
         end
     end
-    Fade(a.veins, a.fill > 0 and 0.38 + 0.27 * a.energy or 0)
+    Fade(a.veins, a.fill > 0 and (0.38 + 0.27 * a.energy) * (a.calm and 0.6 or 1) or 0)
 end
 
 -- the surface: it leans as it sways
@@ -300,7 +305,7 @@ local function DrawSparks(a, now)
             else
                 t:SetPoint("CENTER", a.f, "CENTER", arc.Point(a, a.fill * (t.place + (1 - t.place) * 0.4 * life), a.thick * 0.25 * math.sin(7 * t.place + 3 * life)))
             end
-            Fade(t, strength * 0.7 * math.sin(math.pi * life))
+            Fade(t, strength * (a.calm and 0.25 or 0.7) * math.sin(math.pi * life))
         else
             t.turn = nil
             Fade(t, 0)

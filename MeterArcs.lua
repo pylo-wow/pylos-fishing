@@ -24,7 +24,8 @@ local EMBER = { 1, 0.28, 0.12 } -- about to end (castBar.Supplies)
 arcLook.home = { x = WIDTH / 2 + ICON_X, y = -HEIGHT / 2, size = ICON_SIZE } -- of the big icon, as in Meter.lua
 
 local arcs -- cast, lure, food
-local style, sets, host = nil, {}, nil -- how they are filled (db.arcStyle): "liquid" or "simple", each has arcs of its own
+local style, sets, host = nil, {}, nil -- how they look (db.arcStyle), each style has arcs of its own
+local STYLES = { liquid = {}, glass = { empty = "none" }, line = { empty = "line" }, clean = { empty = "line", calm = true }, simple = { simple = true } }
 local inside, outside, placed = 0, 0, 0 -- how many icons stand in the two columns, how many of the outer one have their place
 
 local function Outline(t, larger) -- it stands on the world
@@ -34,14 +35,18 @@ end
 
 -- the arcs of the style that is chosen, they take over what the others showed; true: it has changed
 local function Choose()
-    local chosen = fm.db.arcStyle == "simple" and "simple" or "liquid"
+    local chosen = STYLES[fm.db.arcStyle] and fm.db.arcStyle or "liquid"
     if chosen == style then return false end
     local old, simple = arcs, chosen == "simple"
+    local function New(spec)
+        for key, value in pairs(STYLES[chosen]) do spec[key] = value end
+        return fm.arc.New(host, spec)
+    end
     if not sets[chosen] then
         local thick = simple and 12 or 15
-        sets[chosen] = { cast = fm.arc.New(host, { tip = 128, height = 95, depth = 48, thick = thick, drift = 8, simple = simple }),
-            lure = fm.arc.New(host, { tip = 128, height = 95, depth = 48, thick = thick, right = true, drift = 6, simple = simple }),
-            food = fm.arc.New(host, { tip = 136, height = 105, depth = 54, thick = simple and 6 or 8, right = true, drift = simple and 0 or 4, simple = simple }) }
+        sets[chosen] = { cast = New({ tip = 128, height = 95, depth = 48, thick = thick, drift = 8 }),
+            lure = New({ tip = 128, height = 95, depth = 48, thick = thick, right = true, drift = 6 }),
+            food = New({ tip = 136, height = 105, depth = 54, thick = simple and 6 or 8, right = true, drift = simple and 0 or 4 }) }
     end
     style, arcs = chosen, sets[chosen]
     for step, a in pairs(arcs) do
