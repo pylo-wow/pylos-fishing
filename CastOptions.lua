@@ -119,7 +119,7 @@ function castOptions.Tell()
     if not notice then
         notice = fm.NewDialog("PylosFishingNewLook", fm.RANK_ASK)
         fm.DressNotice(notice, "Interface/Icons/Trade_Fishing", function() notice:Hide() end)
-        local high = notice.Write(L("New cast window"), L("Now as arcs around your character. You can change it any time in the settings.")) + 10
+        local high = notice.Write(L("New cast window"), L("Now as arcs around your character. You can change and customize it any time in the settings.")) + 10
         notice.look = fm.list.Button(notice, nil, Switch)
         notice.look:SetPoint("TOPLEFT", fm.NOTICE_PAD, -high)
         fm.list.Button(notice, L("Customize"), castOptions.Open):SetPoint("TOPRIGHT", -fm.NOTICE_PAD, -high)
