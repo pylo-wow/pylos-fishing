@@ -213,6 +213,8 @@ local function Show()
     if not UIParent:IsShown() then pcall(UIParent.Show, UIParent) end
 end
 
+local back = false -- a fight ended it
+
 function fm.Immerse(on)
     if on == (fm.zenActive and true or false) then return end
     if on and InCombatLockdown() then
@@ -225,6 +227,7 @@ function fm.Immerse(on)
         if fm.zenActive and UIParent:IsShown() then fm.ZenEnded() end -- the OnShow hook has done it already when the game showed UIParent
         return
     end
+    back = false
     fm.Root()
     fm.zenActive = true
     ListenForEsc(true)
@@ -255,12 +258,17 @@ function fm.SwitchImmersion() fm.Immerse(not fm.zenActive) end
 
 ---------------- What ends immersion mode
 
--- The bars are needed. If an addon may not show the interface in combat, Alt+Z or Esc do.
+-- The bars are needed. If an addon may not show the interface in combat, Alt+Z or Esc do. The first cast after the fight brings
+-- immersion back: until then there may be loot to take.
 fm.On("PLAYER_REGEN_DISABLED", function()
     if not fm.zenActive then return end
     Show()
-    if UIParent:IsShown() then fm.ZenEnded() else fm.Print("immersion mode is still on: press Alt+Z or Esc.") end
+    if not UIParent:IsShown() then return fm.Print("immersion mode is still on: press Alt+Z or Esc.") end
+    if fm.zenActive then fm.ZenEnded() end
+    back = fm.mode.on
 end)
+fm.WhenMode(function(on) if not on then back = false end end)
+fm.Listen("LINE_OUT", function() if back and not InCombatLockdown() then fm.Immerse(true) end end)
 
 -- Windows nobody can see: a loot window that did not close, a confirmation (bind on equip, summon, resurrect).
 fm.On("LOOT_OPENED", function()

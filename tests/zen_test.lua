@@ -29,8 +29,10 @@ local escBind
 SetOverrideBindingClick = function(_, _, key, button) escBind = key .. ":" .. button end
 ClearOverrideBindings = function() escBind = nil end
 local panel
+local modeChanged, lineOut
 local ns = { castBar = {},
     db = { zenFade = true }, char = {}, Print = function() end, Redraw = function() end,
+    mode = { on = false }, WhenMode = function(fn) modeChanged = fn end, Listen = function(_, fn) lineOut = fn end,
     On = function(e, fn) events[e] = fn end, OnLogin = function(fn) logins[#logins + 1] = fn end,
     }
 panel = CreateFrame("Frame", "p")
@@ -125,6 +127,13 @@ RunTimers(); assert(not ns.zenActive and UIParent.shown, "a moment later")
 combat = true; ns.Immerse(true); assert(not ns.zenActive, "no start in combat")
 combat = false; ns.Immerse(true)
 events.PLAYER_REGEN_DISABLED(); assert(not ns.zenActive and UIParent.shown, "combat ends zen")
+-- fishing goes on after the fight: back with the first cast, not with the mode off, not when the player ended it
+lineOut(); assert(not ns.zenActive, "was not fishing"); ns.mode.on = true
+local names = 0; ns.tuning = { HideNames = function(on) if not on then names = names + 1 end end }
+ns.Immerse(true); events.PLAYER_REGEN_DISABLED(); assert(not ns.zenActive and names == 1, "ended once"); ns.tuning = nil
+combat = true; lineOut(); assert(not ns.zenActive, "a cast in the next fight"); combat = false; lineOut(); assert(ns.zenActive, "the first cast after it")
+ns.Immerse(false); lineOut(); assert(not ns.zenActive, "ended by the player")
+ns.Immerse(true); events.PLAYER_REGEN_DISABLED(); modeChanged(false); lineOut(); assert(not ns.zenActive, "fishing mode was off meanwhile"); ns.mode.on = false
 -- ended in combat, the root goes back under UIParent only after it
 ns.Immerse(true); combat = true
 events.PLAYER_REGEN_DISABLED(); assert(not ns.zenActive and moved == WorldFrame, "in combat the root stays where it is")

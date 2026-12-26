@@ -14,6 +14,8 @@ local NAME_SETTINGS = {
     "nameplateShowFriends", "nameplateShowFriendlyPlayers", "nameplateShowFriendlyNPCs", "UnitNameOwn",
 }
 
+local TARGET_SETTINGS = { "SoftTargetEnemy", "SoftTargetFriend", "SoftTargetNameplateEnemy", "SoftTargetIconEnemy", "SoftTargetTooltipEnemy" }
+
 -- numbers compare as numbers ("0.30" = 0.3), everything else as text
 local function same(a, b)
     return a == b or (tonumber(a) ~= nil and tonumber(a) == tonumber(b))
@@ -202,13 +204,19 @@ function tuning.Preview(on)
     elseif not fm.db.loudSplash then tuning.Reapply() end
 end
 
--- Names and nameplates in the world, not in a fight.
-local function Names()
-    if fm.zenActive or fm.mode.on and fm.db.hideNames and not fighting then return setAll(NAME_SETTINGS, 0) end
-    for _, name in ipairs(NAME_SETTINGS) do
+local function Off(names, off)
+    if off then return setAll(names, 0) end
+    for _, name in ipairs(names) do
         local note = fm.char.tuned[name]
         if note then putBack(name, note); fm.char.tuned[name] = nil end
     end
+end
+
+-- Names and nameplates in the world, and the controller's targeting; not in a fight.
+local function Names()
+    local calm = fm.mode.on and not fighting
+    Off(NAME_SETTINGS, fm.zenActive or calm and fm.db.hideNames)
+    Off(TARGET_SETTINGS, calm and fm.db.noSoftEnemy ~= false)
 end
 
 function tuning.Apply()
@@ -224,10 +232,6 @@ function tuning.Apply()
     atLeast("SoftTargetInteractArc", 2)
     atLeast("SoftTargetInteractRange", 30)
     setAll({ "SoftTargetIconGameObject", "SoftTargetIconInteract" }, 1)
-    if db.noSoftEnemy ~= false then
-        setAll({ "SoftTargetEnemy", "SoftTargetFriend", "SoftTargetNameplateEnemy", "SoftTargetIconEnemy",
-            "SoftTargetTooltipEnemy" }, 0)
-    end
     if db.quickLoot then set("autoLootDefault", 1) end
     -- a minimised game with a low background rate would swallow the splash
     local limit = tonumber(fm.GetCVar("maxFPSBk"))

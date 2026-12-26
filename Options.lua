@@ -116,7 +116,7 @@ local function fishing()
               tip = "A warning on the screen, in the chat and as a sound 30 seconds before it ends." },
             { kind = "check", field = "autoGear", label = "Wear fishing gear",
               tip = "Puts on your best fishing gear and the pole with the most skill. Your usual pieces return at the end. Rings and trinkets stay." },
-            { kind = "check", field = "fightSwap", label = "Weapon back in a fight", changed = remacro,
+            { kind = "check", field = "fightSwap", label = "Weapon back in a fight",
               tip = "Attacked: your weapon goes back on, the pole after the fight." },
             { kind = "check", field = "quickLoot", label = "Loot without asking", changed = retune,
               tip = "No loot window while fishing; catches go straight to the bags." },
@@ -188,7 +188,7 @@ local function display()
               tip = "Left: fish window. Middle: fishing mode. Right: settings." },
         } },
         { name = "Game UI", note = "Hide selected UI elements during fishing mode. All else stays as it is; in a fight everything is back.",
-          notes = { ["Immersion mode"] = "Hides everything at once, other addons too; only the world and this addon's windows stay. Esc, Alt+Z, a fight or a question of the game ends it, and it stays off until you start it again: the Immersion button of the fish window or /pf immersion." }, options = {
+          notes = { ["Immersion mode"] = "Hides everything at once, other addons too; only the world and this addon's windows stay. Esc, Alt+Z or a question of the game ends it until you start it again: the Immersion button of the fish window or /pf immersion. A fight interrupts it, the first cast afterwards brings it back." }, options = {
             { kind = "check", field = "hideQuests", label = "Hide the quest tracker", changed = retune,
               tip = "The game's own and Questie's." },
             { kind = "check", field = "hideUnits", label = "Hide player, target and group", changed = retune,
@@ -271,7 +271,7 @@ local function controller()
     return { name = "Controller", groups = {
         { name = "Targeting and buttons", options = {
             { kind = "check", field = "noSoftEnemy", label = "Ignore mobs and players", changed = retune,
-              tip = "While fishing, the game's controller targeting skips mobs and players." },
+              tip = "While fishing, the game's controller targeting skips mobs and players. In a fight it is back." },
             slot("padCast", "Fish", "Fish button", "Does what the cast key does, while fishing mode is on."),
             slot("padStop", "Reel in", "Reel-in button", "Gives up a cast: pulls the line in without a catch. Only while the line is out or a lure goes on."),
             slot("padMount", "Mount", "Mount button", "Mounts and dismounts. Right click the mount button in the cast timer to pick a mount."),

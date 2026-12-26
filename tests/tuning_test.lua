@@ -35,7 +35,7 @@ cv.SoftTargetIconGameObject, cv.SoftTargetIconInteract = "0", "" -- "" = unknown
 cv.SoftTargetEnemy, cv.SoftTargetFriend, cv.SoftTargetNameplateEnemy = "1", "1", "1"
 cv.SoftTargetIconEnemy, cv.SoftTargetTooltipEnemy = "1", nil
 cv.autoLootDefault, cv.maxFPSBk = "0", "30"
-tuning.Apply()
+fm.mode.on = true; tuning.Apply(); fm.mode.on = false
 eq(cv.autoInteract, "0", "click-to-move off")
 eq(#fm.texts, 1, "click-to-move told once")
 eq(note("autoInteract").before, "1", "before noted")
@@ -255,10 +255,11 @@ tuning.HideNames(true)
 for _, name in ipairs(names) do eq(cv[name], "0", name) end
 tuning.Restore()
 -- the option: gone in fishing mode, back in a fight, the player's own setting comes back
-cv.UnitNameOwn = "0"; fm.db = { hideNames = true }; fm.mode.on = true; tuning.Apply(); eq(cv.UnitNameNPC .. cv.nameplateShowEnemies, "00", "option: gone")
+cv.UnitNameOwn = "0"; cv.SoftTargetEnemy = "1"; fm.db = { hideNames = true }; fm.mode.on = true; tuning.Apply(); eq(cv.UnitNameNPC .. cv.nameplateShowEnemies, "00", "option: gone")
 H.emit(fm, "PLAYER_REGEN_DISABLED"); eq(cv.UnitNameNPC .. cv.nameplateShowEnemies .. cv.UnitNameOwn, "110", "back in a fight, what was off stays off")
+eq(cv.SoftTargetEnemy, "1", "the controller finds the attacker")
 tuning.HideNames(false); eq(cv.UnitNameNPC, "1", "immersion ends with the fight: still there")
-H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(cv.UnitNameNPC, "0", "gone after it"); fm.mode.on = false; tuning.Restore(); eq(cv.UnitNameNPC, "1", "mode off: back")
+H.emit(fm, "PLAYER_REGEN_ENABLED"); eq(cv.UnitNameNPC .. cv.SoftTargetEnemy, "00", "gone after it"); fm.mode.on = false; tuning.Restore(); eq(cv.UnitNameNPC, "1", "mode off: back")
 
 -- ---- login and logout
 reset()

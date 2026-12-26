@@ -1,6 +1,5 @@
 -- Fishing mode: on and off, starting it by equipping a pole, and the weapon swap in combat.
 local _, fm = ...
-local L, LF = fm.L, fm.LF
 local mode = {}
 fm.mode = mode
 mode.on = false
@@ -63,14 +62,26 @@ end)
 
 fm.OnLogin(function() poleHeld = fm.rod.Held() and true or false end)
 
+-- the pole is in hand in a fight
+local function Attacked()
+    if not (fm.db.fightSwap and fm.rod.TakeWeapons()) then return fm.Alert("Take your weapon yourself.") end
+    fm.Alert("Your weapon is on its way.")
+    C_Timer.After(2, function()
+        if mode.on and InCombatLockdown() and fm.rod.Held() then fm.Alert("Take your weapon yourself.") end
+    end)
+end
+
 fm.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
     fm.keys.Refresh()
     if slot ~= fm.MAIN_HAND then return end -- the off hand empties first when a pole goes on
     local held = fm.rod.Held() and true or false
     local wasHeld = poleHeld
     poleHeld = held
-    if not fm.ready or wasHeld or not held or not fm.db.equipMode then return end
-    if InCombatLockdown() then
+    if not fm.ready or wasHeld or not held then return end
+    if mode.on and InCombatLockdown() then -- it was still under way when the fight began
+        if fm.db.fightSwap then Attacked() end
+    elseif not fm.db.equipMode then return
+    elseif InCombatLockdown() then
         pendingStart = true
     else
         mode.Set(true)
@@ -78,30 +89,9 @@ fm.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
 end)
 
 fm.On("PLAYER_REGEN_DISABLED", function()
-    if not (mode.on and fm.rod.Held()) then
-        fm.keys.ForCombat(false)
-        return
-    end
-    local gear = fm.char.usualGear or {}
-    local mainID = gear[fm.MAIN_HAND]
-    local swap = fm.db.fightSwap and mainID ~= nil
-    local started = false
-    if swap then
-        for _, slot in ipairs({ fm.MAIN_HAND, fm.OFF_HAND }) do
-            local id = gear[slot]
-            if id and fm.ItemCount(id) > 0 and fm.rod.TryWear(id, slot) then started = true end
-        end
-    end
-    local byKey = swap and fm.ItemName(mainID) ~= nil
-    fm.keys.ForCombat(byKey)
-    local names = fm.keys.Names()
-    if started then
-        fm.Alert(L("Your weapon is on its way.") .. (names and (" " .. LF("If that fails, press %s.", names)) or ""))
-    elseif byKey and names then
-        fm.Alert(LF("Press %s to take your weapon.", names))
-    else
-        fm.Alert("Take your weapon yourself.")
-    end
+    if not mode.on then return end
+    fm.rod.Stop() -- else it would go on putting on the pole
+    if fm.rod.Held() then Attacked() end
 end)
 
 fm.On("PLAYER_REGEN_ENABLED", function()
@@ -113,13 +103,12 @@ fm.On("PLAYER_REGEN_ENABLED", function()
         pendingStart = false
         if fm.db.equipMode and fm.rod.Held() then mode.Set(true) end
     end
-    if mode.on and fm.db.fightSwap and not fm.rod.Held() then
-        C_Timer.After(0.5, function()
-            -- the fight also ends with death: a dead character equips nothing
-            if mode.on and fm.db.fightSwap and not fm.rod.Held() and not InCombatLockdown() and not UnitIsDeadOrGhost("player")
-                and fm.rod.PutOn() then
-                fm.Print("Your fishing pole is back in your hand.")
-            end
-        end)
-    end
+    if not mode.on then return end
+    fm.rod.Stop() -- a weapon that did not come is not needed any more
+    C_Timer.After(0.5, function()
+        -- the fight also ends with death: a dead character equips nothing
+        if not mode.on or InCombatLockdown() or UnitIsDeadOrGhost("player") then return end
+        if fm.rod.Held() then fm.rod.WearGear()
+        elseif fm.db.fightSwap then fm.rod.PutOn(function() fm.Print("Your fishing pole is back in your hand.") end) end
+    end)
 end)

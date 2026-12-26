@@ -118,35 +118,23 @@ function keys.CanInteract()
 end
 
 function keys.Macro()
-    local db = fm.db
     local step, item = fm.steps.Now()
-    local lines, tag = {}, ""
-    if db.fightSwap then
-        for _, slot in ipairs({ fm.MAIN_HAND, fm.OFF_HAND }) do
-            local weapon = fm.char.usualGear and fm.char.usualGear[slot]
-            local name = weapon and fm.ItemName(weapon)
-            if name then
-                lines[#lines + 1] = "/equipslot [combat] " .. slot .. " " .. name
-                tag = " [nocombat]" -- everything after the swap lines is for out of combat only
-            end
-        end
-    end
-    lines[#lines + 1] = "/cleartarget [nocombat]" -- a selected NPC would take the interact key
+    local lines = { "/cleartarget [nocombat]" } -- a selected NPC would take the interact key
     local actions
     if step == "eating" then
         actions = {}
     elseif step == "pole" then
         local name = fm.ItemName(item)
-        actions = name and { "/equip" .. tag .. " " .. name }
+        actions = name and { "/equip " .. name }
     elseif step == "lure" then
         local name = fm.ItemName(item)
-        actions = name and { "/use" .. tag .. " " .. name, "/use" .. tag .. " 16" }
+        actions = name and { "/use " .. name, "/use 16" }
     elseif step == "food" then
-        actions = { "/use" .. tag .. " item:" .. item }
+        actions = { "/use item:" .. item }
     end
     if not actions then
         -- the name is not loaded yet: the key does nothing until the next look (OnTick)
-        actions = step and {} or { "/cast" .. tag .. " " .. fm.skillName }
+        actions = step and {} or { "/cast " .. fm.skillName }
         step, item = nil, nil
     end
     fm.steps.step, fm.steps.item = step, item
@@ -226,16 +214,10 @@ function keys.Bind()
     end
 end
 
--- when combat starts, just before the lock sets in
-function keys.ForCombat(withWeapons)
-    castButton:SetAttribute("type", "macro")
-    mouseButton:SetAttribute("type", "macro")
-    loaded, pendingRefresh = nil, true -- the buttons are rebuilt after combat
+-- in a fight every key is the game's; this comes just before the lock sets in
+fm.On("PLAYER_REGEN_DISABLED", function()
     if fm.mode.on then ClearOverrideBindings(owner) end
-    if withWeapons then
-        for _, key in ipairs(keys.Bound()) do SetOverrideBindingClick(owner, true, key, "PylosFishingKey") end
-    end
-end
+end)
 
 local function bindLater(delay)
     C_Timer.After(delay, function() keys.Bind() end)
