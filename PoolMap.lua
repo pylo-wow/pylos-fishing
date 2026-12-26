@@ -242,6 +242,34 @@ local function Fishings(places, width, height, big)
     return out
 end
 
+-- Where a session was attacked: { x, y, attacks = how often }, each beside the icons already there, as one is mostly attacked where one fishes.
+local function Attacks(list, icons, width, height, size, big)
+    local out = {}
+    for i, g in ipairs(Groups(list, width, height, size, size)) do
+        local x, y, reach, n = g.x * width, g.y * height, (size + big) / 2 + GAP, 0
+        for _, a in ipairs(g) do n = n + a.n end
+        local function Hit(px, py)
+            for _, c in ipairs(icons) do
+                local dx, dy = px - c.x * width, py - c.y * height
+                if dx * dx + dy * dy < (reach - 0.5) ^ 2 then return c, dx, dy end
+            end
+        end
+        local under, dx, dy = Hit(x, y)
+        if under then
+            local from = dx == 0 and dy == 0 and -math.pi / 4 or math.atan2(dy, dx) -- without a side of its own: top right
+            for turn = 0, 7 do
+                local angle = from + turn * math.pi / 4
+                local px, py = under.x * width + math.cos(angle) * reach, under.y * height + math.sin(angle) * reach
+                if turn == 0 then x, y = px, py end
+                if not Hit(px, py) then x, y = px, py break end
+            end
+        end
+        out[i] = { x = x / width, y = y / height, attacks = n }
+        icons[#icons + 1] = out[i]
+    end
+    return icons
+end
+
 -- [fish] = at how many places its pools can appear. Second value true: a zone without known places, only those fished so far.
 local fishOf = {} -- [the kinds of a zone] = the answer
 function fm.poolMap.Fish(mapID)
@@ -318,6 +346,10 @@ local function Pin(parent)
         local GameTooltip = tip or fm.Tooltip()
         GameTooltip:SetOwner(tip and pin.ground or pin, tip and "ANCHOR_NONE" or "ANCHOR_RIGHT")
         if c.casts then return FishingTip(GameTooltip, c) end
+        if c.attacks then
+            GameTooltip:SetText(c.attacks == 1 and L("Attacked here") or LF("Attacked here %d times", c.attacks), 1, 0.82, 0)
+            return GameTooltip:Show()
+        end
         GameTooltip:SetText(c.count and LF("%d fishing pools", c.count) or L("Fishing pool"), 1, 0.82, 0)
         for _, tier in ipairs(c.tiers or TRUNKS[c.tier] and { c.tier } or {}) do
             local trunk = TRUNKS[tier]
@@ -346,10 +378,10 @@ end
 
 local function Fill(pin, c) -- grey where you have not fished, the others lie over them
     if pin.cluster == c then return end
-    local fished = c.casts ~= nil or c.names[1] ~= nil
+    local fished = c.casts ~= nil or c.attacks ~= nil or c.names[1] ~= nil
     pin.cluster = c
     -- a session: the hook for open water, the fish for pools, half and half for both
-    Picture(pin, not c.casts and "pool" or not next(c.pools) and "openwater" or next(c.open) and "poolopen" or "pool")
+    Picture(pin, c.attacks and "fight" or not c.casts and "pool" or not next(c.pools) and "openwater" or next(c.open) and "poolopen" or "pool")
     pin.icon:SetDesaturated(not fished)
     pin.glow:SetDesaturated(not fished)
     local trunk = TRUNKS[c.tier]
@@ -420,8 +452,8 @@ function fm.LightPools(row)
 end
 
 -- On a row of CatchMap.lua, its canvas is `width` x `height`. item: only the places with this fish or trunk. places: those of a session,
--- instead of the pools.
-function fm.DrawPoolPins(row, mapID, width, height, item, places)
+-- instead of the pools; attacks: with them.
+function fm.DrawPoolPins(row, mapID, width, height, item, places, attacks)
     local spots = fm.db.poolSpots and fm.db.poolSpots[mapID] or {}
     local count, named = 0, 0 -- new catches change the tooltip, a spot gets its name later
     for _, spot in ipairs(spots) do
@@ -437,6 +469,7 @@ function fm.DrawPoolPins(row, mapID, width, height, item, places)
             Sum(p.open) Sum(p.items)
             for name, items in pairs(p.pools or {}) do shows[#shows + 1] = name; Sum(items) end
         end
+        for _, a in ipairs(attacks or {}) do shows[#shows + 1] = a.x .. "," .. a.y .. "!" .. a.n end
         shows = table.concat(shows, ":")
     end
     if row.poolShows == shows then return end
@@ -449,6 +482,7 @@ function fm.DrawPoolPins(row, mapID, width, height, item, places)
     local size = fm.db.poolMapSize * (row.open and 2 / 3 or 1) -- the small map
     local big = math.max(BUNDLE, size * 1.2)
     clusters = places and Fishings(places, width, height, big) or Bundles(clusters, width, height, size, big)
+    if places and attacks then clusters = Attacks(attacks, clusters, width, height, size, big) end
     fm.water.Keep(row, clusters)
     for i, c in ipairs(clusters) do
         local pin = row.poolPins[i]
@@ -465,8 +499,9 @@ function fm.DrawPoolPins(row, mapID, width, height, item, places)
             row.poolPins[i] = pin
         end
         Fill(pin, c)
-        local number = c.casts or c.count
-        pin:SetSize(number and big or size, number and big or size)
+        local number = c.casts or c.count or (c.attacks or 0) > 1 and c.attacks or nil
+        local wide = number and not c.attacks and big or size
+        pin:SetSize(wide, wide)
         if number and not pin.number then
             pin.number = pin:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
             pin.number:SetPoint("BOTTOMRIGHT", 4, -3)

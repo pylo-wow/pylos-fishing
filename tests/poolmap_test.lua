@@ -238,6 +238,20 @@ ns.Tooltip = function() return { SetOwner = function() end, SetText = function(_
 for _, p in ipairs(row.poolPins) do if p.picture == "poolopen" and p.shown then p.Tip() end end
 assert(table.concat(tip, "; ") == "5 casts; 2 places; Open water; trunk 7 x1; Eel Swarm; trunk 6 x4; trunk 5 x1", table.concat(tip, "; "))
 fished[1].open[5] = 9; local old = row.poolPins[1].cluster; Icons(1000); assert(row.poolPins[1].cluster ~= old, "a new catch: drawn again")
+-- where it was attacked: a sword beside the icon, not on it; alone right at its place; gone with the session's map
+do
+    local pins = { { x = 0.1, y = 0.1, casts = 3, open = { [5] = 2 } } }
+    ns.DrawPoolPins(row, 7, 1000, 1000, nil, pins, { { x = 0.1, y = 0.1, n = 1 }, { x = 0.6, y = 0.6, n = 2 }, { x = 0.605, y = 0.6, n = 1 } })
+    local swords = {}
+    for _, p in ipairs(row.poolPins) do if p.shown and p.picture == "fight" then swords[#swords + 1] = p end end
+    assert(#swords == 2, #swords)
+    if swords[1].cluster.x > swords[2].cluster.x then swords[1], swords[2] = swords[2], swords[1] end
+    local dx, dy = (swords[1].cluster.x - 0.1) * 1000, (swords[1].cluster.y - 0.1) * 1000
+    assert(math.abs(math.sqrt(dx * dx + dy * dy) - 14) < 0.01 and dx > 0 and dy < 0, "touches it at the top right")
+    assert(swords[1].number.text == "" and swords[2].number.text == 3, "how often")
+    assert(swords[2].cluster.y == 0.6, "nothing in the way: at its place")
+    tip = {}; swords[1].Tip(); swords[2].Tip(); assert(table.concat(tip, "; ") == "Attacked here; Attacked here 3 times", table.concat(tip, "; "))
+end
 ns.db.poolMap = true; ns.DrawPoolPins(row, 7, 1000, 1000); assert(row.poolPins[1].picture == "pool" and row.poolPins[1].number.text == "", "the pools of the zone again")
 -- the data itself: pairs inside the map
 ns.poolPlaces = nil; assert(loadfile(dir .. "/PoolPlaces.lua"))("PylosFishing", ns)

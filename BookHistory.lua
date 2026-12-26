@@ -115,10 +115,10 @@ end
 
 local function Title(e) return ZoneOf(e) .. ", " .. (e.date or "?") end
 
--- its zone with the places you fished at; nil: the zone is not known
+-- its zone with the places you fished at and were attacked at; nil: the zone is not known
 local function PlacesMap(e)
     local id = tonumber(e.mapID)
-    return id and { id = id, places = e.places or {}, session = e.key } or nil
+    return id and { id = id, places = e.places or {}, attacks = e.attacks, session = e.key } or nil
 end
 
 local function Map(over)

@@ -35,6 +35,7 @@ local function Entry(s)
         casts = s.casts or 0, catches = s.catches or 0, escapes = s.escapes or 0,
         value = math.max(fm.worth and fm.worth.Session(s) or 0, s.savedValue or 0), items = items,
         places = s.places, -- no copy: the last catch may still come in after the end
+        attacks = s.attacks,
     }
 end
 
@@ -82,7 +83,7 @@ function fm.ClosePart(s)
     e.seconds = e.seconds - math.max(0, fm.FishingTime(s) - (s.fishAtCast or fm.FishingTime(s))) -- the gap belongs to the new zone
     s.parts = s.parts or {}
     s.parts[#s.parts + 1] = e
-    s.places, s.contest = nil, nil
+    s.places, s.attacks, s.contest = nil, nil, nil
 end
 
 ---------------- Where a session fished
@@ -109,6 +110,21 @@ fm.Listen("LINE_OUT", function(cast, again)
     end
     if not again then place.casts = place.casts + 1 end
     ctx.place = place
+end)
+
+-- s.attacks, like s.places: { { x, y, n = fights that began here }, ... }. Only in fishing mode, else you may have begun it; also while away.
+fm.On("PLAYER_REGEN_DISABLED", function()
+    local s, map = fm.session, fm.Whereabouts()
+    if not (s and fm.mode.on) or map ~= s.mapID then return end
+    local x, y = fm.MapPosition(map)
+    if not (x and y) or x == 0 and y == 0 then return end
+    local w, h = fm.MapYards(map)
+    s.attacks = s.attacks or {}
+    for _, a in ipairs(s.attacks) do
+        local dx, dy = (a.x - x) * (w or 1000), (a.y - y) * (h or 1000)
+        if dx * dx + dy * dy <= PLACE_YARDS * PLACE_YARDS then a.n = a.n + 1 return end
+    end
+    s.attacks[#s.attacks + 1] = { x = math.floor(x * 10000 + 0.5) / 10000, y = math.floor(y * 10000 + 0.5) / 10000, n = 1 }
 end)
 
 local function PutItems(place, from, items, sign) -- from: the name of a pool, false: open water, nil: not known

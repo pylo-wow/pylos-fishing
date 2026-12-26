@@ -188,6 +188,18 @@ map, mapName = 200, "Feralas"; local d = Cast(0.6, 0.5); assert(#s.places == 1 a
 ns.CountPlace(c); ns.CountPlace(c, false); assert(s.parts[1].places[2].open[10] == 2, "a late catch goes to the old zone")
 ns.StopClock(); listens.LINE_OUT({ ctx = { map = 200, x = 0.6, y = 0.5 } }); assert(s.places[1].casts == 1, "a paused session does not count")
 ns.NewSession(); ns.CountPlace(d); ns.CountPlace(d, "Eel Swarm"); assert(db.journal[2].places[1].pools["Eel Swarm"][10] == 2, "answered after the session ended"); assert(not ns.session.places, "the next one begins without")
+-- where it was attacked: in fishing mode, near ones counted together, each zone and session its own; also while away
+do
+    local px, py = 0.5, 0.5
+    ns.MapPosition = function() return px, py end
+    ns.NewSession(); s = ns.session; local fight = handlers.PLAYER_REGEN_DISABLED
+    fight(); px = 0.51; fight(); px = 0.7; ns.StopClock(); fight()
+    assert(#s.attacks == 2 and s.attacks[1].n == 2 and s.attacks[2].n == 1, "two places")
+    ns.mode.on = false; fight(); ns.mode.on = true; px = nil; fight(); assert(#s.attacks == 2 and s.attacks[2].n == 1, "not without the mode or a place")
+    px, map = 0.1, 100; fight(); assert(#s.attacks == 2, "another zone, nothing cast there yet")
+    s.casts = 5; ns.ClosePart(s); assert(not s.attacks and #s.parts[1].attacks == 2, "stay with their zone"); map = 200
+    ns.session = nil; fight(); ns.NewSession()
+end
 -- the share at pools: by the time, by the catches where the time was not kept; too few known say nothing
 assert(db.journal[2].places[1].poolCatches == 1 and not db.journal[2].places[1].openCatches and db.journal[1].places[1].openCatches == 1, "each catch counted once")
 local function Share(pool, open, catches, secs) return (ns.SessionPools({ catches = catches or pool + open, poolSecs = secs, openSecs = secs and 600, places = { { poolCatches = pool }, { openCatches = open } } })) end

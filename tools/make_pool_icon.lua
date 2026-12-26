@@ -4,6 +4,7 @@
 -- With "rim" as second word only a white ring, to be coloured over its rim: luajit tools/make_pool_icon.lua Media/poolrim.blp rim
 -- "hook": a fishing hook instead of the fish, for open water: luajit tools/make_pool_icon.lua Media/openwater.blp hook
 -- "both": hook and fish, each on its half of the disc, which is golden behind the hook: luajit tools/make_pool_icon.lua Media/poolopen.blp both
+-- "sword": a sword on a dark red disc, where you were attacked: luajit tools/make_pool_icon.lua Media/fight.blp sword
 local out = arg[1] or "Media/pool.blp"
 local WHAT = arg[2] or "fish"
 local RIM = WHAT == "rim"
@@ -11,6 +12,7 @@ local N = RIM and 64 or 128
 
 local function rgb(hex) return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 } end
 local NIGHT, GOLD, BRONZE = rgb("1b1b24"), rgb("e8b923"), rgb("a8813a")
+if WHAT == "sword" then NIGHT = rgb("5c1414") end
 
 local function bezier(p0, p1, p2, p3, steps, into)
     for i = 0, steps - 1 do
@@ -63,7 +65,16 @@ local function both(x, y, eye)
     return hook((x + 10) / SMALL, (y - 8.5) / SMALL) and NIGHT or x * x + y * y < 29.5 * 29.5 and GOLD or nil
 end
 
-local draws = ({ fish = fish, hook = hook, both = both })[WHAT]
+-- its point at the top right; u runs along the blade, v across
+local function sword(x, y)
+    local u, v = (x - y) / math.sqrt(2), math.abs(x + y) / math.sqrt(2)
+    local blade = u >= -8 and v <= math.min(4.2, (27 - u) * 0.6)
+    local guard = u >= -11.5 and u <= -7 and v <= 11.5
+    local grip = u >= -21 and u <= -8 and v <= 2.6
+    if blade or guard or grip or circle(-16, 16, 4.4, x, y) then return GOLD end
+end
+
+local draws = ({ fish = fish, hook = hook, both = both, sword = sword })[WHAT]
 
 -- colour (nil: clear) at a point of the picture
 local function at(x, y, eye)

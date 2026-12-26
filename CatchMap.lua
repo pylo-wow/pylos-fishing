@@ -295,7 +295,7 @@ function spots.MakeMap(row, open, close)
     end)
 end
 
--- map: spots.MapOf, or { id, places, session }: only the places of a session (Journal.lua). bare = true: only the zone, not to be enlarged;
+-- map: spots.MapOf, or { id, places, attacks, session }: only the places of a session (Journal.lua). bare = true: only the zone, not to be enlarged;
 -- filter = { text, menu (list.Dropdown) }: the choice in its corner
 function spots.DrawMap(row, map, width)
     local height = spots.Height(width)
@@ -321,7 +321,7 @@ function spots.DrawMap(row, map, width)
     row.canvas:SetPoint("TOPLEFT", -left * mapW, top * mapH)
     DrawArt(row, map.id, mapW)
     fm.water.Draw(row, map.waters, mapW)
-    fm.DrawPoolPins(row, map.id, mapW, mapH, map.item, map.places)
+    fm.DrawPoolPins(row, map.id, mapW, mapH, map.item, map.places, map.attacks)
     if map.places and not map.bare and not row.note then
         row.note = row.canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         row.note:SetPoint("CENTER")
