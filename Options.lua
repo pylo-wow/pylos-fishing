@@ -160,9 +160,9 @@ local function fishing()
 end
 
 local function placeCast() fm.castBar.Place() end
--- dim what the other look of the cast window does not use
-local function onlyWindow() return fm.db.castLook == "arcs" and "" or nil end
-local function onlyArcs() return fm.db.castLook ~= "arcs" and "" or nil end
+-- each look of the cast window shows only its own options
+local function inArcs() return fm.db.castLook == "arcs" end
+local function inWindow() return not inArcs() end
 
 local function display()
     return { name = "Display", groups = {
@@ -195,18 +195,18 @@ local function display()
             { kind = "choice", field = "castLook", label = "Look of the cast window", changed = placeCast,
               options = { { "window", "Window" }, { "arcs", "Arcs around the character" } },
               tip = "Window: a bar in a small window. Arcs: the cast on the left of your character, what is left of lure and food on the right. To move them hold Shift and drag the icon on the left. The game does not tell where your character is on the screen, so they stand still when the camera moves. A change waits in a fight." },
-            { kind = "choice", field = "themeCast", label = "Window: theme", idle = onlyWindow, changed = fm.ApplyTheme, options = fm.THEMES,
+            { kind = "choice", field = "themeCast", label = "Window: theme", visible = inWindow, changed = fm.ApplyTheme, options = fm.THEMES,
               tip = "Background of the cast window. The arcs have none." },
-            { kind = "slider", field = "castScale", label = "Window: size", min = 60, max = 150, unit = "%", idle = onlyWindow, changed = placeCast,
+            { kind = "slider", field = "castScale", label = "Window: size", min = 60, max = 150, unit = "%", visible = inWindow, changed = placeCast,
               tip = "Scales the cast window and the catches above it. Waits in a fight." },
-            { kind = "slider", field = "arcScale", label = "Arcs: size", min = 50, max = 250, unit = "%", idle = onlyArcs, changed = placeCast,
+            { kind = "slider", field = "arcScale", label = "Arcs: size", min = 50, max = 250, unit = "%", visible = inArcs, changed = placeCast,
               tip = "Scales the arcs around the character and the catches beside them. Waits in a fight." },
-            { kind = "slider", field = "arcOpacity", label = "Arcs: opacity", min = 10, max = 100, unit = "%", idle = onlyArcs,
+            { kind = "slider", field = "arcOpacity", label = "Arcs: opacity", min = 10, max = 100, unit = "%", visible = inArcs,
               changed = function() local veil = fm.castBar.veil; veil:SetAlpha(veil:GetAlpha()) end,
               tip = "How solid the arcs with their icons and texts are. The buttons are clear while the mouse is on them." },
-            { kind = "check", field = "arcIconColors", label = "Arcs: colors of the icons", idle = onlyArcs,
+            { kind = "check", field = "arcIconColors", label = "Arcs: colors of the icons", visible = inArcs,
               tip = "The arcs of lure and food take the main color of the icon of what works. Off: violet for the lure, turquoise for the food." },
-            { kind = "check", field = "arcFadeButtons", label = "Arcs: fade the buttons", idle = onlyArcs,
+            { kind = "check", field = "arcFadeButtons", label = "Arcs: fade the buttons", visible = inArcs,
               tip = "The buttons under the arcs are faint until the mouse is on them. Off: as solid as the arcs." },
         } },
         { name = "Game UI", note = "Hide selected UI elements during fishing mode. All else stays as it is; in a fight everything is back.",
