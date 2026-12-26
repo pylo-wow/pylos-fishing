@@ -207,7 +207,7 @@ local function Base()
             local x = cx + side * k + (side < 0 and -half or half)
             base = { math.min(UIParent:GetWidth() - half - 8, math.max(half + 8, x)), cy + foot * k } -- not past the edge of the screen
         else
-            base = { cx, cy + meter:GetHeight() / 2 * k }
+            base = { cx, cy + (foot or meter:GetHeight() / 2) * k }
         end
     elseif not base then
         base = { ScreenFallback(FALLBACK[1], FALLBACK[2]) }

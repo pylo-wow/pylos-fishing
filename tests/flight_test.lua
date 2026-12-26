@@ -109,7 +109,9 @@ ns.castBar.CatchSide = function() return 200, 0 end; meter.GetCenter = function(
 Frame(); assert(math.abs(Left(total) - 700) < 1e-6, "or right of them: " .. Left(total))
 meter.GetCenter = function() return UIParent:GetWidth() - 250, 100 end
 Frame(); assert(math.abs(Left(total) + total.w - UIParent:GetWidth() + 8) < 1e-6, "on the screen there too")
-meter.GetCenter = function() return 500, 100 end; ns.castBar.CatchSide = function() end; Frame()
+meter.GetCenter = function() return 500, 100 end; ns.castBar.CatchSide = function() return nil, 104 end
+Frame(); assert(total.x == 500 and total.y > 204 and total.y < 244, "or over the head: " .. total.y)
+ns.castBar.CatchSide = function() end; Frame()
 
 -- more from the same window: added to the cards on screen
 listeners.CATCH_MORE({ { id = 2, qty = 1 }, { id = 4, qty = 1 } }, nil, { items = { [2] = 6, [4] = 1 } })

@@ -223,7 +223,7 @@ local function display()
               tip = "Also the light at a skill-up." },
             { kind = "slider", field = "catchOpacity", label = "Opacity of the catch display", min = 10, max = 100, unit = "%", dep = "catchEffects" },
             { kind = "choice", field = "catchSide", label = "Side of the catch display", visible = inArcs, dep = "catchEffects",
-              options = { { "left", "Left" }, { "right", "Right" } } },
+              options = { { "left", "Left" }, { "right", "Right" }, { "above", "Above" } } },
         } },
         { name = "Journal", options = {
             { kind = "choice", field = "themeJournal", label = "Theme", changed = fm.ApplyTheme, options = fm.THEMES },
