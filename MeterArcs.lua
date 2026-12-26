@@ -19,9 +19,9 @@ local BUTTONS = { auto = 62, walk = 99, mount = 136 } -- from the left end of th
 local INNER_X, INNER_STEP = 138, 42 -- the icons of lure and food, as far from the middle as the one on the left
 local OUTER_X, OUTER_STEP = 212, 38 -- all others, in a column outside
 local CATCH_X, CATCH_Y = -200, -40 -- right edge and foot of the catches
-local OWN = { lure = { 0.75, 0.55, 1 }, food = { 1, 0.63, 0.3 } }
+local OWN = { lure = { 0.75, 0.55, 1 }, food = { 0.3, 0.88, 0.78 } }
 local EMBER = { 1, 0.28, 0.12 }
-local LOW = 30 -- seconds left: the arc and the rim of its icon turn red
+local LOW = 30 -- seconds left: the arc and the rim of its icon turn red, unless the key renews it by itself
 arcLook.home = { x = WIDTH / 2 + ICON_X, y = -HEIGHT / 2, size = ICON_SIZE } -- of the big icon, as in Meter.lua
 
 local arcs -- cast, lure, food
@@ -97,10 +97,12 @@ function arcLook.BuffPlace(step)
     return OUTER_X, (placed - (outside + 1) / 2) * OUTER_STEP
 end
 
+local function IsLow(left) return left and left < LOW and fm.db.autoSupplies == false end
+
 -- the rim of its icon tells which arc it belongs to; black while that is empty
 function arcLook.Rim(s)
     if not OWN[s.step] or s.missing then return 0, 0, 0 end
-    return unpack(s.left and s.left < LOW and EMBER or OWN[s.step])
+    return unpack(IsLow(s.left) and EMBER or OWN[s.step])
 end
 
 -- seen: how the cast stands on the screen (StepBar of Meter.lua); fresh: just opened, everything is in its place at once
@@ -119,7 +121,7 @@ function arcLook.Step(now, dt, seen, fresh)
     for step, own in pairs(OWN) do
         a = arcs[step]
         local left = a.here and a.ends and a.ends - now
-        local low = left and left < LOW and 1 or 0
+        local low = IsLow(left) and 1 or 0
         local goal = a.here and not a.missing and (left and motion.Clamp(left / a.total) or 1) or 0
         local here = a.here and 1 or 0
         a.level = fresh and here or motion.Toward(a.level or 0, here, dt, motion.MOVE)

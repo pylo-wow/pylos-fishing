@@ -821,7 +821,7 @@ local function DrawBuffs()
             b.key, b.gone, b.goalX, b.step, b.missing = key, nil, goalX, s.step, s.missing
             b.goalY = goalY
             if new then b.icon:SetTexture(s.texture) end
-            b.lowAt = look == "window" and s.step == "lure" and s.left and GetTime() + s.left - 30 or nil
+            b.lowAt = look == "window" and s.step == "lure" and fm.db.autoSupplies == false and s.left and GetTime() + s.left - 30 or nil
             local below = s.left and not s.missing and castBar.ShortTime(s.left) or ""
             if s.missing and look == "window" then below = "|cff999999" .. fm.L("Missing") .. "|r" end -- an empty arc says it by itself
             b.left:SetText(below)

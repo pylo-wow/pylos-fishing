@@ -234,7 +234,7 @@ local plan = { lure = 5, food = 6 }
 supply.Plan = function() return plan end; auras[1249521] = nil; Run(1, "lure and meal missing")
 ns.steps.step, ns.steps.item = "lure", 5; Run(0.1, "lure flies in"); ns.steps.step, ns.steps.item = "food", 6; Run(0.1, "meal instead"); ns.steps.step = nil; Run(1, "back to a cast")
 local lureEnds; supply.RefreshLure = function() supply.lureSeconds = lureEnds and lureEnds - now or nil end
-lureEnds, supply.lureID = now + 32, 5; Run(8.3, "lure runs low"); lureEnds = now + 600; Run(2, "a new lure on it")
+ns.db.autoSupplies = false; lureEnds, supply.lureID = now + 32, 5; Run(8.3, "lure runs low"); ns.db.autoSupplies = true; lureEnds = now + 600; Run(2, "a new lure on it")
 auras[1249521] = { expirationTime = now + 900 }; supply.foodID = 6; Run(1, "meal buff on"); lureEnds = nil; plan.noLure = "none needed here"; Run(1, "lure off")
 -- closed and opened again at once, and a fight in the middle of it
 ns.mode.on = false; ns.modeCb(); Run(0.05, "mode off"); ns.mode.on = true; ns.modeCb(); Run(1, "mode on again at once")
@@ -387,10 +387,12 @@ do
         assert(Height(Buff("food")) == 0 and not Buff("lure"), "alone: beside the big icon")
         plan.noLure, lureEnds = nil, now + 300; Run(1, "lure and meal")
         assert(Height(Buff("lure")) == -Height(Buff("food")) and Height(Buff("lure")) > 0, "two: around it")
-        assert(Buff("lure").edge.color[3] == 1 and Buff("food").edge.color[1] == 1 and Buff("lure").left.text ~= "")
+        assert(Buff("lure").edge.color[3] == 1 and Buff("food").edge.color[1] == 0.3 and Buff("lure").left.text ~= "")
         lureEnds = nil; Run(1, "lure gone"); assert(Buff("lure").missing and Buff("lure").edge.color[1] == 0 and Buff("lure").left.text == "", "the arc is empty, that says it")
         -- running low: a red rim, and nothing blinks
         auras[1249521] = { expirationTime = now + 20 }; plan.noLure, lureEnds = nil, now + 20; Run(1, "both run low")
+        for _, step in ipairs({ "lure", "food" }) do assert(Buff(step).edge.color[2] > 0.5 and Part("arcs")[step].heat == 0, "the key renews it: no red") end
+        ns.db.autoSupplies = false; Run(1, "both run low")
         Run(2, "both run low", function() for _, step in ipairs({ "lure", "food" }) do assert(Buff(step).icon.alpha == 1 and Buff(step).edge.color[2] < 0.5, step) end end)
         auras[1249521] = { expirationTime = now + 900 }; Run(1, "eaten again")
         lureEnds = now + 300; ns.mode.on = false; ns.modeCb(); Run(1, "closed"); ns.mode.on = true; ns.modeCb(); last = nil; Picture("open")
@@ -399,6 +401,7 @@ do
         Run(1, "lure low", function() assert(Part("arcs").lure.flash == flash and Part("arcs").lure.color[2] < 0.3, "steady red, no blinking") end)
         local lx, ly = ns.castBar.Path(0); local rx, ry = ns.castBar.Path(1)
         assert(math.abs(lx + rx) < 1e-9 and ly == ry and lx < 0, "from the left arc to the right one")
+        ns.db.autoSupplies = true
     end
 end
 if LOOK == "window" then
