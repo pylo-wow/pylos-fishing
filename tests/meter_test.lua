@@ -40,7 +40,7 @@ C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return auras[id] end }
 local handlers = {}
 local ns = { boxes = {},
     supply = { Plan = function() return { noLure = "none needed here", noFood = "none needed here" } end, FoodOn = function() return false end, RefreshLure = function() end, Eating = function() end },
-    Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end }
+    Root = function() return UIParent end, PosField = function(f) return f end, CastScale = function() return 1 end, MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end }
 ns.On = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end
 local listens = {}
 ns.Listen = function(ev, fn) listens[ev] = fn end; ns.Fire = function() end

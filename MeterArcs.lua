@@ -20,8 +20,8 @@ local INNER_X, INNER_STEP = 138, 42 -- the icons of lure and food, as far from t
 local OUTER_X, OUTER_STEP = 212, 38 -- all others, in a column outside
 local CATCH_X, CATCH_Y = -200, -40 -- right edge and foot of the catches
 local OWN = { lure = { 0.75, 0.55, 1 }, food = { 1, 0.63, 0.3 } }
-local EMBER = { 1, 0.3, 0.12 }
-arcLook.LOW = 30 -- seconds left: the icon breathes, its arc glows red
+local EMBER = { 1, 0.28, 0.12 }
+local LOW = 30 -- seconds left: the arc and the rim of its icon turn red
 arcLook.home = { x = WIDTH / 2 + ICON_X, y = -HEIGHT / 2, size = ICON_SIZE } -- of the big icon, as in Meter.lua
 
 local arcs -- cast, lure, food
@@ -100,7 +100,7 @@ end
 -- the rim of its icon tells which arc it belongs to; black while that is empty
 function arcLook.Rim(s)
     if not OWN[s.step] or s.missing then return 0, 0, 0 end
-    return unpack(s.left and s.left < arcLook.LOW and EMBER or OWN[s.step])
+    return unpack(s.left and s.left < LOW and EMBER or OWN[s.step])
 end
 
 -- seen: how the cast stands on the screen (StepBar of Meter.lua); fresh: just opened, everything is in its place at once
@@ -119,14 +119,14 @@ function arcLook.Step(now, dt, seen, fresh)
     for step, own in pairs(OWN) do
         a = arcs[step]
         local left = a.here and a.ends and a.ends - now
-        local low = left and left < arcLook.LOW and 1 or 0
+        local low = left and left < LOW and 1 or 0
         local goal = a.here and not a.missing and (left and motion.Clamp(left / a.total) or 1) or 0
         local here = a.here and 1 or 0
         a.level = fresh and here or motion.Toward(a.level or 0, here, dt, motion.MOVE)
         a.fill = fresh and goal or motion.Toward(a.fill, goal, dt, 0.6)
         a.heat = fresh and low or motion.Toward(a.heat or 0, low, dt, motion.MOVE)
         for i = 1, 3 do a.color[i] = motion.Lerp(own[i], EMBER[i], a.heat) end
-        a.flash = a.heat * motion.Breath(now, 1.2)
+        a.flash = 0.4 * a.heat -- steady, it does not blink
         a.sparks = 0.6
         a.f:SetAlpha(a.level)
         a.f:SetShown(a.level > 0)

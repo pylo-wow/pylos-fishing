@@ -147,6 +147,7 @@ fm.On("ADDON_LOADED", function(name)
     for _, field in ipairs({ "themeCast", "themeJournal" }) do
         if PylosFishingDB[field] == nil then PylosFishingDB[field] = PylosFishingDB.theme end
     end
+    if PylosFishingDB.castScale == nil then PylosFishingDB.castScale = PylosFishingDB.windowScale end -- one size for both before
     -- containers used to open by the key only: with its help switched off they stay closed
     if not PylosFishingDB.openApart then
         if PylosFishingDB.keyPrepares == false then PylosFishingDB.autoOpen = false end

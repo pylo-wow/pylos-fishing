@@ -90,7 +90,7 @@ local function DrawBand(a)
         local sheen = a.sheen and math.max(0, 1 - math.abs(i / N - a.sheen) * 5) or 0
         local bright = level > 0 and math.min(1, a.flash + sheen) or 0
         local r, g, b = motion.Lerp(color[1], YELLOW[1], early), motion.Lerp(color[2], YELLOW[2], early), motion.Lerp(color[3], YELLOW[3], early)
-        local tint = EMPTY + 0.2 * early + 0.36 * a.flash * (1 - level) -- an almost empty arc still glows
+        local tint = EMPTY + 0.2 * early + 0.2 * a.flash * (1 - level) -- an almost empty arc still glows
         if p.tint ~= tint or p.r ~= r or p.g ~= g or p.b ~= b then
             p.tint = tint
             p.track:SetVertexColor(r * tint, g * tint, b * tint)

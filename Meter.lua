@@ -18,6 +18,7 @@ local OLD_COLUMN = 56 -- the saved places still count a column on the left that 
 local BAR_WIDTH = 163
 local TEXT_END = 51 + BAR_WIDTH -- from the window's left
 local motion = fm.motion
+local DRAIN = 0.75 -- seconds more to run empty from full, when the next cast begins
 local GROW = 0.22 -- seconds from its icon into the big one
 local ARC = 16    -- height of its flight
 local DEFAULT_POS = { window = { "CENTER", "CENTER", 0, -160 }, arcs = { "CENTER", "CENTER", 0, 20 } }
@@ -105,7 +106,7 @@ local function KeepPlace()
         return
     end
     local point, _, screenPoint, x, y = frame:GetPoint()
-    local scale = fm.WindowScale()
+    local scale = fm.CastScale()
     fm.char[fm.PosField("timerPos")] = { point, screenPoint, scale * (x - Shift(point)), scale * y }
 end
 
@@ -154,6 +155,7 @@ local function Arrange()
     icon:ClearAllPoints()
     icon:SetPoint("CENTER", frame, "TOPLEFT", home.x, home.y) -- by its middle: it springs
     rowLevel = 1
+    if frame:IsShown() then castBar.veil:SetAlpha(veil) end -- as solid as this look is
     grow, leaving, landed, fresh = nil, nil, nil, true -- everything is there at once
     Soon()
 end
@@ -181,7 +183,7 @@ function castBar.Place()
     if not frame or InCombatLockdown() then return end -- the row of buttons on it is locked in a fight
     Arrange()
     local arcs = look == "arcs"
-    local field, scale = arcs and "arcPos" or "timerPos", arcs and (fm.db.arcScale or 100) / 100 or fm.WindowScale()
+    local field, scale = arcs and "arcPos" or "timerPos", arcs and (fm.db.arcScale or 100) / 100 or fm.CastScale()
     local point, screenPoint, x, y = unpack(fm.char[fm.PosField(field)] or fm.char[field] or DEFAULT_POS[look])
     frame:SetScale(scale)
     frame:ClearAllPoints()
@@ -328,9 +330,11 @@ function castBar.Build()
     return frame
 end
 
+local function Solid() return look == "arcs" and (fm.db.arcOpacity or 100) / 100 or 1 end
+
 -- set here alone, with that of the row of buttons
 local function ShowAlpha()
-    frame:SetAlpha(open * veil)
+    frame:SetAlpha(open * veil * Solid())
     local row = fm.QuickFrame and fm.QuickFrame()
     if row then row:SetAlpha(open * veil * rowLevel) end
 end
@@ -592,9 +596,13 @@ end
 local function StepBar(now, dt)
     local part = want.since and motion.Clamp((now - want.since) / want.length) or want.part or 0
     local w, color = math.max(1, part * BAR_WIDTH), COLORS[want.color] or COLORS.grey
-    local p = blend and (now - blend.t0) / motion.MOVE or 1
+    if blend and not blend.length then -- the further it has to empty, the longer it takes
+        blend.drop = math.max(0, blend.w - w) / BAR_WIDTH
+        blend.length = motion.MOVE + DRAIN * blend.drop
+    end
+    local p = blend and (now - blend.t0) / blend.length or 1
     if p < 1 then
-        local e = motion.Out(p)
+        local e = blend.drop > 0 and p * p * (3 - 2 * p) or motion.Out(p)
         w = motion.Lerp(blend.w, w, e)
         for i = 1, 3 do seen.color[i] = motion.Lerp(blend.color[i], color[i], e) end
     else
@@ -657,8 +665,9 @@ end
 local function StepRow(dt)
     local row = fm.QuickFrame and fm.QuickFrame()
     if not row then return end
-    local seenRow = look ~= "arcs" or row:IsMouseOver()
-    local level = motion.Toward(rowLevel, seenRow and 1 or ROW_FAINT, dt, seenRow and motion.FADE or 0.6)
+    local clear = look ~= "arcs" or row:IsMouseOver()
+    local rest = fm.db.arcFadeButtons ~= false and math.min(ROW_FAINT, Solid()) or Solid()
+    local level = motion.Toward(rowLevel, clear and 1 or rest, dt, clear and motion.FADE or 0.6)
     if level ~= rowLevel then rowLevel = level; ShowAlpha() end
 end
 
@@ -809,7 +818,7 @@ local function DrawBuffs()
             b.key, b.gone, b.goalX, b.step, b.missing = key, nil, goalX, s.step, s.missing
             b.goalY = goalY
             if new then b.icon:SetTexture(s.texture) end
-            b.lowAt = (s.step == "lure" or look == "arcs" and s.step == "food") and s.left and GetTime() + s.left - arcLook.LOW or nil
+            b.lowAt = look == "window" and s.step == "lure" and s.left and GetTime() + s.left - 30 or nil
             local below = s.left and not s.missing and castBar.ShortTime(s.left) or ""
             if s.missing and look == "window" then below = "|cff999999" .. fm.L("Missing") .. "|r" end -- an empty arc says it by itself
             b.left:SetText(below)

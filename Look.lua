@@ -62,7 +62,10 @@ end
 
 -- 100 % for the player is a real scale of 0.9. Saved positions are in UIParent units: a window keeps its corner when
 -- the size changes.
-function fm.WindowScale() return 0.9 * math.max(0.6, math.min(1.5, (fm.db and fm.db.windowScale or 100) / 100)) end
+local function RealScale(percent) return 0.9 * math.max(0.6, math.min(1.5, (percent or 100) / 100)) end
+function fm.WindowScale() return RealScale(fm.db and fm.db.windowScale) end
+-- of the cast timer as a window, and in both looks of the catches at it
+function fm.CastScale() return RealScale(fm.db and fm.db[fm.db.castLook == "arcs" and "arcScale" or "castScale"]) end
 
 -- the dark background of the game's Skills window
 function fm.SkillsBackground(frame, field, plain) -- plain: without a portrait the left bar stands 5 px further in

@@ -159,39 +159,53 @@ local function fishing()
     } }
 end
 
+local function placeCast() fm.castBar.Place() end
+-- dim what the other look of the cast timer does not use
+local function onlyWindow() return fm.db.castLook == "arcs" and "" or nil end
+local function onlyArcs() return fm.db.castLook ~= "arcs" and "" or nil end
+
 local function display()
     return { name = "Display", groups = {
         { name = "Addon windows", options = {
             { kind = "choice", field = "theme", label = "Theme: fish window", changed = fm.ApplyTheme, options = fm.THEMES,
               tip = "Background of the fish window and of all small windows. Blizzard: the stone of the game's own windows. Blizzard Glass: dark and slightly see-through." },
-            { kind = "choice", field = "themeCast", label = "Theme: cast timer", changed = fm.ApplyTheme, options = fm.THEMES,
-              tip = "Background of the cast timer. The arcs have none." },
             { kind = "choice", field = "themeJournal", label = "Theme: journal", changed = fm.ApplyTheme, options = fm.THEMES,
               tip = "Background of the journal." },
             { kind = "check", field = "showOnLogin", label = "Open the fish window at login",
               tip = "Only on characters who can fish." },
             { kind = "check", field = "reopen", label = "Open windows again after a reload",
               tip = "After /reload the fish window and the journal are open again on the same page." },
-            { kind = "check", field = "castTimer", label = "Cast timer", changed = function() fm.castBar.Apply() end,
-              tip = "Shows what the key does now and next, the chance to land a fish, what works or is missing, and buttons for lure and food, draught and mount." },
-            { kind = "choice", field = "castLook", label = "Look of the cast timer", changed = function() fm.castBar.Place() end,
-              options = { { "window", "Window" }, { "arcs", "Arcs around the character" } },
-              tip = "Window: a bar in a small window. Arcs: the cast on the left of your character, what is left of lure and food on the right. Drag them by the big icon. The game does not tell where your character is on the screen, so they stand still when the camera moves. A change waits in a fight." },
-            { kind = "slider", field = "arcScale", label = "Size of the arcs", min = 50, max = 250, unit = "%", changed = function() fm.castBar.Place() end, deferred = true,
-              tip = "Scales the arcs around the character. Waits in a fight." },
             { kind = "check", field = "extraWindow", label = "Event window in Stranglethorn Vale",
               changed = function() fm.db.extrasAuto = nil; fm.extraWindow.Refresh() end, -- off and on: a closed one comes again
               tip = "Opens by itself on Sundays under the fish window: countdown, Tastyfish count and rare fish of the Extravaganza." },
             { kind = "slider", field = "catchLines", label = "Rows of the caught list", min = 5, max = 20, changed = redraw,
               tip = "Rows shown at once; the mouse wheel scrolls the rest." },
-            { kind = "slider", field = "windowScale", label = "Window size", min = 60, max = 150, unit = "%", changed = replace, deferred = true,
-              tip = "Scales the fish window and the cast timer. Waits in a fight." },
+            { kind = "slider", field = "windowScale", label = "Size of the fish window", min = 60, max = 150, unit = "%", changed = replace, deferred = true,
+              tip = "Scales the fish window. Waits in a fight." },
             { kind = "slider", field = "journalScale", label = "Journal size", min = 80, max = 130, unit = "%", deferred = true,
               changed = function() fm.book.Place(); fm.book.Refresh() end, tip = "Scales the journal, as far as the screen has room." },
             { kind = "check", field = "journalDock", label = "Journal like the game's windows", changed = function() fm.book.Dock() end,
               tip = "The journal opens at the left edge like the character window, moves aside for other windows, closes when there is no room and cannot be dragged. Off: it stands where you put it." },
             { kind = "check", field = "minimapButton", label = "Minimap button", changed = function() fm.mapButton.Refresh() end,
               tip = "Left: fish window. Middle: fishing mode. Right: settings." },
+        } },
+        { name = "Cast timer", options = {
+            { kind = "check", field = "castTimer", label = "Show the cast timer", changed = function() fm.castBar.Apply() end,
+              tip = "Shows what the key does now and next, the chance to land a fish, what works or is missing, and buttons for lure and food, draught and mount." },
+            { kind = "choice", field = "castLook", label = "Look of the cast timer", changed = placeCast,
+              options = { { "window", "Window" }, { "arcs", "Arcs around the character" } },
+              tip = "Window: a bar in a small window. Arcs: the cast on the left of your character, what is left of lure and food on the right. Drag them by the big icon. The game does not tell where your character is on the screen, so they stand still when the camera moves. A change waits in a fight." },
+            { kind = "choice", field = "themeCast", label = "Window: theme", idle = onlyWindow, changed = fm.ApplyTheme, options = fm.THEMES,
+              tip = "Background of the cast timer. The arcs have none." },
+            { kind = "slider", field = "castScale", label = "Window: size", min = 60, max = 150, unit = "%", idle = onlyWindow, changed = placeCast, deferred = true,
+              tip = "Scales the cast timer as a window and the catches above it. Waits in a fight." },
+            { kind = "slider", field = "arcScale", label = "Arcs: size", min = 50, max = 250, unit = "%", idle = onlyArcs, changed = placeCast, deferred = true,
+              tip = "Scales the arcs around the character and the catches beside them. Waits in a fight." },
+            { kind = "slider", field = "arcOpacity", label = "Arcs: opacity", min = 10, max = 100, unit = "%", idle = onlyArcs,
+              changed = function() local veil = fm.castBar.veil; veil:SetAlpha(veil:GetAlpha()) end,
+              tip = "How solid the arcs with their icons and texts are. The buttons are clear while the mouse is on them." },
+            { kind = "check", field = "arcFadeButtons", label = "Arcs: fade the buttons", idle = onlyArcs,
+              tip = "The buttons under the arcs are faint until the mouse is on them. Off: as solid as the arcs." },
         } },
         { name = "Game UI", note = "Hide selected UI elements during fishing mode. All else stays as it is; in a fight everything is back.",
           notes = { ["Immersion mode"] = "Hides everything at once, other addons too; only the world and this addon's windows stay. Esc, Alt+Z or a question of the game ends it until you start it again: the Immersion button of the fish window or /pf immersion. A fight interrupts it, the first cast afterwards brings it back." }, options = {

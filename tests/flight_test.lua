@@ -53,7 +53,7 @@ local waits, known = {}, { [1] = true } -- what the list does not count yet; the
 local ns = { Whereabouts = function() return 1446, "Tanaris" end, boxes = { Is = function(id) return id == 3 or id == 21228 end },
     castBar = { Frame = function() return meter end, Path = function() end, CatchSide = function() end }, mode = {},
     worth = { Of = function(id) return id == 1 and 0 or 100 * id end, PerOpening = function(id) return perBox[id] end, Marks = function(map, box) asked = { map, box }; return { 500, 5000, 50000 } end },
-    Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end, db = { catchEffects = true }, OnLogin = function(fn) login = fn end,
+    Root = function() return UIParent end, PosField = function(f) return f end, CastScale = function() return 1 end, db = { catchEffects = true }, OnLogin = function(fn) login = fn end,
     Listen = function(ev, fn) listeners[ev] = fn end,
     CaughtTarget = function() if panelOpen then return 700, 300 end end,
     SkillBarTarget = function() if panelOpen then return bar end end,
@@ -336,13 +336,13 @@ do
 end
 -- the display has the scale of the cast bar: smaller offsets, the same middle
 do
-    local keep = ns.WindowScale
-    ns.WindowScale = function() return 0.5 end
+    local keep = ns.CastScale
+    ns.CastScale = function() return 0.5 end
     listeners.CATCH({ { id = 5, qty = 1 }, { id = 4, qty = 1 } }); Run(1.0)
     local up, low, total = Card("icon5"), Card("icon4"), Sum()
     assert(up.scale == 0.5 and up.x * 0.5 == 500 and total.x * 0.5 == 500, "in the middle of the cast bar")
     assert(math.abs((up.y - low.y) * 0.5 - 10.5) < 0.01 and math.abs(total.y * 0.5 - (100 + 26 + 18 + 5)) < 0.01, "half as high")
-    ns.WindowScale = keep; Run(8); assert(not stage.shown)
+    ns.CastScale = keep; Run(8); assert(not stage.shown)
 end
 -- a more valuable kind out of the same window later: it takes the top, the others slide
 do

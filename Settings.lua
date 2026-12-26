@@ -100,7 +100,7 @@ function builders.check(option, row)
     return function()
         check:SetChecked(fm.db[option.field] and true or false)
         local why = option.idle and option.idle()
-        label:SetText(L(option.label) .. (why and " (" .. L(why) .. ")" or ""))
+        label:SetText(L(option.label) .. (why and why ~= "" and " (" .. L(why) .. ")" or ""))
     end
 end
 

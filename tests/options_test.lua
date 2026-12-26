@@ -67,6 +67,11 @@ assert(select(2, option("hideChat")).name == "Game UI" and select(3, option("hid
 for _, field in ipairs({ "zenOwnPos", "zenFade" }) do assert(select(2, option(field)).name == "Game UI" and option(field).section == "Immersion mode", field) end
 assert(select(3, option("noSoftEnemy")).name == "Controller", "the controller setting is on the controller page")
 
+-- everything of the cast timer is one entry; what the other look does not use is dim
+for _, field in ipairs({ "castTimer", "castLook", "themeCast", "castScale", "arcScale", "arcOpacity", "arcFadeButtons" }) do assert(select(2, option(field)).name == "Cast timer", field) end
+assert(option("arcScale").idle() and not option("castScale").idle(), "the window is the standard")
+fm.db.castLook = "arcs"; assert(not option("arcFadeButtons").idle() and option("themeCast").idle()); fm.db.castLook = "window"
+
 -- prices: only with an addon that has them
 assert(option("tsmSource").visible() == false and option("ahMinOverVendor").visible() == false, "no TSM, no Auctionator: no price options")
 fm.worth.Auctionator = function() return true end

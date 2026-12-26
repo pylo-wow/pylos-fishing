@@ -64,7 +64,7 @@ local handlers, listens, step = {}, {}, {}
 local supply = { Plan = function() return { noLure = "none needed here", noFood = "none needed here" } end, FoodOn = function() return auras[1249521] ~= nil end,
     RefreshLure = function() end, Eating = function() end, WaterWalk = function() end,
     FoodTimer = function() local a = auras[1249521]; if a then return a.expirationTime - now, 12 end end }
-local ns = { boxes = {}, supply = supply, Root = function() return UIParent end, PosField = function(f) return f end, WindowScale = function() return 1 end,
+local ns = { boxes = {}, supply = supply, Root = function() return UIParent end, PosField = function(f) return f end, CastScale = function() return 1 end,
     MAIN_HAND = 16, OFF_HAND = 17, IsHidden = function() end, D = function() end, mode = { on = true }, db = { castTimer = true, castLook = LOOK }, char = {},
     NoneMark = function(p) return Region(p, false) end, ApplyPanelStyle = function() end, line = { FIRST = 3 },
     rod = { Held = function() return true end }, skill = { Odds = function() return 1 end }, Whereabouts = function() return 1 end,
@@ -291,6 +291,17 @@ LineOut(); Run(4, "cast"); Result("catch"); LineOut(); Run(0.3, "cast in the sam
 -- immersion mode dims it: opening and closing go up to that and no further
 local veil = ns.castBar.veil; veil:SetAlpha(0.35); last = nil
 ns.mode.on = false; ns.modeCb(); Run(1, "dimmed"); ns.mode.on = true; ns.modeCb(); Run(1, "dimmed", function(p) assert(p.alpha <= 0.35 + 1e-9) end); assert(veil:GetAlpha() == 0.35); veil:SetAlpha(1); last = nil
+-- from an almost full bar to a new cast: it runs empty in small steps, never back up, and is done within a second
+do
+    LineOut(); Run(29.5, "cast"); Result("catch"); Run(1, "catch"); assert(Bar().w > 155, "almost full")
+    LineOut(); local w, most, pictures = Bar().w, 0, 0
+    Run(1, "running empty", function(p)
+        if p.w > 20 then pictures = pictures + 1; assert(p.w <= w + 1e-9, "not back up") end
+        most, w = math.max(most, math.abs(w - p.w)), p.w
+    end)
+    assert(most < 5 and pictures > 35 and w < 12, ("%.1f px at most, %d pictures, ends at %.1f"):format(most, pictures, w))
+    Result("cut"); Run(5, "cast cut off")
+end
 -- everything at once, in no order: nothing may jump whatever comes after what
 do
     math.randomseed(7)
@@ -322,6 +333,13 @@ do
     Run(1, "row at rest"); assert(math.abs(row.alpha - rest) < 1e-9, "at rest: " .. row.alpha)
     over = true; Run(0.2, "mouse on it"); assert(row.alpha == 1, "clear under the mouse")
     over = false; Run(1, "mouse gone"); assert(math.abs(row.alpha - rest) < 1e-9)
+    ns.db.arcOpacity = 50; ns.castBar.veil:SetAlpha(ns.castBar.veil:GetAlpha()); last = nil
+    local solid = LOOK == "arcs" and 0.5 or 1
+    assert(Part("frame").alpha == solid, "the slider, for the arcs only"); Run(1, "half"); assert(math.abs(row.alpha - rest) < 1e-9)
+    ns.db.arcFadeButtons = false; Run(1, "no fading"); assert(math.abs(row.alpha - solid) < 1e-9, "as solid as the arcs")
+    ns.db.castLook = LOOK == "arcs" and "window" or "arcs"; ns.castBar.Place(); assert(Part("frame").alpha == 1.5 - solid, "changes with the look")
+    ns.db.castLook = LOOK; ns.castBar.Place(); assert(Part("frame").alpha == solid); ns.db.arcOpacity, ns.db.arcFadeButtons = nil, nil
+    ns.castBar.veil:SetAlpha(1); last = nil; Run(1, "row at rest")
     ns.QuickFrame = nil
 end
 -- the other look: chosen in a fight it waits for the end of it, and back again everything stands as before
@@ -371,12 +389,14 @@ do
         assert(Height(Buff("lure")) == -Height(Buff("food")) and Height(Buff("lure")) > 0, "two: around it")
         assert(Buff("lure").edge.color[3] == 1 and Buff("food").edge.color[1] == 1 and Buff("lure").left.text ~= "")
         lureEnds = nil; Run(1, "lure gone"); assert(Buff("lure").missing and Buff("lure").edge.color[1] == 0 and Buff("lure").left.text == "", "the arc is empty, that says it")
-        -- running low the meal breathes like the lure
-        auras[1249521] = { expirationTime = now + 20 }; local least = 1
-        Run(2, "meal runs low", function() for _, b in ipairs(Part("buffIcons")) do if b.step == "food" then least = math.min(least, b.icon.alpha) end end end)
-        assert(least < 0.5, "the meal's icon breathes: " .. least); auras[1249521] = { expirationTime = now + 900 }; Run(1, "eaten again")
+        -- running low: a red rim, and nothing blinks
+        auras[1249521] = { expirationTime = now + 20 }; plan.noLure, lureEnds = nil, now + 20; Run(1, "both run low")
+        Run(2, "both run low", function() for _, step in ipairs({ "lure", "food" }) do assert(Buff(step).icon.alpha == 1 and Buff(step).edge.color[2] < 0.5, step) end end)
+        auras[1249521] = { expirationTime = now + 900 }; Run(1, "eaten again")
         lureEnds = now + 300; ns.mode.on = false; ns.modeCb(); Run(1, "closed"); ns.mode.on = true; ns.modeCb(); last = nil; Picture("open")
         assert(math.abs(Part("arcs").lure.fill - 0.5) < 0.01 and Part("arcs").lure.level == 1, "there at once: " .. Part("arcs").lure.fill)
+        lureEnds = now + 20; Run(1, "lure low"); local flash = Part("arcs").lure.flash
+        Run(1, "lure low", function() assert(Part("arcs").lure.flash == flash and Part("arcs").lure.color[2] < 0.3, "steady red, no blinking") end)
         local lx, ly = ns.castBar.Path(0); local rx, ry = ns.castBar.Path(1)
         assert(math.abs(lx + rx) < 1e-9 and ly == ry and lx < 0, "from the left arc to the right one")
     end

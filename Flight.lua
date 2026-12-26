@@ -89,7 +89,7 @@ local function CenterOf(frame)
     return x * k, y * k
 end
 
-local function Scale() return fm.WindowScale() end
+local function Scale() return fm.CastScale() end
 
 -- `region.k`: the scale its offsets count in
 local function PlaceAt(region, x, y)
