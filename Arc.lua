@@ -20,7 +20,6 @@ local DRIFT = {                 -- bottom to top; period: how long the picture i
 local LINE = 1.6                -- half the width of a thin line with its soft sides
 local FADE = 0.3
 local EMPTY = 0.34              -- how bright its ground is, to be seen at night too
-local YELLOW = { 1, 0.82, 0.1 } -- where the key casts again
 
 -- on the circle through both tips that reaches `depth` outwards from the line between them; `off` further out
 local function Curve(a, depth, s, off)
@@ -116,8 +115,8 @@ end
 -- drift = how many sparks (every other one inside of the liquid), simple: without the liquid;
 -- line: the empty part is a thin line without glass, else a band; calm: less goes on in the
 -- liquid. The caller sets what Draw shows: fill, color, ground (color of the empty part, if another), zone (how much of it
--- is yellow, from below) with lit, flash, sheen (a place), alarm (how bright the empty part is), spark (the light at its edge),
--- sparks, all from 0 to 1.
+-- has the color `early`, from below) with lit, flash, sheen (a place), alarm (how bright the empty part is), spark (the light at
+-- its edge), sparks, all from 0 to 1.
 function arc.New(parent, spec)
     local a, sparks = spec, spec.drift
     a.f = CreateFrame("Frame", nil, parent)
@@ -148,6 +147,12 @@ function arc.New(parent, spec)
     return a
 end
 
+-- its color, by `early` (0 to 1) that of the zone
+local function Tinted(a, early)
+    local color, other = a.color, a.early or a.color
+    return motion.Lerp(color[1], other[1], early), motion.Lerp(color[2], other[2], early), motion.Lerp(color[3], other[3], early)
+end
+
 local function Light(v, much) return v + (1 - v) * (much or 0.7) end
 
 local function Fade(t, alpha)
@@ -159,17 +164,17 @@ local function DrawBand(a)
     local color, ground, was = a.color, a.ground or a.color, a.drawn
     local fill = math.floor(a.fill * N * 40 + 0.5) / 40 -- in pieces
     if was.fill == fill and was.r == color[1] and was.g == color[2] and was.b == color[3]
-        and was.gr == ground[1] and was.gg == ground[2] and was.gb == ground[3] and was.zone == a.zone and was.lit == a.lit
+        and was.gr == ground[1] and was.gg == ground[2] and was.gb == ground[3] and was.zone == a.zone and was.early == a.early and was.lit == a.lit
         and was.flash == a.flash and was.alarm == a.alarm and was.sheen == a.sheen then return end
     was.fill, was.r, was.g, was.b = fill, color[1], color[2], color[3]
     was.gr, was.gg, was.gb = ground[1], ground[2], ground[3]
-    was.zone, was.lit, was.flash, was.alarm, was.sheen = a.zone, a.lit, a.flash, a.alarm, a.sheen
+    was.zone, was.early, was.lit, was.flash, was.alarm, was.sheen = a.zone, a.early, a.lit, a.flash, a.alarm, a.sheen
     for i, p in ipairs(a.pieces) do
         local level = motion.Clamp(fill - i + 1)
         local early = a.zone and a.lit * motion.Clamp(a.zone * N - i + 1) or 0
         local sheen = a.sheen and math.max(0, 1 - math.abs(i / N - a.sheen) * 5) or 0
         local bright = level > 0 and math.min(1, a.flash + sheen) or 0
-        local r, g, b = motion.Lerp(color[1], YELLOW[1], early), motion.Lerp(color[2], YELLOW[2], early), motion.Lerp(color[3], YELLOW[3], early)
+        local r, g, b = Tinted(a, early)
         local tint = a.line and 1 or EMPTY + 0.4 * a.alarm + 0.2 * a.flash * (1 - level) -- an almost empty arc still glows
         if p.tint ~= tint or p.gr ~= ground[1] or p.gg ~= ground[2] or p.gb ~= ground[3] then
             p.tint, p.gr, p.gg, p.gb = tint, ground[1], ground[2], ground[3]
@@ -267,7 +272,7 @@ local function DrawFront(a, now)
     Fade(a.haloEnd, on * (0.4 + 0.5 * a.flash))
     if on == 0 then return end
     local early = a.zone and a.lit * motion.Clamp((a.zone - fill) * N + 0.5) or 0
-    local r, g, b = motion.Lerp(a.color[1], YELLOW[1], early), motion.Lerp(a.color[2], YELLOW[2], early), motion.Lerp(a.color[3], YELLOW[3], early)
+    local r, g, b = Tinted(a, early)
     if a.front.r ~= r or a.front.g ~= g or a.front.b ~= b then
         a.front.r, a.front.g, a.front.b = r, g, b
         a.front:SetVertexColor(r, g, b)

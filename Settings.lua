@@ -194,6 +194,35 @@ function builders.slider(option, row)
     end
 end
 
+-- option.color: its name in BarColors.lua. The game's color picker opens; the arrow is there while the color is not the usual one.
+function builders.color(option, row)
+    local swatch = CreateFrame("Button", nil, row)
+    swatch:SetSize(64, 16)
+    swatch:SetPoint("RIGHT", -EDGE, 0)
+    local rim = swatch:CreateTexture(nil, "BACKGROUND")
+    rim:SetAllPoints()
+    rim:SetColorTexture(0, 0, 0, 1)
+    local fill = swatch:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    swatch:SetHighlightTexture("Interface/Buttons/UI-Common-MouseHilight", "ADD")
+    local undo = CreateFrame("Button", nil, row)
+    undo:SetSize(18, 18)
+    undo:SetPoint("RIGHT", swatch, "LEFT", -8, 0)
+    undo:SetNormalAtlas("common-icon-undo")
+    undo:SetHighlightTexture("Interface/Buttons/UI-Common-MouseHilight", "ADD")
+    makeLabel(row, undo):SetText(L(option.label))
+    local function refresh()
+        local color = fm.barColors.Get(option.color)
+        fill:SetColorTexture(color[1], color[2], color[3], 1)
+        undo:SetShown(fm.barColors.Changed(option.color))
+    end
+    swatch:SetScript("OnClick", function() fm.barColors.Pick(option.color, refresh) end)
+    undo:SetScript("OnClick", function() fm.barColors.Set(option.color); refresh() end)
+    attachTip(undo, "Reset")
+    return refresh
+end
+
 -- option.options = { { value, name }, ... }
 function builders.choice(option, row)
     local function current() -- an unknown value counts as the first

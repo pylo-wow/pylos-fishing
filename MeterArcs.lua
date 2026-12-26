@@ -19,8 +19,7 @@ local BUTTONS = { auto = 62, walk = 99, mount = 136 } -- from the left end of th
 local INNER_X, INNER_STEP = 138, 42 -- the icons of lure and food, as far from the middle as the one on the left
 local OUTER_X, OUTER_STEP = 212, 38 -- all others, in a column outside
 local CATCH_X, CATCH_Y, CATCH_OUT = 200, -40, 236 -- inner edge and foot of the catches; beside the outer column of icons
-local OWN = { lure = { 0.75, 0.55, 1 }, food = { 0.3, 0.88, 0.78 } }
-local EMBER = { 1, 0.28, 0.12 } -- about to end (castBar.Supplies)
+local OWN = { lure = true, food = true } -- they have an arc of their own
 arcLook.home = { x = WIDTH / 2 + ICON_X, y = -HEIGHT / 2, size = ICON_SIZE } -- of the big icon, as in Meter.lua
 
 local arcs -- cast, lure, food
@@ -100,8 +99,6 @@ function arcLook.Path(p)
     return x * (1 - 2 * over), y + 30 * math.sin(math.pi * over)
 end
 
-local function ColorOf(step, id) return fm.db.arcIconColors and fm.data.ICON_COLORS[id] or OWN[step] end
-
 -- The first `shown` of castBar.Supplies and the camping buffs. They are read now and then, the arcs run on in between.
 function arcLook.Read(list, shown)
     inside, outside, placed = 0, 0, 0
@@ -144,14 +141,15 @@ function arcLook.Step(now, dt, seen, fresh)
     fresh = Choose() or fresh
     local a = arcs.cast
     a.fill, a.color, a.ground = seen.part, seen.color, seen.ground
-    a.zone = seen.zone or a.zone
+    a.zone, a.early = seen.zone or a.zone, fm.barColors.Get("early")
     a.lit = motion.Toward(a.lit, seen.zone and not seen.over and 1 or 0, dt, motion.MOVE)
     a.spark, a.sparks = seen.spark, seen.spark
     Effects(a, seen, seen.at == nil)
     fm.arc.Draw(a, now)
+    local ember = fm.barColors.Get("bad") -- about to end (castBar.Supplies)
     for step in pairs(OWN) do
         a = arcs[step]
-        local goalColor = ColorOf(step, a.id)
+        local goalColor = fm.barColors.OfItem(step, a.id)
         a.own = a.own or { unpack(goalColor) }
         local left = a.here and a.ends and a.ends - now
         local low = a.here and a.ending
@@ -159,13 +157,14 @@ function arcLook.Step(now, dt, seen, fresh)
         local here = a.here and 1 or 0
         local works = seen.own == step
         if works then goal, here, low = seen.ownPart, 1, seen.outcome == "failed" end -- full when it begins to work: from there it runs down
+        if fm.barColors.picking == step then goal, here, low = 0.7, 1, false end
         low = low and 1 or 0
         a.level = fresh and here or motion.Toward(a.level or 0, here, dt, motion.MOVE)
         a.fill = fresh and goal or motion.Toward(a.fill, goal, dt, 0.6)
         a.heat = fresh and low or motion.Toward(a.heat or 0, low, dt, motion.MOVE)
         for i = 1, 3 do
             a.own[i] = fresh and goalColor[i] or motion.Toward(a.own[i], goalColor[i], dt, motion.MOVE)
-            a.color[i] = motion.Lerp(a.own[i], EMBER[i], a.heat)
+            a.color[i] = motion.Lerp(a.own[i], ember[i], a.heat)
         end
         Effects(a, seen, seen.at == step)
         a.spark = motion.Toward(a.spark, works and not seen.outcome and 1 or 0, dt, motion.FADE)

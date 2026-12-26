@@ -49,6 +49,7 @@ end
 local VALUE_KINDS = { check = true, slider = true, choice = true, step = true }
 local function resetOptions()
     local callbacks, seen = {}, {}
+    fm.db.barColors = nil
     for _, page in ipairs(settings.Pages()) do
         for _, group in ipairs(page.groups) do
             for _, option in ipairs(group.options or {}) do
@@ -179,6 +180,7 @@ local function placeCast() fm.castBar.Place() end
 -- each look of the cast window shows only its own options
 local function inArcs() return fm.db.castLook == "arcs" end
 local function inWindow() return not inArcs() end
+local function byIcon() return fm.db.arcIconColors and "" end
 
 local function display()
     return { name = "Display", groups = {
@@ -215,8 +217,6 @@ local function display()
             { kind = "slider", field = "arcOpacity", label = "Opacity", min = 10, max = 100, unit = "%", visible = inArcs,
               changed = function() local veil = fm.castBar.veil; veil:SetAlpha(veil:GetAlpha()) end,
               tip = "Arcs, icons and texts." },
-            { kind = "check", field = "arcIconColors", label = "Arcs in icon colors", visible = inArcs,
-              tip = "Off: lure violet, food turquoise." },
             { kind = "check", field = "arcFadeButtons", label = "Fade buttons", visible = inArcs,
               tip = "Clear under the mouse." },
             { kind = "check", field = "catchEffects", label = "Catch display",
@@ -224,6 +224,14 @@ local function display()
             { kind = "slider", field = "catchOpacity", label = "Opacity of the catch display", min = 10, max = 100, unit = "%", dep = "catchEffects" },
             { kind = "choice", field = "catchSide", label = "Side of the catch display", visible = inArcs, dep = "catchEffects",
               options = { { "left", "Left" }, { "right", "Right" } } },
+            { kind = "color", color = "cast", label = "Cast", section = "Bar colors" },
+            { kind = "color", color = "mount", label = "Mount", section = "Bar colors" },
+            { kind = "check", field = "arcIconColors", label = "Lure and food in icon colors", section = "Bar colors" },
+            { kind = "color", color = "lure", label = "Lure", section = "Bar colors", idle = byIcon },
+            { kind = "color", color = "food", label = "Food", section = "Bar colors", idle = byIcon },
+            { kind = "color", color = "early", label = "Too early for a bite", section = "Bar colors" },
+            { kind = "color", color = "good", label = "Catch, done", section = "Bar colors" },
+            { kind = "color", color = "bad", label = "Failed, runs out", section = "Bar colors" },
         } },
         { name = "Journal", options = {
             { kind = "choice", field = "themeJournal", label = "Theme", changed = fm.ApplyTheme, options = fm.THEMES },

@@ -75,7 +75,7 @@ ns.On = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handler
 ns.Listen = function(ev, fn) listens[ev] = fn end
 ns.WhenMode = function(fn) ns.modeCb = fn end
 local function fire(ev, ...) for _, fn in ipairs(handlers[ev] or {}) do fn(...) end end
-for _, file in ipairs({ "Data", "Locale", "Motion", "Arc", "MeterArcs", "Meter" }) do
+for _, file in ipairs({ "Data", "Locale", "Motion", "BarColors", "Arc", "MeterArcs", "Meter" }) do
     local chunk = loadfile(dir .. "/" .. file .. ".lua")
     if chunk then chunk("PylosFishing", ns) end
 end
@@ -257,14 +257,14 @@ do
         local own = LOOK == "arcs" and step and Part("arcs")[step]
         local function Bar()
             if not own then return BarOf() end
-            return { w = own.fill * 163, x = 51 + own.f.points[1][4], spark = own.edge.alpha, color = own.heat == 1 and { 0.9, 0 } or { 0, 0.9 } }
+            return { w = own.fill * 163, x = 51 + own.f.points[1][4], spark = own.edge.alpha, color = own.heat == 1 and { 1, 0.28 } or { 0, 0.9 } }
         end
         begin(); Run(0.9, what); local w = Bar().w
         assert(Part("want").outcome == nil and Bar().spark > 0, what .. ": runs with a light at its edge")
         finish(); Run(0.22, what)
         assert((Part("sheenAt") ~= nil) == good and (Part("shakeAt") ~= nil) == not good, what .. ": sheen or shake")
         Run(0.6, what); local c = Bar().color
-        assert(good and c[2] == 0.9 or not good and c[1] == 0.9, what .. ": color")
+        assert(good and c[2] == 0.9 or not good and c[1] == 1 and c[2] == 0.28, what .. ": color")
         assert(good or math.abs(Bar().w - w) < 4, what .. ": stays where it stopped"); assert(Bar().spark == 0 and Bar().x == 51)
         Run(5, what); assert(BarOf().w == 1 and Part("title").text == "Ready", what .. ": idle again")
     end
@@ -293,6 +293,17 @@ end
 -- opened and closed before the first picture: gone, not there unseen with buttons that can be clicked
 ns.mode.on = false; ns.modeCb(); Run(0.5, "mode off"); ns.mode.on = true; ns.modeCb(); ns.mode.on = false; ns.modeCb(); Run(0.3, "on and off at once")
 assert(not Part("frame").shown, "closed"); ns.mode.on = true; ns.modeCb(); Run(0.5, "mode on")
+-- a color of the user, live; while it is being picked its bar is shown
+do
+    local colors = ns.barColors
+    colors.picking = "good"; Run(1, "picking"); assert(math.abs(Bar().w - 0.7 * 163) < 0.01 and Bar().color[2] == 0.9)
+    colors.Set("good", 1, 0, 1); last = nil; Run(0.1, "picking"); assert(Bar().color[1] == 1 and Bar().color[2] == 0, "at once")
+    colors.picking = nil; colors.Set("good"); Run(2, "picked"); assert(Bar().w == 1, "empty again")
+    colors.picking = "lure"; Run(2, "picking a lure")
+    if LOOK == "arcs" then assert(Bar().w == 1 and math.abs(Part("arcs").lure.fill - 0.7) < 0.01 and Part("arcs").lure.level == 1, "its own arc") else assert(math.abs(Bar().color[1] - 0.75) < 0.01, "the one bar") end
+    colors.picking = nil; Run(3, "picked")
+    colors.Set("cast", 1, 0, 1); LineOut(); Run(5, "cast"); assert(Bar().color[1] == 1 and Bar().color[2] == 0, "the cast"); Result("cut"); Run(4, "cast cut off"); colors.Set("cast")
+end
 -- a mount has a color of its own
 do
     Cast("Horse", MOUNT, 1.5); Run(0.5, "mount"); local w = Bar().w; Run(0.5, "mount"); local c = Bar().color

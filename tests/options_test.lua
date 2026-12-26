@@ -33,7 +33,7 @@ local function option(field, label)
 end
 
 -- the kinds Settings.lua builds, a label or a title; a tip only where the name does not say it all
-local kinds = { check = true, slider = true, choice = true, step = true, key = true, pad = true, buttons = true, text = true, toggles = true }
+local kinds = { check = true, slider = true, choice = true, step = true, key = true, pad = true, buttons = true, text = true, toggles = true, color = true }
 local VALUE = { check = true, slider = true, choice = true, step = true }
 local count, fields = 0, {}
 for _, page in ipairs(pages) do for _, group in ipairs(page.groups) do for _, o in ipairs(group.options or {}) do
@@ -69,6 +69,8 @@ assert(select(2, option("noSoftEnemy")).name == "Keybinds" and option("padCast")
 for _, field in ipairs({ "castTimer", "castLook", "arcStyle", "themeCast", "castScale", "arcScale", "arcOpacity", "arcIconColors", "arcFadeButtons", "catchEffects" }) do assert(select(2, option(field)).name == "Cast window", field) end
 assert(not option("arcScale").visible() and option("castScale").visible(), "the window is the standard")
 assert(not option("arcStyle").visible()); fm.db.castLook = "arcs"; assert(option("arcStyle").visible() and option("arcFadeButtons").visible() and not option("themeCast").visible()); fm.db.castLook = "window"
+
+assert(select(2, option(nil, "Failed, runs out")).name == "Cast window"); local lure = option(nil, "Lure"); assert(not lure.idle()); fm.db.arcIconColors = true; assert(lure.idle() == "", "dim: the icon decides"); fm.db.arcIconColors = false
 
 -- prices: only with an addon that has them
 assert(option("tsmSource").visible() == false and option("ahMinOverVendor").visible() == false, "no TSM, no Auctionator: no price options")
@@ -109,11 +111,13 @@ fm.db.castTimer = false
 fm.db.poolMapSize, fm.db.volumeMusic, fm.db.hideBar3 = 40, 80, false
 fm.db.cardReveal, fm.db.windowScale, fm.db.castKey, fm.db.zoneStats = false, 130, "F", { a = 1 }
 local reset = option(nil, "All options").buttons[1]
+fm.db.barColors = { cast = { 1, 0, 0 } }
 reset[3](); assert(asked.title and asked.text and fm.db.windowScale == 130, "a question first"); asked.run()
 assert(fm.db.cardReveal == true and fm.db.windowScale == 100, "options back to the standard")
 assert(fm.db.castKey == "F" and fm.db.zoneStats.a == 1, "key and records stay")
 assert(fm.db.castTimer == true, "the cast window is back on")
 assert(fm.db.hideBar3 == true, "the choice of bars too")
+assert(fm.db.barColors == nil, "the bar colors too")
 assert(fm.db.volumeMusic == nil, "the volume follows the player's own again")
 assert(fm.db.poolMapSize == 24 and calls.pins == 1, "pool icons too, the pins once")
 assert(runs == 1, "the shared follow-up runs once: " .. runs)

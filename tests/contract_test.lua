@@ -28,7 +28,7 @@ end
 table.sort(missing)
 assert(#missing == 0, "used but never defined: " .. table.concat(missing, ", "))
 -- the same for the members of the module tables: fm.rod.Held must be set in the file (or files) that owns fm.rod
-local owners = { tally = "Tally", boxes = "Boxes", pad = "Gamepad", settings = "Options Settings", mode = "Mode", line = "Line", keys = "Keys", steps = "Steps", tuning = "Tuning", castBar = "Meter", arc = "Arc", rod = "Rod", skill = "Skill", supply = "Supplies", worth = "Worth", mapButton = "MapButton", news = "News" }
+local owners = { tally = "Tally", boxes = "Boxes", pad = "Gamepad", settings = "Options Settings", mode = "Mode", line = "Line", keys = "Keys", steps = "Steps", tuning = "Tuning", castBar = "Meter", arc = "Arc", barColors = "BarColors", rod = "Rod", skill = "Skill", supply = "Supplies", worth = "Worth", mapButton = "MapButton", news = "News" }
 for module, file in pairs(owners) do
     local source = ""
     for part in file:gmatch("%a+") do

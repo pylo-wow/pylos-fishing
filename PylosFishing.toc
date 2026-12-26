@@ -48,6 +48,7 @@ ZoneFish.lua
 PoolMap.lua
 Line.lua
 Motion.lua
+BarColors.lua
 Arc.lua
 MeterArcs.lua
 Meter.lua

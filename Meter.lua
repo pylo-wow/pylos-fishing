@@ -81,10 +81,7 @@ local function HideBuffTip(self)
     if buffTip and buffTip:GetOwner() == self then buffTip:Hide() end
 end
 
-local COLORS = {
-    blue = { 0.4, 0.7, 1 }, yellow = { 1, 0.82, 0.1 }, green = { 0.2, 0.9, 0.3 }, red = { 0.9, 0.3, 0.2 }, grey = { 0.5, 0.5, 0.5 }, orange = { 1, 0.55, 0.15 },
-    -- blue: running, orange: a mount, yellow: a press casts again, grey: waiting for you
-}
+local GREY = { 0.5, 0.5, 0.5 } -- waiting for you, all others: BarColors.lua
 
 ---------------- The frame
 
@@ -283,7 +280,6 @@ local function BuildFrame()
     recast = strip:CreateTexture(nil, "ARTWORK", nil, 1)
     recast:SetPoint("LEFT", bar)
     recast:SetHeight(8)
-    recast:SetColorTexture(1, 0.82, 0.1, 0.35)
     fill = strip:CreateTexture(nil, "ARTWORK", nil, 2)
     fill:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
     fill:SetHeight(8)
@@ -480,9 +476,9 @@ end
 -- a lure, a mount or a form
 local function DrawCast(elapsed, duration, unit, title_, failed)
     DrawSpan()
-    if act.result == "done" then return Draw(act.name or title_, "", "green", 1, StepText(), "done") end
-    if act.result == "failed" then return Draw(act.name or title_, "", "red", elapsed / duration, failed, "failed") end
-    Draw(act.name or title_, unit:format(duration - elapsed), act.kind == "mount" and "orange" or "blue", nil, NextText(), nil, act.start, duration)
+    if act.result == "done" then return Draw(act.name or title_, "", "good", 1, StepText(), "done") end
+    if act.result == "failed" then return Draw(act.name or title_, "", "bad", elapsed / duration, failed, "failed") end
+    Draw(act.name or title_, unit:format(duration - elapsed), act.kind, nil, NextText(), nil, act.start, duration)
 end
 
 -- the whole bar is the time until the buff arrives, the rest of the meal does not matter
@@ -490,11 +486,11 @@ local function DrawFood(elapsed, buffAt)
     DrawSpan()
     local name = ItemName(fm.supply.foodID) or "Food"
     if act.result == "done" then
-        Draw(name, "", "green", 1, StepText(), "done")
+        Draw(name, "", "good", 1, StepText(), "done")
     elseif act.result == "failed" then
-        Draw(name, "", "red", elapsed / buffAt, "Meal ended, no buff", "failed")
+        Draw(name, "", "bad", elapsed / buffAt, "Meal ended, no buff", "failed")
     else
-        Draw(name, ("%.0f s"):format(buffAt - elapsed), "blue", nil, NextText(), nil, act.start, buffAt)
+        Draw(name, ("%.0f s"):format(buffAt - elapsed), "food", nil, NextText(), nil, act.start, buffAt)
     end
 end
 
@@ -618,6 +614,8 @@ local function DrawBar(shift, g)
     fill:SetWidth(w)
     fill:SetColorTexture(seen.color[1], seen.color[2], seen.color[3], 1)
     spark:SetAlpha(seen.spark * 0.8)
+    local early = fm.barColors.Get("early")
+    if recast.color ~= early then recast.color = early; recast:SetColorTexture(early[1], early[2], early[3], 0.35) end
     recast:SetAlpha(seen.span)
     recast:SetShown(seen.span > 0)
     bar:SetPoint("TOPLEFT", 51 + shift, -22) -- the fill hangs on it
@@ -635,10 +633,23 @@ end
 
 local function PartOf(now, since, length, part) return since and motion.Clamp((now - since) / length) or part or 0 end
 
+local function ColorOf(name)
+    if name == "grey" then return GREY end
+    if name == "lure" or name == "food" then return fm.barColors.OfItem(name, fm.supply[name .. "ID"]) end
+    return fm.barColors.Get(name)
+end
+
 local function StepBar(now, dt)
-    local part = PartOf(now, want.since, want.length, want.part)
-    local w, color = math.max(1, part * BAR_WIDTH), COLORS[want.color] or COLORS.grey
-    local ground = color == COLORS.yellow and COLORS.blue or color -- of an empty arc: yellow is only what fills it
+    local picking = fm.barColors.picking
+    if look == "arcs" and (picking == "lure" or picking == "food") then picking = nil end -- it has an arc of its own
+    if picking ~= want.picking then
+        want.picking = picking
+        blend = { t0 = now, w = seen.w, color = { unpack(seen.color) }, ground = { unpack(seen.ground) } }
+    end
+    local part = picking and 0.7 or PartOf(now, want.since, want.length, want.part)
+    local name = picking or want.color
+    local w, color = math.max(1, part * BAR_WIDTH), ColorOf(name)
+    local ground = name == "early" and ColorOf("cast") or color -- of an empty arc: the early color is only what fills it
     if blend and not blend.length then -- the further it has to empty, the longer it takes
         blend.drop = math.max(0, blend.w - w) / BAR_WIDTH
         blend.length = motion.MOVE + DRAIN * blend.drop
@@ -739,22 +750,22 @@ local function Animate(dt)
 end
 
 local RESULTS = { -- title, what to do, color
-    catch = { "Catch", "", "green" },
-    missed = { "No catch", "", "red" },
-    escape = { "Got away", "Skill too low", "red" },
-    early = { "Too early", "", "red" },
+    catch = { "Catch", "", "good" },
+    missed = { "No catch", "", "bad" },
+    escape = { "Got away", "Skill too low", "bad" },
+    early = { "Too early", "", "bad" },
 }
 
 local function DrawFinishedCast(duration)
     local seconds = cast.seconds or 0
-    local r = RESULTS[cast.result] or { "Cast interrupted", "", "red" }
+    local r = RESULTS[cast.result] or { "Cast interrupted", "", "bad" }
     local text = r[2] ~= "" and r[2] or StepText()
     Draw(r[1], odds, r[3], math.min(1, seconds / duration), text, cast.result == "catch" and "done" or "failed")
 end
 
 local function DrawRunningCast(elapsed, duration)
-    if elapsed < fm.line.FIRST then return Draw("Too early for a bite", odds, "yellow", nil, "Press to cast again", nil, cast.start, duration) end
-    Draw("Line is out", odds, "blue", nil, NextText("Wait for the bite"), nil, cast.start, duration)
+    if elapsed < fm.line.FIRST then return Draw("Too early for a bite", odds, "early", nil, "Press to cast again", nil, cast.start, duration) end
+    Draw("Line is out", odds, "cast", nil, NextText("Wait for the bite"), nil, cast.start, duration)
 end
 
 -- Camping buffs ("Uncommon Fishing", ...), found by name: not every spell ID is known.

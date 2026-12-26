@@ -47,7 +47,7 @@ local body = a.pieces[1].body.setvertexcolor
 assert(body[1] == 1 and body[2] == 0 and a.pieces[1].body.setalpha[1] > 0.8 and a.pieces[#a.pieces].body.setalpha[1] == 0, "full below, empty above")
 Draw(function() a.fill = 1 end)
 assert(a.pieces[#a.pieces].body.setvertexcolor[1] == 1, "what was empty while the color changed has it now")
-Draw(function() a.zone, a.lit = 0.25, 1 end)
+Draw(function() a.zone, a.lit, a.early = 0.25, 1, { 1, 0.82, 0.1 } end)
 assert(Near(a.pieces[1].body.setvertexcolor[2], 0.82) and a.pieces[#a.pieces].body.setvertexcolor[2] == 0, "yellow where the key casts again")
 local track = a.pieces[1].track.setvertexcolor; assert(track[2] == 0 and track[1] > 0.3, "its ground is not")
 Draw(function() a.ground = { 0, 0, 1 } end); track = a.pieces[1].track.setvertexcolor

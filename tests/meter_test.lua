@@ -64,7 +64,7 @@ ns.supply.WaterWalk, ns.ItemIcon = function() end, function() end
 ns.Duration = function(s) return math.floor(s) .. "s" end
 assert(loadfile(dir .. "/Locale.lua"))("PylosFishing", ns)
 assert(loadfile(dir .. "/Motion.lua"))("PylosFishing", ns)
-for _, file in ipairs({ "Arc", "MeterArcs", "Meter" }) do assert(loadfile(dir .. "/" .. file .. ".lua"))("PylosFishing", ns) end
+for _, file in ipairs({ "BarColors", "Arc", "MeterArcs", "Meter" }) do assert(loadfile(dir .. "/" .. file .. ".lua"))("PylosFishing", ns) end
 ns.db.castTimer = true
 local record
 local function LineOut() record = { start = now, duration = 30 }; listens.LINE_OUT(record) end

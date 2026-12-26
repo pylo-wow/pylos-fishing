@@ -65,11 +65,12 @@ fm.settings = { Pages = function()
             { name = "Danger", options = { { kind = "buttons", label = "Everything", buttons = {
                 { "Wipe everything", 120, function(b) fm.Ask({ title = "Wipe", text = "All?", yes = "Wipe", anchor = b, run = function() wiped = wiped + 1 end }) end } } } } },
             { name = "Prices", empty = { "Auction", "No prices." }, options = { { kind = "check", field = "hiddenOpt2", label = "Also hidden", visible = function() return false end } } },
+            { name = "Colors", options = { { kind = "color", color = "cast", label = "Cast" }, { kind = "text", label = "Another text" } } },
             { name = "Reading", lines = function() return { { note = "A page of text." } } end },
         } },
     }
 end }
-for _, name in ipairs({ "List", "Pick", "Book", "Settings" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm) end
+for _, name in ipairs({ "BarColors", "List", "Pick", "Book", "Settings" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm) end
 fm.book.Add({ key = "zones", name = "Zones", order = 1, Page = function() return { full = { { name = "a zone" } } } end })
 local settings, book = fm.settings, fm.book
 local win, title
@@ -94,11 +95,24 @@ win = book.Frame(); win.SetTitle = function(_, text) title = text end; book.Refr
 H.eq(title, "Journal - Settings: Keybinds", "title");
 H.eq(win.search.hint.text, "Search all options", "search")
 local names = {}; for i, f in ipairs(win.list.shownLines) do names[i] = f.name.text end
-H.eq(table.concat(names, ","), "Fishing,Keybinds,Keys,Data,Danger,Prices,Reading", "pages and groups")
+H.eq(table.concat(names, ","), "Fishing,Keybinds,Keys,Data,Danger,Prices,Colors,Reading", "pages and groups")
 local rows = hosts()
 H.eq(#rows, 8, "one row for each option that is shown"); H.eq(find(win.detail, "A note.") ~= nil, true, "the note"); H.eq(find(win.detail, "A note."), win.detail.shownLines[2], "right under the title")
 local dep, idle, quick, step, bar, scale, loud, style = unpack(rows)
 H.eq(dep.alpha, 0.45, "dim while the other is off"); H.eq(quick.alpha, 1, "not dim"); H.eq(dep.w, quick.w - 20, "it hangs under the other")
+
+-- a color: the game's picker opens, the arrow brings the usual one back
+group("Colors")
+do
+    local row, info = hosts()[1], nil
+    ColorPickerFrame = { HookScript = function() end, GetColorRGB = function() return 1, 0, 0 end, SetupColorPickerAndShow = function(_, i) info = i end }
+    local undo = ofRow(row, function(f) return f.atlas == "common-icon-undo" end)
+    local swatch = ofRow(row, function(f) return f.ftype == "Button" and f ~= undo end)
+    H.eq(undo.shown, false, "nothing to bring back"); click(swatch); H.eq(info.g, 0.7, "it begins with the color of now")
+    info.swatchFunc(); H.eq(fm.db.barColors.cast[1], 1, "picked"); H.eq(undo.shown, true, "the arrow")
+    click(undo); H.eq(fm.db.barColors, nil, "the usual one"); H.eq(undo.shown, false, "done")
+end
+group("Keybinds")
 
 -- check box: change, a click on the row
 local check = control(quick, "UICheckButtonTemplate")
