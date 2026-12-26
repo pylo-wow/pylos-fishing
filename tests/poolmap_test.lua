@@ -62,6 +62,8 @@ local size, alpha
 seen[1].SetSize = function(_, w) size = w end; seen[1].SetAlpha = function(_, a) alpha = a end
 Draw(); assert(size == 16 and alpha == 1, "the standard size")
 ns.db.poolMiniSize, ns.db.poolMiniOpacity = 24, 50; Draw(); assert(size == 24 and alpha == 0.5, "size and opacity of its own")
+py = 0.2325; Draw(); assert(math.abs(alpha - 0.25) < 0.001, "32 yards: half faded, " .. alpha)
+py = 0.22; assert(#Draw() == 0, "close by: gone"); py = 0.24; Draw(); assert(math.abs(alpha - 0.5) < 0.001, "40 yards: whole"); py = 0.25
 cvar, facing = "1", math.pi / 2; Near(Draw()[1], 50, 0, "turned: looking west, north is right")
 facing = math.pi; Near(Draw()[1], 0, -50, "looking south, north is down")
 facing = nil; assert(#Draw() == 0, "turned without a facing: nothing in a wrong place")
@@ -127,7 +129,7 @@ row.canvas.GetFrameLevel = function() return 50 end; ns.DrawPoolPins(row, 7, 200
 tip = {}; grey[1].Tip(); assert(#tip == 1 and tip[1] == "Not fished yet", "says so")
 ns.db.poolSpots[7][5] = { name = "Sagefish School", x = 0.803, y = 0.8, n = 1, visits = 1 }
 ns.DrawPoolPins(row, 7, 1000, 1000); grey, gold = Grey(); assert(#grey == 0 and #gold == 3, "fished there: not grey any more")
-ns.db.poolSpots[7][5] = nil; px, py, radius = 0.8, 0.8, 100
+ns.db.poolSpots[7][5] = nil; px, py, radius = 0.8, 0.85, 100
 ns.DrawPoolPins(row, 77, 1000, 1000); shown = false -- journal and world map are out of the way
 ns.poolMap.Refresh(); seen = Draw(); assert(#seen == 1 and not seen[1].cluster.names[1], "on the minimap too")
 ns.db.poolKnown = false; ns.poolMap.Refresh(); mini.scripts.OnUpdate(mini, 1); assert(not seen[1].shown, "the option, at once")

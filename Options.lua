@@ -137,7 +137,7 @@ local function fishing()
               tip = "Shows known places of pools in grey until you fish there. A pool is not always there. The new zones have none." },
             settings.POOL_ICONS[1], settings.POOL_ICONS[2], settings.POOL_ICONS[3],
             { kind = "check", field = "poolMinimap", label = "Pools on the minimap", changed = repin,
-              tip = "Shows the pools on the minimap too. The mouse over one says what you caught there." },
+              tip = "Shows the pools on the minimap too. The mouse over one says what you caught there. When you are close, they fade." },
             { kind = "slider", field = "poolMiniSize", label = "Minimap: icon size", min = 8, max = 32, unit = " px", dep = "poolMinimap", changed = repin,
               tip = "Size of the pool icons on the minimap." },
             { kind = "slider", field = "poolMiniOpacity", label = "Minimap: icon opacity", min = 10, max = 100, unit = "%", dep = "poolMinimap", changed = repin,

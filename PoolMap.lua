@@ -527,6 +527,7 @@ local MINI_STEP = 0.05  -- seconds between two placings ...
 local MINI_REST = 0.5   -- ... and while none is in sight
 local MINI_READ = 10    -- seconds between two readings of the spots, for new numbers in the tooltip
 local MINI_EDGE = 0.9   -- of the radius: further out an icon would lie on the frame
+local MINI_GONE, MINI_FULL = 25, 40 -- yards: an icon fades on the way to its place, there you see the pool itself
 local mini, near = nil, {}
 local places, placesOf, placesCount, placesAt = {}, nil, 0, 0 -- the icons of the zone: map, saved spots, when read
 
@@ -578,23 +579,25 @@ local function UpdateMini() -- true while an icon is in sight
     local size, alpha = fm.db.poolMiniSize, fm.db.poolMiniOpacity / 100
     for i = 1, math.max(#list, #near) do -- an icon keeps its place while it is in sight, so its tooltip stays
         local c, pin = list[i], near[i]
-        local right, up, inside = 0, 0, false
+        local right, up, inside, solid = 0, 0, false, 0
         if c then
             right, up = ToMini(v, c.x, c.y)
-            inside = (v.square and math.max(math.abs(right), math.abs(up)) or math.sqrt(right * right + up * up)) <= MINI_EDGE
+            local far = math.sqrt(right * right + up * up)
+            inside = (v.square and math.max(math.abs(right), math.abs(up)) or far) <= MINI_EDGE
+            solid = inside and math.min(1, (far * v.radius - MINI_GONE) / (MINI_FULL - MINI_GONE)) or 0
         end
-        if inside then
+        if solid > 0 then
             if not pin then
                 pin = Pin(mini)
                 if pin.SetMouseClickEnabled then pin:SetMouseClickEnabled(false) end -- a click still pings the minimap
             end
             Fill(pin, c)
             pin:SetSize(size, size)
-            pin:SetAlpha(alpha)
+            pin:SetAlpha(alpha * solid)
             pin:ClearAllPoints()
             pin:SetPoint("CENTER", Minimap, "CENTER", right * v.halfW, up * v.halfH)
         end
-        if pin then pin:SetShown(inside) end
+        if pin then pin:SetShown(solid > 0) end
         near[i] = pin or false
         any = any or inside
     end
