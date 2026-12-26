@@ -46,6 +46,8 @@ local function BuildButtons(content)
         b.entry = entry
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetAllPoints()
+        b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+        b.cooldown:SetAllPoints()
         fm.SlotArt(b, 15)
         b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
         b.count:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -77,6 +79,18 @@ local function BuildButtons(content)
     end
 end
 
+-- the longest of the entry: of several kits the used one may be gone from the bags
+local function DrawCooldowns()
+    for _, b in ipairs(cells) do
+        local start, duration
+        for _, id in ipairs(b.entry.ids) do
+            local s, d = C_Container.GetItemCooldown(id)
+            if s and d and not fm.IsHidden(s) and not fm.IsHidden(d) and d > 0 and (not start or s + d > start + duration) then start, duration = s, d end
+        end
+        fm.Sweep(b, start, duration)
+    end
+end
+
 local function Draw(width)
     local column = width / #cells
     for i, b in ipairs(cells) do
@@ -90,6 +104,7 @@ local function Draw(width)
         b:SetPoint("TOP", b:GetParent(), "TOPLEFT", column * (i - 0.5), -HEAD - TOP)
         b:SetAttribute("macrotext", id and "/use item:" .. id or nil)
     end
+    DrawCooldowns()
 end
 
 -- `holder`: its place at the fish window (Notice.lua); `slot` cuts off what of the page is still behind the fish window
@@ -169,6 +184,7 @@ end
 
 fm.OnTick(function() if not holder then camp.Refresh() end end) -- the fish window is there
 fm.On("BAG_UPDATE_DELAYED", camp.Refresh)
+fm.On("BAG_UPDATE_COOLDOWN", DrawCooldowns)
 fm.On("PLAYER_REGEN_DISABLED", function() -- comes just before the buttons are locked
     if not holder then return end
     progress = fm.db.campOpen and 1 or 0

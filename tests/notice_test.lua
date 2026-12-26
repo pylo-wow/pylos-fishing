@@ -18,6 +18,7 @@ local tab; fm.book = { MakeTab = function(parent, def, click) tab = CreateFrame(
 local counts, bottom, panel = {}, 600, nil
 fm.PanelFrame = function() return panel end
 fm.ItemCount, fm.ItemName, fm.ItemIcon = function(id) return counts[id] or 0 end, function(id) return "item" .. id end, function(id) return "icon" .. id end
+C_Container, fm.Sweep = { GetItemCooldown = function() return 0, 0 end }, function() end
 local map = 1434
 fm.Whereabouts = function() return map end
 local clock = 13 * 3600

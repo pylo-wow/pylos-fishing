@@ -10,6 +10,9 @@ fm.ItemCount = function(id) return counts[id] or 0 end
 fm.ItemName = function() return "Name" end
 fm.ItemIcon = function() return nil end
 fm.HideTooltip = function() end
+local cooldowns = {}
+C_Container = { GetItemCooldown = function(id) local c = cooldowns[id] or { 0, 0 }; return c[1], c[2], 1 end }
+fm.Sweep = function(b, start, duration) b.sweep = start and start .. "+" .. duration or nil end
 fm.CloseButton = function(f, click) local b = CreateFrame("Button", nil, f); b:SetScript("OnClick", click); return b end
 fm.ApplyPanelStyle, fm.db = function() end, {}
 fm.book = { MakeTab = function(parent, def, click) local t = Frame("tab"); t.Icon, t.click = Frame(), click; return t end }
@@ -43,6 +46,13 @@ counts[279974] = 1
 eq(cells[1].attrs.macrotext, "/use item:279981", "unchanged until drawn")
 fm.camp.Refresh()
 eq(cells[1].attrs.macrotext, "/use item:279974", "the new kit after the draw")
+
+-- the cooldown: none, one, of several kits the longest, also with the used one gone from the bags
+eq(cells[1].sweep, nil, "ready")
+cooldowns[279965] = { 100, 600 }; for _, fn in ipairs(fm.handlers.BAG_UPDATE_COOLDOWN) do fn() end
+eq(cells[2].sweep, "100+600", "the rack waits"); eq(cells[3].sweep, nil, "the hut does not")
+cooldowns[279961], cooldowns[279981] = { 90, 60 }, { 100, 300 }; fm.camp.Refresh(); eq(cells[1].sweep, "100+300", "the longest of the kits")
+cooldowns = {}; fm.camp.Refresh(); eq(cells[1].sweep, nil, "ready again")
 
 -- a click counts the item as used (when it has left the bags)
 local used = {}

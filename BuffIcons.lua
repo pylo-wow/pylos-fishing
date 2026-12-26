@@ -268,6 +268,7 @@ local function Sweep(b, start, duration)
     b.sweepStart, b.sweepDuration = start, duration
     if start then b.cooldown:SetCooldown(start, duration) else b.cooldown:Clear() end
 end
+fm.Sweep = Sweep -- also for the camping window
 
 local function SpellCooldown(id)
     local info = C_Spell.GetSpellCooldown(id)
