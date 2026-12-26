@@ -61,7 +61,7 @@ function fm.Cards()
 end
 
 -- A new card or a better tier: a line in the chat and the card shown big, with the effects off a raid warning. A star comes onto the card
--- shown again.
+-- shown again. On the card stands the count that brought it, not 301 when two were caught at once.
 local function Announce(drops, record)
     local got = {}
     for _, drop in ipairs(drops or {}) do
@@ -74,13 +74,13 @@ local function Announce(drops, record)
         if not before and record then fm.db.firstCatch[id] = { time(), tonumber(record.mapID) or record.name } end
         if tier and tier == before and stars > had then
             fm.Print(LF("%s card, star %d: %s", L(tier.name), stars, fm.ItemName(id) or L("a fish")))
-            if fm.db.cardReveal and fm.RevealStar then fm.RevealStar(id, tier, stars, after) end
+            if fm.db.cardReveal and fm.RevealStar then fm.RevealStar(id, tier, stars, tier.stars[stars]) end
         elseif tier and tier ~= before then
             local name = fm.ItemName(id) or L("a fish")
             local text = tier.key == "bronze" and LF("New card: %s", name) or LF("%s card: %s", L(tier.name), name)
             if fm.db.cardReveal and fm.RevealCard then
                 fm.Print(text)
-                fm.RevealCard(id, tier, after)
+                fm.RevealCard(id, tier, From(tier, id))
             else
                 fm.Alert(text)
             end

@@ -62,7 +62,7 @@ ns.db.zoneStats.a.items[20] = 101
 listens.CATCH({ { id = 20, qty = 1 }, { id = 20, qty = 1 } })
 assert(#alerts == 4 and alerts[4] == "Silver card: item20", "counted together")
 assert(#shown == 4 and shown[1] == "10 silver 100" and shown[2] == "20 bronze 1" and shown[3] == "10 gold 500"
-    and shown[4] == "20 silver 101", "every announcement shows its card: " .. table.concat(shown, ", "))
+    and shown[4] == "20 silver 100", "every announcement shows its card: " .. table.concat(shown, ", "))
 -- effects off: the raid warning as before, no card
 local warned
 ns.Alert = function(text) warned = text end
@@ -77,13 +77,13 @@ Catch("CATCH", 40, 1)
 assert(#shown == 5 and shown[5] == "40 bronze 1", "a container: its card is shown too")
 -- a star: a line in the chat and the small effect, no card; a better metal in the same catch counts alone
 local star
-ns.RevealStar = function(id, tier, n) star = id .. " " .. tier.key .. " " .. n end
+local count; ns.RevealStar = function(id, tier, n, at) star, count = id .. " " .. tier.key .. " " .. n, at end
 ns.db.zoneStats.a.items[40] = 24
 Catch("CATCH", 40, 1)
 assert(#shown == 5 and star == "40 bronze 1" and alerts[#alerts] == "Bronze card, star 1: item40", "first star: " .. tostring(alerts[#alerts]))
 star = nil; Catch("CATCH", 40, 1); assert(star == nil, "told once")
-Catch("CATCH", 40, 60); assert(star == "40 bronze 3", "two at once: the last one")
-star = nil; ns.db.zoneStats.a.items[40] = 74; Catch("CATCH", 40, 30); assert(star == nil and shown[6] == "40 silver 104", "the metal")
+Catch("CATCH", 40, 60); assert(star == "40 bronze 3" and count == 75, "two at once: the last one, with its own count: " .. tostring(count))
+star = nil; ns.db.zoneStats.a.items[40] = 74; Catch("CATCH", 40, 30); assert(star == nil and shown[6] == "40 silver 100", "the metal")
 ns.db.cardReveal, warned = false, nil; ns.db.zoneStats.a.items[40] = 199; Catch("CATCH", 40, 1)
 assert(star == nil and warned == nil and alerts[#alerts] == "Silver card, star 1: item40", "effects off: only the chat")
 ns.db.cardReveal = true; ns.db.zoneStats.a.items[77] = 1; Catch("CATCH", 77, 1); assert(shown[#shown] == "77 silver 2", "the second rare fish: silver")
