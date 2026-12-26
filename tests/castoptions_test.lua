@@ -20,6 +20,10 @@ fm.THEMES = { { "blizzard", "Blizzard" } }
 loadfile(dir .. "/Defaults.lua")("PylosFishing", fm)
 fm.db, fm.char = {}, {}
 for k, v in pairs(fm.DEFAULTS.account) do fm.db[k] = v end
+assert(fm.db.castLook == "arcs", "the standard"); fm.db.castLook = "window"
+fm.mode, fm.NOTICE_PAD = { on = false }, 12
+fm.DressNotice = function(f, _, close) f.x = close; f.Write = function() return 60 end end
+local inits = {}; fm.OnInit = function(fn) inits[#inits + 1] = fn end
 fm.worth = { SOURCES = {}, Auctionator = function() return false end }
 fm.data = { ICON_COLORS = {} }; fm.news = { Lines = function() return {} end }; fm.HELP = {}
 local demo, middle = {}, 910
@@ -27,8 +31,12 @@ fm.castBar = { Demo = function(on) demo.bar = on end, Place = function() demo.pl
 fm.flight = { Demo = function(on) demo.catch = on and fm.db.catchEffects end, CenterOf = function() return middle, 500 end }
 local bookOpen = true
 fm.book = { Close = function() bookOpen = false end, Add = function() end, IsShown = function() return bookOpen end, Frame = function() return root end, Route = function() return { tab = "x" } end }
-local win
-fm.NewDialog = function(name) win = CreateFrame("Frame", name); win.SetPoint = function(_, ...) win.at = { ... } end; return win end
+local win, told
+fm.NewDialog = function(name)
+    local f = CreateFrame("Frame", name); f.SetPoint = function(_, ...) f.at = { ... } end
+    if name == "PylosFishingNewLook" then told = f else win = f end
+    return f
+end
 for _, name in ipairs({ "BarColors", "List", "Options", "Settings", "CastOptions" }) do assert(loadfile(dir .. "/" .. name .. ".lua"))("PylosFishing", fm) end
 
 local fight = false
@@ -62,4 +70,20 @@ assert(fm.db.barColors == nil and fm.db.castLook == fm.DEFAULTS.account.castLook
 listens.LINE_OUT(); assert(not win.shown and demo.bar == false and demo.catch == false, "a cast")
 open(); assert(win.shown and demo.bar); events.PLAYER_REGEN_DISABLED(); assert(not win.shown and demo.bar == false, "a fight")
 open(); local picker = 0; ColorPickerFrame = { Hide = function() picker = picker + 1 end }; fm.barColors.picking = "cast"; win:Hide(); assert(picker == 1, "the color picker goes with it")
+-- the notice after the first cast with the arcs, once
+local Result = listens.CAST_RESULT
+local buttons = {}
+local real = fm.list.Button; fm.list.Button = function(parent, text, click) buttons[text] = click; return real(parent, text, click) end
+fm.db.castLook, fm.db.castTimer = "arcs", true
+Result("catch"); assert(not told, "not without fishing mode"); fm.mode.on = true
+fm.db.castTimer = false; Result("catch"); assert(not told, "not without the cast window"); fm.db.castTimer = true
+fm.db.castLook = "window"; Result("catch"); assert(not told, "not with the other look"); fm.db.castLook = "arcs"
+Result("catch"); assert(told.shown and told.at[1] == "TOPLEFT" and not fm.db.arcsTold, "beside the arcs, away from the catches")
+listens.LINE_OUT(); assert(told.shown, "a cast does not close it")
+events.PLAYER_REGEN_DISABLED(); assert(not told.shown and not fm.db.arcsTold, "a fight does, for now"); Result("missed"); assert(told.shown, "again")
+buttons.Customize(); assert(not told.shown and win.shown and demo.bar and fm.db.arcsTold, "to the options"); win:Hide()
+Result("catch"); assert(not told.shown, "only once")
+fm.castOptions.Tell(); demo.placed = 0; buttons["Old look"](); assert(fm.db.castLook == "window" and demo.placed == 1 and not told.shown, "back to the old look")
+fm.db.castLook, fm.db.arcsTold = "arcs", false; fm.castOptions.Tell(); told.x(); assert(fm.db.arcsTold and fm.db.castLook == "arcs", "X: seen")
+fm.db.arcsTold, fm.newPlayer = false, true; for _, fn in ipairs(inits) do fn() end; assert(fm.db.arcsTold, "a new player knows no other")
 print("cast options ok")

@@ -1,5 +1,6 @@
 -- The small window with the options of the cast window (settings.CAST in Options.lua). While it is open the cast window beside it
--- shows all it has at once and no bar goes on (castBar.Demo, flight.Demo). A cast or a fight closes it.
+-- shows all it has at once and no bar goes on (castBar.Demo, flight.Demo). A cast or a fight closes it. And the notice that leads to
+-- it: after the first cast with the arcs, for those who knew the cast window without them.
 local _, fm = ...
 local L = fm.L
 local castOptions = {}
@@ -9,22 +10,27 @@ local WIDTH, PAD, HEAD, FOOT = 340, 10, 32, 42
 local ROW, CAP = 27, 26
 local BESIDE = 260 -- from the middle of the cast window: past the outer icons of the arcs
 
-local win, placed
+local win, placed, notice
 local caps = {} -- section -> its title
 
 local function Close() win:Hide() end
 
--- on the other side of the catches; a larger cast window may reach under it, then it can be dragged
-local function Place()
+-- on the other side of the catches, its top `up` over the middle of the screen
+local function Beside(frame, up)
     local arcs = fm.db.castLook == "arcs"
-    local key = arcs and fm.db.catchSide or fm.db.castLook
-    if key == placed then return end
-    placed = key
     local x = fm.flight.CenterOf(fm.castBar.Frame()) or UIParent:GetWidth() / 2
     local left = arcs and fm.db.catchSide == "right" or not arcs and x > UIParent:GetWidth() * 0.6
     local away = BESIDE * math.max(1, arcs and fm.CastScale() or 1)
-    win:ClearAllPoints()
-    win:SetPoint(left and "TOPRIGHT" or "TOPLEFT", UIParent, "BOTTOMLEFT", x + (left and -away or away), UIParent:GetHeight() / 2 + 290)
+    frame:ClearAllPoints()
+    frame:SetPoint(left and "TOPRIGHT" or "TOPLEFT", UIParent, "BOTTOMLEFT", x + (left and -away or away), UIParent:GetHeight() / 2 + up)
+end
+
+-- a larger cast window may reach under it, then it can be dragged
+local function Place()
+    local key = fm.db.castLook == "arcs" and fm.db.catchSide or fm.db.castLook
+    if key == placed then return end
+    placed = key
+    Beside(win, 290)
 end
 
 local function Cap(section)
@@ -90,6 +96,7 @@ function castOptions.Frame() return win end
 function castOptions.Open()
     if InCombatLockdown() then fm.Print(L("Not possible in combat.")) return end
     if not win then Build() end
+    if notice then notice:Hide() end
     fm.book.Close()
     fm.castBar.Demo(true) -- first: it stands beside it
     placed = nil
@@ -97,5 +104,38 @@ function castOptions.Open()
     castOptions.Refresh()
 end
 
+---------------- the notice
+
+local function OldLook()
+    fm.db.castLook = "window"
+    fm.castBar.Place()
+    fm.settings.Refresh()
+    notice:Hide()
+end
+
+function castOptions.Tell()
+    if not notice then
+        notice = fm.NewDialog("PylosFishingNewLook", fm.RANK_ASK)
+        fm.DressNotice(notice, "Interface/Icons/Trade_Fishing", function() notice:Hide() end)
+        local high = notice.Write(L("New cast window"), L("Now as arcs around your character. You can change it any time in the settings.")) + 10
+        fm.list.Button(notice, L("Old look"), OldLook):SetPoint("TOPLEFT", fm.NOTICE_PAD, -high)
+        fm.list.Button(notice, L("Customize"), castOptions.Open):SetPoint("TOPRIGHT", -fm.NOTICE_PAD, -high)
+        notice:SetHeight(high + 22 + fm.NOTICE_PAD)
+        notice:HookScript("OnHide", function() fm.db.arcsTold = true end)
+    end
+    Beside(notice, 60)
+    notice:Show()
+end
+
+fm.OnInit(function() if fm.newPlayer then fm.db.arcsTold = true end end) -- they know no other
+
+fm.Listen("CAST_RESULT", function()
+    if fm.db.arcsTold or fm.db.castLook ~= "arcs" or not (fm.mode.on and fm.db.castTimer) or InCombatLockdown() then return end
+    if not (win and win:IsShown()) then castOptions.Tell() end
+end)
+
 fm.Listen("LINE_OUT", function() if win then Close() end end)
-fm.On("PLAYER_REGEN_DISABLED", function() if win then Close() end end)
+fm.On("PLAYER_REGEN_DISABLED", function()
+    if win then Close() end
+    if notice and notice:IsShown() then notice:Hide(); fm.db.arcsTold = false end -- again after the next cast
+end)

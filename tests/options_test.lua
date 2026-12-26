@@ -72,8 +72,8 @@ assert(select(2, option("noSoftEnemy")).name == "Keybinds" and option("padCast")
 
 -- everything of the cast window is one entry; each look shows only its own
 for _, field in ipairs({ "castTimer", "castLook", "arcStyle", "themeCast", "castScale", "arcScale", "arcOpacity", "arcIconColors", "arcFadeButtons", "catchEffects" }) do assert(select(2, option(field)).name == "Cast window", field) end
-assert(not option("arcScale").visible() and option("castScale").visible(), "the window is the standard")
-assert(not option("arcStyle").visible()); fm.db.castLook = "arcs"; assert(option("arcStyle").visible() and option("arcFadeButtons").visible() and not option("themeCast").visible()); fm.db.castLook = "window"
+assert(option("arcScale").visible() and not option("castScale").visible(), "the arcs are the standard")
+fm.db.castLook = "window"; assert(not option("arcStyle").visible()); fm.db.castLook = "arcs"; assert(option("arcStyle").visible() and option("arcFadeButtons").visible() and not option("themeCast").visible())
 
 assert(select(2, option(nil, "Failed, runs out")).name == "Cast window"); local lure = option(nil, "Lure"); assert(not lure.idle()); fm.db.arcIconColors = true; assert(lure.idle() == "", "dim: the icon decides"); fm.db.arcIconColors = false
 
